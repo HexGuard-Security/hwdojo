@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { signIn, tabTo } from '../helpers.ts';
+import { grantThroughAdmin, makeAdmin, signIn, tabTo } from '../helpers.ts';
 
 // Proves the deployed system works together: server, real Postgres, mail sink, migrations.
 // Each capability once; the full suite already ran on the pull request.
@@ -59,4 +59,24 @@ test('a Paid Lab is refused without a Pass, and no firmware is sent', async ({ p
   await signIn(page, '/labs/fixture-paid-lab/bench');
   await expect(page.locator('[data-overlay]').getByText('This Lab needs a Pass. Reading about it is free.')).toBeVisible();
   expect(firmware).toEqual(['403']);
+});
+
+test('a Paid Lab opens after an Admin Grant through /admin', async ({ browser }) => {
+  const learnerContext = await browser.newContext();
+  const learner = await learnerContext.newPage();
+  await learner.setViewportSize({ width: 1440, height: 900 });
+  const learnerEmail = await signIn(learner, '/labs/fixture-paid-lab/bench');
+  await expect(learner.locator('[data-overlay]').getByText('This Lab needs a Pass. Reading about it is free.')).toBeVisible();
+
+  const adminContext = await browser.newContext();
+  const admin = await adminContext.newPage();
+  const adminEmail = await signIn(admin, '/');
+  makeAdmin(adminEmail);
+  await signIn(admin, '/admin', adminEmail);
+  await grantThroughAdmin(admin, learnerEmail, 'Smoke test Grant');
+
+  await learner.reload();
+  await expect(learner.getByRole('button', { name: 'Reset Bench' })).toBeEnabled();
+  await learnerContext.close();
+  await adminContext.close();
 });

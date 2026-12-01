@@ -183,7 +183,7 @@ export const stepProgress = pgTable(
 
 // ---- Flags (ADR 0003) ----
 
-/** One row per submission: only who, which Lab and when, for rate limits. Wrong guesses are never stored. */
+/** One row per submission: who, which Lab, when and the outcome (rate limits, admin history). The submitted text is never stored. */
 export const flagAttempts = pgTable(
   'flag_attempts',
   {
@@ -193,6 +193,8 @@ export const flagAttempts = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     lab: text('lab').notNull(),
     attemptedAt: timestamp('attempted_at', { withTimezone: true }).notNull(),
+    /** 'correct', 'wrong' or 'sharing' (another Account's valid Flag). Null on rows from before it was recorded. */
+    outcome: text('outcome'),
   },
   (t) => [index('flag_attempts_user_time_idx').on(t.userId, t.attemptedAt)],
 );

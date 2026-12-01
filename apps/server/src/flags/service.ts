@@ -79,10 +79,9 @@ export class Flags {
         );
       if ((row?.n ?? 0) >= limit.max) return { status: 'limited', retryAfterSeconds: Math.ceil(limit.windowMs / 1000) };
     }
-    await this.db.insert(flagAttempts).values({ userId, lab: lab.slug, attemptedAt: now });
-
     const given = normaliseSubmission(input);
     if (same(given, this.flagBody(userId, lab))) {
+      await this.db.insert(flagAttempts).values({ userId, lab: lab.slug, attemptedAt: now, outcome: 'correct' });
       await this.complete(userId, lab.slug);
       return { status: 'correct' };
     }
@@ -93,6 +92,7 @@ export class Flags {
       .from(benchOpens)
       .where(and(eq(benchOpens.lab, lab.slug), ne(benchOpens.userId, userId)));
     const source = others.find((o) => same(given, this.flagBody(o.userId, lab)));
+    await this.db.insert(flagAttempts).values({ userId, lab: lab.slug, attemptedAt: now, outcome: source ? 'sharing' : 'wrong' });
     if (source) {
       await this.db.insert(sharingEvents).values({ submitterId: userId, sourceId: source.userId, lab: lab.slug, createdAt: now });
     }

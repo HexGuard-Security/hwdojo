@@ -4,7 +4,7 @@ import { encodedPlaceholder, encodingFor, findAll } from '@hwdojo/shared/flags';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { Flags } from '../src/flags/service.ts';
-import { sharingEvents, users } from '../src/schema.ts';
+import { flagAttempts, sharingEvents, users } from '../src/schema.ts';
 import { Browser, NOW, authApp } from './auth-harness.ts';
 import { useTestDatabase } from './test-database.ts';
 
@@ -81,6 +81,18 @@ describe('per-Learner Flags', () => {
     expect(await (await submit(submitter.browser, flags().flagFor(source.id, lab))).json()).toEqual({ correct: false });
     const events = await database.current.db.select().from(sharingEvents).where(eq(sharingEvents.submitterId, submitter.id));
     expect(events.map((e) => [e.sourceId, e.lab])).toEqual([[source.id, 'blink-serial']]);
+  });
+
+  it('records each submission\'s outcome (correct, wrong, sharing) and never the text', async () => {
+    const source = await learner();
+    await openBench(source.browser);
+    const me = await learner();
+    await submit(me.browser, 'hwdojo{blink_0000000000000000}');
+    await submit(me.browser, flags().flagFor(source.id, lab));
+    await submit(me.browser, flags().flagFor(me.id, lab));
+    const rows = await database.current.db.select().from(flagAttempts).where(eq(flagAttempts.userId, me.id)).orderBy(flagAttempts.id);
+    expect(rows.map((r) => r.outcome)).toEqual(['wrong', 'sharing', 'correct']);
+    expect(Object.keys(rows[0] ?? {}).sort()).toEqual(['attemptedAt', 'id', 'lab', 'outcome', 'userId']);
   });
 
   it('only Accounts that opened the Bench count as a source', async () => {

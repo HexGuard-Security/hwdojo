@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { E2E_SINK_TOKEN } from '../playwright.config.ts';
 
@@ -54,4 +55,38 @@ export async function tabTo(page: Page, target: Locator, max = 80): Promise<void
     await page.keyboard.press('Tab');
   }
   throw new Error('could not reach the element with Tab');
+}
+
+/**
+ * Makes an existing Account an Admin with the real server command: against the
+ * e2e database locally, or through ops/make-admin.sh on staging (smoke).
+ */
+export function makeAdmin(email: string) {
+  if (process.env.SMOKE_BASE_URL) {
+    execFileSync('ops/make-admin.sh', ['staging', email], { stdio: 'pipe' });
+    return;
+  }
+  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
+  url.pathname = '/hwdojo_e2e';
+  execFileSync('node', ['apps/server/src/admin/make-admin.ts', email], {
+    env: { ...process.env, APP_ENV: 'test', DATABASE_URL: url.toString(), MAIL_TRANSPORT: 'sink' },
+    stdio: 'pipe',
+  });
+}
+
+/** As an Admin on /admin: find the Account by email and grant Pass time with a reason. */
+export async function grantThroughAdmin(admin: Page, learnerEmail: string, reason: string) {
+  await admin.goto('/admin');
+  await admin.getByLabel('Email contains').fill(learnerEmail);
+  await admin.getByRole('button', { name: 'Search' }).click();
+  await admin.getByRole('link', { name: learnerEmail }).click();
+  await expect(admin.getByRole('heading', { level: 2, name: learnerEmail })).toBeVisible();
+  await expect(admin.getByText('No Pass yet')).toBeVisible();
+  await admin.getByLabel('Months').fill('1');
+  await admin.getByLabel('Days').fill('0');
+  await admin.getByRole('button', { name: 'Grant Pass Time' }).click();
+  const dialog = admin.getByRole('dialog', { name: 'Grant 1 month' });
+  await dialog.getByLabel('Reason (kept in the audit log)').fill(reason);
+  await dialog.getByRole('button', { name: 'Confirm' }).click();
+  await expect(admin.getByText(/^Active until /)).toBeVisible();
 }

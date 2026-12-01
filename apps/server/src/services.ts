@@ -84,7 +84,7 @@ export async function createServices(
       origin: config.baseUrl,
       userIdOf,
     }),
-    admin: adminRoutes(new Admin(database.db, clock), {
+    admin: adminRoutes(new Admin(database.db, clock, { passes, mailer, paidLabs: manifest.labs.filter((l) => l.access === 'paid').map((l) => l.slug) }), {
       clock,
       origin: config.baseUrl,
       async viewerOf(request) {

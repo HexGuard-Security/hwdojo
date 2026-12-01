@@ -10,7 +10,7 @@ type Viewer = { id: string; role: string | null; sessionCreatedAt: Date };
 type Env = { Variables: { viewer: Viewer } };
 
 const reason = z.string().trim().min(3, 'A reason is required').max(500);
-const errorStatus: Record<AdminError, 400 | 404 | 409> = { NOT_FOUND: 404, SELF_DISABLE: 409, SELF_DEMOTE: 409, LAST_ADMIN: 409, NO_CHANGE: 409 };
+const errorStatus: Record<AdminError, 400 | 404 | 409> = { NOT_FOUND: 404, SELF_DISABLE: 409, SELF_DEMOTE: 409, LAST_ADMIN: 409, NO_CHANGE: 409, NOT_REVOCABLE: 409 };
 
 /**
  * /api/admin: behind Cloudflare Access (outside this server), a sign-in within
@@ -61,6 +61,27 @@ export function adminRoutes(admin: Admin, opts: { clock: Clock; origin: string; 
     const error = await admin.setRole(c.get('viewer').id, c.req.param('id'), parsed.data.role, parsed.data.grant, parsed.data.reason);
     return error ? c.json({ code: error }, errorStatus[error]) : c.json({ ok: true });
   });
+
+  const grantBody = z
+    .object({ months: z.number().int().min(0).max(24), days: z.number().int().min(0).max(366), reason })
+    .refine((g) => g.months + g.days > 0, { message: 'Grant at least one day' });
+  app.post('/accounts/:id/grants', async (c) => {
+    const parsed = grantBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+    const error = await admin.grant(c.get('viewer').id, c.req.param('id'), parsed.data.months, parsed.data.days, parsed.data.reason);
+    return error ? c.json({ code: error }, errorStatus[error]) : c.json({ ok: true });
+  });
+
+  const revokeBody = z.object({ reason });
+  app.post('/accounts/:id/grants/:entry/revoke', async (c) => {
+    const parsed = revokeBody.safeParse(await c.req.json().catch(() => null));
+    const entry = Number(c.req.param('entry'));
+    if (!parsed.success || !Number.isSafeInteger(entry)) return c.json({ code: 'BAD_REQUEST', message: parsed.error?.issues[0]?.message }, 400);
+    const error = await admin.revoke(c.get('viewer').id, c.req.param('id'), entry, parsed.data.reason);
+    return error ? c.json({ code: error }, errorStatus[error]) : c.json({ ok: true });
+  });
+
+  app.get('/sharing', async (c) => c.json({ events: await admin.sharing() }));
 
   app.get('/audit', async (c) => c.json({ actions: await admin.recentActions() }));
 

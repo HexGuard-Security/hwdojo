@@ -1,4 +1,4 @@
-import { formatDate, formatDateTime } from '@hwdojo/shared/format';
+import { type Currency, formatDate, formatDateTime, formatMoney } from '@hwdojo/shared/format';
 import { fill, messages } from './session.ts';
 
 /** /admin: rendered entirely from /api/admin. Every change asks for a reason. */
@@ -18,7 +18,34 @@ interface AccountView {
   disabled: boolean;
   emailUndeliverable: boolean;
   progress: { lessonsComplete: number; lessonsInProgress: number; labsComplete: number };
-  audit: { action: string; details: { role?: string }; reason: string; at: string; actor: string }[];
+  audit: { action: string; details: Details; reason: string; at: string; actor: string }[];
+  pass: {
+    endsAt: string | null;
+    active: boolean;
+    entries: {
+      id: number;
+      kind: 'purchase' | 'grant';
+      months: number;
+      days: number;
+      at: string;
+      cancelled: 'refund' | 'revoked' | null;
+      cancelledAt: string | null;
+      provider?: string;
+      currency?: string;
+      amountMinor?: number;
+      revocable: boolean;
+      paidLabsCompletedBeforeRefund?: { lab: string; at: string | null }[];
+    }[];
+  };
+  flags: { lab: string; at: string; outcome: string }[];
+  sharing: SharingEvent[];
+}
+type Details = { role?: string; months?: number; days?: number };
+interface SharingEvent {
+  lab: string;
+  at: string;
+  submitter: string;
+  source: string;
 }
 
 const api = (path: string, init?: RequestInit) =>
@@ -41,8 +68,19 @@ if (!me.ok) {
   }
 } else {
   $<HTMLElement>('[data-admin]')!.hidden = false;
-  const describe = (a: { action: string; details: { role?: string } }) =>
-    a.action === 'role-add'
+  const amount = (months = 0, days = 0) =>
+    [months ? `${months} month${months === 1 ? '' : 's'}` : '', days ? `${days} day${days === 1 ? '' : 's'}` : ''].filter(Boolean).join(' ') || '0 days';
+  const li = (text: string) => Object.assign(document.createElement('li'), { textContent: text });
+  const listOrNone = <T>(items: T[], render: (x: T) => HTMLElement) => (items.length ? items.map(render) : [li(t('admin.none'))]);
+  const when = (iso: string) => formatDateTime(new Date(iso), tz);
+  const sharingLine = (e: SharingEvent) => li(`${when(e.at)} · ${t('admin.sharingLine', { submitter: e.submitter, source: e.source, lab: e.lab })}`);
+
+  const describe = (a: { action: string; details: Details }) =>
+    a.action === 'grant'
+      ? t('admin.action.grant', { amount: amount(a.details.months, a.details.days) })
+      : a.action === 'revoke'
+        ? t('admin.action.revoke', { amount: amount(a.details.months, a.details.days) })
+        : a.action === 'role-add'
       ? t('admin.addRole', { role: t(`admin.role.${a.details.role}`) })
       : a.action === 'role-remove'
         ? t('admin.removeRole', { role: t(`admin.role.${a.details.role}`) })
@@ -53,7 +91,9 @@ if (!me.ok) {
             : a.action;
 
   const loadRecent = async () => {
-    const { actions } = (await (await api('/audit')).json()) as { actions: { action: string; details: { role?: string }; reason: string; at: string; actor: string; target: string }[] };
+    const { events } = (await (await api('/sharing')).json()) as { events: SharingEvent[] };
+    $('[data-sharing]')?.replaceChildren(...listOrNone(events, sharingLine));
+    const { actions } = (await (await api('/audit')).json()) as { actions: { action: string; details: Details; reason: string; at: string; actor: string; target: string }[] };
     const list = $('[data-recent]');
     list?.replaceChildren(
       ...(actions.length
@@ -89,7 +129,9 @@ if (!me.ok) {
     await loadRecent();
   };
 
+  let currentId = '';
   const showAccount = async (id: string) => {
+    currentId = id;
     const res = await api(`/accounts/${encodeURIComponent(id)}`);
     if (!res.ok) return;
     const a = (await res.json()) as AccountView;
@@ -133,12 +175,44 @@ if (!me.ok) {
         return button(label, () => void act(a.id, label, '/roles', { role, grant: !has }));
       }),
     );
+    const p = a.pass;
+    $('[data-pass-summary]')!.textContent = p.endsAt
+      ? t(p.active ? 'admin.passActive' : 'admin.passEnded', { date: formatDate(new Date(p.endsAt), tz) })
+      : t('admin.passNone');
+    $('[data-pass-history]')?.replaceChildren(
+      ...listOrNone(p.entries, (e) => {
+        const row = document.createElement('li');
+        const what =
+          e.kind === 'purchase'
+            ? `${t('admin.entry.purchase')} · ${amount(e.months, e.days)}${e.amountMinor !== undefined && e.currency ? ` · ${formatMoney(e.amountMinor, e.currency as Currency)}` : ''}${e.provider ? ` · ${e.provider}` : ''}`
+            : `${t('admin.entry.grant')} · ${amount(e.months, e.days)}`;
+        const status = e.cancelled && e.cancelledAt ? ` · ${t(e.cancelled === 'refund' ? 'admin.entry.refund' : 'admin.entry.revoked', { date: formatDate(new Date(e.cancelledAt), tz) })}` : '';
+        row.append(Object.assign(document.createElement('span'), { textContent: `${formatDate(new Date(e.at), tz)} · ${what}${status}` }));
+        if (e.revocable) row.append(button(t('admin.revoke'), () => void act(a.id, `${t('admin.revoke')}: ${amount(e.months, e.days)}`, `/grants/${e.id}/revoke`, {})));
+        if (e.paidLabsCompletedBeforeRefund) {
+          const labs = e.paidLabsCompletedBeforeRefund.map((l) => l.lab).join(', ') || t('admin.noPaidLabs');
+          row.append(Object.assign(document.createElement('span'), { className: 'note', textContent: t('admin.paidLabsBeforeRefund', { labs }) }));
+        }
+        return row;
+      }),
+    );
+    $('[data-account-flags]')?.replaceChildren(...listOrNone(a.flags, (f) => li(`${when(f.at)} · ${f.lab} · ${t(`admin.outcome.${f.outcome}`)}`)));
+    $('[data-account-sharing]')?.replaceChildren(...listOrNone(a.sharing, sharingLine));
     $('[data-account-audit]')?.replaceChildren(
       ...(a.audit.length
         ? a.audit.map((e) => Object.assign(document.createElement('li'), { textContent: `${formatDateTime(new Date(e.at), tz)} · ${e.actor}: ${describe(e)}. “${e.reason}”` }))
         : [Object.assign(document.createElement('li'), { textContent: t('admin.none') })]),
     );
   };
+
+  $<HTMLFormElement>('[data-grant]')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const months = Number($<HTMLInputElement>('#grant-months')?.value || 0);
+    const days = Number($<HTMLInputElement>('#grant-days')?.value || 0);
+    if (currentId) void act(currentId, t('admin.grantTitle', { amount: amount(months, days) }), '/grants', { months, days });
+  });
+  const grantButton = $<HTMLButtonElement>('[data-grant-button]');
+  if (grantButton) grantButton.disabled = false;
 
   $<HTMLFormElement>('[data-search]')?.addEventListener('submit', async (event) => {
     event.preventDefault();

@@ -28,8 +28,31 @@ const strings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWi
       <dl data-account-facts></dl>
       <div class="actions" data-account-actions></div>
       <p class="status" role="status" data-action-status></p>
+
+      <h3>{t('admin.pass')}</h3>
+      <p data-pass-summary></p>
+      <form class="grant" data-grant>
+        <label for="grant-months">{t('admin.grantMonths')}</label>
+        <input id="grant-months" type="number" min="0" max="24" step="1" value="1" inputmode="numeric" />
+        <label for="grant-days">{t('admin.grantDays')}</label>
+        <input id="grant-days" type="number" min="0" max="366" step="1" value="0" inputmode="numeric" />
+        <button class="button" type="submit" disabled data-grant-button>{t('admin.grant')}</button>
+      </form>
+      <h4>{t('admin.passHistory')}</h4>
+      <ul data-pass-history></ul>
+
+      <h3>{t('admin.flags')}</h3>
+      <ul data-account-flags></ul>
+      <h3>{t('admin.sharing')}</h3>
+      <ul data-account-sharing></ul>
+
       <h3>{t('admin.history')}</h3>
       <ul data-account-audit></ul>
+    </section>
+
+    <section aria-labelledby="sharing-h" class="card">
+      <h2 id="sharing-h">{t('admin.sharing')}</h2>
+      <ul data-sharing></ul>
     </section>
 
     <section aria-labelledby="recent-h" class="card">
@@ -98,8 +121,28 @@ const strings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWi
     flex: 1;
     min-inline-size: 14rem;
   }
+  h4 {
+    font-size: var(--text-s);
+  }
+  .grant {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .grant label {
+    font-size: var(--text-s);
+    font-weight: 600;
+  }
+  .grant input {
+    inline-size: 5.5rem;
+  }
   .results,
   [data-recent],
+  [data-sharing],
+  [data-pass-history],
+  [data-account-flags],
+  [data-account-sharing],
   [data-account-audit] {
     margin: 0;
     padding: 0;
@@ -112,6 +155,10 @@ const strings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWi
     border-block-end: 1px solid var(--line);
   }
   [data-recent] :global(li),
+  [data-sharing] :global(li),
+  [data-pass-history] :global(li),
+  [data-account-flags] :global(li),
+  [data-account-sharing] :global(li),
   [data-account-audit] :global(li) {
     padding: 0.375rem 0;
     border-block-end: 1px solid var(--line);
@@ -127,6 +174,17 @@ const strings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWi
   }
   dl :global(dd) {
     margin: 0;
+  }
+  [data-pass-history] :global(li) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+  [data-pass-history] :global(.note) {
+    flex-basis: 100%;
+    color: var(--muted);
   }
   .actions {
     display: flex;

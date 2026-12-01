@@ -108,3 +108,53 @@ export async function contactForwardEmail(p: { from: string; topic: string; mess
   );
   return { subject, text: [...meta, '', p.message, '', 'Reply to this email to answer the sender.'].join('\n'), html: await render(doc) };
 }
+
+/** Simple one-message email: heading, lines, a muted footer. */
+async function notice(p: { subject: string; heading: string; preview: string; lines: string[]; footer: string }): Promise<RenderedEmail> {
+  const doc = h(
+    Html,
+    { lang: 'en' },
+    h(Head),
+    h(Preview, null, p.preview),
+    h(
+      Body,
+      { style: styles.body },
+      h(
+        Container,
+        { style: styles.container },
+        h(Heading, { as: 'h1', style: styles.heading }, p.heading),
+        ...p.lines.map((l) => h(Text, { style: styles.text }, l)),
+        h(Text, { style: styles.muted }, p.footer),
+      ),
+    ),
+  );
+  return { subject: p.subject, text: [p.heading, '', ...p.lines, '', p.footer].join('\n'), html: await render(doc) };
+}
+
+const duration = (months: number, days: number) =>
+  [months ? `${months} month${months === 1 ? '' : 's'}` : '', days ? `${days} day${days === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ');
+
+/** An Admin added Pass time to the Account. */
+export function passGrantedEmail(p: { months: number; days: number; endsOn: string }): Promise<RenderedEmail> {
+  return notice({
+    subject: 'Pass time added to your hwdojo Account',
+    heading: 'Pass time added',
+    preview: `Your Pass now runs until ${p.endsOn}`,
+    lines: [`We’ve added ${duration(p.months, p.days)} of Pass time to your Account.`, `Your Pass now runs until ${p.endsOn}. Every Paid Lab is open to you until then.`],
+    footer: 'Questions? Reply to this email.',
+  });
+}
+
+/** An Admin removed Pass time an earlier Grant gave. */
+export function passRevokedEmail(p: { months: number; days: number; endsOn: string | null }): Promise<RenderedEmail> {
+  return notice({
+    subject: 'Pass time removed from your hwdojo Account',
+    heading: 'Pass time removed',
+    preview: p.endsOn ? `Your Pass now runs until ${p.endsOn}` : 'You no longer have an active Pass',
+    lines: [
+      `We’ve removed ${duration(p.months, p.days)} of Pass time that was added to your Account.`,
+      p.endsOn ? `Your Pass now runs until ${p.endsOn}.` : 'You no longer have an active Pass. Your Progress and completed Labs are kept.',
+    ],
+    footer: 'If you think this is a mistake, reply to this email.',
+  });
+}

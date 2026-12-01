@@ -1,18 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
-import { needsDatabase, signIn } from './helpers.ts';
+import { grantThroughAdmin, makeAdmin, needsDatabase, signIn } from './helpers.ts';
 
 test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
-
-/** The real first-Admin command, against the e2e server's database. */
-function makeAdmin(email: string) {
-  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
-  url.pathname = '/hwdojo_e2e';
-  execFileSync('node', ['apps/server/src/admin/make-admin.ts', email], {
-    env: { ...process.env, APP_ENV: 'test', DATABASE_URL: url.toString(), MAIL_TRANSPORT: 'sink' },
-    stdio: 'pipe',
-  });
-}
 
 test('a Learner without the Admin role is told so', async ({ page }) => {
   await signIn(page, '/admin');
@@ -55,6 +44,38 @@ test('an Admin finds a Learner, disables them with a reason (ending their sessio
   await expect(admin.getByRole('region', { name: 'Recent Admin actions' })).toContainText(`${adminEmail} → ${learnerEmail}: Make Reviewer. “Reviews Lessons”`);
 
   // Guard: an Admin can't remove their own Admin role (we're the only one here anyway).
+  await learnerContext.close();
+  await adminContext.close();
+});
+
+test('an Admin grants a month of Pass time, and the Learner\'s Paid Lab opens', async ({ browser }) => {
+  const learnerContext = await browser.newContext();
+  const learner = await learnerContext.newPage();
+  const learnerEmail = await signIn(learner, '/labs/fixture-paid-lab/bench');
+  await expect(learner.locator('[data-overlay]').getByText('This Lab needs a Pass. Reading about it is free.')).toBeVisible();
+
+  const adminContext = await browser.newContext();
+  const admin = await adminContext.newPage();
+  const adminEmail = await signIn(admin, '/');
+  makeAdmin(adminEmail);
+  await signIn(admin, '/admin', adminEmail);
+  await grantThroughAdmin(admin, learnerEmail, 'Workshop attendee');
+  const history = admin.getByRole('region', { name: learnerEmail });
+  await expect(history.getByRole('button', { name: 'Revoke Grant' })).toBeVisible();
+  await expect(history).toContainText('Grant 1 month. “Workshop attendee”');
+
+  await learner.reload();
+  await expect(learner.getByRole('button', { name: 'Reset Bench' })).toBeEnabled();
+
+  // Revoking takes it away again.
+  await history.getByRole('button', { name: 'Revoke Grant' }).click();
+  const dialog = admin.getByRole('dialog', { name: 'Revoke Grant: 1 month' });
+  await dialog.getByLabel('Reason (kept in the audit log)').fill('Granted to the wrong Account');
+  await dialog.getByRole('button', { name: 'Confirm' }).click();
+  await expect(history.getByText(/Revoked /)).toBeVisible();
+  await learner.reload();
+  await expect(learner.locator('[data-overlay]').getByText('This Lab needs a Pass. Reading about it is free.')).toBeVisible();
+
   await learnerContext.close();
   await adminContext.close();
 });

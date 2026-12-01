@@ -1,5 +1,5 @@
 import { CODE_MINUTES } from '../auth/auth.ts';
-import { contactForwardEmail, purchaseConfirmationEmail, type RenderedEmail, signInCodeEmail } from './templates.ts';
+import { contactForwardEmail, passGrantedEmail, passRevokedEmail, purchaseConfirmationEmail, type RenderedEmail, signInCodeEmail } from './templates.ts';
 
 /**
  * Every email template with sample data: previewed at /dev/emails in the dev
@@ -9,6 +9,9 @@ export const EMAIL_PREVIEWS: Record<string, () => Promise<RenderedEmail>> = {
   'sign-in-code': () => signInCodeEmail('482913', CODE_MINUTES),
   'purchase-confirmation-inr': () => purchaseConfirmationEmail({ months: 6, currency: 'INR', amountMinor: 249900, endsOn: '1 June 2027' }),
   'purchase-confirmation-usd': () => purchaseConfirmationEmail({ months: 12, currency: 'USD', amountMinor: 4900, endsOn: '1 December 2027' }),
+  'pass-granted': () => passGrantedEmail({ months: 1, days: 14, endsOn: '15 January 2027' }),
+  'pass-revoked': () => passRevokedEmail({ months: 0, days: 30, endsOn: '1 March 2027' }),
+  'pass-revoked-none-left': () => passRevokedEmail({ months: 1, days: 0, endsOn: null }),
   contact: () =>
     contactForwardEmail({
       from: 'learner@example.com',

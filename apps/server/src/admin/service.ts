@@ -1,10 +1,24 @@
-import type { Clock } from '@hwdojo/shared';
-import { count, desc, eq, ilike, max, sql } from 'drizzle-orm';
+import { type Clock, formatDate } from '@hwdojo/shared';
+import { and, count, desc, eq, gte, ilike, inArray, isNull, lte, max, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../db.ts';
-import { accounts, adminActions, itemProgress, sessions, users } from '../schema.ts';
+import type { Mailer } from '../email/mailer.ts';
+import { passGrantedEmail, passRevokedEmail } from '../email/templates.ts';
+import type { Passes } from '../passes/service.ts';
+import { accounts, adminActions, flagAttempts, itemProgress, passEntries, purchases, sessions, sharingEvents, users } from '../schema.ts';
 import { parseRoles, type Role, storeRoles } from './roles.ts';
 
-export type AdminError = 'NOT_FOUND' | 'SELF_DISABLE' | 'SELF_DEMOTE' | 'LAST_ADMIN' | 'NO_CHANGE';
+export type AdminError = 'NOT_FOUND' | 'SELF_DISABLE' | 'SELF_DEMOTE' | 'LAST_ADMIN' | 'NO_CHANGE' | 'NOT_REVOCABLE';
+
+/** Grants, Pass history and Paid-Lab lookups need these; the role and disable actions don't. */
+export interface AdminPasses {
+  passes: Passes;
+  mailer: Mailer;
+  /** Slugs of Paid Labs, for "Paid Labs completed during a refunded Purchase". */
+  paidLabs: string[];
+}
+
+const endsOn = (d: Date | null) => (d ? formatDate(d, 'UTC') : null);
 
 /**
  * Admin actions on Accounts. Every change is written to the audit log in the same
@@ -14,10 +28,17 @@ export type AdminError = 'NOT_FOUND' | 'SELF_DISABLE' | 'SELF_DEMOTE' | 'LAST_AD
 export class Admin {
   private db: Db;
   private clock: Clock;
+  private extra: AdminPasses | undefined;
 
-  constructor(db: Db, clock: Clock) {
+  constructor(db: Db, clock: Clock, extra?: AdminPasses) {
     this.db = db;
     this.clock = clock;
+    this.extra = extra;
+  }
+
+  private get pass(): AdminPasses {
+    if (!this.extra) throw new Error('Admin was created without Passes');
+    return this.extra;
   }
 
   async search(q: string) {
@@ -64,7 +85,138 @@ export class Admin {
         labsComplete: tally('lab', 'complete'),
       },
       audit: audit.map((a) => ({ action: a.action, details: a.details, reason: a.reason, at: a.at.toISOString(), actor: a.actor ?? 'system' })),
+      ...(this.extra ? { pass: await this.passView(id), flags: await this.flagHistory(id), sharing: await this.sharingFor(id) } : {}),
     };
+  }
+
+  /**
+   * Pass history with each entry's id (to revoke Grants) and, for each Refund, the
+   * Paid Labs the Account completed between that Purchase and its Refund.
+   */
+  private async passView(userId: string) {
+    const { passes, paidLabs } = this.pass;
+    const entries = await this.db
+      .select({ id: passEntries.id, source: passEntries.source, months: passEntries.months, days: passEntries.days, acquiredAt: passEntries.acquiredAt, cancelledAt: passEntries.cancelledAt, cancelReason: passEntries.cancelReason, purchaseId: passEntries.purchaseId })
+      .from(passEntries)
+      .where(eq(passEntries.userId, userId))
+      .orderBy(desc(passEntries.acquiredAt), desc(passEntries.id));
+    const { endsAt, active } = await passes.history(userId);
+    const completed = async (from: Date, to: Date) =>
+      paidLabs.length === 0
+        ? []
+        : (
+            await this.db
+              .select({ lab: itemProgress.item, at: itemProgress.completedAt })
+              .from(itemProgress)
+              .where(
+                and(
+                  eq(itemProgress.userId, userId),
+                  eq(itemProgress.kind, 'lab'),
+                  eq(itemProgress.state, 'complete'),
+                  inArray(itemProgress.item, paidLabs),
+                  gte(itemProgress.completedAt, from),
+                  lte(itemProgress.completedAt, to),
+                ),
+              )
+              .orderBy(itemProgress.completedAt)
+          ).map((r) => ({ lab: r.lab, at: r.at?.toISOString() ?? null }));
+    const bought = entries.some((e) => e.purchaseId)
+      ? await this.db.select().from(purchases).where(eq(purchases.userId, userId))
+      : [];
+    return {
+      endsAt,
+      active,
+      entries: await Promise.all(
+        entries.map(async (e) => {
+          const purchase = bought.find((p) => p.id === e.purchaseId);
+          const refunded = e.cancelledAt !== null && e.cancelReason === 'refund';
+          return {
+            id: e.id,
+            kind: e.source as 'purchase' | 'grant',
+            months: e.months,
+            days: e.days,
+            at: e.acquiredAt.toISOString(),
+            cancelledAt: e.cancelledAt?.toISOString() ?? null,
+            cancelled: e.cancelledAt === null ? null : refunded ? ('refund' as const) : ('revoked' as const),
+            ...(purchase ? { provider: purchase.provider, currency: purchase.currency, amountMinor: purchase.amountMinor, plan: purchase.plan } : {}),
+            revocable: e.source === 'grant' && e.cancelledAt === null,
+            ...(refunded && e.cancelledAt ? { paidLabsCompletedBeforeRefund: await completed(e.acquiredAt, e.cancelledAt) } : {}),
+          };
+        }),
+      ),
+    };
+  }
+
+  /** Flag submissions, newest first: when, which Lab, and the outcome (never the text submitted). */
+  private async flagHistory(userId: string) {
+    const rows = await this.db
+      .select({ lab: flagAttempts.lab, at: flagAttempts.attemptedAt, outcome: flagAttempts.outcome })
+      .from(flagAttempts)
+      .where(eq(flagAttempts.userId, userId))
+      .orderBy(desc(flagAttempts.attemptedAt), desc(flagAttempts.id))
+      .limit(100);
+    return rows.map((r) => ({ lab: r.lab, at: r.at.toISOString(), outcome: r.outcome ?? 'unknown' }));
+  }
+
+  private async sharingFor(userId: string) {
+    return this.sharing(or(eq(sharingEvents.submitterId, userId), eq(sharingEvents.sourceId, userId)), 100);
+  }
+
+  /** Sharing events, newest first: a valid Flag submitted by an Account it doesn't belong to. */
+  async sharing(where = sql`true`, limit = 50) {
+    const submitter = alias(users, 'submitter');
+    const source = alias(users, 'source');
+    const rows = await this.db
+      .select({ id: sharingEvents.id, lab: sharingEvents.lab, at: sharingEvents.createdAt, submitterId: sharingEvents.submitterId, submitter: submitter.email, sourceId: sharingEvents.sourceId, source: source.email })
+      .from(sharingEvents)
+      .innerJoin(submitter, eq(submitter.id, sharingEvents.submitterId))
+      .leftJoin(source, eq(source.id, sharingEvents.sourceId))
+      .where(where)
+      .orderBy(desc(sharingEvents.createdAt), desc(sharingEvents.id))
+      .limit(limit);
+    return rows.map((r) => ({ ...r, at: r.at.toISOString(), source: r.source ?? '(deleted Account)' }));
+  }
+
+  /** Adds Pass time as a Grant, audited, then tells the Learner the new end date. */
+  async grant(actorId: string, targetId: string, months: number, days: number, reason: string): Promise<AdminError | null> {
+    const { mailer, passes } = this.pass;
+    const result = await this.db.transaction(async (tx) => {
+      const [u] = await tx.select({ email: users.email }).from(users).where(eq(users.id, targetId)).for('update');
+      if (!u) return 'NOT_FOUND' as const;
+      const now = this.clock.now();
+      const [entry] = await tx.insert(passEntries).values({ userId: targetId, source: 'grant', months, days, acquiredAt: now }).returning({ id: passEntries.id });
+      const end = await passes.endsAt(targetId, tx);
+      await tx.insert(adminActions).values({ actorId, targetId, action: 'grant', details: { entryId: entry?.id, months, days, endsAt: end?.toISOString() }, reason, createdAt: now });
+      return { email: u.email, end };
+    });
+    if (typeof result === 'string') return result;
+    await mailer.send({ to: result.email, kind: 'pass-granted', ...(await passGrantedEmail({ months, days, endsOn: endsOn(result.end) ?? '' })) });
+    return null;
+  }
+
+  /** Cancels a Grant (never a Purchase: those end only by Refund), audited, then tells the Learner. */
+  async revoke(actorId: string, targetId: string, entryId: number, reason: string): Promise<AdminError | null> {
+    const { mailer, passes } = this.pass;
+    const result = await this.db.transaction(async (tx) => {
+      const [e] = await tx
+        .select()
+        .from(passEntries)
+        .where(and(eq(passEntries.id, entryId), eq(passEntries.userId, targetId)))
+        .for('update');
+      if (!e) return 'NOT_FOUND' as const;
+      if (e.source !== 'grant') return 'NOT_REVOCABLE' as const;
+      if (e.cancelledAt) return 'NO_CHANGE' as const;
+      const now = this.clock.now();
+      await tx.update(passEntries).set({ cancelledAt: now, cancelReason: 'revoked' }).where(and(eq(passEntries.id, entryId), isNull(passEntries.cancelledAt)));
+      const end = await passes.endsAt(targetId, tx);
+      await tx.insert(adminActions).values({ actorId, targetId, action: 'revoke', details: { entryId, months: e.months, days: e.days, endsAt: end?.toISOString() ?? null }, reason, createdAt: now });
+      const [u] = await tx.select({ email: users.email }).from(users).where(eq(users.id, targetId));
+      return { email: u?.email ?? '', end, months: e.months, days: e.days };
+    });
+    if (typeof result === 'string') return result;
+    const active = result.end !== null && result.end > this.clock.now();
+    await mailer.send({ to: result.email, kind: 'pass-revoked', ...(await passRevokedEmail({ months: result.months, days: result.days, endsOn: active ? endsOn(result.end) : null })) });
+    return null;
   }
 
   /** Disabling blocks sign-in and ends every session. The Account's data and Pass are kept. */
