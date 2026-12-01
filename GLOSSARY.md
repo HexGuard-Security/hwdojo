@@ -67,8 +67,12 @@ The condition on the Bench's state that marks a Step as met.
 _Avoid_: Validator, test
 
 **Flag**:
-The secret a Learner recovers from the Bench and submits to prove a Lab is complete. One per Lab.
+The secret a Learner recovers from the Bench and submits to prove a Lab is complete. One per Lab, and different for every Learner, so a Flag only ever completes the Lab for the Learner it was made for. It proves completion; it never grants access to anything.
 _Avoid_: Answer, code, token
+
+**Sharing event**:
+A record that a Learner submitted a Flag that belongs to another Learner. To the submitter it looks like any wrong Flag; Admins can see it and decide what to do.
+_Avoid_: Cheat, violation, strike
 
 ## Content lifecycle
 
@@ -93,3 +97,29 @@ _Avoid_: Status, tracking
 **Complete**:
 A Lesson is complete when its Checkpoint is passed (or it is marked done if it has none); a Lab when its Flag is submitted; a Module or Path when all its required Items are complete. Module and Path completion is always derived from Item Progress, never stored.
 _Avoid_: Finished, done, passed
+
+## Access and payment
+
+**Free Lab**:
+A Lab any signed-in Learner can open on the Bench. Free Labs are how a Visitor tries hwdojo before paying.
+_Avoid_: Trial, demo, sample
+
+**Paid Lab**:
+A Lab whose Bench opens only for a Learner holding a current Pass. Its Lessons and description stay readable by everyone.
+_Avoid_: Premium, pro, locked
+
+**Pass**:
+Time-limited access to the Bench of every Paid Lab, held by one Account. Comes from a Purchase or a Grant; buying while a Pass is current extends it. When it ends, Paid Labs lock again and all Progress is kept. Never renews by itself.
+_Avoid_: Subscription, membership, plan, licence
+
+**Purchase**:
+A payment by a Learner that creates or extends their Pass, made in INR or USD. A refunded Purchase ends the Pass time it gave.
+_Avoid_: Order, transaction, sale
+
+**Grant**:
+A Pass given by an Admin without payment, recorded with who gave it and why. Gives exactly the same access as a Purchase.
+_Avoid_: Comp, gift, voucher
+
+**Refund**:
+Money returned for a Purchase, available on request within 14 days. Ends the Pass time that Purchase gave; Progress is kept.
+_Avoid_: Chargeback, cancellation
