@@ -1,0 +1,126 @@
+import { randomUUID } from 'node:crypto';
+import type { Currency, Pricing } from '@hwdojo/content';
+import { type Clock, formatDate } from '@hwdojo/shared';
+import { and, eq } from 'drizzle-orm';
+import type { Db } from '../db.ts';
+import type { Mailer } from '../email/mailer.ts';
+import { purchaseConfirmationEmail } from '../email/templates.ts';
+import type { Passes } from '../passes/service.ts';
+import { purchases, users, webhookEvents } from '../schema.ts';
+import type { PaymentEvent, PaymentProvider } from './provider.ts';
+
+export type CheckoutResult = { redirectUrl: string } | { error: 'UNKNOWN_PLAN' | 'UNAVAILABLE' };
+
+/**
+ * Payments: checkouts and provider webhooks. Money only ever moves through here,
+ * and Pass time only ever changes through the Passes ledger.
+ */
+export class Payments {
+  private db: Db;
+  private passes: Passes;
+  private mailer: Mailer;
+  private clock: Clock;
+  private pricing: Pricing;
+  private providers: Map<string, PaymentProvider>;
+  /** Which provider takes each currency (the currency paid picks the provider). */
+  private routing: Record<Currency, string | null>;
+
+  constructor(opts: {
+    db: Db;
+    passes: Passes;
+    mailer: Mailer;
+    clock: Clock;
+    pricing: Pricing;
+    providers: PaymentProvider[];
+    routing: Record<Currency, string | null>;
+  }) {
+    this.db = opts.db;
+    this.passes = opts.passes;
+    this.mailer = opts.mailer;
+    this.clock = opts.clock;
+    this.pricing = opts.pricing;
+    this.providers = new Map(opts.providers.map((p) => [p.id, p]));
+    this.routing = opts.routing;
+  }
+
+  async checkout(account: { id: string; email: string }, planId: string, currency: Currency): Promise<CheckoutResult> {
+    const plan = this.pricing.plans.find((p) => p.id === planId);
+    const amountMinor = plan?.prices[currency];
+    if (!plan || !amountMinor) return { error: 'UNKNOWN_PLAN' };
+    const provider = this.providers.get(this.routing[currency] ?? '');
+    if (!provider) return { error: 'UNAVAILABLE' };
+    const purchaseId = `pur_${randomUUID().replaceAll('-', '')}`;
+    await this.db.insert(purchases).values({
+      id: purchaseId,
+      userId: account.id,
+      plan: plan.id,
+      months: plan.months,
+      currency,
+      amountMinor,
+      provider: provider.id,
+      status: 'pending',
+      createdAt: this.clock.now(),
+    });
+    return provider.createCheckout({ purchaseId, plan: plan.id, months: plan.months, currency, amountMinor, account });
+  }
+
+  async ownerOf(purchaseId: string): Promise<string | null> {
+    const [row] = await this.db.select({ userId: purchases.userId }).from(purchases).where(eq(purchases.id, purchaseId));
+    return row?.userId ?? null;
+  }
+
+  /** Verifies and applies a provider webhook. Each event applies at most once. */
+  async handleWebhook(providerId: string, request: Request): Promise<'ok' | 'bad-signature' | 'unknown-provider'> {
+    const provider = this.providers.get(providerId);
+    if (!provider) return 'unknown-provider';
+    const events = await provider.parseWebhook(request);
+    if (!events) return 'bad-signature';
+    for (const event of events) await this.apply(provider.id, event);
+    return 'ok';
+  }
+
+  private async apply(provider: string, event: PaymentEvent): Promise<void> {
+    const completed = await this.db.transaction(async (tx) => {
+      const fresh = await tx
+        .insert(webhookEvents)
+        .values({ provider, eventId: event.eventId, receivedAt: this.clock.now() })
+        .onConflictDoNothing()
+        .returning({ id: webhookEvents.eventId });
+      if (fresh.length === 0) return null; // already applied
+
+      const where = event.purchaseId
+        ? and(eq(purchases.id, event.purchaseId), eq(purchases.provider, provider))
+        : and(eq(purchases.provider, provider), eq(purchases.providerRef, event.providerRef ?? ''));
+      const [purchase] = await tx.select().from(purchases).where(where).for('update');
+      if (!purchase) return null;
+
+      if (event.type === 'purchase-completed' && purchase.status === 'pending' && purchase.userId) {
+        await tx
+          .update(purchases)
+          .set({ status: 'paid', paidAt: this.clock.now(), providerRef: event.providerRef })
+          .where(eq(purchases.id, purchase.id));
+        await this.passes.addFromPurchase(tx, purchase.userId, purchase.id, purchase.months);
+        return { userId: purchase.userId, purchase };
+      }
+      if (event.type === 'refund' && purchase.status === 'paid') {
+        await tx.update(purchases).set({ status: 'refunded', refundedAt: this.clock.now() }).where(eq(purchases.id, purchase.id));
+        await this.passes.cancelForPurchase(tx, purchase.id, 'refund');
+      }
+      return null;
+    });
+
+    if (completed) {
+      const [user] = await this.db.select({ email: users.email }).from(users).where(eq(users.id, completed.userId));
+      const end = await this.passes.endsAt(completed.userId);
+      if (user && end) {
+        const email = await purchaseConfirmationEmail({
+          months: completed.purchase.months,
+          currency: completed.purchase.currency as Currency,
+          amountMinor: completed.purchase.amountMinor,
+          endsOn: formatDate(end),
+        });
+        await this.mailer.send({ to: user.email, kind: 'purchase-confirmation', ...email });
+      }
+    }
+  }
+}

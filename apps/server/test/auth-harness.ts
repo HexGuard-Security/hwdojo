@@ -11,7 +11,10 @@ import { makeStaticDir } from './static-fixture.ts';
 export const BASE_URL = 'http://localhost:4199';
 export const NOW = new Date('2026-12-01T10:00:00Z');
 
-export async function authApp(database: Database, opts: { turnstile?: TurnstileVerifier; manifest?: ServerManifest } = {}) {
+export async function authApp(
+  database: Database,
+  opts: { turnstile?: TurnstileVerifier; manifest?: ServerManifest; env?: Record<string, string> } = {},
+) {
   const config = loadConfig({
     APP_ENV: 'test',
     DATABASE_URL: 'postgres://unused',
@@ -20,11 +23,12 @@ export async function authApp(database: Database, opts: { turnstile?: TurnstileV
     TERMS_VERSION: '2026-12-01',
     GITHUB_CLIENT_ID: 'test-github-id',
     GITHUB_CLIENT_SECRET: 'test-github-secret',
+    ...opts.env,
   });
   const clock = fixedClock(NOW);
   const services = await createServices(config, database, {
     clock,
-    manifest: opts.manifest ?? { contentSet: 'test', urls: [], lessons: [], labs: [], checkpoints: {} },
+    manifest: opts.manifest ?? { contentSet: 'test', urls: [], lessons: [], labs: [], pricing: { placeholder: true, plans: [] }, checkpoints: {} },
     ...(opts.turnstile ? { turnstile: opts.turnstile } : {}),
   });
   const app = createApp({ ...services, staticDir: makeStaticDir() });

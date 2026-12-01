@@ -15,6 +15,7 @@ const templates = [
   '/labs/uart-console',
   '/labs/uart-console/bench',
   '/sign-in',
+  '/pricing',
   '/no/such/page',
 ];
 

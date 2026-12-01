@@ -1,0 +1,138 @@
+---
+import { formatMoney, t } from '@hwdojo/shared';
+import { content } from '../content.ts';
+import AppLayout from '../layouts/AppLayout.astro';
+
+const { pricing } = content;
+const currencies = ['INR', 'USD'] as const;
+const strings = {
+  unavailable: t('pricing.unavailable'),
+  failed: t('pricing.failed'),
+};
+---
+
+<AppLayout title={`${t('pricing.title')} · hwdojo`} description={t('pricing.description')} crumbs={[{ label: t('pricing.title') }]}>
+  <header class="intro">
+    <h1 class="large-title">{t('pricing.title')}</h1>
+    <p class="muted">{t('pricing.lede')}</p>
+    {pricing.placeholder && <p class="note" role="note">{t('pricing.placeholder')}</p>}
+  </header>
+
+  <fieldset class="switch" data-currency-switch hidden>
+    <legend class="visually-hidden">{t('pricing.currency')}</legend>
+    {
+      currencies.map((c) => (
+        <label>
+          <input type="radio" name="currency" value={c} />
+          <span>{c}</span>
+        </label>
+      ))
+    }
+  </fieldset>
+
+  {
+    currencies.map((c) => (
+      <section class="prices" data-currency={c} aria-labelledby={`h-${c}`}>
+        <h2 id={`h-${c}`} class="group-heading">
+          {c}
+        </h2>
+        <div class="plans">
+          {pricing.plans.map((plan) => (
+            <div class="card plan">
+              <h3>{t('pricing.plan', { months: plan.months })}</h3>
+              <p class="price">{formatMoney(plan.prices[c], c)}</p>
+              <button class="button primary" type="button" data-buy={plan.id} data-currency={c}>
+                {t('pricing.buy', { months: plan.months })}
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+    ))
+  }
+  <p class="status" role="status" data-pricing-status></p>
+  <ul class="small muted">
+    <li>{t('pricing.extends')}</li>
+    <li>{t('pricing.refunds')}</li>
+  </ul>
+  <script type="application/json" id="pricing-messages" set:html={JSON.stringify(strings)} />
+</AppLayout>
+
+<script>
+  import '../scripts/pricing.ts';
+</script>
+
+<style>
+  .intro {
+    display: grid;
+    gap: 0.5rem;
+    max-inline-size: 42rem;
+  }
+  .large-title {
+    font-size: var(--text-xl);
+  }
+  .note {
+    padding: 0.5rem 0.75rem;
+    border-inline-start: 4px solid var(--muted);
+    background: var(--surface);
+  }
+  .switch {
+    display: inline-flex;
+    justify-self: start;
+    gap: 0.125rem;
+    margin: 0;
+    padding: 0.125rem;
+    border: 0;
+    border-radius: var(--radius-m);
+    background: var(--side);
+  }
+  .switch label {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.25rem;
+    padding: 0 1rem;
+    border-radius: var(--radius-s);
+    cursor: pointer;
+  }
+  .switch input {
+    position: absolute;
+    opacity: 0;
+  }
+  .switch label:has(input:checked) {
+    background: var(--surface);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+    font-weight: 600;
+  }
+  .switch label:has(input:focus-visible) {
+    outline: 3px solid var(--accent);
+  }
+  .plans {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 0.875rem;
+  }
+  .plan {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .plan h3 {
+    font-size: var(--text-l);
+  }
+  .price {
+    font-size: 1.75rem;
+    font-weight: 700;
+  }
+  .group-heading {
+    margin-block-end: 0.5rem;
+    padding-inline-start: 0.875rem;
+    color: var(--muted);
+    font-size: var(--text-s);
+    font-weight: 600;
+  }
+  .status:empty {
+    display: none;
+  }
+  .small {
+    font-size: var(--text-s);
+  }
+</style>

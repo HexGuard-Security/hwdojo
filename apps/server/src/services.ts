@@ -9,6 +9,10 @@ import type { Config } from './config.ts';
 import type { Database } from './db.ts';
 import { createMailer, type Mailer } from './email/index.ts';
 import { Flags } from './flags/service.ts';
+import { Passes } from './passes/service.ts';
+import { fakeProvider } from './payments/fake.ts';
+import { paymentRoutes } from './payments/routes.ts';
+import { Payments } from './payments/service.ts';
 import { labRoutes } from './labs/routes.ts';
 import { learningRoutes } from './learning/routes.ts';
 import { Learning } from './learning/service.ts';
@@ -18,7 +22,7 @@ export function loadManifest(config: Config): ServerManifest {
     if (config.appEnv === 'production' || config.appEnv === 'staging') {
       throw new Error(`Server manifest not found at ${config.serverManifest}: run the content build`);
     }
-    return { contentSet: 'test', urls: [], lessons: [], labs: [], checkpoints: {} };
+    return { contentSet: 'test', urls: [], lessons: [], labs: [], pricing: { placeholder: true, plans: [] }, checkpoints: {} };
   }
   const manifest = JSON.parse(readFileSync(config.serverManifest, 'utf8')) as ServerManifest;
   if (config.appEnv === 'production' && manifest.contentSet !== 'production') {
@@ -39,10 +43,25 @@ export async function createServices(
   const auth = createAuth({ db: database.db, config, mailer, clock });
 
   const manifest = overrides.manifest ?? loadManifest(config);
-  const userIdOf = async (request: Request) => {
+  const accountOf = async (request: Request) => {
     const session = await auth.api.getSession({ headers: request.headers });
-    return session?.user.id ?? null;
+    return session ? { id: session.user.id, email: session.user.email } : null;
   };
+  const userIdOf = async (request: Request) => (await accountOf(request))?.id ?? null;
+
+  const passes = new Passes(database.db, clock);
+  const fakeSecret = config.payments.fakeSecret;
+  const providers = fakeSecret ? [fakeProvider(fakeSecret)] : [];
+  const route = (v: string) => (v === 'off' ? null : v);
+  const payments = new Payments({
+    db: database.db,
+    passes,
+    mailer,
+    clock,
+    pricing: manifest.pricing,
+    providers,
+    routing: { INR: route(config.payments.INR), USD: route(config.payments.USD) },
+  });
 
   const deps: Omit<AppDeps, 'staticDir'> = {
     database,
@@ -50,7 +69,16 @@ export async function createServices(
     indexable: config.appEnv === 'production',
     auth: { handler: (req) => auth.handler(req), guard: sendCodeGuard({ db: database.db, turnstile, clock, skipTurnstileForTestAddresses: config.appEnv !== 'production' }) },
     learning: learningRoutes(new Learning(database.db, manifest, clock), { userIdOf, origin: config.baseUrl }),
-    labs: labRoutes(manifest, { db: database.db, clock, flags: new Flags(database.db, config.flagKey, clock), contentDir: config.contentDir, origin: config.baseUrl, userIdOf }),
+    labs: labRoutes(manifest, {
+      db: database.db,
+      clock,
+      passes,
+      flags: new Flags(database.db, config.flagKey, clock),
+      contentDir: config.contentDir,
+      origin: config.baseUrl,
+      userIdOf,
+    }),
+    payments: paymentRoutes({ payments, passes, origin: config.baseUrl, accountOf, ...(fakeSecret ? { fake: { secret: fakeSecret } } : {}) }),
   };
   if (config.appEnv !== 'production' && config.testSinkToken) {
     const { latestEmail } = await import('./email/sink.ts');

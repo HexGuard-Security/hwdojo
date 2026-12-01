@@ -92,12 +92,21 @@ export interface LabPage {
   steps: { slug: string; title: string }[];
 }
 
+export type Currency = 'INR' | 'USD';
+
+/** Pass prices (ADR 0004). Amounts in minor units (paise, cents). */
+export interface Pricing {
+  placeholder: boolean;
+  plans: { id: string; months: number; prices: Record<Currency, number> }[];
+}
+
 export interface SiteContent {
   contentSet: ContentSet;
   catalogue: { level: Level; paths: PathSummary[] }[];
   paths: PathPage[];
   lessons: LessonPage[];
   labs: LabPage[];
+  pricing: Pricing;
 }
 
 /** Server-only output of the content build. Never part of the static site. */
@@ -120,6 +129,8 @@ export interface ServerManifest {
     /** The Lab's Checks, bundled as a browser ES module (default export: slug → predicate). */
     checksJs: string;
   }[];
+  /** The same prices the pricing page shows; the server charges exactly these. */
+  pricing: Pricing;
   /** Checkpoint answers and explanations, keyed by "<path>/<lesson>". Server-only. */
   checkpoints: Record<string, { questions: GradedQuestion[] }>;
 }

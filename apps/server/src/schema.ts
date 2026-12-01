@@ -225,3 +225,67 @@ export const sharingEvents = pgTable(
   },
   (t) => [index('sharing_events_created_idx').on(t.createdAt)],
 );
+
+// ---- Passes and payments (ADR 0004) ----
+
+/**
+ * A Purchase of a Pass through a provider. Kept (anonymised: user_id cleared)
+ * when the Account is deleted, as payment records must be.
+ */
+export const purchases = pgTable(
+  'purchases',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    plan: text('plan').notNull(),
+    months: bigint('months', { mode: 'number' }).notNull(),
+    currency: text('currency').notNull(),
+    amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
+    provider: text('provider').notNull(),
+    providerRef: text('provider_ref'),
+    status: text('status').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+    refundedAt: timestamp('refunded_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('purchases_user_idx').on(t.userId),
+    index('purchases_provider_ref_idx').on(t.provider, t.providerRef),
+    check('purchases_status', sql`${t.status} in ('pending', 'paid', 'refunded')`),
+    check('purchases_currency', sql`${t.currency} in ('INR', 'USD')`),
+  ],
+);
+
+/**
+ * A block of Pass time from a Purchase or a Grant. Blocks stack in the order they
+ * were acquired; the Pass end date is always derived from the active ones.
+ * Cancelling (a Refund, or revoking a Grant) sets cancelled_at; nothing is deleted.
+ */
+export const passEntries = pgTable(
+  'pass_entries',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    source: text('source').notNull(),
+    purchaseId: text('purchase_id').references(() => purchases.id),
+    months: bigint('months', { mode: 'number' }).notNull().default(0),
+    days: bigint('days', { mode: 'number' }).notNull().default(0),
+    acquiredAt: timestamp('acquired_at', { withTimezone: true }).notNull(),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    cancelReason: text('cancel_reason'),
+  },
+  (t) => [index('pass_entries_user_idx').on(t.userId), check('pass_entries_source', sql`${t.source} in ('purchase', 'grant')`)],
+);
+
+/** Provider webhook events already processed: webhooks are idempotent by event id. */
+export const webhookEvents = pgTable(
+  'webhook_events',
+  {
+    provider: text('provider').notNull(),
+    eventId: text('event_id').notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.provider, t.eventId] })],
+);

@@ -34,7 +34,9 @@ describe('Lab solutions', () => {
       const core = new BenchCore();
       core.handle({ type: 'boot', board: lab.board, firmware: { format: 'bin', data: Buffer.from(patched).toString('base64') } });
       const checks = ((await import(`data:text/javascript;base64,${Buffer.from(lab.checksJs).toString('base64')}`)) as { default: Checks }).default;
-      const solution = ((await import(pathToFileURL(resolve(contentDir, 'labs', lab.slug, 'solution.ts')).href)) as { default: Solution }).default;
+      // The Lab's folder (content/labs/<slug> or, for Fixtures, content/fixtures/labs/<slug>), from its firmware path.
+      const labDir = /^(.*labs\/[^/]+)\//.exec(lab.firmware)?.[1] ?? `labs/${lab.slug}`;
+      const solution = ((await import(pathToFileURL(resolve(contentDir, labDir, 'solution.ts')).href)) as { default: Solution }).default;
 
       const result = await runSolution(core, checks, solution);
       expect(normaliseSubmission(result.flag)).toBe(flags.flagBody('solver-account', lab));

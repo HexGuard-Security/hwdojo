@@ -5,7 +5,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./flags": "./src/flags.ts",
-    "./messages/en": "./src/messages/en.ts"
+    "./messages/en": "./src/messages/en.ts",
+    "./format": "./src/format.ts"
   },
   "dependencies": {
     "intl-messageformat": "12.2.1",

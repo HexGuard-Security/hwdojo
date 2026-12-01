@@ -18,6 +18,7 @@ import {
   type ModulePage,
   type PathPage,
   type PathSummary,
+  type Pricing,
   type ServerManifest,
   type SiteContent,
   benchUrl,
@@ -34,6 +35,7 @@ import { build as esbuild } from 'esbuild';
 import {
   catalogueSchema,
   checkpointSchema,
+  pricingSchema,
   type LabFrontmatter,
   labFrontmatter,
   stepFrontmatter,
@@ -562,6 +564,27 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
     });
   }
 
+  // ---- pricing ----
+  let pricing: Pricing = { placeholder: true, plans: [] };
+  const pricingFile = join(contentDir, 'pricing.yaml');
+  if (existsSync(pricingFile)) {
+    const parsed = pricingSchema.safeParse(parse(readFileSync(pricingFile, 'utf8')) ?? {});
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) problems.error('pricing.yaml', `${issue.path.join('.')}: ${issue.message}`);
+    } else {
+      const { plans, prices } = parsed.data;
+      for (const plan of plans) {
+        for (const cur of ['INR', 'USD'] as const) {
+          if (!prices[cur][plan.id]) problems.error('pricing.yaml', `no ${cur} price for plan "${plan.id}"`);
+        }
+      }
+      pricing = {
+        placeholder: parsed.data.placeholder,
+        plans: plans.map((p) => ({ id: p.id, months: p.months, prices: { INR: prices.INR[p.id] ?? 0, USD: prices.USD[p.id] ?? 0 } })),
+      };
+    }
+  }
+
   if (problems.errors.length > 0) throw new ContentBuildError(problems.list);
 
   const summaries = new Map(pathPages.map((p): [string, PathSummary] => [p.slug, summaryOf(p)]));
@@ -577,12 +600,14 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
     paths: pathPages,
     lessons: lessonPages,
     labs: labPages,
+    pricing,
   };
   const manifest: ServerManifest = {
     contentSet,
     urls: [...pathPages.map((p) => p.url), ...lessonPages.map((l) => l.url), ...labPages.map((l) => l.url)].sort(),
     lessons: manifestLessons,
     labs: manifestLabs,
+    pricing,
     checkpoints,
   };
   return { content, manifest, warnings: problems.warnings };

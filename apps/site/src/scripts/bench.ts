@@ -18,6 +18,7 @@ type Key =
   | 'bench.loadFailed'
   | 'bench.loading'
   | 'bench.signIn'
+  | 'pass.needed'
   | 'bench.stepMet'
   | 'bench.met'
   | 'bench.saved'
@@ -59,7 +60,11 @@ const steps =
     : null;
 const stepsLoaded = root
   ? fetch(`/api/labs/${encodeURIComponent(lab)}/steps`, { credentials: 'same-origin', headers: { accept: 'application/json' } })
-      .then(async (res) => (res.ok ? ((await res.json()) as { steps: StepDto[]; met: string[]; complete: boolean }) : null))
+      .then(async (res) => {
+        // A Paid Lab without a current Pass: offer one (the Steps' titles stay readable).
+        if (res.status === 403) document.querySelector<HTMLElement>('[data-narrow-pass]')?.removeAttribute('hidden');
+        return res.ok ? ((await res.json()) as { steps: StepDto[]; met: string[]; complete: boolean }) : null;
+      })
       .catch(() => null)
   : Promise.resolve(null);
 void stepsLoaded.then((data) => {
@@ -74,12 +79,13 @@ if (root && wide) {
   const overlayText = document.querySelector<HTMLElement>('[data-overlay-text]');
   const resetButton = document.querySelector<HTMLButtonElement>('[data-reset]');
   const dialog = document.querySelector<HTMLDialogElement>('[data-reset-dialog]');
-  const showOverlay = (text: string, action?: 'signin' | 'reset') => {
+  const showOverlay = (text: string, action?: 'signin' | 'reset' | 'pass') => {
     if (!overlay || !overlayText) return;
     overlay.hidden = false;
     overlayText.textContent = text;
     document.querySelector<HTMLElement>('[data-overlay-signin]')!.hidden = action !== 'signin';
     document.querySelector<HTMLElement>('[data-overlay-reset]')!.hidden = action !== 'reset';
+    document.querySelector<HTMLElement>('[data-overlay-pass]')!.hidden = action !== 'pass';
   };
 
   // ---- Terminals: plain DOM text, one per port; never a live region (a fast UART would drown a screen reader). ----
@@ -262,6 +268,8 @@ if (root && wide) {
     showOverlay(t('bench.loadFailed'));
   } else if (res.status === 401) {
     showOverlay(t('bench.signIn'), 'signin');
+  } else if (res.status === 403) {
+    showOverlay(t('pass.needed'), 'pass');
   } else if (!res.ok) {
     showOverlay(t('bench.loadFailed'));
   } else {

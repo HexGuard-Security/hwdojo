@@ -49,3 +49,14 @@ test('blink-serial is completed keyboard-only, and its Flag is accepted', async 
   await page.keyboard.press('Enter');
   await expect(inspector.getByRole('alert')).toHaveText('Correct. This Lab is complete.');
 });
+
+test('a Paid Lab is refused without a Pass, and no firmware is sent', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const firmware: string[] = [];
+  page.on('response', (r) => {
+    if (/\/api\/labs\/[^/]+\/bench$/.test(new URL(r.url()).pathname)) firmware.push(String(r.status()));
+  });
+  await signIn(page, '/labs/fixture-paid-lab/bench');
+  await expect(page.locator('[data-overlay]').getByText('This Lab needs a Pass. Reading about it is free.')).toBeVisible();
+  expect(firmware).toEqual(['403']);
+});

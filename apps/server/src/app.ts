@@ -23,6 +23,9 @@ export interface AppDeps {
   /** /api/learning: Progress and Checkpoints. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   learning?: Hono<any, BlankSchema, '/'>;
+  /** /api/payments, /api/account/pass, /api/webhooks/:provider. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
+  payments?: Hono<any, BlankSchema, '/'>;
   /** /api/labs: Bench loading, Steps and Checks. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   labs?: Hono<any, BlankSchema, '/'>;
@@ -50,11 +53,13 @@ const contentSecurityPolicy = {
   frameAncestors: ["'none'"],
 };
 
-export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, testSink, indexable = true }: AppDeps) {
+export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, testSink, indexable = true }: AppDeps) {
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const app = new Hono<AppEnv>();
 
-  app.use(secureHeaders({ contentSecurityPolicy }));
+  // strict-origin-when-cross-origin (the browser default): other sites get only our origin, never full URLs;
+  // with no-referrer, same-origin form posts would arrive with "Origin: null" and fail the Origin check.
+  app.use(secureHeaders({ contentSecurityPolicy, referrerPolicy: 'strict-origin-when-cross-origin' }));
   app.use(async (c, next) => {
     c.set('clock', clock);
     await next();
@@ -85,6 +90,7 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
 
   if (learning) app.route('/api/learning', learning);
   if (labs) app.route('/api/labs', labs);
+  if (payments) app.route('/api', payments);
 
   if (testSink) {
     app.get('/api/test/emails/latest', async (c) => {

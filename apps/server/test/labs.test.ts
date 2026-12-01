@@ -10,6 +10,7 @@ const manifest: ServerManifest = {
   urls: [],
   lessons: [],
   checkpoints: {},
+  pricing: { placeholder: true, plans: [] },
   labs: [
     {
       slug: 'blink-serial',

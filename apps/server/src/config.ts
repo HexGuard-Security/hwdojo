@@ -25,6 +25,8 @@ export interface Config {
   termsVersion: string;
   /** Per-environment secret Flags are derived from (ADR 0003). Never in git. */
   flagKey: string;
+  /** Which provider takes each currency: off until its provider is set up. */
+  payments: { INR: 'fake' | 'razorpay' | 'paddle' | 'off'; USD: 'fake' | 'razorpay' | 'paddle' | 'off'; fakeSecret?: string };
   /** Shared secret for reading the test mail sink (never set in production). */
   testSinkToken?: string;
 }
@@ -53,6 +55,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const turnstileSecret = deployed ? required(env, 'TURNSTILE_SECRET') : env.TURNSTILE_SECRET;
   const testSinkToken = env.TEST_SINK_TOKEN;
 
+  const routeFor = (cur: string): Config['payments']['INR'] => {
+    const v = env[`PAYMENTS_${cur}`] ?? (appEnv === 'production' ? 'off' : 'fake');
+    if (!['fake', 'razorpay', 'paddle', 'off'].includes(v)) throw new Error(`Unknown PAYMENTS_${cur}=${v}`);
+    if (appEnv === 'production' && v === 'fake') throw new Error('Production never uses the fake payment provider');
+    return v as Config['payments']['INR'];
+  };
+
   if (appEnv === 'production') {
     // Production only ever sends real email, and never exposes the test sink.
     if (transport !== 'resend') throw new Error('Production must use MAIL_TRANSPORT=resend');
@@ -79,6 +88,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     ...(turnstileSecret ? { turnstileSecret } : {}),
     termsVersion: env.TERMS_VERSION ?? '2026-12-01',
+    payments: {
+      INR: routeFor('INR'),
+      USD: routeFor('USD'),
+      ...(appEnv !== 'production' ? { fakeSecret: env.FAKE_PAYMENTS_SECRET ?? 'development-only-fake-payments-secret' } : {}),
+    },
     flagKey: deployed ? required(env, 'FLAG_KEY') : (env.FLAG_KEY ?? 'development-only-flag-key-not-for-deploys'),
     ...(testSinkToken ? { testSinkToken } : {}),
   };

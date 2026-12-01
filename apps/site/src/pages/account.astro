@@ -5,12 +5,32 @@ import AppLayout from '../layouts/AppLayout.astro';
 
 <AppLayout title={`${t('account.title')} · hwdojo`} crumbs={[{ label: t('account.title') }]} noindex>
   <h1 class="large-title">{t('account.title')}</h1>
+  <p class="card done" role="status" data-purchased hidden>✓ {t('pass.purchased')}</p>
   <section class="card details" aria-labelledby="who" data-account hidden>
     <h2 id="who" class="muted label">{t('account.signedInAs')}</h2>
     <p><strong data-name></strong></p>
     <p class="muted" data-email></p>
   </section>
   <p class="muted" data-loading>{t('account.loading')}</p>
+  <section class="card pass" aria-labelledby="pass-heading" data-account hidden>
+    <h2 id="pass-heading">{t('pass.title')}</h2>
+    <p data-pass-summary></p>
+    <a class="button" href="/pricing">{t('pass.seeOptions')}</a>
+    <h3 class="muted label">{t('pass.history')}</h3>
+    <ul data-pass-history></ul>
+  </section>
+  <script
+    type="application/json"
+    id="pass-messages"
+    set:html={JSON.stringify(
+      Object.fromEntries(
+        (['pass.until', 'pass.ended', 'pass.none', 'pass.purchase', 'pass.grant', 'pass.refund', 'pass.revoked'] as const).map((k) => [
+          k,
+          t(k, { date: '{date}', months: '{months}', amount: '{amount}', length: '{length}' }),
+        ]),
+      ),
+    )}
+  />
   <section class="actions" data-account hidden>
     <div><button class="button" type="button" data-sign-out>{t('account.signOut')}</button></div>
     <div class="everywhere">
@@ -22,7 +42,42 @@ import AppLayout from '../layouts/AppLayout.astro';
 
 <script>
   import { authClient } from '../scripts/auth-client.ts';
-  import { currentUser } from '../scripts/session.ts';
+  import { currentUser, fill, messages } from '../scripts/session.ts';
+  import { formatDate, formatMoney } from '@hwdojo/shared/format';
+
+  interface PassView {
+    endsAt: string | null;
+    active: boolean;
+    history: { kind: string; at: string; months: number; days: number; currency?: 'INR' | 'USD'; amountMinor?: number }[];
+  }
+  async function showPass() {
+    const strings = messages<string>('pass-messages');
+    const res = await fetch('/api/account/pass', { credentials: 'same-origin' });
+    if (!res.ok) return;
+    const pass = (await res.json()) as PassView;
+    const summary = document.querySelector('[data-pass-summary]');
+    if (summary) {
+      summary.textContent = !pass.endsAt
+        ? (strings['pass.none'] ?? '')
+        : fill(strings[pass.active ? 'pass.until' : 'pass.ended'] ?? '', { date: formatDate(new Date(pass.endsAt)) });
+    }
+    const list = document.querySelector('[data-pass-history]');
+    list?.replaceChildren(
+      ...pass.history.map((h) => {
+        const li = document.createElement('li');
+        const what =
+          h.kind === 'purchase'
+            ? fill(strings['pass.purchase'] ?? '', { months: String(h.months), amount: h.currency && h.amountMinor ? formatMoney(h.amountMinor, h.currency) : '' })
+            : h.kind === 'grant'
+              ? fill(strings['pass.grant'] ?? '', { length: h.months ? `${h.months} months` : `${h.days} days` })
+              : h.kind === 'refund'
+                ? fill(strings['pass.refund'] ?? '', { months: String(h.months) })
+                : (strings['pass.revoked'] ?? '');
+        li.textContent = `${formatDate(new Date(h.at))}: ${what}`;
+        return li;
+      }),
+    );
+  }
 
   const user = await currentUser();
   if (!user) {
@@ -34,6 +89,10 @@ import AppLayout from '../layouts/AppLayout.astro';
     const email = document.querySelector('[data-email]');
     if (name) name.textContent = user.name;
     if (email) email.textContent = user.email;
+    void showPass();
+    if (new URLSearchParams(location.search).get('purchase') === 'complete') {
+      document.querySelector('[data-purchased]')?.removeAttribute('hidden');
+    }
     document.querySelector('[data-sign-out]')?.addEventListener('click', async () => {
       await authClient.signOut();
       location.assign('/');
@@ -56,6 +115,23 @@ import AppLayout from '../layouts/AppLayout.astro';
   }
   .label {
     font-size: var(--text-s);
+    font-weight: 600;
+  }
+  .pass {
+    display: grid;
+    gap: 0.5rem;
+    max-inline-size: 32rem;
+  }
+  .pass h2 {
+    font-size: var(--text-l);
+  }
+  .pass ul {
+    margin: 0;
+    padding-inline-start: 1.25rem;
+    font-size: var(--text-s);
+  }
+  .done {
+    color: var(--ok);
     font-weight: 600;
   }
   .actions {

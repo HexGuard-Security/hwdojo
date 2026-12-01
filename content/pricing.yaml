@@ -1,0 +1,18 @@
+# Pass prices (ADR 0004): one kind of Pass, 3 or 12 months, paid once, no auto-renew.
+# Amounts are in minor units (paise, cents).
+#
+# PLACEHOLDERS: the owner hasn't set the launch prices yet. While `placeholder` is true the
+# pricing page says so, and production checkout stays closed.
+placeholder: true
+plans:
+  - id: 3m
+    months: 3
+  - id: 12m
+    months: 12
+prices:
+  INR:
+    3m: 149900
+    12m: 399900
+  USD:
+    3m: 1900
+    12m: 4900

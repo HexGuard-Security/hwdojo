@@ -6,6 +6,7 @@ import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { Db } from '../db.ts';
 import type { Flags } from '../flags/service.ts';
+import type { Passes } from '../passes/service.ts';
 import { loadHex } from '@hwdojo/bench';
 import { z } from 'zod';
 import { stepProgress } from '../schema.ts';
@@ -22,7 +23,7 @@ type Env = { Variables: { userId: string } };
  */
 export function labRoutes(
   manifest: ServerManifest,
-  opts: { db: Db; clock: Clock; flags: Flags; contentDir: string; origin: string; userIdOf(request: Request): Promise<string | null> },
+  opts: { db: Db; clock: Clock; flags: Flags; passes: Passes; contentDir: string; origin: string; userIdOf(request: Request): Promise<string | null> },
 ) {
   const app = new Hono<Env>();
   const images = new Map<string, Uint8Array>();
@@ -44,6 +45,10 @@ export function labRoutes(
     if (c.req.method === 'POST' && c.req.header('origin') !== opts.origin) return c.json({ code: 'BAD_ORIGIN' }, 403);
     const userId = await opts.userIdOf(c.req.raw);
     if (!userId) return c.json({ code: 'SIGN_IN_REQUIRED' }, 401);
+    // A Paid Lab's firmware, Steps, hints and Checks are behind a current Pass (ADR 0003, ADR 0004).
+    if (labOf(c.req.param('lab'))?.access === 'paid' && !(await opts.passes.hasPass(userId))) {
+      return c.json({ code: 'PASS_REQUIRED' }, 403);
+    }
     c.set('userId', userId);
     await next();
   });

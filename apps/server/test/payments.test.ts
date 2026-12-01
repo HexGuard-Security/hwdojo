@@ -1,0 +1,211 @@
+import type { ServerManifest } from '@hwdojo/content';
+import { eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import { latestEmail } from '../src/email/sink.ts';
+import { FAKE_SIGNATURE_HEADER, signFake } from '../src/payments/fake.ts';
+import { passEntries, purchases, users } from '../src/schema.ts';
+import { Browser, NOW, authApp } from './auth-harness.ts';
+import { useTestDatabase } from './test-database.ts';
+
+const database = useTestDatabase();
+const SECRET = 'development-only-fake-payments-secret';
+
+const paidLab = {
+  slug: 'fixture-paid-lab',
+  status: 'published' as const,
+  access: 'paid' as const,
+  board: 'hwdojo-cam',
+  firmware: 'fixtures/labs/fixture-paid-lab/firmware/image.hex',
+  flag: { word: 'paid', length: 29, encoding: 'xor8:0x5A', version: 1 },
+  steps: [{ slug: 'unlock', title: 'Unlock', html: '<p>x</p>', hints: [] }],
+  checksJs: "export default { unlock: (b) => b.flagAccepted };",
+};
+const manifest: ServerManifest = {
+  contentSet: 'test',
+  urls: [],
+  lessons: [],
+  checkpoints: {},
+  labs: [paidLab, { ...paidLab, slug: 'free-lab', access: 'free' }],
+  pricing: {
+    placeholder: true,
+    plans: [
+      { id: '3m', months: 3, prices: { INR: 149_900, USD: 1_900 } },
+      { id: '12m', months: 12, prices: { INR: 399_900, USD: 4_900 } },
+    ],
+  },
+};
+
+let n = 0;
+async function learner(env?: Record<string, string>) {
+  n += 1;
+  const { app } = await authApp(database.current, { manifest, ...(env ? { env } : {}) });
+  const browser = new Browser(app, `192.0.2.${100 + n}`);
+  const email = `pay-${n}-${Date.now()}@test.hwdojo.com`;
+  await browser.signInWithCode(database.current, email);
+  const [row] = await database.current.db.select({ id: users.id }).from(users).where(eq(users.email, email));
+  return { app, browser, email, id: row?.id ?? '' };
+}
+
+const checkout = (b: Browser, plan: string, currency: string) => b.fetch('/api/payments/checkout', { method: 'POST', json: { plan, currency } });
+async function buy(b: Browser, plan = '3m', currency = 'INR') {
+  const res = await checkout(b, plan, currency);
+  const { redirectUrl } = (await res.json()) as { redirectUrl: string };
+  const purchaseId = redirectUrl.split('/').at(-1) ?? '';
+  const paid = await b.fetch('/api/payments/fake/pay', {
+    method: 'POST',
+    body: new URLSearchParams({ purchase: purchaseId }),
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+  });
+  expect(paid.status).toBe(303);
+  return purchaseId;
+}
+const pass = async (b: Browser) => (await (await b.fetch('/api/account/pass')).json()) as { endsAt: string | null; active: boolean; history: { kind: string }[] };
+function webhook(b: Browser, event: object, secret = SECRET) {
+  const body = JSON.stringify(event);
+  return b.fetch('/api/webhooks/fake', { method: 'POST', body, headers: { [FAKE_SIGNATURE_HEADER]: signFake(secret, body), 'content-type': 'application/json' } });
+}
+
+describe('buying a Pass', () => {
+  it('a completed Purchase adds 3 months, emails the new end date, and shows in the Account', async () => {
+    const { browser, email } = await learner();
+    expect((await pass(browser)).endsAt).toBeNull();
+    await buy(browser);
+    const p = await pass(browser);
+    expect(p).toMatchObject({ endsAt: '2027-03-01T10:00:00.000Z', active: true });
+    expect(p.history).toEqual([expect.objectContaining({ kind: 'purchase', months: 3, plan: '3m', currency: 'INR', amountMinor: 149_900, provider: 'fake' })]);
+    const mail = await latestEmail(database.current.db, email, 'purchase-confirmation');
+    expect(mail?.text).toContain('Your Pass now runs until 1 Mar 2027.');
+    expect(mail?.text).toContain('₹1,499');
+  });
+
+  it('buying again while the Pass is current extends it from its end', async () => {
+    const { browser } = await learner();
+    await buy(browser, '3m');
+    await buy(browser, '12m', 'USD');
+    expect((await pass(browser)).endsAt).toBe('2028-03-01T10:00:00.000Z');
+  });
+
+  it('needs a known plan, and a provider for the currency', async () => {
+    const { browser } = await learner();
+    expect((await checkout(browser, '5y', 'INR')).status).toBe(400);
+    const off = await learner({ PAYMENTS_INR: 'off' });
+    const res = await checkout(off.browser, '3m', 'INR');
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ code: 'UNAVAILABLE' });
+  });
+
+  it('needs a signed-in Account and our own origin', async () => {
+    const { app } = await authApp(database.current, { manifest });
+    expect((await checkout(new Browser(app), '3m', 'INR')).status).toBe(401);
+    const { browser } = await learner();
+    const res = await browser.fetch('/api/payments/checkout', { method: 'POST', json: { plan: '3m', currency: 'INR' }, headers: { origin: 'https://evil.example' } });
+    expect(res.status).toBe(403);
+  });
+
+  it("can't pay someone else's Purchase through the fake checkout", async () => {
+    const a = await learner();
+    const res = await checkout(a.browser, '3m', 'INR');
+    const purchaseId = ((await res.json()) as { redirectUrl: string }).redirectUrl.split('/').at(-1) ?? '';
+    const b = await learner();
+    const paid = await b.browser.fetch('/api/payments/fake/pay', {
+      method: 'POST',
+      body: new URLSearchParams({ purchase: purchaseId }),
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    });
+    expect(paid.status).toBe(404);
+    expect((await pass(a.browser)).endsAt).toBeNull();
+  });
+});
+
+describe('webhooks', () => {
+  it('apply each event once (idempotent by event id)', async () => {
+    const { browser, id } = await learner();
+    const res = await checkout(browser, '3m', 'INR');
+    const purchaseId = ((await res.json()) as { redirectUrl: string }).redirectUrl.split('/').at(-1) ?? '';
+    const event = { eventId: `evt-${Date.now()}`, type: 'purchase-completed', purchaseId, providerRef: 'ref-1' };
+    expect((await webhook(browser, event)).status).toBe(200);
+    expect((await webhook(browser, event)).status).toBe(200);
+    expect(await database.current.db.select().from(passEntries).where(eq(passEntries.userId, id))).toHaveLength(1);
+  });
+
+  it('reject a bad signature and change nothing', async () => {
+    const { browser, id } = await learner();
+    const res = await checkout(browser, '3m', 'INR');
+    const purchaseId = ((await res.json()) as { redirectUrl: string }).redirectUrl.split('/').at(-1) ?? '';
+    const forged = await webhook(browser, { eventId: 'evt-x', type: 'purchase-completed', purchaseId, providerRef: 'r' }, 'wrong-secret');
+    expect(forged.status).toBe(400);
+    expect(await database.current.db.select().from(passEntries).where(eq(passEntries.userId, id))).toEqual([]);
+    expect((await webhook(browser, {})).status).toBe(200); // a signed but empty event changes nothing either
+    expect((await browser.fetch('/api/webhooks/nope', { method: 'POST', body: '{}' })).status).toBe(404);
+  });
+
+  it('a Refund ends the time that Purchase gave, and later time moves up', async () => {
+    const { browser } = await learner();
+    const first = await buy(browser, '3m');
+    await buy(browser, '3m');
+    expect((await pass(browser)).endsAt).toBe('2027-06-01T10:00:00.000Z');
+    await webhook(browser, { eventId: `refund-${Date.now()}`, type: 'refund', purchaseId: first });
+    const p = await pass(browser);
+    expect(p.endsAt).toBe('2027-03-01T10:00:00.000Z');
+    expect(p.history.map((h) => h.kind)).toEqual(['purchase', 'refund', 'purchase']);
+    const [row] = await database.current.db.select({ status: purchases.status }).from(purchases).where(eq(purchases.id, first));
+    expect(row?.status).toBe('refunded');
+  });
+});
+
+describe('Paid Labs', () => {
+  it('without a current Pass, the Bench, Steps and Checks of a Paid Lab are refused and no firmware is sent', async () => {
+    const { browser } = await learner();
+    for (const path of ['bench', 'steps', 'checks.js']) {
+      const res = await browser.fetch(`/api/labs/fixture-paid-lab/${path}`);
+      expect(res.status, path).toBe(403);
+      expect(await res.json()).toEqual({ code: 'PASS_REQUIRED' });
+    }
+    expect((await browser.fetch('/api/labs/free-lab/bench')).status).toBe(200);
+  });
+
+  it('with a Pass, the Paid Lab opens', async () => {
+    const { browser } = await learner();
+    await buy(browser);
+    const res = await browser.fetch('/api/labs/fixture-paid-lab/bench');
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { firmware: { format: string } }).firmware.format).toBe('bin');
+  });
+
+  it('a disabled Account keeps its Pass (disabling never pauses it)', async () => {
+    const { browser, id } = await learner();
+    await buy(browser);
+    await database.current.db.update(users).set({ banned: true }).where(eq(users.id, id));
+    expect((await pass(browser)).active).toBe(true);
+  });
+});
+
+describe('payment records outlive the Account', () => {
+  it('deleting an Account anonymises its Purchases and removes its Pass time', async () => {
+    const { browser, id } = await learner();
+    const purchaseId = await buy(browser);
+    await database.current.db.delete(users).where(eq(users.id, id));
+    const [row] = await database.current.db.select().from(purchases).where(eq(purchases.id, purchaseId));
+    expect(row).toMatchObject({ userId: null, status: 'paid', amountMinor: 149_900 });
+    expect(await database.current.db.select().from(passEntries).where(eq(passEntries.userId, id))).toEqual([]);
+  });
+});
+
+describe('scoping', () => {
+  it("the payments routes don't swallow other /api routes", async () => {
+    const { app } = await authApp(database.current, { manifest, env: { TEST_SINK_TOKEN: 'sink-token' } });
+    const res = await new Browser(app).fetch('/api/test/emails/latest?to=nobody@test.hwdojo.com&kind=x', { headers: { 'x-test-sink-token': 'sink-token' } });
+    expect(res.status).toBe(404); // the sink answered (no such email), not a sign-in wall
+  });
+});
+
+describe('region', () => {
+  it('defaults the currency from the Cloudflare country', async () => {
+    const { app } = await authApp(database.current, { manifest });
+    const b = new Browser(app);
+    expect(await (await b.fetch('/api/payments/region', { headers: { 'cf-ipcountry': 'IN' } })).json()).toEqual({ currency: 'INR' });
+    expect(await (await b.fetch('/api/payments/region', { headers: { 'cf-ipcountry': 'DE' } })).json()).toEqual({ currency: 'USD' });
+  });
+});
+
+void NOW;

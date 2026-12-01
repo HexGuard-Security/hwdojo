@@ -23,7 +23,10 @@ const catalogue = content.catalogue.filter((l) => l.paths.length > 0);
   <header class="top">
     <BrandMark />
     <nav aria-label={t('nav.main')}>
-      <ul>{topNav.map((s) => <li><a href={s.href}>{t(s.label)}</a></li>)}</ul>
+      <ul>
+        {topNav.map((s) => <li><a href={s.href}>{t(s.label)}</a></li>)}
+        <li><a href="/pricing">{t('pricing.title')}</a></li>
+      </ul>
     </nav>
     <span class="spacer"></span>
     <AccountLink />
