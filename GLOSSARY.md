@@ -5,7 +5,7 @@ hwdojo, the Hardware Hacker's Workbench, teaches hardware hacking through struct
 ## People
 
 **Account**:
-The signed-in identity of a person on hwdojo; roles are attached to it. One per verified email, however the person signs in. An Admin may disable an Account (it can't sign in, its data is kept); only its owner can delete it.
+The signed-in identity of a person on hwdojo; roles are attached to it. One per verified email, however the person signs in. An Admin may disable an Account (it can't sign in; its data is kept and any Pass keeps running); only its owner can delete it.
 _Avoid_: User, profile
 
 **Visitor**:
@@ -18,6 +18,10 @@ _Avoid_: Student, user, customer
 
 **Admin**:
 A role on an Account that can manage the platform and other Accounts.
+
+**Admin action**:
+A change an Admin makes to an Account: a Grant or its revoke, disabling or enabling it, or changing its roles. Always recorded with who, when and why; the record is never edited or deleted.
+_Avoid_: Audit entry, moderation
 
 **Reviewer**:
 A role on an Account that can preview Draft content on staging. Previewing is not approving: publishing is the author's act.
@@ -121,9 +125,9 @@ A payment by a Learner that creates or extends their Pass, made in INR or USD. A
 _Avoid_: Order, transaction, sale
 
 **Grant**:
-A Pass given by an Admin without payment, recorded with who gave it and why. Gives exactly the same access as a Purchase.
+A Pass given by an Admin without payment, recorded with who gave it and why. Gives exactly the same access as a Purchase. An Admin may revoke a Grant; Pass time from a Purchase ends only through a Refund.
 _Avoid_: Comp, gift, voucher
 
 **Refund**:
-Money returned for a Purchase, available on request within 14 days. Ends the Pass time that Purchase gave; Progress is kept.
+Money returned for a Purchase, available on request within 14 days, issued through the payment provider. Ends the Pass time that Purchase gave; Progress is kept. A chargeback counts as a Refund.
 _Avoid_: Chargeback, cancellation
