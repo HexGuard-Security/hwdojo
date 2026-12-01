@@ -7,13 +7,19 @@ export const needsDatabase = !process.env.TEST_DATABASE_URL;
 /** The smoke suite passes the deployed environment's sink token; local e2e uses the fixed one. */
 const sinkToken = () => process.env.SMOKE_SINK_TOKEN ?? E2E_SINK_TOKEN;
 
-export async function codeFor(page: Page, email: string): Promise<string> {
-  // Better Auth sends the code email in the background after answering, so poll the sink briefly.
+export async function codeFor(page: Page, email: string, kind = 'sign-in-code'): Promise<string> {
+  const code = /\b(\d{6})\b/.exec(await emailText(page, email, kind))?.[1];
+  expect(code).toBeTruthy();
+  return code ?? '';
+}
+
+/** The newest email of a kind sent to a test address, from the sink (polled: some email is sent in the background). */
+export async function emailText(page: Page, email: string, kind: string): Promise<string> {
   let text = '';
   await expect
     .poll(
       async () => {
-        const res = await page.request.get(`/api/test/emails/latest?to=${encodeURIComponent(email)}&kind=sign-in-code`, {
+        const res = await page.request.get(`/api/test/emails/latest?to=${encodeURIComponent(email)}&kind=${kind}`, {
           headers: { 'x-test-sink-token': sinkToken() },
         });
         if (!res.ok()) return false;
@@ -23,9 +29,7 @@ export async function codeFor(page: Page, email: string): Promise<string> {
       { timeout: 10_000, intervals: [100, 250, 500, 1000] },
     )
     .toBe(true);
-  const code = /\b(\d{6})\b/.exec(text)?.[1];
-  expect(code).toBeTruthy();
-  return code ?? '';
+  return text;
 }
 
 /** Signs a test Learner in through the real sign-in screen: a fresh Account, or `existingEmail` again. */
@@ -103,4 +107,25 @@ export async function expectPageViewCounted(visitor: Page, admin: Page) {
   expect(res.status()).toBe(200);
   const { tables } = (await res.json()) as { tables: { id: string; rows: (string | number)[][] }[] };
   expect(tables.find((t) => t.id === 'campaigns')?.rows).toContainEqual([tag, 1]);
+}
+
+/** On /account: downloads the data export and returns it parsed. */
+export async function downloadExport(page: Page): Promise<{ account: { email: string; name: string; passReminders: boolean }; progress: unknown[] }> {
+  const download = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download My Data' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^hwdojo-account-\d{4}-\d{2}-\d{2}\.json$/);
+  const { readFile } = await import('node:fs/promises');
+  return JSON.parse(await readFile((await file.path()) ?? '', 'utf8'));
+}
+
+/** On /account: deletes the Account through the confirmation dialog and lands on the goodbye page. */
+export async function deleteAccount(page: Page) {
+  await page.getByRole('button', { name: 'Delete Account…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete your Account?' });
+  await expect(dialog.getByRole('button', { name: 'Delete My Account' })).toBeDisabled();
+  await dialog.getByLabel('Type DELETE to confirm').fill('delete');
+  await dialog.getByRole('button', { name: 'Delete My Account' }).click();
+  await expect(page).toHaveURL(/\/account-deleted$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Your Account has been deleted' })).toBeVisible();
 }

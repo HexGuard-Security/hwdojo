@@ -32,6 +32,9 @@ export interface AppDeps {
   /** /api/labs: Bench loading, Steps and Checks. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   labs?: Hono<any, BlankSchema, '/'>;
+  /** /api/account/{settings,email,export,delete}: the Learner's own Account. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
+  account?: Hono<any, BlankSchema, '/'>;
   /** /api/contact: the contact form. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   contact?: Hono<any, BlankSchema, '/'>;
@@ -66,7 +69,7 @@ const contentSecurityPolicy = {
   frameAncestors: ["'none'"],
 };
 
-export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, contact, resendWebhook, emailPreviews, counting, testSink, indexable = true }: AppDeps) {
+export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, account, contact, resendWebhook, emailPreviews, counting, testSink, indexable = true }: AppDeps) {
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const app = new Hono<AppEnv>();
 
@@ -108,6 +111,8 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
   if (labs) app.route('/api/labs', labs);
   if (admin) app.route('/api/admin', admin);
   if (contact) app.route('/api/contact', contact);
+  // Before the payments sub-app, which also serves /api/account/pass.
+  if (account) app.route('/api/account', account);
   // Before the payments sub-app, whose /webhooks/:provider would otherwise claim "resend".
   if (resendWebhook) app.route('/api/webhooks/resend', resendWebhook);
   if (payments) app.route('/api', payments);

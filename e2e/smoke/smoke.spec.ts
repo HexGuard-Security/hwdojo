@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { expectPageViewCounted, grantThroughAdmin, makeAdmin, signIn, tabTo } from '../helpers.ts';
+import { deleteAccount, downloadExport, emailText, expectPageViewCounted, grantThroughAdmin, makeAdmin, signIn, tabTo } from '../helpers.ts';
 
 // Proves the deployed system works together: server, real Postgres, mail sink, migrations.
 // Each capability once; the full suite already ran on the pull request.
@@ -82,4 +82,13 @@ test('a Paid Lab opens after an Admin Grant through /admin, and a page view is c
   await expectPageViewCounted(learner, admin);
   await learnerContext.close();
   await adminContext.close();
+});
+
+test('a Learner exports their data, then deletes their Account', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const email = await signIn(page, '/account');
+  const data = await downloadExport(page);
+  expect(data.account.email).toBe(email);
+  await deleteAccount(page);
+  expect(await emailText(page, email, 'account-deleted')).toContain('have been deleted');
 });

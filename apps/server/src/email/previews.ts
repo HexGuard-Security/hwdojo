@@ -1,5 +1,5 @@
 import { CODE_MINUTES } from '../auth/auth.ts';
-import { contactForwardEmail, passGrantedEmail, passRevokedEmail, purchaseConfirmationEmail, type RenderedEmail, signInCodeEmail } from './templates.ts';
+import { accountDeletedEmail, contactForwardEmail, emailChangeCodeEmail, emailChangedEmail, passGrantedEmail, passRevokedEmail, purchaseConfirmationEmail, type RenderedEmail, signInCodeEmail } from './templates.ts';
 
 /**
  * Every email template with sample data: previewed at /dev/emails in the dev
@@ -12,6 +12,9 @@ export const EMAIL_PREVIEWS: Record<string, () => Promise<RenderedEmail>> = {
   'pass-granted': () => passGrantedEmail({ months: 1, days: 14, endsOn: '15 January 2027' }),
   'pass-revoked': () => passRevokedEmail({ months: 0, days: 30, endsOn: '1 March 2027' }),
   'pass-revoked-none-left': () => passRevokedEmail({ months: 1, days: 0, endsOn: null }),
+  'email-change-code': () => emailChangeCodeEmail({ code: '305118', minutes: 10, email: 'new-address@example.com' }),
+  'email-changed': () => emailChangedEmail({ newEmail: 'new-address@example.com' }),
+  'account-deleted': () => accountDeletedEmail(),
   contact: () =>
     contactForwardEmail({
       from: 'learner@example.com',

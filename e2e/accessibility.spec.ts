@@ -20,6 +20,7 @@ const templates = [
   '/admin/metrics',
   '/admin/content',
   '/contact',
+  '/account-deleted',
   '/no/such/page',
 ];
 

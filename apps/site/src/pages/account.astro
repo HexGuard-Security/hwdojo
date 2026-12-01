@@ -1,6 +1,9 @@
 ---
 import { t } from '@hwdojo/shared';
+import { en } from '@hwdojo/shared/messages/en';
 import AppLayout from '../layouts/AppLayout.astro';
+
+const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWith('account.')));
 ---
 
 <AppLayout title={`${t('account.title')} · hwdojo`} crumbs={[{ label: t('account.title') }]} noindex>
@@ -31,6 +34,66 @@ import AppLayout from '../layouts/AppLayout.astro';
       ),
     )}
   />
+  <section class="card settings" aria-labelledby="settings-h" data-account hidden>
+    <h2 id="settings-h">{t('account.settings')}</h2>
+    {/* Fields and buttons start disabled: the script enables them once the saved settings are in, so nothing typed early is overwritten. */}
+    <form class="row" data-name-form novalidate>
+      <label for="display-name">{t('account.name')}</label>
+      <input id="display-name" type="text" maxlength="80" autocomplete="name" required disabled />
+      <button class="button" type="submit" disabled>{t('account.save')}</button>
+    </form>
+    <div class="switch">
+      <input id="pass-reminders" type="checkbox" role="switch" aria-describedby="reminders-help" disabled />
+      <label for="pass-reminders">{t('account.reminders')}</label>
+    </div>
+    <p id="reminders-help" class="muted help">{t('account.remindersHelp')}</p>
+    <p class="status" role="status" data-settings-status></p>
+  </section>
+
+  <section class="card settings" aria-labelledby="email-h" data-account hidden>
+    <h2 id="email-h">{t('account.emailTitle')}</h2>
+    <p data-email-current></p>
+    <form class="row" data-email-form novalidate>
+      <label for="new-email">{t('account.newEmail')}</label>
+      <input id="new-email" type="email" autocomplete="email" inputmode="email" spellcheck="false" required disabled />
+      <button class="button" type="submit" disabled>{t('account.sendEmailCode')}</button>
+    </form>
+    <form class="row" data-email-code-form hidden novalidate>
+      <label for="email-code">{t('account.emailCode')}</label>
+      <input id="email-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+      <button class="button primary" type="submit">{t('account.confirmEmail')}</button>
+    </form>
+    <p class="status" role="status" data-email-status></p>
+  </section>
+
+  <section class="card settings" aria-labelledby="data-h" data-account hidden>
+    <h2 id="data-h">{t('account.data')}</h2>
+    <p class="muted help">{t('account.dataHelp')}</p>
+    <div><a class="button" href="/api/account/export" download>{t('account.download')}</a></div>
+  </section>
+
+  <section class="card settings danger" id="delete" aria-labelledby="delete-h" data-account hidden>
+    <h2 id="delete-h">{t('account.delete')}</h2>
+    <p class="muted help">{t('account.deleteHelp')}</p>
+    <div><button class="button" type="button" data-delete-open>{t('account.deleteButton')}</button></div>
+    <p class="status" role="status" data-delete-status></p>
+  </section>
+
+  <dialog class="card" data-delete-dialog aria-labelledby="delete-title">
+    <form method="dialog" class="delete-form" data-delete-form>
+      <h2 id="delete-title">{t('account.deleteTitle')}</h2>
+      <p>{t('account.deleteGone')}</p>
+      <p class="muted">{t('account.deleteKept')}</p>
+      <label for="delete-confirm">{t('account.deleteType')}</label>
+      <input id="delete-confirm" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters" />
+      <div class="dialog-actions">
+        <button class="button" value="cancel" formnovalidate>{t('account.cancel')}</button>
+        <button class="button destructive" value="confirm" disabled data-delete-confirm>{t('account.deleteConfirm')}</button>
+      </div>
+    </form>
+  </dialog>
+  <script type="application/json" id="account-messages" set:html={JSON.stringify(accountStrings)} />
+
   <section class="actions" data-account hidden>
     <div><button class="button" type="button" data-sign-out>{t('account.signOut')}</button></div>
     <div class="everywhere">
@@ -90,6 +153,7 @@ import AppLayout from '../layouts/AppLayout.astro';
     if (name) name.textContent = user.name;
     if (email) email.textContent = user.email;
     void showPass();
+    void import('../scripts/account-settings.ts').then((m) => m.start());
     if (new URLSearchParams(location.search).get('purchase') === 'complete') {
       document.querySelector('[data-purchased]')?.removeAttribute('hidden');
     }
@@ -137,6 +201,78 @@ import AppLayout from '../layouts/AppLayout.astro';
   .actions {
     display: grid;
     gap: 1rem;
+  }
+  .settings {
+    display: grid;
+    gap: 0.5rem;
+    max-inline-size: 32rem;
+  }
+  .settings h2 {
+    font-size: var(--text-l);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .row label,
+  .delete-form label {
+    flex-basis: 100%;
+    font-size: var(--text-s);
+    font-weight: 600;
+  }
+  .row input {
+    flex: 1;
+    min-inline-size: 12rem;
+  }
+  input[type='text'],
+  input[type='email'] {
+    min-block-size: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+  }
+  .switch {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    min-block-size: 2.75rem;
+  }
+  .switch input {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    accent-color: var(--accent);
+  }
+  .status:empty {
+    display: none;
+  }
+  .danger {
+    border-inline-start: 4px solid var(--fg);
+  }
+  dialog {
+    max-inline-size: 30rem;
+    border: 1px solid var(--line);
+    color: var(--fg);
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.35);
+  }
+  .delete-form {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .destructive {
+    font-weight: 700;
   }
   .everywhere {
     display: grid;

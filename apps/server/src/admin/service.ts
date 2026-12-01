@@ -75,7 +75,8 @@ export class Admin {
       name: u.name,
       createdAt: u.createdAt.toISOString(),
       lastSeenAt: seen?.at?.toISOString() ?? null,
-      signInMethods: [...new Set(methods.map((m) => (m.provider === 'credential' ? 'email-code' : m.provider)))].sort(),
+      // A code to the Account's own address always works; Google and GitHub are linked sign-ins.
+      signInMethods: [...new Set(['email-code', ...methods.map((m) => (m.provider === 'credential' ? 'email-code' : m.provider))])].sort(),
       roles: parseRoles(u.role),
       disabled: u.banned === true,
       emailUndeliverable: u.emailUndeliverable,

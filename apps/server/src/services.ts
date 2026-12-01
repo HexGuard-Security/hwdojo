@@ -14,6 +14,8 @@ import { resendWebhookRoutes, suppressUndeliverable } from './email/deliverabili
 import { createMailer, type Mailer } from './email/index.ts';
 import { Counting } from './metrics/counting.ts';
 import { MetricsReport } from './metrics/report.ts';
+import { accountRoutes } from './account/routes.ts';
+import { AccountService } from './account/service.ts';
 import { adminRoutes } from './admin/routes.ts';
 import { Admin } from './admin/service.ts';
 import { Flags } from './flags/service.ts';
@@ -108,6 +110,14 @@ export async function createServices(
         const session = await auth.api.getSession({ headers: request.headers });
         if (!session) return null;
         return { id: session.user.id, role: (session.user as { role?: string | null }).role ?? null, sessionCreatedAt: new Date(session.session.createdAt) };
+      },
+    }),
+    account: accountRoutes(new AccountService(database.db, mailer, clock), {
+      clock,
+      origin: config.baseUrl,
+      async meOf(request) {
+        const session = await auth.api.getSession({ headers: request.headers });
+        return session ? { id: session.user.id, sessionCreatedAt: new Date(session.session.createdAt) } : null;
       },
     }),
     contact: contactRoutes({ contact: new Contact(database.db, mailer, clock), turnstile, origin: config.baseUrl, now: () => clock.now().getTime(), accountOf }),

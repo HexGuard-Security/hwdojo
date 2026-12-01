@@ -32,6 +32,8 @@ export const users = pgTable('users', {
   // hwdojo
   /** Set when mail to this address hard-bounced or was reported as spam (the email ticket wires the webhook). */
   emailUndeliverable: boolean('email_undeliverable').notNull().default(false),
+  /** The one email opt-out: Pass-expiry reminders. On by default; everything else is transactional. */
+  passReminders: boolean('pass_reminders').notNull().default(true),
   termsVersion: text('terms_version'),
   termsAcceptedAt: timestamp('terms_accepted_at', { withTimezone: true }),
 });

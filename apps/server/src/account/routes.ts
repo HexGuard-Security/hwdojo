@@ -1,0 +1,82 @@
+import type { Clock } from '@hwdojo/shared';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import type { AccountError, AccountService } from './service.ts';
+
+/** Deleting needs a sign-in from the last 10 minutes, on top of the confirmation. */
+export const FRESH_SIGN_IN_MS = 10 * 60 * 1000;
+
+type Me = { id: string; sessionCreatedAt: Date };
+type Env = { Variables: { me: Me } };
+
+const status: Record<AccountError, 400 | 401 | 404 | 409 | 429> = {
+  NOT_FOUND: 404,
+  SAME_EMAIL: 400,
+  EMAIL_TAKEN: 409,
+  TOO_MANY: 429,
+  NO_CHANGE_PENDING: 409,
+  EXPIRED: 409,
+  WRONG_CODE: 400,
+  LAST_ADMIN: 409,
+};
+
+/** /api/account/{settings, email, email/confirm, export, delete}: the signed-in Learner's own Account. */
+export function accountRoutes(service: AccountService, opts: { clock: Clock; origin: string; meOf(request: Request): Promise<Me | null> }) {
+  const app = new Hono<Env>();
+  for (const path of ['/settings', '/email', '/email/confirm', '/export', '/delete']) {
+    app.use(path, async (c, next) => {
+      c.header('Cache-Control', 'no-store');
+      if (c.req.method === 'POST' && c.req.header('origin') !== opts.origin) return c.json({ code: 'BAD_ORIGIN' }, 403);
+      const me = await opts.meOf(c.req.raw);
+      if (!me) return c.json({ code: 'SIGN_IN_REQUIRED' }, 401);
+      c.set('me', me);
+      await next();
+    });
+  }
+
+  app.get('/settings', async (c) => {
+    const s = await service.settings(c.get('me').id);
+    return s ? c.json(s) : c.json({ code: 'NOT_FOUND' }, 404);
+  });
+
+  const settingsBody = z.object({ name: z.string().trim().min(1).max(80).optional(), passReminders: z.boolean().optional() }).strict();
+  app.post('/settings', async (c) => {
+    const parsed = settingsBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ code: 'BAD_REQUEST', fields: [...new Set(parsed.error.issues.map((i) => String(i.path[0])))] }, 400);
+    await service.updateSettings(c.get('me').id, parsed.data);
+    return c.json(await service.settings(c.get('me').id));
+  });
+
+  const emailBody = z.object({ email: z.string().trim().toLowerCase().max(254).pipe(z.email()) });
+  app.post('/email', async (c) => {
+    const parsed = emailBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+    const error = await service.startEmailChange(c.get('me').id, parsed.data.email);
+    return error ? c.json({ code: error }, status[error]) : c.json({ ok: true, sentTo: parsed.data.email });
+  });
+
+  const codeBody = z.object({ code: z.string().trim().regex(/^\d{6}$/) });
+  app.post('/email/confirm', async (c) => {
+    const parsed = codeBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ code: 'WRONG_CODE' }, 400);
+    const result = await service.confirmEmailChange(c.get('me').id, parsed.data.code);
+    return typeof result === 'string' ? c.json({ code: result }, status[result]) : c.json({ ok: true, email: result.email });
+  });
+
+  app.get('/export', async (c) => {
+    const data = await service.export(c.get('me').id);
+    if (!data) return c.json({ code: 'NOT_FOUND' }, 404);
+    c.header('Content-Disposition', `attachment; filename="hwdojo-account-${data.exportedAt.slice(0, 10)}.json"`);
+    return c.json(data);
+  });
+
+  const deleteBody = z.object({ confirm: z.literal('DELETE') });
+  app.post('/delete', async (c) => {
+    if (!deleteBody.safeParse(await c.req.json().catch(() => null)).success) return c.json({ code: 'CONFIRMATION_REQUIRED' }, 400);
+    if (opts.clock.now().getTime() - c.get('me').sessionCreatedAt.getTime() > FRESH_SIGN_IN_MS) return c.json({ code: 'RECENT_SIGN_IN_REQUIRED' }, 401);
+    const error = await service.delete(c.get('me').id);
+    return error ? c.json({ code: error }, status[error]) : c.json({ ok: true });
+  });
+
+  return app;
+}

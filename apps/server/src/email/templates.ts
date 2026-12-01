@@ -158,3 +158,62 @@ export function passRevokedEmail(p: { months: number; days: number; endsOn: stri
     footer: 'If you think this is a mistake, reply to this email.',
   });
 }
+
+/** A code to confirm a new email address, sent to that new address. */
+export async function emailChangeCodeEmail(p: { code: string; minutes: number; email: string }): Promise<RenderedEmail> {
+  const subject = `Confirm your new hwdojo email address: ${p.code}`;
+  const doc = h(
+    Html,
+    { lang: 'en' },
+    h(Head),
+    h(Preview, null, `Your confirmation code is ${p.code}`),
+    h(
+      Body,
+      { style: styles.body },
+      h(
+        Container,
+        { style: styles.container },
+        h(Heading, { as: 'h1', style: styles.heading }, 'Confirm your new email address'),
+        h(Text, { style: styles.text }, `Enter this code in your hwdojo Account settings to use ${p.email} from now on:`),
+        h(Section, null, h(Text, { style: styles.code }, p.code)),
+        h(Text, { style: styles.muted }, `The code expires in ${p.minutes} minutes. If you didn’t ask for this, you can ignore this email: nothing changes.`),
+      ),
+    ),
+  );
+  const text = [
+    'Confirm your new email address',
+    '',
+    `Enter this code in your hwdojo Account settings to use ${p.email} from now on:`,
+    '',
+    p.code,
+    '',
+    `The code expires in ${p.minutes} minutes. If you didn’t ask for this, you can ignore this email: nothing changes.`,
+  ].join('\n');
+  return { subject, text, html: await render(doc) };
+}
+
+/** Sent to the old address once the change is done, so a takeover can't happen silently. */
+export function emailChangedEmail(p: { newEmail: string }): Promise<RenderedEmail> {
+  return notice({
+    subject: 'Your hwdojo email address was changed',
+    heading: 'Your email address was changed',
+    preview: `Your Account now uses ${p.newEmail}`,
+    lines: [`Your hwdojo Account now uses ${p.newEmail}. Sign-in codes and other email go there from now on.`, 'If you didn’t make this change, reply to this email straight away and we’ll help you get your Account back.'],
+    footer: 'This is the last email this address will get about this Account.',
+  });
+}
+
+/** Sent after an Account is deleted. */
+export function accountDeletedEmail(): Promise<RenderedEmail> {
+  return notice({
+    subject: 'Your hwdojo Account has been deleted',
+    heading: 'Your Account has been deleted',
+    preview: 'Your Account and learning data are gone',
+    lines: [
+      'Your hwdojo Account and its learning data (Progress, Checkpoint answers, Lab Steps and Flag submissions) have been deleted.',
+      'Payment records we must keep by law are kept without your name or email address.',
+      'You’re welcome back any time: signing in again starts a new Account.',
+    ],
+    footer: 'Questions? Reply to this email.',
+  });
+}
