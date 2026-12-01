@@ -1,0 +1,159 @@
+import { fixedClock } from '@hwdojo/shared';
+import { eq, sql } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import { Admin } from '../src/admin/service.ts';
+import { adminActions, itemProgress, users } from '../src/schema.ts';
+import { Browser, NOW, authApp } from './auth-harness.ts';
+import { useTestDatabase } from './test-database.ts';
+
+const database = useTestDatabase();
+let n = 0;
+
+async function person(app: Awaited<ReturnType<typeof authApp>>['app']) {
+  n += 1;
+  const email = `admin-${n}-${Date.now()}@test.hwdojo.com`;
+  const browser = new Browser(app, `203.0.113.${n + 40}`);
+  await browser.signInWithCode(database.current, email);
+  const [row] = await database.current.db.select({ id: users.id }).from(users).where(eq(users.email, email));
+  return { browser, email, id: row?.id ?? '' };
+}
+const makeAdmin = (email: string) => new Admin(database.current.db, fixedClock(NOW)).bootstrapAdmin(email);
+const post = (b: Browser, path: string, json: unknown) => b.fetch(path, { method: 'POST', json });
+
+async function setup() {
+  const ctx = await authApp(database.current);
+  const admin = await person(ctx.app);
+  expect(await makeAdmin(admin.email)).toBe('OK');
+  // Roles are read from the session, so sign in again after becoming an Admin.
+  await admin.browser.signInWithCode(database.current, admin.email);
+  const learner = await person(ctx.app);
+  return { ...ctx, admin, learner };
+}
+
+describe('who may use /api/admin', () => {
+  it('signed-out → 401, a Learner → 403, an Admin → 200', async () => {
+    const { app, admin, learner } = await setup();
+    expect((await new Browser(app).fetch('/api/admin/me')).status).toBe(401);
+    const forbidden = await learner.browser.fetch('/api/admin/me');
+    expect(forbidden.status).toBe(403);
+    expect(await forbidden.json()).toEqual({ code: 'ADMIN_REQUIRED' });
+    expect(await (await admin.browser.fetch('/api/admin/me')).json()).toEqual({ id: admin.id });
+  });
+
+  it('an Admin whose sign-in is older than 12 hours must sign in again', async () => {
+    const { admin, clock } = await setup();
+    clock.advance(Date.now() - NOW.getTime() + 13 * 60 * 60 * 1000);
+    const res = await admin.browser.fetch('/api/admin/me');
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ code: 'RECENT_SIGN_IN_REQUIRED' });
+  });
+
+  it('refuses cross-origin changes', async () => {
+    const { admin, learner } = await setup();
+    const res = await admin.browser.fetch(`/api/admin/accounts/${learner.id}/disabled`, {
+      method: 'POST',
+      json: { disabled: true, reason: 'test' },
+      headers: { origin: 'https://evil.example' },
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it("Better Auth's own admin endpoints (impersonate, remove user) don't exist", async () => {
+    const { admin, learner } = await setup();
+    for (const path of ['impersonate-user', 'remove-user', 'set-role', 'ban-user']) {
+      const res = await admin.browser.fetch(`/api/auth/admin/${path}`, { method: 'POST', json: { userId: learner.id } });
+      expect(res.status, path).toBe(404);
+    }
+    const [row] = await database.current.db.select().from(users).where(eq(users.id, learner.id));
+    expect(row).toBeDefined();
+  });
+});
+
+describe('finding and viewing Accounts', () => {
+  it('searches by email and shows the Account', async () => {
+    const { admin, learner } = await setup();
+    await database.current.db.insert(itemProgress).values([
+      { userId: learner.id, kind: 'lesson', path: 'p', item: 'a', state: 'complete', updatedAt: NOW },
+      { userId: learner.id, kind: 'lab', path: '', item: 'blink-serial', state: 'complete', updatedAt: NOW },
+    ]);
+    const found = (await (await admin.browser.fetch(`/api/admin/accounts?email=${encodeURIComponent(learner.email.slice(0, 12))}`)).json()) as {
+      accounts: { id: string }[];
+    };
+    expect(found.accounts.map((a) => a.id)).toContain(learner.id);
+    const account = (await (await admin.browser.fetch(`/api/admin/accounts/${learner.id}`)).json()) as Record<string, unknown>;
+    expect(account).toMatchObject({
+      email: learner.email,
+      roles: [],
+      disabled: false,
+      emailUndeliverable: false,
+      progress: { lessonsComplete: 1, lessonsInProgress: 0, labsComplete: 1 },
+    });
+    expect((await admin.browser.fetch('/api/admin/accounts/nope')).status).toBe(404);
+  });
+});
+
+describe('disabling and enabling', () => {
+  it('disabling ends sessions, blocks sign-in and is logged with its reason; enabling undoes it', async () => {
+    const { admin, learner } = await setup();
+    expect((await post(admin.browser, `/api/admin/accounts/${learner.id}/disabled`, { disabled: true, reason: 'Shared Flags' })).status).toBe(200);
+    expect(await learner.browser.session()).toBeNull();
+    const again = await learner.browser.signInWithCode(database.current, learner.email);
+    expect(again.status).toBe(403);
+
+    expect((await post(admin.browser, `/api/admin/accounts/${learner.id}/disabled`, { disabled: false, reason: 'Appeal accepted' })).status).toBe(200);
+    expect((await learner.browser.signInWithCode(database.current, learner.email)).status).toBe(200);
+
+    const account = (await (await admin.browser.fetch(`/api/admin/accounts/${learner.id}`)).json()) as { audit: { action: string; reason: string; actor: string }[] };
+    expect(account.audit.map((a) => [a.action, a.reason, a.actor])).toEqual([
+      ['enable', 'Appeal accepted', admin.email],
+      ['disable', 'Shared Flags', admin.email],
+    ]);
+  });
+
+  it('needs a reason, and an Admin cannot disable themselves', async () => {
+    const { admin, learner } = await setup();
+    expect((await post(admin.browser, `/api/admin/accounts/${learner.id}/disabled`, { disabled: true, reason: ' ' })).status).toBe(400);
+    const self = await post(admin.browser, `/api/admin/accounts/${admin.id}/disabled`, { disabled: true, reason: 'oops' });
+    expect(self.status).toBe(409);
+    expect(await self.json()).toEqual({ code: 'SELF_DISABLE' });
+  });
+});
+
+describe('roles', () => {
+  it('grants and removes roles, logged', async () => {
+    const { admin, learner } = await setup();
+    expect((await post(admin.browser, `/api/admin/accounts/${learner.id}/roles`, { role: 'reviewer', grant: true, reason: 'Reviews Lessons' })).status).toBe(200);
+    const [row] = await database.current.db.select({ role: users.role }).from(users).where(eq(users.id, learner.id));
+    expect(row?.role).toBe('reviewer');
+    expect((await post(admin.browser, `/api/admin/accounts/${learner.id}/roles`, { role: 'reviewer', grant: true, reason: 'again' })).status).toBe(409);
+  });
+
+  it('nobody removes their own Admin role, and the last Admin stays', async () => {
+    const { admin, learner } = await setup();
+    const self = await post(admin.browser, `/api/admin/accounts/${admin.id}/roles`, { role: 'admin', grant: false, reason: 'stepping down' });
+    expect(await self.json()).toEqual({ code: 'SELF_DEMOTE' });
+
+    // Make the Learner an Admin too; then removing the original Admin is fine, but not the last one left.
+    await post(admin.browser, `/api/admin/accounts/${learner.id}/roles`, { role: 'admin', grant: true, reason: 'Second Admin' });
+    await learner.browser.signInWithCode(database.current, learner.email);
+    // Only these two Admins should exist for the last-Admin rule to apply: demote any others from earlier tests.
+    await database.current.db.execute(sql`update users set role = null where role like '%admin%' and id not in (${admin.id}, ${learner.id})`);
+    expect((await post(learner.browser, `/api/admin/accounts/${admin.id}/roles`, { role: 'admin', grant: false, reason: 'Handover' })).status).toBe(200);
+    // The learner is now the only Admin; no one else can remove them (and they can't remove themselves).
+    const last = await new Admin(database.current.db, fixedClock(NOW)).setRole(admin.id, learner.id, 'admin', false, 'x');
+    expect(last).toBe('LAST_ADMIN');
+  });
+});
+
+describe('the audit log', () => {
+  it('is append-only, and deleting an Account anonymises its entries', async () => {
+    const { admin, learner } = await setup();
+    await post(admin.browser, `/api/admin/accounts/${learner.id}/roles`, { role: 'reviewer', grant: true, reason: 'logged' });
+    const db = database.current.db;
+    await expect(db.update(adminActions).set({ reason: 'rewritten' }).where(eq(adminActions.targetId, learner.id))).rejects.toThrow();
+    await expect(db.delete(adminActions).where(eq(adminActions.targetId, learner.id))).rejects.toThrow();
+    await db.delete(users).where(eq(users.id, learner.id));
+    const rows = await db.select().from(adminActions).where(eq(adminActions.reason, 'logged'));
+    expect(rows.map((r) => [r.targetId, r.actorId])).toEqual([[null, admin.id]]);
+  });
+});

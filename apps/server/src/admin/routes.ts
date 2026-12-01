@@ -1,0 +1,68 @@
+import type { Clock } from '@hwdojo/shared';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { ROLES, parseRoles } from './roles.ts';
+import type { Admin, AdminError } from './service.ts';
+
+export const RECENT_SIGN_IN_MS = 12 * 60 * 60 * 1000;
+
+type Viewer = { id: string; role: string | null; sessionCreatedAt: Date };
+type Env = { Variables: { viewer: Viewer } };
+
+const reason = z.string().trim().min(3, 'A reason is required').max(500);
+const errorStatus: Record<AdminError, 400 | 404 | 409> = { NOT_FOUND: 404, SELF_DISABLE: 409, SELF_DEMOTE: 409, LAST_ADMIN: 409, NO_CHANGE: 409 };
+
+/**
+ * /api/admin: behind Cloudflare Access (outside this server), a sign-in within
+ * about 12 hours, and the Admin role, checked on every request.
+ */
+export function adminRoutes(admin: Admin, opts: { clock: Clock; origin: string; viewerOf(request: Request): Promise<Viewer | null> }) {
+  const app = new Hono<Env>();
+
+  app.use('*', async (c, next) => {
+    c.header('Cache-Control', 'no-store');
+    c.header('X-Robots-Tag', 'noindex, nofollow');
+    if (c.req.method === 'POST' && c.req.header('origin') !== opts.origin) return c.json({ code: 'BAD_ORIGIN' }, 403);
+    const viewer = await opts.viewerOf(c.req.raw);
+    if (!viewer) return c.json({ code: 'SIGN_IN_REQUIRED' }, 401);
+    if (opts.clock.now().getTime() - viewer.sessionCreatedAt.getTime() > RECENT_SIGN_IN_MS) {
+      return c.json({ code: 'RECENT_SIGN_IN_REQUIRED' }, 401);
+    }
+    if (!parseRoles(viewer.role).includes('admin')) return c.json({ code: 'ADMIN_REQUIRED' }, 403);
+    c.set('viewer', viewer);
+    await next();
+  });
+
+  app.get('/me', (c) => c.json({ id: c.get('viewer').id }));
+
+  app.get('/accounts', async (c) => {
+    const q = (c.req.query('email') ?? '').trim();
+    if (q.length < 2) return c.json({ accounts: [] });
+    return c.json({ accounts: await admin.search(q.slice(0, 200)) });
+  });
+
+  app.get('/accounts/:id', async (c) => {
+    const account = await admin.account(c.req.param('id'));
+    return account ? c.json(account) : c.json({ code: 'NOT_FOUND' }, 404);
+  });
+
+  const disableBody = z.object({ disabled: z.boolean(), reason });
+  app.post('/accounts/:id/disabled', async (c) => {
+    const parsed = disableBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+    const error = await admin.setDisabled(c.get('viewer').id, c.req.param('id'), parsed.data.disabled, parsed.data.reason);
+    return error ? c.json({ code: error }, errorStatus[error]) : c.json({ ok: true });
+  });
+
+  const roleBody = z.object({ role: z.enum(ROLES), grant: z.boolean(), reason });
+  app.post('/accounts/:id/roles', async (c) => {
+    const parsed = roleBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+    const error = await admin.setRole(c.get('viewer').id, c.req.param('id'), parsed.data.role, parsed.data.grant, parsed.data.reason);
+    return error ? c.json({ code: error }, errorStatus[error]) : c.json({ ok: true });
+  });
+
+  app.get('/audit', async (c) => c.json({ actions: await admin.recentActions() }));
+
+  return app;
+}

@@ -30,6 +30,8 @@ export const users = pgTable('users', {
   banReason: text('ban_reason'),
   banExpires: timestamp('ban_expires', { withTimezone: true }),
   // hwdojo
+  /** Set when mail to this address hard-bounced or was reported as spam (the email ticket wires the webhook). */
+  emailUndeliverable: boolean('email_undeliverable').notNull().default(false),
   termsVersion: text('terms_version'),
   termsAcceptedAt: timestamp('terms_accepted_at', { withTimezone: true }),
 });
@@ -288,4 +290,25 @@ export const webhookEvents = pgTable(
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),
   },
   (t) => [primaryKey({ columns: [t.provider, t.eventId] })],
+);
+
+// ---- Admin ----
+
+/**
+ * Append-only audit log of Admin actions: who, on whom, what changed, when and why.
+ * A trigger (in the migration) refuses every UPDATE and DELETE except the foreign
+ * keys clearing actor/target when an Account is deleted, which anonymises the entry.
+ */
+export const adminActions = pgTable(
+  'admin_actions',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    actorId: text('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    targetId: text('target_id').references(() => users.id, { onDelete: 'set null' }),
+    action: text('action').notNull(),
+    details: jsonb('details').$type<Record<string, unknown>>().notNull(),
+    reason: text('reason').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('admin_actions_target_idx').on(t.targetId), index('admin_actions_created_idx').on(t.createdAt)],
 );

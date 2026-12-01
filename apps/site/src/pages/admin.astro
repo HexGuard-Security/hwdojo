@@ -1,0 +1,156 @@
+---
+import { en } from '@hwdojo/shared/messages/en';
+import { t } from '@hwdojo/shared';
+import AppLayout from '../layouts/AppLayout.astro';
+
+// Admin is rendered in the browser from /api/admin (never built with data). Raw strings for the script.
+const strings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWith('admin.')));
+---
+
+<AppLayout title={`${t('admin.title')} · hwdojo`} crumbs={[{ label: t('admin.title') }]} noindex>
+  <h1 class="large-title">{t('admin.title')}</h1>
+  <p class="card gate" role="status" data-gate hidden></p>
+
+  <div class="admin" data-admin hidden>
+    <section aria-labelledby="search-h" class="card">
+      <h2 id="search-h">{t('admin.search')}</h2>
+      <form class="search" data-search>
+        <label for="q">{t('admin.email')}</label>
+        <input id="q" type="search" minlength="2" autocomplete="off" spellcheck="false" />
+        {/* Enabled by the script once it handles the search (no native-submit race). */}
+        <button class="button primary" type="submit" disabled data-search-button>{t('admin.searchButton')}</button>
+      </form>
+      <ul class="results" aria-label={t('admin.results')} data-results></ul>
+    </section>
+
+    <section aria-labelledby="account-h" class="card account" data-account-view hidden>
+      <h2 id="account-h" data-account-email></h2>
+      <dl data-account-facts></dl>
+      <div class="actions" data-account-actions></div>
+      <p class="status" role="status" data-action-status></p>
+      <h3>{t('admin.history')}</h3>
+      <ul data-account-audit></ul>
+    </section>
+
+    <section aria-labelledby="recent-h" class="card">
+      <h2 id="recent-h">{t('admin.recent')}</h2>
+      <ul data-recent></ul>
+    </section>
+  </div>
+
+  <dialog class="card" data-reason-dialog aria-labelledby="reason-title">
+    <form method="dialog" class="reason-form">
+      <h2 id="reason-title" data-reason-title></h2>
+      <label for="reason">{t('admin.reason')}</label>
+      <textarea id="reason" rows="3" required minlength="3" maxlength="500"></textarea>
+      <div class="dialog-actions">
+        <button class="button" value="cancel" formnovalidate>{t('admin.cancel')}</button>
+        <button class="button primary" value="confirm">{t('admin.confirm')}</button>
+      </div>
+    </form>
+  </dialog>
+  <script type="application/json" id="admin-messages" set:html={JSON.stringify(strings)} />
+</AppLayout>
+
+<script>
+  import '../scripts/admin.ts';
+</script>
+
+<style>
+  .large-title {
+    font-size: var(--text-xl);
+  }
+  .admin {
+    display: grid;
+    gap: 1rem;
+  }
+  .card {
+    display: grid;
+    gap: 0.75rem;
+  }
+  h2 {
+    font-size: var(--text-l);
+  }
+  h3 {
+    font-size: var(--text-m);
+  }
+  .search {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .search label {
+    font-size: var(--text-s);
+    font-weight: 600;
+  }
+  input,
+  textarea {
+    min-block-size: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+  }
+  #q {
+    flex: 1;
+    min-inline-size: 14rem;
+  }
+  .results,
+  [data-recent],
+  [data-account-audit] {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-s);
+  }
+  .results :global(a) {
+    display: block;
+    padding: 0.5rem 0.25rem;
+    border-block-end: 1px solid var(--line);
+  }
+  [data-recent] :global(li),
+  [data-account-audit] :global(li) {
+    padding: 0.375rem 0;
+    border-block-end: 1px solid var(--line);
+  }
+  dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.375rem 1rem;
+    margin: 0;
+  }
+  dl :global(dt) {
+    color: var(--muted);
+  }
+  dl :global(dd) {
+    margin: 0;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .status:empty {
+    display: none;
+  }
+  dialog {
+    max-inline-size: 28rem;
+    border: 1px solid var(--line);
+    color: var(--fg);
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.35);
+  }
+  .reason-form {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+</style>

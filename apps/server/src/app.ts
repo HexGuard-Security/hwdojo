@@ -23,6 +23,9 @@ export interface AppDeps {
   /** /api/learning: Progress and Checkpoints. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   learning?: Hono<any, BlankSchema, '/'>;
+  /** /api/admin: Admin-only, recent sign-in. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
+  admin?: Hono<any, BlankSchema, '/'>;
   /** /api/payments, /api/account/pass, /api/webhooks/:provider. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   payments?: Hono<any, BlankSchema, '/'>;
@@ -53,7 +56,7 @@ const contentSecurityPolicy = {
   frameAncestors: ["'none'"],
 };
 
-export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, testSink, indexable = true }: AppDeps) {
+export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, testSink, indexable = true }: AppDeps) {
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const app = new Hono<AppEnv>();
 
@@ -80,6 +83,9 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
   });
 
   if (auth) {
+    // Better Auth's own admin endpoints (impersonate, remove user, …) are never exposed:
+    // hwdojo's admin is /api/admin, which has no impersonation and no deletion.
+    app.all('/api/auth/admin/*', (c) => c.json({ code: 'NOT_FOUND' }, 404));
     app.use('/api/auth/*', async (c, next) => {
       c.header('Cache-Control', 'no-store');
       await next();
@@ -90,6 +96,7 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
 
   if (learning) app.route('/api/learning', learning);
   if (labs) app.route('/api/labs', labs);
+  if (admin) app.route('/api/admin', admin);
   if (payments) app.route('/api', payments);
 
   if (testSink) {

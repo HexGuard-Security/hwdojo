@@ -27,9 +27,16 @@ export async function codeFor(page: Page, email: string): Promise<string> {
   return code ?? '';
 }
 
-/** Signs a fresh test Learner in through the real sign-in screen. */
-export async function signIn(page: Page, next = '/'): Promise<string> {
-  const email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@test.hwdojo.com`;
+/** Signs a test Learner in through the real sign-in screen: a fresh Account, or `existingEmail` again. */
+export async function signIn(page: Page, next = '/', existingEmail?: string): Promise<string> {
+  const email = existingEmail ?? `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@test.hwdojo.com`;
+  // Locally there is no Cloudflare in front, so give each test's browser its own client IP, as Cloudflare's
+  // CF-Connecting-IP would; otherwise the whole suite shares one sign-in rate-limit bucket. (On staging,
+  // Cloudflare sets the header itself.)
+  if (!process.env.SMOKE_BASE_URL) {
+    const octet = () => 1 + Math.floor(Math.random() * 254);
+    await page.setExtraHTTPHeaders({ 'cf-connecting-ip': `10.${octet()}.${octet()}.${octet()}` });
+  }
   await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
   await page.getByLabel('Email address').fill(email);
   await page.getByRole('button', { name: 'Email Me a Code' }).click();

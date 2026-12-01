@@ -21,8 +21,9 @@ a {
   color: inherit;
 }
 
-/* Author display rules must never undo the hidden attribute. */
-[hidden] {
+/* Author display rules must never undo the hidden attribute, or show a closed dialog. */
+[hidden],
+dialog:not([open]) {
   display: none !important;
 }
 

@@ -8,6 +8,8 @@ import { cloudflareTurnstile, skipTurnstile, type TurnstileVerifier } from './au
 import type { Config } from './config.ts';
 import type { Database } from './db.ts';
 import { createMailer, type Mailer } from './email/index.ts';
+import { adminRoutes } from './admin/routes.ts';
+import { Admin } from './admin/service.ts';
 import { Flags } from './flags/service.ts';
 import { Passes } from './passes/service.ts';
 import { fakeProvider } from './payments/fake.ts';
@@ -77,6 +79,15 @@ export async function createServices(
       contentDir: config.contentDir,
       origin: config.baseUrl,
       userIdOf,
+    }),
+    admin: adminRoutes(new Admin(database.db, clock), {
+      clock,
+      origin: config.baseUrl,
+      async viewerOf(request) {
+        const session = await auth.api.getSession({ headers: request.headers });
+        if (!session) return null;
+        return { id: session.user.id, role: (session.user as { role?: string | null }).role ?? null, sessionCreatedAt: new Date(session.session.createdAt) };
+      },
     }),
     payments: paymentRoutes({ payments, passes, origin: config.baseUrl, accountOf, ...(fakeSecret ? { fake: { secret: fakeSecret } } : {}) }),
   };
