@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "pnpm content --set ${CONTENT_SET:-test} && ASTRO_TELEMETRY_DISABLED=1 astro build",
+    "build": "pnpm content --set ${CONTENT_SET:-test} && ASTRO_TELEMETRY_DISABLED=1 astro build && node ../../packages/content/src/leaks-cli.ts",
     "check": "pnpm content --set test && ASTRO_TELEMETRY_DISABLED=1 astro check",
     "content": "node ../../packages/content/src/cli.ts"
   },

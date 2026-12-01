@@ -42,3 +42,49 @@ export const lessonFrontmatter = z
 
 export type PathFrontmatter = z.infer<typeof pathFrontmatter>;
 export type LessonFrontmatter = z.infer<typeof lessonFrontmatter>;
+
+const questionId = slug;
+
+const option = z.object({ id: questionId, text: z.string().min(1) }).strict();
+
+export const checkpointSchema = z
+  .object({
+    questions: z
+      .array(
+        z.discriminatedUnion('kind', [
+          z
+            .object({
+              id: questionId,
+              kind: z.literal('single'),
+              prompt: z.string().min(1),
+              options: z.array(option).min(2),
+              answer: questionId,
+              explanation: z.string().min(1),
+            })
+            .strict(),
+          z
+            .object({
+              id: questionId,
+              kind: z.literal('multiple'),
+              prompt: z.string().min(1),
+              options: z.array(option).min(2),
+              answer: z.array(questionId).min(1),
+              explanation: z.string().min(1),
+            })
+            .strict(),
+          z
+            .object({
+              id: questionId,
+              kind: z.literal('short'),
+              prompt: z.string().min(1),
+              accepted: z.array(z.union([z.string().min(1), z.number()]).transform(String)).min(1),
+              explanation: z.string().min(1),
+            })
+            .strict(),
+        ]),
+      )
+      .min(1),
+  })
+  .strict();
+
+export type CheckpointFile = z.infer<typeof checkpointSchema>;

@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import type { ServerManifest } from '@hwdojo/content';
 import { type Clock, systemClock } from '@hwdojo/shared';
 import type { AppDeps } from './app.ts';
 import { createAuth } from './auth/auth.ts';
@@ -6,22 +8,45 @@ import { cloudflareTurnstile, skipTurnstile, type TurnstileVerifier } from './au
 import type { Config } from './config.ts';
 import type { Database } from './db.ts';
 import { createMailer, type Mailer } from './email/index.ts';
+import { learningRoutes } from './learning/routes.ts';
+import { Learning } from './learning/service.ts';
+
+export function loadManifest(config: Config): ServerManifest {
+  if (!existsSync(config.serverManifest)) {
+    if (config.appEnv === 'production' || config.appEnv === 'staging') {
+      throw new Error(`Server manifest not found at ${config.serverManifest}: run the content build`);
+    }
+    return { contentSet: 'test', urls: [], lessons: [], checkpoints: {} };
+  }
+  const manifest = JSON.parse(readFileSync(config.serverManifest, 'utf8')) as ServerManifest;
+  if (config.appEnv === 'production' && manifest.contentSet !== 'production') {
+    throw new Error(`Production refuses a "${manifest.contentSet}" content build`);
+  }
+  return manifest;
+}
 
 /** Wires the app's services from config. Tests pass their own mailer and Turnstile verifier. */
 export async function createServices(
   config: Config,
   database: Database,
-  overrides: { mailer?: Mailer; turnstile?: TurnstileVerifier; clock?: Clock } = {},
+  overrides: { mailer?: Mailer; turnstile?: TurnstileVerifier; clock?: Clock; manifest?: ServerManifest } = {},
 ): Promise<Omit<AppDeps, 'staticDir'>> {
   const clock = overrides.clock ?? systemClock;
   const mailer = overrides.mailer ?? (await createMailer(config, database.db));
   const turnstile = overrides.turnstile ?? (config.turnstileSecret ? cloudflareTurnstile(config.turnstileSecret) : skipTurnstile);
   const auth = createAuth({ db: database.db, config, mailer, clock });
 
+  const manifest = overrides.manifest ?? loadManifest(config);
+  const userIdOf = async (request: Request) => {
+    const session = await auth.api.getSession({ headers: request.headers });
+    return session?.user.id ?? null;
+  };
+
   const deps: Omit<AppDeps, 'staticDir'> = {
     database,
     clock,
     auth: { handler: (req) => auth.handler(req), guard: sendCodeGuard({ db: database.db, turnstile, clock }) },
+    learning: learningRoutes(new Learning(database.db, manifest, clock), { userIdOf, origin: config.baseUrl }),
   };
   if (config.appEnv !== 'production' && config.testSinkToken) {
     const { latestEmail } = await import('./email/sink.ts');

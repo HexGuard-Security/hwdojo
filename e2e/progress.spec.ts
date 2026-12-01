@@ -1,0 +1,53 @@
+import { expect, test } from '@playwright/test';
+import { needsDatabase, signIn } from './helpers.ts';
+
+const CHECKPOINT_LESSON = '/paths/fixture-firmware/spi-flash-basics';
+
+test('Visitors see a sign-in prompt in place of the Checkpoint, but can read the questions in the page source', async ({ page }) => {
+  await page.goto(CHECKPOINT_LESSON);
+  await expect(page.getByText('Sign in to track your Progress and answer the Checkpoint.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Checkpoint' })).toBeHidden();
+  expect(await page.content()).toContain('Which pin selects the flash chip on the SPI bus?');
+});
+
+test.describe('signed in', () => {
+  test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
+
+  test('a Learner answers a Checkpoint, marks a Lesson done, and sees Progress on the Path', async ({ page }) => {
+    await signIn(page, CHECKPOINT_LESSON);
+    await expect(page).toHaveURL(new RegExp(`${CHECKPOINT_LESSON}$`));
+
+    const checkpoint = page.getByRole('region', { name: 'Checkpoint' });
+    // A wrong attempt: every explanation comes back.
+    await checkpoint.getByLabel('Your answer').fill('0x03');
+    await checkpoint.getByRole('radio', { name: 'CS' }).check();
+    await checkpoint.getByRole('button', { name: 'Check Answers' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'correct' })).toHaveText('1 of 3 correct. Read the explanations and try again.');
+    await expect(checkpoint.getByText(/Not quite\. Command 0x9F returns/)).toBeVisible();
+    await expect(checkpoint.getByText(/Correct\. Pulling chip select low/)).toBeVisible();
+
+    // Unlimited attempts: fix the answers and pass.
+    await checkpoint.getByLabel('Your answer').fill(' 0x9f ');
+    await checkpoint.getByRole('checkbox', { name: 'DI' }).check();
+    await checkpoint.getByRole('checkbox', { name: 'DO' }).check();
+    await checkpoint.getByRole('button', { name: 'Check Answers' }).click();
+    await expect(page.getByText('Checkpoint passed. This Lesson is complete.')).toBeVisible();
+
+    // Answers are remembered.
+    await page.reload();
+    await expect(checkpoint.getByLabel('Your answer')).toHaveValue(' 0x9f ');
+    await expect(page.getByText('Checkpoint passed. This Lesson is complete.')).toBeVisible();
+
+    // A Lesson without a Checkpoint is marked done.
+    await page.goto('/paths/fixture-firmware/where-firmware-lives');
+    await page.getByRole('button', { name: 'Mark as Done' }).click();
+    await expect(page.getByText('✓ Done')).toBeVisible();
+
+    // The Path page layers Progress on the static page.
+    await page.goto('/paths/fixture-firmware');
+    await expect(page.getByRole('link', { name: /Where firmware lives/ })).toContainText('Complete');
+    await expect(page.getByRole('link', { name: /SPI flash basics/ })).toContainText('Complete');
+    await expect(page.getByText('2 of 4 required Items complete')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/paths/fixture-firmware/reading-a-datasheet');
+  });
+});

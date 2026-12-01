@@ -221,6 +221,9 @@ importers:
       '@hono/node-server':
         specifier: 2.1.11
         version: 2.1.11(hono@4.13.23)
+      '@hwdojo/content':
+        specifier: workspace:*
+        version: link:../../packages/content
       '@hwdojo/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -251,6 +254,9 @@ importers:
       resend:
         specifier: 6.41.0
         version: 6.41.0(@react-email/render@2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/pg':
         specifier: 8.23.1

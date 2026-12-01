@@ -18,6 +18,7 @@ const { item } = Astro.props;
       <small>{t('item.lesson')} · {t('item.minutes', { minutes: item.minutes })}</small>
     </span>
     <span class="trailing">
+      <span class="state" data-item-state={item.slug} hidden></span>
       <StatusBadge status={item.status} />
       {item.optional && <span class="muted">{t('item.optional')}</span>}
     </span>
@@ -60,6 +61,15 @@ const { item } = Astro.props;
     display: block;
     color: var(--muted);
     font-size: var(--text-s);
+  }
+  .state {
+    color: var(--muted);
+  }
+  .state[data-state='complete'] {
+    color: var(--ok);
+  }
+  .state[data-state='in-progress'] {
+    color: var(--accent);
   }
   .trailing {
     display: flex;

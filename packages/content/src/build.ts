@@ -7,7 +7,10 @@ import { type LinkResolution, renderMarkdown } from './markdown.ts';
 import { isMediaFile, type MediaOutput } from './media.ts';
 import {
   type ContentSet,
+  type GradedQuestion,
   LEVELS,
+  type PublicCheckpoint,
+  type PublicQuestion,
   type LessonPage,
   type Level,
   type ModulePage,
@@ -15,11 +18,19 @@ import {
   type PathSummary,
   type ServerManifest,
   type SiteContent,
+  lessonKey,
   lessonUrl,
   pathUrl,
 } from './model.ts';
 import { ContentBuildError, type Problem, Problems } from './problems.ts';
-import { catalogueSchema, type LessonFrontmatter, lessonFrontmatter, type PathFrontmatter, pathFrontmatter } from './schema.ts';
+import {
+  catalogueSchema,
+  checkpointSchema,
+  type LessonFrontmatter,
+  lessonFrontmatter,
+  type PathFrontmatter,
+  pathFrontmatter,
+} from './schema.ts';
 
 export interface BuildOptions {
   /** The `content/` directory. Fixtures live in its `fixtures/` subdirectory. */
@@ -71,6 +82,48 @@ function readValidated<S extends z.ZodType>(
     return null;
   }
   return { fm: parsed.data, body: split.body };
+}
+
+/** Reads a Lesson's checkpoint.yaml (if any) and splits it into public questions and server-only grading data. */
+function loadCheckpoint(
+  dir: string,
+  rel: string,
+  problems: Problems,
+): { public: PublicCheckpoint; graded: GradedQuestion[] } | null {
+  const file = join(dir, 'checkpoint.yaml');
+  if (!existsSync(file)) return null;
+  const parsed = checkpointSchema.safeParse(parse(readFileSync(file, 'utf8')) ?? {});
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) problems.error(rel, `${issue.path.join('.') || 'checkpoint'}: ${issue.message}`);
+    return null;
+  }
+  const ids = new Set<string>();
+  const publicQuestions: PublicQuestion[] = [];
+  const graded: GradedQuestion[] = [];
+  for (const q of parsed.data.questions) {
+    if (ids.has(q.id)) problems.error(rel, `question id "${q.id}" is used twice`);
+    ids.add(q.id);
+    if (q.kind === 'short') {
+      publicQuestions.push({ id: q.id, kind: 'short', prompt: q.prompt });
+      graded.push({ id: q.id, kind: 'short', accepted: q.accepted, explanation: q.explanation });
+      continue;
+    }
+    const optionIds = new Set<string>();
+    for (const o of q.options) {
+      if (optionIds.has(o.id)) problems.error(rel, `question "${q.id}": option id "${o.id}" is used twice`);
+      optionIds.add(o.id);
+    }
+    const answers = q.kind === 'single' ? [q.answer] : q.answer;
+    for (const a of answers) if (!optionIds.has(a)) problems.error(rel, `question "${q.id}": answer "${a}" is not one of its options`);
+    if (q.kind === 'multiple' && new Set(q.answer).size !== q.answer.length) problems.error(rel, `question "${q.id}": answer lists an option twice`);
+    publicQuestions.push({ id: q.id, kind: q.kind, prompt: q.prompt, options: q.options });
+    graded.push(
+      q.kind === 'single'
+        ? { id: q.id, kind: 'single', answer: q.answer, explanation: q.explanation }
+        : { id: q.id, kind: 'multiple', answer: q.answer, explanation: q.explanation },
+    );
+  }
+  return { public: { questions: publicQuestions }, graded };
 }
 
 /** Builds the public content model and the server manifest, or throws ContentBuildError. */
@@ -227,6 +280,8 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
 
   const pathPages: PathPage[] = [];
   const lessonPages: LessonPage[] = [];
+  const checkpoints: ServerManifest['checkpoints'] = {};
+  const manifestLessons: ServerManifest['lessons'] = [];
 
   for (const path of paths.values()) {
     if (!visible(path.fm.status)) continue;
@@ -275,6 +330,9 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
       const refs = new Set<string>();
       const html = await render(lesson.body, lesson.file, lesson.dir, lesson.fm.status, refs);
       checkUnreferencedMedia(lesson.dir, refs);
+      const checkpoint = loadCheckpoint(lesson.dir, rel(join(lesson.dir, 'checkpoint.yaml')), problems);
+      if (checkpoint) checkpoints[lessonKey(path.slug, lesson.slug)] = { questions: checkpoint.graded };
+      manifestLessons.push({ path: path.slug, lesson: lesson.slug, status: lesson.fm.status, hasCheckpoint: checkpoint !== null });
       const position = ordered.findIndex((o) => o.item.slug === lesson.slug);
       const link = (i: number) => {
         const o = ordered[i];
@@ -293,6 +351,7 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
         moduleTitle: position >= 0 ? (ordered[position]?.module ?? null) : null,
         previous: position >= 0 ? link(position - 1) : null,
         next: position >= 0 ? link(position + 1) : null,
+        checkpoint: checkpoint?.public ?? null,
       });
     }
   }
@@ -315,6 +374,8 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
   const manifest: ServerManifest = {
     contentSet,
     urls: [...pathPages.map((p) => p.url), ...lessonPages.map((l) => l.url)].sort(),
+    lessons: manifestLessons,
+    checkpoints,
   };
   return { content, manifest, warnings: problems.warnings };
 }

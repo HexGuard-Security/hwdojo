@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { type Clock, type HealthResponse, systemClock } from '@hwdojo/shared';
 import { Hono, type MiddlewareHandler } from 'hono';
+import type { BlankSchema } from 'hono/types';
 import { secureHeaders } from 'hono/secure-headers';
 import type { Database } from './db.ts';
 import { cacheControlFor } from './static.ts';
@@ -19,6 +20,9 @@ export interface AppDeps {
   staticDir: string;
   clock?: Clock;
   auth?: AuthRoutes;
+  /** /api/learning: Progress and Checkpoints. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
+  learning?: Hono<any, BlankSchema, '/'>;
   /** Outside production only: lets the e2e and smoke suites read sign-in codes. */
   testSink?: { token: string; latest(to: string, kind: string): Promise<{ subject: string; text: string } | undefined> };
 }
@@ -41,7 +45,7 @@ const contentSecurityPolicy = {
   frameAncestors: ["'none'"],
 };
 
-export function createApp({ database, staticDir, clock = systemClock, auth, testSink }: AppDeps) {
+export function createApp({ database, staticDir, clock = systemClock, auth, learning, testSink }: AppDeps) {
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const app = new Hono<AppEnv>();
 
@@ -68,6 +72,8 @@ export function createApp({ database, staticDir, clock = systemClock, auth, test
     app.use('/api/auth/*', auth.guard);
     app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
   }
+
+  if (learning) app.route('/api/learning', learning);
 
   if (testSink) {
     app.get('/api/test/emails/latest', async (c) => {

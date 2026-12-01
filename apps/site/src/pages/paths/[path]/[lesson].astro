@@ -1,5 +1,6 @@
 ---
 import { t } from '@hwdojo/shared';
+import LessonProgress from '../../../components/LessonProgress.astro';
 import RetiredBanner from '../../../components/RetiredBanner.astro';
 import StatusBadge from '../../../components/StatusBadge.astro';
 import { content, pathBySlug } from '../../../content.ts';
@@ -40,6 +41,7 @@ const outline = path && {
       <h1 class="title">{lesson.title} <StatusBadge status={lesson.status} /></h1>
     </header>
     <div class="prose reading" set:html={lesson.html} />
+    <LessonProgress lesson={lesson} />
     {
       (lesson.previous || lesson.next) && (
         <nav class="pager" aria-label={t('lesson.pager')}>

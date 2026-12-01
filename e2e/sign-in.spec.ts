@@ -1,18 +1,7 @@
-import { expect, type Page, test } from '@playwright/test';
-import { E2E_SINK_TOKEN } from '../playwright.config.ts';
+import { expect, test } from '@playwright/test';
+import { codeFor, needsDatabase } from './helpers.ts';
 
-test.skip(!process.env.TEST_DATABASE_URL, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
-
-async function codeFor(page: Page, email: string): Promise<string> {
-  const res = await page.request.get(`/api/test/emails/latest?to=${encodeURIComponent(email)}&kind=sign-in-code`, {
-    headers: { 'x-test-sink-token': E2E_SINK_TOKEN },
-  });
-  expect(res.ok()).toBe(true);
-  const { text } = (await res.json()) as { text: string };
-  const code = /\b(\d{6})\b/.exec(text)?.[1];
-  expect(code).toBeTruthy();
-  return code ?? '';
-}
+test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
 
 test('a Visitor signs in with an email code and signs out everywhere', async ({ page }) => {
   const email = `e2e-${Date.now()}@test.hwdojo.com`;

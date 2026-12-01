@@ -1,0 +1,131 @@
+import type { ServerManifest } from '@hwdojo/content';
+import { describe, expect, it } from 'vitest';
+import { Browser, authApp } from './auth-harness.ts';
+import { useTestDatabase } from './test-database.ts';
+
+const database = useTestDatabase();
+
+const manifest: ServerManifest = {
+  contentSet: 'test',
+  urls: [],
+  lessons: [
+    { path: 'p', lesson: 'intro', status: 'published', hasCheckpoint: false },
+    { path: 'p', lesson: 'uart', status: 'published', hasCheckpoint: true },
+  ],
+  checkpoints: {
+    'p/uart': {
+      questions: [
+        { id: 'baud', kind: 'short', accepted: ['115200'], explanation: 'Readable only at 115200.' },
+        { id: 'ground', kind: 'single', answer: 'gnd', explanation: 'Ground first.' },
+        { id: 'signals', kind: 'multiple', answer: ['tx', 'rx'], explanation: 'TX and RX carry data.' },
+      ],
+    },
+  },
+};
+
+let n = 0;
+async function learner() {
+  n += 1;
+  const { app } = await authApp(database.current, { manifest });
+  const browser = new Browser(app, `203.0.113.${100 + n}`);
+  await browser.signInWithCode(database.current, `learning-${n}-${Date.now()}@test.hwdojo.com`);
+  return browser;
+}
+
+const post = (b: Browser, path: string, json: unknown = {}) => b.fetch(`/api/learning${path}`, { method: 'POST', json });
+const progress = async (b: Browser) =>
+  ((await (await b.fetch('/api/learning/progress?path=p')).json()) as { items: { slug: string; state: string }[] }).items;
+
+describe('Progress', () => {
+  it('needs a signed-in Learner', async () => {
+    const { app } = await authApp(database.current, { manifest });
+    const visitor = new Browser(app);
+    expect((await visitor.fetch('/api/learning/progress?path=p')).status).toBe(401);
+    expect((await post(visitor, '/lessons/p/intro/done')).status).toBe(401);
+  });
+
+  it('opening a Lesson marks it in progress; marking it done completes it', async () => {
+    const b = await learner();
+    expect(await progress(b)).toEqual([]);
+    expect((await post(b, '/lessons/p/intro/open')).status).toBe(200);
+    expect(await progress(b)).toEqual([{ kind: 'lesson', slug: 'intro', state: 'in-progress' }]);
+    expect((await post(b, '/lessons/p/intro/done')).status).toBe(200);
+    expect(await progress(b)).toEqual([{ kind: 'lesson', slug: 'intro', state: 'complete' }]);
+  });
+
+  it('never moves a complete Item back to in progress', async () => {
+    const b = await learner();
+    await post(b, '/lessons/p/intro/done');
+    await post(b, '/lessons/p/intro/open');
+    expect(await progress(b)).toEqual([{ kind: 'lesson', slug: 'intro', state: 'complete' }]);
+  });
+
+  it('a Lesson with a Checkpoint completes only by passing it', async () => {
+    const b = await learner();
+    const res = await post(b, '/lessons/p/uart/done');
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'CHECKPOINT_REQUIRED' });
+  });
+
+  it('refuses unknown Lessons and cross-origin requests', async () => {
+    const b = await learner();
+    expect((await post(b, '/lessons/p/nope/done')).status).toBe(404);
+    const crossSite = await b.fetch('/api/learning/lessons/p/intro/done', { method: 'POST', headers: { origin: 'https://evil.example' } });
+    expect(crossSite.status).toBe(403);
+  });
+});
+
+describe('Checkpoints', () => {
+  it('grades on the server, returns every explanation, and keeps the latest answers', async () => {
+    const b = await learner();
+    const first = await post(b, '/checkpoints/p/uart', { answers: { baud: '9600', ground: 'gnd' } });
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({
+      passed: false,
+      results: [
+        { id: 'baud', correct: false, explanation: 'Readable only at 115200.' },
+        { id: 'ground', correct: true, explanation: 'Ground first.' },
+        { id: 'signals', correct: false, explanation: 'TX and RX carry data.' },
+      ],
+    });
+    expect(await progress(b)).toEqual([{ kind: 'lesson', slug: 'uart', state: 'in-progress' }]);
+
+    await post(b, '/checkpoints/p/uart', { answers: { baud: ' 115200 ', ground: 'gnd', signals: ['rx'] } });
+    const saved = (await (await b.fetch('/api/learning/checkpoints/p/uart')).json()) as { answers: unknown; complete: boolean };
+    expect(saved).toEqual({ answers: { baud: ' 115200 ', ground: 'gnd', signals: ['rx'] }, complete: false });
+  });
+
+  it('passing in one submission completes the Lesson, and a later wrong attempt never revokes it', async () => {
+    const b = await learner();
+    const pass = (await (await post(b, '/checkpoints/p/uart', { answers: { baud: '115200', ground: 'gnd', signals: ['tx', 'rx'] } })).json()) as {
+      passed: boolean;
+    };
+    expect(pass.passed).toBe(true);
+    expect(await progress(b)).toEqual([{ kind: 'lesson', slug: 'uart', state: 'complete' }]);
+
+    await post(b, '/checkpoints/p/uart', { answers: { baud: 'wrong' } });
+    expect(await progress(b)).toEqual([{ kind: 'lesson', slug: 'uart', state: 'complete' }]);
+  });
+
+  it('rejects malformed submissions', async () => {
+    const b = await learner();
+    expect((await post(b, '/checkpoints/p/uart', { answers: 'nope' })).status).toBe(400);
+    expect((await post(b, '/checkpoints/p/intro', { answers: {} })).status).toBe(404);
+  });
+});
+
+describe('content edits', () => {
+  it('never revoke Progress: a Lesson completed by "done" stays complete after it gains a Checkpoint', async () => {
+    const b = await learner();
+    await post(b, '/lessons/p/intro/done');
+    const edited: ServerManifest = {
+      ...manifest,
+      lessons: manifest.lessons.map((l) => (l.lesson === 'intro' ? { ...l, hasCheckpoint: true } : l)),
+      checkpoints: { ...manifest.checkpoints, 'p/intro': { questions: [{ id: 'q', kind: 'short', accepted: ['x'], explanation: 'E' }] } },
+    };
+    const { app } = await authApp(database.current, { manifest: edited });
+    const afterRelease = new Browser(app);
+    afterRelease.cookies = b.cookies;
+    expect(await progress(afterRelease)).toEqual([{ kind: 'lesson', slug: 'intro', state: 'complete' }]);
+  });
+});

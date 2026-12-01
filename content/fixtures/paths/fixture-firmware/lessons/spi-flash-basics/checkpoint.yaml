@@ -1,0 +1,26 @@
+# Fixture Checkpoint using all three question kinds.
+questions:
+  - id: jedec-command
+    kind: short
+    prompt: Which SPI command byte reads a flash chip's JEDEC ID? Answer in hex.
+    accepted: ["0x9F", "9F"]
+    explanation: Command 0x9F returns the manufacturer and device ID on almost every SPI NOR flash.
+  - id: chip-select
+    kind: single
+    prompt: Which pin selects the flash chip on the SPI bus?
+    options:
+      - { id: cs, text: "CS" }
+      - { id: clk, text: "CLK" }
+      - { id: wp, text: "WP" }
+    answer: cs
+    explanation: Pulling chip select low tells this chip that the clock and data lines are for it.
+  - id: data-lines
+    kind: multiple
+    prompt: Which pins carry data on a standard single-bit SPI flash?
+    options:
+      - { id: di, text: "DI" }
+      - { id: do, text: "DO" }
+      - { id: hold, text: "HOLD" }
+      - { id: vcc, text: "VCC" }
+    answer: [di, do]
+    explanation: DI carries data into the chip and DO carries it out. HOLD pauses the bus and VCC is power.

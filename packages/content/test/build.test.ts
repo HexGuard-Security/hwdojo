@@ -29,7 +29,15 @@ describe('a valid tree', () => {
     ]);
     const a = content.lessons.find((l) => l.slug === 'a');
     expect(a).toMatchObject({ moduleTitle: 'Basics', previous: null, next: { title: 'Lesson B', url: '/paths/p/b' } });
-    expect(manifest).toEqual({ contentSet: 'test', urls: ['/paths/p', '/paths/p/a', '/paths/p/b'] });
+    expect(manifest).toEqual({
+      contentSet: 'test',
+      urls: ['/paths/p', '/paths/p/a', '/paths/p/b'],
+      lessons: [
+        { path: 'p', lesson: 'a', status: 'published', hasCheckpoint: false },
+        { path: 'p', lesson: 'b', status: 'published', hasCheckpoint: false },
+      ],
+      checkpoints: {},
+    });
   });
 
   it('renders the directive set, code, links and SVG figures', async () => {
@@ -104,6 +112,7 @@ describe('content sets and status', () => {
     expect(content.paths.map((p) => p.slug)).toEqual(['p']);
     expect(content.paths[0]?.modules[0]?.items.map((i) => i.slug)).toEqual(['a', 'b']);
     expect(manifest.urls).toEqual(['/paths/p', '/paths/p/a', '/paths/p/b', '/paths/p/old']);
+    expect(manifest.lessons.map((l) => l.lesson)).toEqual(['a', 'b', 'old']);
     expect(manifest.contentSet).toBe('production');
   });
 
@@ -126,6 +135,58 @@ describe('content sets and status', () => {
   it('builds a Retired Lesson page outside the Path navigation', async () => {
     const { content } = await build(tree(files));
     expect(content.lessons.find((l) => l.slug === 'old')).toMatchObject({ status: 'retired', moduleTitle: null, previous: null, next: null });
+  });
+});
+
+const checkpointYaml = `questions:
+  - id: baud
+    kind: short
+    prompt: What baud rate does the console use?
+    accepted: [115200, "115 200"]
+    explanation: The console prints readable text only at 115200 baud.
+  - id: ground
+    kind: single
+    prompt: Which pin do you connect first?
+    options:
+      - { id: gnd, text: GND }
+      - { id: tx, text: TX }
+    answer: gnd
+    explanation: Connect ground first so both sides share a reference.
+  - id: signals
+    kind: multiple
+    prompt: Which pins carry UART data?
+    options:
+      - { id: tx, text: TX }
+      - { id: rx, text: RX }
+      - { id: vcc, text: VCC }
+    answer: [tx, rx]
+    explanation: TX and RX carry data; VCC is power.
+`;
+
+describe('Checkpoints', () => {
+  it('publish prompts and options, and keep answers and explanations server-only', async () => {
+    const { content, manifest } = await build(tree(validTree({ 'paths/p/lessons/a/checkpoint.yaml': checkpointYaml })));
+    const lesson = content.lessons.find((l) => l.slug === 'a');
+    expect(lesson?.checkpoint?.questions).toEqual([
+      { id: 'baud', kind: 'short', prompt: 'What baud rate does the console use?' },
+      { id: 'ground', kind: 'single', prompt: 'Which pin do you connect first?', options: [{ id: 'gnd', text: 'GND' }, { id: 'tx', text: 'TX' }] },
+      {
+        id: 'signals',
+        kind: 'multiple',
+        prompt: 'Which pins carry UART data?',
+        options: [{ id: 'tx', text: 'TX' }, { id: 'rx', text: 'RX' }, { id: 'vcc', text: 'VCC' }],
+      },
+    ]);
+    expect(JSON.stringify(content)).not.toContain('explanation');
+    expect(JSON.stringify(content)).not.toContain('accepted');
+    expect(manifest.checkpoints['p/a']?.questions.map((q) => q.id)).toEqual(['baud', 'ground', 'signals']);
+    expect(manifest.checkpoints['p/a']?.questions[0]).toEqual({
+      id: 'baud',
+      kind: 'short',
+      accepted: ['115200', '115 200'],
+      explanation: 'The console prints readable text only at 115200 baud.',
+    });
+    expect(manifest.lessons.find((l) => l.lesson === 'a')?.hasCheckpoint).toBe(true);
   });
 });
 
@@ -168,6 +229,21 @@ describe('the build fails on', () => {
       'Image ./big.png is larger than 2 MB',
     ],
     ['unreferenced media', validTree({ 'paths/p/lessons/a/stray.svg': svg }), 'paths/p/lessons/a/stray.svg: media file is not referenced'],
+    [
+      'a Checkpoint answer that is not one of its options',
+      validTree({ 'paths/p/lessons/a/checkpoint.yaml': checkpointYaml.replace('answer: gnd', 'answer: vcc') }),
+      'question "ground": answer "vcc" is not one of its options',
+    ],
+    [
+      'a duplicate question id',
+      validTree({ 'paths/p/lessons/a/checkpoint.yaml': checkpointYaml.replace('id: ground', 'id: baud') }),
+      'question id "baud" is used twice',
+    ],
+    [
+      'a Checkpoint question without an explanation',
+      validTree({ 'paths/p/lessons/a/checkpoint.yaml': 'questions:\n  - id: q\n    kind: short\n    prompt: P?\n    accepted: [x]\n' }),
+      'paths/p/lessons/a/checkpoint.yaml: questions.0.explanation',
+    ],
     ['an unknown directive', validTree({ 'paths/p/lessons/a/index.md': lessonMd(':::tip\nHi\n:::') }), 'Unknown block directive ":::tip"'],
   ];
 

@@ -42,6 +42,21 @@ export interface LessonLink {
   url: string;
 }
 
+/** What a Visitor can see of a Checkpoint: prompts and options, never answers. */
+export type PublicQuestion =
+  | { id: string; kind: 'single' | 'multiple'; prompt: string; options: { id: string; text: string }[] }
+  | { id: string; kind: 'short'; prompt: string };
+
+export interface PublicCheckpoint {
+  questions: PublicQuestion[];
+}
+
+/** Server-only grading data for one Checkpoint. */
+export type GradedQuestion =
+  | { id: string; kind: 'single'; answer: string; explanation: string }
+  | { id: string; kind: 'multiple'; answer: string[]; explanation: string }
+  | { id: string; kind: 'short'; accepted: string[]; explanation: string };
+
 export interface LessonPage {
   pathSlug: string;
   pathTitle: string;
@@ -56,6 +71,7 @@ export interface LessonPage {
   moduleTitle: string | null;
   previous: LessonLink | null;
   next: LessonLink | null;
+  checkpoint: PublicCheckpoint | null;
 }
 
 export interface SiteContent {
@@ -70,7 +86,13 @@ export interface ServerManifest {
   contentSet: ContentSet;
   /** URLs a Visitor can reach in this build (Published and Retired; Drafts only outside production). */
   urls: string[];
+  /** Every Lesson in this build, so the server can check Progress requests against content. */
+  lessons: { path: string; lesson: string; status: Status; hasCheckpoint: boolean }[];
+  /** Checkpoint answers and explanations, keyed by "<path>/<lesson>". Server-only. */
+  checkpoints: Record<string, { questions: GradedQuestion[] }>;
 }
+
+export const lessonKey = (path: string, lesson: string) => `${path}/${lesson}`;
 
 export const pathUrl = (path: string) => `/paths/${path}`;
 export const lessonUrl = (path: string, lesson: string) => `/paths/${path}/${lesson}`;

@@ -12,8 +12,10 @@ describe('t', () => {
   });
 
   it('formats every message in the catalogue', () => {
-    const values = { year: '2026', modules: 2, items: 5, number: '1', title: 'T', minutes: 5, path: 'P', name: 'N', email: 'e@x', terms: 'Terms', privacy: 'Privacy' };
     for (const key of Object.keys(en) as (keyof typeof en)[]) {
+      // Supply a number for every placeholder the message uses, so new strings are covered automatically.
+      const names = [...en[key].matchAll(/\{\s*(\w+)/g)].map((m) => m[1] ?? '');
+      const values = Object.fromEntries(names.map((n) => [n, 1]));
       expect(() => t(key, values), key).not.toThrow();
     }
   });

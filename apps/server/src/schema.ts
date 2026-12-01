@@ -1,4 +1,5 @@
-import { bigint, boolean, index, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { bigint, boolean, check, index, jsonb, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull().defaultNow();
@@ -114,4 +115,49 @@ export const emailOutbox = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('email_outbox_to_idx').on(t.to)],
+);
+
+// ---- Learning ----
+
+/**
+ * Progress per Learner per Item. "Not started" is the absence of a row.
+ * Module and Path completion are derived, never stored. Completion is never revoked.
+ * A Lesson is keyed by its Path and slug; a Lab (later) by its slug with path ''.
+ */
+export const itemProgress = pgTable(
+  'item_progress',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    path: text('path').notNull(),
+    item: text('item').notNull(),
+    state: text('state').notNull(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.kind, t.path, t.item] }),
+    check('item_progress_kind', sql`${t.kind} in ('lesson', 'lab')`),
+    check('item_progress_state', sql`${t.state} in ('in_progress', 'complete')`),
+  ],
+);
+
+/** A Learner's latest answer to each Checkpoint question, keyed by the question's stable id. */
+export const checkpointAnswers = pgTable(
+  'checkpoint_answers',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    path: text('path').notNull(),
+    lesson: text('lesson').notNull(),
+    questionId: text('question_id').notNull(),
+    /** Wrapped as { value } so a bare string is always stored as a JSON string, never coerced. */
+    answer: jsonb('answer').$type<{ value: string | string[] }>().notNull(),
+    correct: boolean('correct').notNull(),
+    answeredAt: timestamp('answered_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.path, t.lesson, t.questionId] })],
 );

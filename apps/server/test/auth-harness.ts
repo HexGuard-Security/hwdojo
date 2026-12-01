@@ -1,3 +1,4 @@
+import type { ServerManifest } from '@hwdojo/content';
 import { fixedClock } from '@hwdojo/shared';
 import { createApp } from '../src/app.ts';
 import type { TurnstileVerifier } from '../src/auth/turnstile.ts';
@@ -10,7 +11,7 @@ import { makeStaticDir } from './static-fixture.ts';
 export const BASE_URL = 'http://localhost:4199';
 export const NOW = new Date('2026-12-01T10:00:00Z');
 
-export async function authApp(database: Database, opts: { turnstile?: TurnstileVerifier } = {}) {
+export async function authApp(database: Database, opts: { turnstile?: TurnstileVerifier; manifest?: ServerManifest } = {}) {
   const config = loadConfig({
     APP_ENV: 'test',
     DATABASE_URL: 'postgres://unused',
@@ -21,7 +22,11 @@ export async function authApp(database: Database, opts: { turnstile?: TurnstileV
     GITHUB_CLIENT_SECRET: 'test-github-secret',
   });
   const clock = fixedClock(NOW);
-  const services = await createServices(config, database, { clock, ...(opts.turnstile ? { turnstile: opts.turnstile } : {}) });
+  const services = await createServices(config, database, {
+    clock,
+    manifest: opts.manifest ?? { contentSet: 'test', urls: [], lessons: [], checkpoints: {} },
+    ...(opts.turnstile ? { turnstile: opts.turnstile } : {}),
+  });
   const app = createApp({ ...services, staticDir: makeStaticDir() });
   return { app, config, clock };
 }
@@ -38,7 +43,7 @@ export class Browser {
 
   async fetch(path: string, init: RequestInit & { json?: unknown } = {}): Promise<Response> {
     const headers = new Headers(init.headers);
-    headers.set('origin', BASE_URL);
+    if (!headers.has('origin')) headers.set('origin', BASE_URL);
     headers.set('cf-connecting-ip', this.ip);
     if (this.cookies.size) headers.set('cookie', [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '));
     let body = init.body;

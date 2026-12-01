@@ -7,6 +7,7 @@ const templates = [
   '/paths',
   '/paths/fixture-firmware',
   '/paths/fixture-firmware/where-firmware-lives',
+  '/paths/fixture-firmware/spi-flash-basics',
   '/paths/fixture-firmware/old-tools',
   '/labs',
   '/sign-in',
