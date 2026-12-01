@@ -3,6 +3,7 @@ import { type MessageKey, t } from '@hwdojo/shared';
 import AccountLink from '../../../components/AccountLink.astro';
 import BrandMark from '../../../components/BrandMark.astro';
 import BoardUno from '../../../components/bench/BoardUno.astro';
+import FlagForm from '../../../components/bench/FlagForm.astro';
 import { content } from '../../../content.ts';
 import Base from '../../../layouts/Base.astro';
 
@@ -37,6 +38,9 @@ const messages = Object.fromEntries(
 messages['bench.newLines.one'] = t('bench.newLines', { port: '{port}', count: 1 }).replace('1', '{count}');
 messages['bench.newLines.other'] = t('bench.newLines', { port: '{port}', count: 2 }).replace('2', '{count}');
 const signIn = `/sign-in?next=${encodeURIComponent(lab.benchUrl)}`;
+const flagMessages = Object.fromEntries(
+  (['flag.checking', 'flag.correct', 'flag.wrong', 'flag.limited', 'flag.failed'] as const).map((k) => [k, t(k, { seconds: '{seconds}' })]),
+);
 ---
 
 <Base title={t('bench.title', { lab: lab.title })} noindex>
@@ -66,6 +70,7 @@ const signIn = `/sign-in?next=${encodeURIComponent(lab.benchUrl)}`;
       </div>
       <ol>{lab.steps.map((s) => <li data-step={s.slug}>{s.title}</li>)}</ol>
       <a class="back" href={lab.url}>‹ {t('bench.backToLab')}</a>
+      <div class="narrow-only"><FlagForm id="flag-narrow" lab={lab.slug} /></div>
     </section>
 
     <main id="main-content" class="pane stage" tabindex="-1">
@@ -101,6 +106,7 @@ const signIn = `/sign-in?next=${encodeURIComponent(lab.benchUrl)}`;
         <li data-status-led="L">{t('bench.led', { id: 'L', state: t('bench.ledOff') })}</li>
       </ul>
       <p class="muted">{t('bench.noTools')}</p>
+      <FlagForm id="flag-wide" lab={lab.slug} />
     </aside>
   </div>
 
@@ -117,6 +123,7 @@ const signIn = `/sign-in?next=${encodeURIComponent(lab.benchUrl)}`;
 
   <div class="visually-hidden" aria-live="polite" data-announcer></div>
   <script type="application/json" id="bench-messages" set:html={JSON.stringify(messages)} />
+  <script type="application/json" id="flag-messages" set:html={JSON.stringify(flagMessages)} />
 </Base>
 
 <script>
@@ -356,6 +363,9 @@ const signIn = `/sign-in?next=${encodeURIComponent(lab.benchUrl)}`;
     display: none;
     margin: 1rem;
   }
+  .narrow-only {
+    display: none;
+  }
   dialog {
     max-inline-size: 26rem;
     border: 1px solid var(--line);
@@ -388,6 +398,9 @@ const signIn = `/sign-in?next=${encodeURIComponent(lab.benchUrl)}`;
       border: 0;
     }
     .narrow-notice {
+      display: block;
+    }
+    .narrow-only {
       display: block;
     }
   }

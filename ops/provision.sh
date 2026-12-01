@@ -171,6 +171,11 @@ ENV
   fi
 done
 
+# ---- Per-environment Flag key (ADR 0003): created once, never overwritten (rotation is a deliberate act) ----
+for env in "${ENVS[@]}"; do
+  grep -q '^FLAG_KEY=.' "$ETC/$env.env" || fill "$ETC/$env.env" FLAG_KEY "$(secret)$(secret)"
+done
+
 # ---- Secrets from the owner's store (fill empty values only) ----
 if [ -n "$SECRETS" ]; then
   log "Filling empty settings from $SECRETS"
@@ -196,7 +201,7 @@ systemctl enable --now hwdojo-staging-cleanup.timer >/dev/null
 # Browser dependencies for the smoke suite (run by the deploy user).
 if [ ! -f /var/lib/hwdojo-playwright-deps ]; then
   log "Installing browser dependencies for the smoke suite"
-  (cd "$HERE/.." && "$NODE_DIR/bin/npx" --yes playwright@$(sed -n 's/.*"@playwright\/test": "\([^"]*\)".*/\1/p' package.json) install-deps chromium >/dev/null)
+  (cd "$HERE/.." && PATH="$NODE_DIR/bin:$PATH" "$NODE_DIR/bin/npx" --yes playwright@$(sed -n 's/.*"@playwright\/test": "\([^"]*\)".*/\1/p' package.json) install-deps chromium >/dev/null)
   touch /var/lib/hwdojo-playwright-deps
 fi
 # Production stays installed and stopped until launch day (the placeholder owns :4173).

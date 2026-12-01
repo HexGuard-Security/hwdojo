@@ -38,7 +38,7 @@ describe('findLeaks', () => {
           access: 'free',
           board: 'arduino-uno',
           firmware: 'x',
-          flag: { length: 30, encoding: 'xor8:0x5A', version: 1 },
+          flag: { word: 'blink', length: 30, encoding: 'xor8:0x5A', version: 1 },
           steps: [{ slug: 's', title: 'S', hints: ['Look next to pin 13.'], html: '<p>Watch the LED blink twice.</p>' }],
           checksJs: '',
         },

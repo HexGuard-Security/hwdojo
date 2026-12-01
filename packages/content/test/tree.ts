@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { encodedPlaceholder, encodingFor } from '@hwdojo/shared/flags';
 import { buildContent } from '../src/build.ts';
 import type { ContentSet } from '../src/model.ts';
 
@@ -39,10 +40,19 @@ export function validTree(extra: Record<string, string | Buffer> = {}): Record<s
   };
 }
 
+/** A firmware image carrying the xor8:0x5A placeholder `copies` times. */
+export const imageWithPlaceholder = (copies = 1, length = 30) => {
+  const ph = Buffer.from(encodedPlaceholder(length, encodingFor('xor8:0x5A')!));
+  return Buffer.concat([Buffer.from([0x0c, 0x94]), ...Array.from({ length: copies }, () => ph), Buffer.from([0x00])]);
+};
+
 /** A minimal valid Lab folder. */
-export const labFiles = (slug: string, fields: { status?: string; board?: string; encoding?: string; firmware?: string } = {}) => ({
-  [`labs/${slug}/lab.md`]: `---\ntitle: Lab ${slug}\nsummary: A Lab.\nminutes: 15\nstatus: ${fields.status ?? 'published'}\naccess: free\nboard: ${fields.board ?? 'arduino-uno'}\ntools: []\nfirmware: ${fields.firmware ?? 'firmware/image.hex'}\nflag:\n  length: 30\n  encoding: ${fields.encoding ?? 'xor8:0x5A'}\n  version: 1\nlearn:\n  - Something\n---\nLab intro.\n`,
-  [`labs/${slug}/firmware/image.hex`]: ':00000001FF\n',
+export const labFiles = (
+  slug: string,
+  fields: { status?: string; board?: string; encoding?: string; firmware?: string; image?: Buffer; length?: number } = {},
+): Record<string, string | Buffer> => ({
+  [`labs/${slug}/lab.md`]: `---\ntitle: Lab ${slug}\nsummary: A Lab.\nminutes: 15\nstatus: ${fields.status ?? 'published'}\naccess: free\nboard: ${fields.board ?? 'arduino-uno'}\ntools: []\nfirmware: ${fields.firmware ?? 'firmware/image.bin'}\nflag:\n  word: blink\n  length: ${fields.length ?? 30}\n  encoding: ${fields.encoding ?? 'xor8:0x5A'}\n  version: 1\nlearn:\n  - Something\n---\nLab intro.\n`,
+  [`labs/${slug}/firmware/image.bin`]: fields.image ?? imageWithPlaceholder(),
   [`labs/${slug}/checks.ts`]: "export default { 'first-step': () => true, 'second-step': (b) => b.resets > 0 };\n",
   [`labs/${slug}/steps/01-first-step.md`]: '---\ntitle: First step\nhints:\n  - A hint.\n---\nDo the thing.\n',
   [`labs/${slug}/steps/02-second-step.md`]: '---\ntitle: Second step\n---\nDo the next thing.\n',

@@ -12,7 +12,6 @@ import {
   timer2Config,
   usart0Config,
 } from 'avr8js';
-import { loadHex } from '../hex.ts';
 import type { BoardEngine, EngineListener } from './engine.ts';
 
 const FREQ_HZ = 16_000_000;
@@ -26,8 +25,8 @@ export class ArduinoUno implements BoardEngine {
   private usart: AVRUSART;
   private led = false;
 
-  constructor(hex: string, emit: EngineListener) {
-    this.cpu = new CPU(loadHex(hex));
+  constructor(program: Uint16Array, emit: EngineListener) {
+    this.cpu = new CPU(program);
     const portB = new AVRIOPort(this.cpu, portBConfig);
     // Port D and the timers wire themselves into the CPU: firmware delays and other pins need them.
     new AVRIOPort(this.cpu, portDConfig);

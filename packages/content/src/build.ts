@@ -28,6 +28,8 @@ import {
 } from './model.ts';
 import { ContentBuildError, type Problem, Problems } from './problems.ts';
 import { BOARDS, TOOLS } from '@hwdojo/bench/registry';
+import { loadHex } from '@hwdojo/bench';
+import { encodedPlaceholder, encodingFor, findAll, flagLength, REAL_LOOKING_FLAG } from '@hwdojo/shared/flags';
 import { build as esbuild } from 'esbuild';
 import {
   catalogueSchema,
@@ -144,6 +146,40 @@ function loadCheckpoint(
   return { public: { questions: publicQuestions }, graded };
 }
 
+/** The firmware image as bytes: Intel HEX is parsed into flash, anything else is raw. */
+export function imageBytes(file: string): Uint8Array {
+  if (file.endsWith('.hex')) return new Uint8Array(loadHex(readFileSync(file, 'utf8')).buffer);
+  return new Uint8Array(readFileSync(file));
+}
+
+/** ADR 0003: the encoded placeholder appears exactly once, at the declared length, with a known encoding. */
+function checkFlagPlaceholder(fm: LabFrontmatter, firmware: string, file: string, problems: Problems): void {
+  const { word, length, encoding: name } = fm.flag;
+  if (flagLength(word) !== length) {
+    problems.error(file, `flag.length is ${length}, but a Flag with the word "${word}" is ${flagLength(word)} characters`);
+    return;
+  }
+  const encoding = encodingFor(name);
+  if (!encoding) {
+    problems.error(file, `flag.encoding "${name}" is not a known encoding`);
+    return;
+  }
+  const found = findAll(imageBytes(firmware), encodedPlaceholder(length, encoding)).length;
+  if (found !== 1) {
+    problems.error(file, `the firmware must contain the ${name}-encoded Flag placeholder of length ${length} exactly once (found ${found})`);
+  }
+}
+
+/** No real-looking Flag anywhere in the Lab folder, as text or inside a binary. */
+function checkNoRealFlags(dir: string, rel: (f: string) => string, problems: Problems): void {
+  const walk = (d: string): string[] =>
+    readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
+  for (const f of walk(dir)) {
+    const text = f.endsWith('.hex') ? Buffer.from(imageBytes(f)).toString('latin1') : readFileSync(f).toString('latin1');
+    if (REAL_LOOKING_FLAG.test(text)) problems.error(rel(f), 'contains something that looks like a real Flag');
+  }
+}
+
 /**
  * Bundles a Lab's checks.ts into a browser ES module, then loads it to confirm
  * there is exactly one Check (a function) per Step, keyed by the Step's slug.
@@ -251,7 +287,12 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
         else if (board && !board.tools.includes(tool)) problems.error(rel(file), `the ${board.name} can't attach the "${tool}" Tool`);
       }
       const firmware = join(dir, fm.firmware);
-      if (!firmware.startsWith(dir + '/') || !existsSync(firmware)) problems.error(rel(file), `firmware ${fm.firmware} does not exist in the Lab folder`);
+      if (!firmware.startsWith(dir + '/') || !existsSync(firmware)) {
+        problems.error(rel(file), `firmware ${fm.firmware} does not exist in the Lab folder`);
+      } else {
+        checkFlagPlaceholder(fm, firmware, rel(file), problems);
+      }
+      checkNoRealFlags(dir, rel, problems);
       if (!existsSync(join(dir, 'checks.ts'))) problems.error(rel(dir), 'missing checks.ts');
 
       const steps: LoadedLab['steps'] = [];

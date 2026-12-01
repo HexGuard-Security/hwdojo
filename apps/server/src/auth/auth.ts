@@ -78,6 +78,9 @@ export function createAuth({ db, config, mailer, clock = systemClock }: AuthDeps
       window: 60,
       max: 100,
       customRules: {
+        // Every page load asks for the session (the top-bar badge); it reveals nothing and must not be throttled,
+        // or a classroom behind one IP would appear signed out.
+        '/get-session': false,
         '/email-otp/send-verification-otp': { window: 10 * 60, max: 10 },
         '/sign-in/email-otp': { window: 60, max: 10 },
       },

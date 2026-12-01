@@ -5,6 +5,9 @@ import type { Clock } from '@hwdojo/shared';
 import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { Db } from '../db.ts';
+import type { Flags } from '../flags/service.ts';
+import { loadHex } from '@hwdojo/bench';
+import { z } from 'zod';
 import { stepProgress } from '../schema.ts';
 
 type Env = { Variables: { userId: string } };
@@ -19,14 +22,16 @@ type Env = { Variables: { userId: string } };
  */
 export function labRoutes(
   manifest: ServerManifest,
-  opts: { db: Db; clock: Clock; contentDir: string; origin: string; userIdOf(request: Request): Promise<string | null> },
+  opts: { db: Db; clock: Clock; flags: Flags; contentDir: string; origin: string; userIdOf(request: Request): Promise<string | null> },
 ) {
   const app = new Hono<Env>();
-  const images = new Map<string, string>();
+  const images = new Map<string, Uint8Array>();
+  /** The committed image as bytes (Intel HEX parsed into flash), cached. */
   const image = (path: string) => {
     let data = images.get(path);
     if (data === undefined) {
-      data = readFileSync(resolve(opts.contentDir, path), 'utf8');
+      const file = resolve(opts.contentDir, path);
+      data = path.endsWith('.hex') ? new Uint8Array(loadHex(readFileSync(file, 'utf8')).buffer) : new Uint8Array(readFileSync(file));
       images.set(path, data);
     }
     return data;
@@ -43,9 +48,32 @@ export function labRoutes(
     await next();
   });
 
-  app.get('/:lab/bench', (c) => {
+  app.get('/:lab/bench', async (c) => {
     const lab = labOf(c.req.param('lab'))!;
-    return c.json({ lab: lab.slug, board: lab.board, firmware: { format: 'hex' as const, data: image(lab.firmware) } });
+    const userId = c.get('userId');
+    await opts.flags.recordBenchOpen(userId, lab.slug);
+    // This Learner's own Flag, patched into the firmware: it never travels on its own (ADR 0003).
+    const patched = opts.flags.patchedImage(image(lab.firmware), userId, lab);
+    return c.json({
+      lab: lab.slug,
+      board: lab.board,
+      complete: await opts.flags.isComplete(userId, lab.slug),
+      firmware: { format: 'bin' as const, data: Buffer.from(patched).toString('base64') },
+    });
+  });
+
+  const flagBody = z.object({ flag: z.string().max(200) });
+  app.post('/:lab/flag', async (c) => {
+    const lab = labOf(c.req.param('lab'))!;
+    const parsed = flagBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+    const result = await opts.flags.submit(c.get('userId'), lab, parsed.data.flag);
+    if (result.status === 'limited') {
+      c.header('Retry-After', String(result.retryAfterSeconds));
+      return c.json({ code: 'TOO_MANY_ATTEMPTS', retryAfterSeconds: result.retryAfterSeconds }, 429);
+    }
+    // Someone else's Flag looks exactly like a wrong one to the submitter.
+    return c.json({ correct: result.status === 'correct' });
   });
 
   app.get('/:lab/steps', async (c) => {
@@ -55,7 +83,11 @@ export function labRoutes(
       .from(stepProgress)
       .where(and(eq(stepProgress.userId, c.get('userId')), eq(stepProgress.lab, lab.slug)));
     const known = new Set(lab.steps.map((s) => s.slug));
-    return c.json({ steps: lab.steps, met: met.map((m) => m.step).filter((s) => known.has(s)) });
+    return c.json({
+      steps: lab.steps,
+      met: met.map((m) => m.step).filter((s) => known.has(s)),
+      complete: await opts.flags.isComplete(c.get('userId'), lab.slug),
+    });
   });
 
   app.get('/:lab/checks.js', (c) => {

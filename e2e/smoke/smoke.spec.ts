@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { signIn } from '../helpers.ts';
+import { signIn, tabTo } from '../helpers.ts';
 
 // Proves the deployed system works together: server, real Postgres, mail sink, migrations.
 // Each capability once; the full suite already ran on the pull request.
@@ -35,4 +35,17 @@ test('a new Learner signs in by email code and answers a Checkpoint', async ({ p
   await checkpoint.getByRole('checkbox', { name: 'DO' }).check();
   await checkpoint.getByRole('button', { name: 'Check Answers' }).click();
   await expect(page.getByText('Checkpoint passed. This Lesson is complete.')).toBeVisible();
+});
+
+test('blink-serial is completed keyboard-only, and its Flag is accepted', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, '/labs/blink-serial/bench');
+  const terminal = page.getByRole('region', { name: 'USB serial: Console' });
+  await expect(terminal).toContainText(/flag: hwdojo\{blink_[0-9a-f]{16}\}/, { timeout: 15_000 });
+  const flag = /flag: (hwdojo\{blink_[0-9a-f]{16}\})/.exec((await terminal.textContent()) ?? '')?.[1] ?? '';
+  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  await tabTo(page, inspector.getByRole('textbox', { name: 'Flag' }));
+  await page.keyboard.type(flag);
+  await page.keyboard.press('Enter');
+  await expect(inspector.getByRole('alert')).toHaveText('Correct. This Lab is complete.');
 });

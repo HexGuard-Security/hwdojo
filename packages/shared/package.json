@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./flags": "./src/flags.ts"
   },
   "dependencies": {
     "intl-messageformat": "12.2.1",

@@ -1,7 +1,8 @@
-import type { BenchEvent } from '@hwdojo/bench';
+import type { BenchEvent, Firmware } from '@hwdojo/bench';
 import { BenchHost } from '@hwdojo/bench/host';
 import { BenchState, type Checks, newlyMet } from '@hwdojo/bench/view';
 import { type StepDto, StepsPane } from './bench-steps.ts';
+import { setUpFlagForms } from './flag-form.ts';
 import { fill, messages } from './session.ts';
 
 type Key =
@@ -57,10 +58,15 @@ const steps =
     : null;
 const stepsLoaded = root
   ? fetch(`/api/labs/${encodeURIComponent(lab)}/steps`, { credentials: 'same-origin', headers: { accept: 'application/json' } })
-      .then(async (res) => (res.ok ? ((await res.json()) as { steps: StepDto[]; met: string[] }) : null))
+      .then(async (res) => (res.ok ? ((await res.json()) as { steps: StepDto[]; met: string[]; complete: boolean }) : null))
       .catch(() => null)
   : Promise.resolve(null);
-void stepsLoaded.then((data) => data && steps?.render(data.steps, data.met));
+void stepsLoaded.then((data) => {
+  if (!data) return;
+  steps?.render(data.steps, data.met);
+  // Signed in (the Steps loaded): the Flag form is usable on any screen.
+  setUpFlagForms(data.complete);
+});
 
 if (root && wide) {
   const overlay = document.querySelector<HTMLElement>('[data-overlay]');
@@ -199,7 +205,12 @@ if (root && wide) {
   } else if (!res.ok) {
     showOverlay(t('bench.loadFailed'));
   } else {
-    const data = (await res.json()) as { board: string; firmware: { format: 'hex'; data: string } };
+    const data = (await res.json()) as { board: string; complete: boolean; firmware: Firmware };
+    if (data.complete) state.flagWasAccepted();
+    document.addEventListener('hwdojo:flag-accepted', () => {
+      state.flagWasAccepted();
+      scheduleChecks();
+    });
     // The Lab's Checks module, served behind the same sign-in as the firmware.
     try {
       const mod = (await import(/* @vite-ignore */ `/api/labs/${encodeURIComponent(lab)}/checks.js`)) as { default?: Checks };

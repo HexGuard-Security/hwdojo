@@ -1,6 +1,6 @@
 import type { Clock } from '@hwdojo/shared';
 import type { ServerManifest } from '@hwdojo/content';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import type { Db } from '../db.ts';
 import { checkpointAnswers, itemProgress } from '../schema.ts';
 import { type Answer, type Grade, grade } from './grading.ts';
@@ -42,12 +42,22 @@ export class Learning {
       });
   }
 
+  /** This Path's Lessons, plus every Lab (a Lab can be in several Paths; its Progress is its own). */
   async progressForPath(userId: string, path: string) {
     const rows = await this.db
-      .select({ item: itemProgress.item, state: itemProgress.state })
+      .select({ kind: itemProgress.kind, item: itemProgress.item, state: itemProgress.state })
       .from(itemProgress)
-      .where(and(eq(itemProgress.userId, userId), eq(itemProgress.kind, 'lesson'), eq(itemProgress.path, path)));
-    return rows.map((r) => ({ kind: 'lesson' as const, slug: r.item, state: r.state === 'complete' ? ('complete' as const) : ('in-progress' as const) }));
+      .where(
+        and(
+          eq(itemProgress.userId, userId),
+          or(and(eq(itemProgress.kind, 'lesson'), eq(itemProgress.path, path)), and(eq(itemProgress.kind, 'lab'), eq(itemProgress.path, ''))),
+        ),
+      );
+    return rows.map((r) => ({
+      kind: r.kind === 'lab' ? ('lab' as const) : ('lesson' as const),
+      slug: r.item,
+      state: r.state === 'complete' ? ('complete' as const) : ('in-progress' as const),
+    }));
   }
 
   async isComplete(userId: string, path: string, lesson: string): Promise<boolean> {

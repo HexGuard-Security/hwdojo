@@ -8,6 +8,7 @@ import { cloudflareTurnstile, skipTurnstile, type TurnstileVerifier } from './au
 import type { Config } from './config.ts';
 import type { Database } from './db.ts';
 import { createMailer, type Mailer } from './email/index.ts';
+import { Flags } from './flags/service.ts';
 import { labRoutes } from './labs/routes.ts';
 import { learningRoutes } from './learning/routes.ts';
 import { Learning } from './learning/service.ts';
@@ -49,7 +50,7 @@ export async function createServices(
     indexable: config.appEnv === 'production',
     auth: { handler: (req) => auth.handler(req), guard: sendCodeGuard({ db: database.db, turnstile, clock, skipTurnstileForTestAddresses: config.appEnv !== 'production' }) },
     learning: learningRoutes(new Learning(database.db, manifest, clock), { userIdOf, origin: config.baseUrl }),
-    labs: labRoutes(manifest, { db: database.db, clock, contentDir: config.contentDir, origin: config.baseUrl, userIdOf }),
+    labs: labRoutes(manifest, { db: database.db, clock, flags: new Flags(database.db, config.flagKey, clock), contentDir: config.contentDir, origin: config.baseUrl, userIdOf }),
   };
   if (config.appEnv !== 'production' && config.testSinkToken) {
     const { latestEmail } = await import('./email/sink.ts');

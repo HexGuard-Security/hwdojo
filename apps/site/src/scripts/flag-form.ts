@@ -1,0 +1,58 @@
+import { fill, messages } from './session.ts';
+
+type Key = 'flag.checking' | 'flag.correct' | 'flag.wrong' | 'flag.limited' | 'flag.failed';
+
+/** Wires every Submit Flag form on the page. Emits `hwdojo:flag-accepted` on a correct Flag. */
+export function setUpFlagForms(complete: boolean): void {
+  const strings = messages<Key>('flag-messages');
+  const t = (k: Key, v: Record<string, string> = {}) => fill(strings[k] ?? '', v);
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-flag-form]')) {
+    form.hidden = false;
+    const done = form.querySelector<HTMLElement>('[data-flag-complete]');
+    if (done) done.hidden = !complete;
+    const input = form.querySelector<HTMLInputElement>('input');
+    const result = form.querySelector<HTMLElement>('[data-flag-result]');
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const say = (text: string, correct = false) => {
+      if (!result) return;
+      result.dataset.correct = String(correct);
+      result.textContent = text;
+    };
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const flag = input?.value ?? '';
+      if (!flag.trim()) {
+        input?.focus();
+        return;
+      }
+      if (button) button.disabled = true;
+      say(t('flag.checking'));
+      try {
+        const res = await fetch(`/api/labs/${encodeURIComponent(form.dataset.lab ?? '')}/flag`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ flag }),
+        });
+        if (res.status === 429) {
+          const body = (await res.json()) as { retryAfterSeconds?: number };
+          say(t('flag.limited', { seconds: String(body.retryAfterSeconds ?? 60) }));
+        } else if (!res.ok) {
+          say(t('flag.failed'));
+        } else if (((await res.json()) as { correct: boolean }).correct) {
+          say(t('flag.correct'), true);
+          for (const d of document.querySelectorAll<HTMLElement>('[data-flag-complete]')) d.hidden = false;
+          document.dispatchEvent(new CustomEvent('hwdojo:flag-accepted'));
+        } else {
+          say(t('flag.wrong'));
+          input?.focus(); // focus stays in the field after a wrong Flag
+          input?.select();
+        }
+      } catch {
+        say(t('flag.failed'));
+      } finally {
+        if (button) button.disabled = false;
+      }
+    });
+  }
+}

@@ -17,7 +17,7 @@ const manifest: ServerManifest = {
       access: 'free',
       board: 'arduino-uno',
       firmware: 'labs/blink-serial/firmware/blink_serial.hex',
-      flag: { length: 30, encoding: 'xor8:0x5A', version: 1 },
+      flag: { word: 'blink', length: 30, encoding: 'xor8:0x5A', version: 1 },
       steps: [
         { slug: 'watch-the-led', title: 'Watch the LED', html: '<p>Watch it blink.</p>', hints: ['Pin 13.'] },
         { slug: 'read-the-serial-console', title: 'Read the serial console', html: '<p>Open the console.</p>', hints: [] },
@@ -43,11 +43,12 @@ describe('Bench load', () => {
     const res = await learner.fetch('/api/labs/blink-serial/bench');
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
-    const body = (await res.json()) as { lab: string; board: string; firmware: { format: string; data: string } };
+    const body = (await res.json()) as { lab: string; board: string; complete: boolean; firmware: { format: string; data: string } };
     expect(body.lab).toBe('blink-serial');
     expect(body.board).toBe('arduino-uno');
-    expect(body.firmware.format).toBe('hex');
-    expect(body.firmware.data).toMatch(/^:[0-9A-F]{10}/);
+    expect(body.complete).toBe(false);
+    expect(body.firmware.format).toBe('bin');
+    expect(Buffer.from(body.firmware.data, 'base64').length).toBe(0x8000);
   });
 
   it('serves Step bodies and hints, and the Checks module, only to signed-in Learners', async () => {

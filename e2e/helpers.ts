@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { E2E_SINK_TOKEN } from '../playwright.config.ts';
 
 export const needsDatabase = !process.env.TEST_DATABASE_URL;
@@ -38,4 +38,13 @@ export async function signIn(page: Page, next = '/'): Promise<string> {
   await page.getByRole('button', { name: 'Sign In' }).click();
   await expect(page.getByRole('link', { name: /^Account:/ })).toBeVisible();
   return email;
+}
+
+/** Presses Tab until `target` has focus (keyboard-only navigation), failing after `max` presses. */
+export async function tabTo(page: Page, target: Locator, max = 80): Promise<void> {
+  for (let i = 0; i < max; i++) {
+    if (await target.evaluate((el) => el === document.activeElement)) return;
+    await page.keyboard.press('Tab');
+  }
+  throw new Error('could not reach the element with Tab');
 }

@@ -21,3 +21,11 @@ export function loadHex(hex: string, flashBytes = 0x8000): Uint16Array {
   }
   return new Uint16Array(bytes.buffer);
 }
+
+/** Raw flash bytes (base64) as AVR program memory. */
+export function loadBin(base64: string, flashBytes = 0x8000): Uint16Array {
+  const raw = atob(base64);
+  const bytes = new Uint8Array(flashBytes);
+  for (let i = 0; i < Math.min(raw.length, flashBytes); i++) bytes[i] = raw.charCodeAt(i);
+  return new Uint16Array(bytes.buffer);
+}

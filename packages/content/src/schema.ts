@@ -102,7 +102,9 @@ export const labFrontmatter = z
     firmware: z.string().min(1),
     flag: z
       .object({
-        length: z.number().int().min(24).max(64),
+        /** The word in hwdojo{<word>_<16 hex>}; lowercase letters and digits. */
+        word: z.string().regex(/^[a-z0-9]+$/, 'must be lowercase letters and digits'),
+        length: z.number().int().min(27).max(64),
         /** A named encoding from the server's registry, never plain. */
         encoding: z.string().regex(/^xor8:0x[0-9a-fA-F]{2}$/, 'must be a known encoding such as xor8:0x5A (plain is not allowed)'),
         version: z.number().int().positive(),

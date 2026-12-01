@@ -124,6 +124,16 @@ describe('sessions', () => {
     expect(await laptop.session()).toBeNull();
   });
 
+  it('session lookups are never rate limited (every page load makes one)', async () => {
+    const { app } = await authApp(database.current);
+    const { email, ip } = unique();
+    const browser = new Browser(app, ip);
+    await browser.signInWithCode(database.current, email);
+    const statuses = new Set<number>();
+    for (let i = 0; i < 150; i++) statuses.add((await browser.fetch('/api/auth/get-session')).status);
+    expect([...statuses]).toEqual([200]);
+  });
+
   it('sessions last about 30 days', async () => {
     const { app } = await authApp(database.current);
     const { email, ip } = unique();

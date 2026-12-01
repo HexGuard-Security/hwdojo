@@ -178,3 +178,50 @@ export const stepProgress = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.lab, t.step] })],
 );
+
+// ---- Flags (ADR 0003) ----
+
+/** One row per submission: only who, which Lab and when, for rate limits. Wrong guesses are never stored. */
+export const flagAttempts = pgTable(
+  'flag_attempts',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    lab: text('lab').notNull(),
+    attemptedAt: timestamp('attempted_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('flag_attempts_user_time_idx').on(t.userId, t.attemptedAt)],
+);
+
+/** Who has opened which Lab's Bench. Sharing checks only compare against these Accounts. */
+export const benchOpens = pgTable(
+  'bench_opens',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    lab: text('lab').notNull(),
+    firstOpenedAt: timestamp('first_opened_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.lab] }), index('bench_opens_lab_idx').on(t.lab)],
+);
+
+/**
+ * A valid Flag submitted by an Account it doesn't belong to. Deleted with the
+ * submitter; anonymised (source cleared) when the source Account is deleted.
+ */
+export const sharingEvents = pgTable(
+  'sharing_events',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    submitterId: text('submitter_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    sourceId: text('source_id').references(() => users.id, { onDelete: 'set null' }),
+    lab: text('lab').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('sharing_events_created_idx').on(t.createdAt)],
+);

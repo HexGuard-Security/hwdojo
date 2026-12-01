@@ -114,7 +114,7 @@ export interface ServerManifest {
     access: 'free' | 'paid';
     board: string;
     firmware: string;
-    flag: { length: number; encoding: string; version: number };
+    flag: { word: string; length: number; encoding: string; version: number };
     /** Bench-only: Step bodies (rendered) and hints. */
     steps: { slug: string; title: string; html: string; hints: string[] }[];
     /** The Lab's Checks, bundled as a browser ES module (default export: slug → predicate). */

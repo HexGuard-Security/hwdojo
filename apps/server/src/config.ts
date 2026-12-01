@@ -23,6 +23,8 @@ export interface Config {
   turnstileSecret?: string;
   /** Version (effective date) of the Terms a new Account accepts. */
   termsVersion: string;
+  /** Per-environment secret Flags are derived from (ADR 0003). Never in git. */
+  flagKey: string;
   /** Shared secret for reading the test mail sink (never set in production). */
   testSinkToken?: string;
 }
@@ -77,6 +79,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     ...(turnstileSecret ? { turnstileSecret } : {}),
     termsVersion: env.TERMS_VERSION ?? '2026-12-01',
+    flagKey: deployed ? required(env, 'FLAG_KEY') : (env.FLAG_KEY ?? 'development-only-flag-key-not-for-deploys'),
     ...(testSinkToken ? { testSinkToken } : {}),
   };
 }

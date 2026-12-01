@@ -1,4 +1,5 @@
 import { ArduinoUno } from './engines/arduino-uno.ts';
+import { loadBin, loadHex } from './hex.ts';
 import type { BoardEngine } from './engines/engine.ts';
 import type { BenchCommand, BenchEvent } from './protocol.ts';
 import { BOARDS } from './registry.ts';
@@ -20,7 +21,8 @@ export class BenchCore {
           return;
         }
         const emit = (e: BenchEvent) => this.coalesce(e);
-        this.engine = new ArduinoUno(command.firmware.data, emit);
+        const program = command.firmware.format === 'bin' ? loadBin(command.firmware.data) : loadHex(command.firmware.data);
+        this.engine = new ArduinoUno(program, emit);
         this.pending.push({ type: 'booted', board: command.board, at: 0 });
         return;
       }

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { needsDatabase, signIn } from './helpers.ts';
+import { needsDatabase, signIn, tabTo } from './helpers.ts';
 
 const BENCH = '/labs/blink-serial/bench';
 
@@ -38,7 +38,7 @@ test.describe('signed in', () => {
     await signIn(page, BENCH);
     const terminal = page.getByRole('tabpanel', { name: 'USB serial' }).locator('[data-terminal]');
     await expect(terminal).toContainText('hwdojo blink-serial v2');
-    await expect(terminal).toContainText('flag: @@HWDOJO_FLAG_PLACEHOLDER_@@@@');
+    await expect(terminal).toContainText(/flag: hwdojo\{blink_[0-9a-f]{16}\}/);
     await expect(terminal).toContainText('hello from hwdojo');
     await expect(page.getByRole('complementary', { name: 'Inspector' }).getByText(/LED L: blinking, about 1 per second/)).toBeVisible({
       timeout: 10_000,
@@ -57,7 +57,7 @@ test.describe('signed in', () => {
     await dialog.getByRole('button', { name: 'Reset Bench' }).click();
     // Cleared, then booted fresh: the banner appears exactly once again.
     await expect.poll(async () => ((await terminal.textContent()) ?? '').split('hwdojo blink-serial v2').length - 1).toBe(1);
-    await expect(terminal).toContainText('flag: @@HWDOJO_FLAG_PLACEHOLDER_@@@@');
+    await expect(terminal).toContainText(/flag: hwdojo\{blink_[0-9a-f]{16}\}/);
     // Reset keeps met Steps.
     await expect(stepsPane.locator('[data-step="watch-the-led"]')).toHaveAttribute('data-met', 'true');
 
@@ -65,6 +65,34 @@ test.describe('signed in', () => {
     await page.reload();
     await expect(stepsPane.locator('[data-step="watch-the-led"]')).toHaveAttribute('data-met', 'true');
     await expect(stepsPane.locator('[data-step="read-the-serial-console"]')).toHaveAttribute('data-met', 'true');
+  });
+
+  test('keyboard only: read the Flag from the console, submit it, and complete blink-serial', async ({ page }) => {
+    await signIn(page, BENCH);
+    const terminal = page.getByRole('region', { name: 'USB serial: Console' });
+    await expect(terminal).toContainText(/flag: hwdojo\{blink_[0-9a-f]{16}\}/);
+    const flag = /flag: (hwdojo\{blink_[0-9a-f]{16}\})/.exec((await terminal.textContent()) ?? '')?.[1] ?? '';
+
+    const inspector = page.getByRole('complementary', { name: 'Inspector' });
+    const field = inspector.getByRole('textbox', { name: 'Flag' });
+    await tabTo(page, field);
+    await page.keyboard.type('hwdojo{blink_0000000000000000}');
+    await page.keyboard.press('Enter');
+    await expect(inspector.getByRole('alert')).toHaveText('That isn’t your Flag. Check it and try again.');
+    await expect(field).toBeFocused();
+
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type(flag);
+    await page.keyboard.press('Enter');
+    await expect(inspector.getByRole('alert')).toHaveText('Correct. This Lab is complete.');
+    const stepsPane = page.getByRole('region', { name: 'Steps' });
+    await expect(stepsPane.locator('[data-step="find-the-boot-banner"]')).toHaveAttribute('data-met', 'true');
+
+    // Lab Progress shows on its Path.
+    await page.goto('/labs/blink-serial');
+    await page.reload();
+    await page.goto(BENCH);
+    await expect(inspector.getByText('You’ve completed this Lab.')).toBeVisible();
   });
 
   test('Step bodies and hints appear on the Bench; a revealed hint takes focus', async ({ page }) => {
@@ -87,6 +115,7 @@ test.describe('signed in', () => {
     await page.goto(BENCH);
     await expect(page.getByText('The Bench needs a larger screen.')).toBeVisible();
     await expect(page.locator('[data-step="watch-the-led"]')).toContainText('The firmware toggles the on-board LED.');
+    await expect(page.getByRole('textbox', { name: 'Flag' })).toBeVisible();
     expect(requests).not.toContain('/api/labs/blink-serial/bench');
   });
 

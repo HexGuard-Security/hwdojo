@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { ContentBuildError } from '../src/problems.ts';
-import { build, labFiles, lessonMd, oneModule, pathMd, tree, validTree } from './tree.ts';
+import { build, imageWithPlaceholder, labFiles, lessonMd, oneModule, pathMd, tree, validTree } from './tree.ts';
 
 async function errorsOf(files: Record<string, string | Buffer>, set: 'production' | 'test' = 'test'): Promise<string[]> {
   try {
@@ -214,8 +214,8 @@ describe('Labs', () => {
         status: 'published',
         access: 'free',
         board: 'arduino-uno',
-        firmware: 'labs/blink/firmware/image.hex',
-        flag: { length: 30, encoding: 'xor8:0x5A', version: 1 },
+        firmware: 'labs/blink/firmware/image.bin',
+        flag: { word: 'blink', length: 30, encoding: 'xor8:0x5A', version: 1 },
         steps: [
           { slug: 'first-step', title: 'First step', hints: ['A hint.'], html: '<p>Do the thing.</p>' },
           { slug: 'second-step', title: 'Second step', hints: [], html: '<p>Do the next thing.</p>' },
@@ -329,6 +329,14 @@ describe('the build fails on', () => {
       'Check "ghost" has no Step',
     ],
     ['Checks that do not compile', validTree({ ...labFiles('x'), 'labs/x/checks.ts': 'export default {\n' }), 'checks.ts does not compile'],
+    ['firmware without the Flag placeholder', validTree(labFiles('x', { image: Buffer.from([1, 2, 3]) })), 'Flag placeholder of length 30 exactly once (found 0)'],
+    ['firmware with the placeholder twice', validTree(labFiles('x', { image: imageWithPlaceholder(2) })), '(found 2)'],
+    ['a Flag length that does not match the word', validTree(labFiles('x', { length: 31 })), 'flag.length is 31, but a Flag with the word "blink" is 30 characters'],
+    [
+      'a real-looking Flag in a Lab file',
+      validTree({ ...labFiles('x'), 'labs/x/steps/01-first-step.md': '---\ntitle: First step\n---\nTry hwdojo{blink_0123456789abcdef}\n' }),
+      'labs/x/steps/01-first-step.md: contains something that looks like a real Flag',
+    ],
     ['a badly named Step file', validTree({ ...labFiles('x'), 'labs/x/steps/third.md': '---\ntitle: T\n---\nB\n' }), 'Step files are named NN-<slug>.md'],
     [
       'a Published Path including a Draft Lab',

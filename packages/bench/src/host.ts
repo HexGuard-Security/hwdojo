@@ -1,4 +1,4 @@
-import type { BenchCommand, BenchEvent, EventBatch } from './protocol.ts';
+import type { BenchCommand, BenchEvent, EventBatch, Firmware } from './protocol.ts';
 
 export type BenchListener = (events: BenchEvent[]) => void;
 
@@ -10,10 +10,10 @@ export class BenchHost {
   private worker: Worker | null = null;
   private listeners = new Set<BenchListener>();
   private board: string;
-  private firmware: { format: 'hex'; data: string };
+  private firmware: Firmware;
   private createWorker: () => Worker;
 
-  constructor(board: string, firmware: { format: 'hex'; data: string }, createWorker: () => Worker) {
+  constructor(board: string, firmware: Firmware, createWorker: () => Worker) {
     this.board = board;
     this.firmware = firmware;
     this.createWorker = createWorker;

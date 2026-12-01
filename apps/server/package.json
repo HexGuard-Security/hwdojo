@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",
+    "@hwdojo/bench": "workspace:*",
     "@hwdojo/content": "workspace:*",
     "@hwdojo/shared": "workspace:*",
     "@react-email/components": "1.0.12",
