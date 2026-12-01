@@ -16,13 +16,14 @@ Everything here is scripted in `ops/` and idempotent. Decisions: ADR 0006, ADR 0
 | Services | `hwdojo-staging` (:4174), `hwdojo-prod` (:4173, installed, stopped until launch) |
 | Nightly test-Account cleanup | `hwdojo-staging-cleanup.timer` (03:30 UTC) |
 | Daily retention (contact messages > 12 months) | `hwdojo-<env>-retention.timer` (03:45 UTC; skipped until the environment has a release) |
+| Pass-expiry reminders | `hwdojo-<env>-reminders.timer` (04:00 UTC = 09:30 IST); pings Healthchecks.io |
 | GitHub Actions runner | `hwdojo-deploy` user, label `hwdojo` |
 
 Staging is `https://staging.hwdojo.com` on the `hwdojo` tunnel, behind Cloudflare Access (allowlisted emails + the `hwdojo-staging-ci` service token). `/healthz` and `/api/webhooks/*` bypass Access. Staging answers `X-Robots-Tag: noindex` and a disallow-all `robots.txt`, and sends real email only to `MAIL_STAGING_ALLOWLIST` (with a `[staging]` subject prefix); test-domain mail goes to the sink and everything else is dropped.
 
 ## Common tasks
 
-- **Provision or repair the box:** `sudo ops/provision.sh [--secrets <env file with TURNSTILE_SECRET_KEY, TURNSTILE_SITE_KEY, RESEND_API_KEY, MAIL_STAGING_ALLOWLIST, RESEND_WEBHOOK_SECRET_STAGING, RESEND_WEBHOOK_SECRET_PROD>]`. It never overwrites existing settings or touches `/usr/bin/node`, and never restarts other services.
+- **Provision or repair the box:** `sudo ops/provision.sh [--secrets <env file with TURNSTILE_SECRET_KEY, TURNSTILE_SITE_KEY, RESEND_API_KEY, MAIL_STAGING_ALLOWLIST, RESEND_WEBHOOK_SECRET_STAGING, RESEND_WEBHOOK_SECRET_PROD, HEALTHCHECKS_PASS_REMINDERS_URL_STAGING, HEALTHCHECKS_PASS_REMINDERS_URL_PROD>]`. It never overwrites existing settings or touches `/usr/bin/node`, and never restarts other services.
 - **Deploy:** merging to `main` runs `.github/workflows/deploy-staging.yml` on the runner, which runs `ops/deploy.sh staging` and then `ops/smoke.sh staging`. By hand: `sudo -u hwdojo-deploy -H bash -lc 'cd <checkout> && ops/deploy.sh staging'`.
 - **Roll back staging:** point `current` at the previous release and restart: `sudo -u hwdojo-deploy ln -sfn <release> /srv/hwdojo/staging/current && sudo systemctl restart hwdojo-staging`. Code only: migrations are expand-then-contract.
 - **Empty staging's data:** `sudo -u hwdojo-deploy -H ops/reset-staging.sh` (asks for confirmation).
@@ -84,3 +85,25 @@ All metrics are aggregates kept in each environment's own database. There is no 
 - Check with `curl -sI https://hwdojo.com/ | grep -i cf-cache-status`. Don't add a "Cache Everything" rule for HTML.
 
 **Smoke:** staging's smoke run visits `/?utm_source=check-…` and, as a test Admin, finds that view in the campaigns table.
+
+## Pass-expiry reminders
+
+`hwdojo-<env>-reminders.timer` runs `apps/server/src/jobs/pass-reminders.ts` daily at 04:00 UTC.
+
+**What it sends:** for each Account with Pass time, it works out the end date and:
+- sends "ends in N days" once the end date is 7 or fewer UTC days away (normally on day 7; a missed day catches up);
+- sends "ends today" on the end date.
+
+**Who it skips:** Accounts with Pass reminders off, or with an undeliverable address.
+
+**Once per end date:** `pass_reminders_sent` records each send. Running the job twice sends nothing twice.
+- More Pass time means a new end date, which gets its own reminders.
+- A send that fails releases its record, so the next run retries.
+
+**Monitoring:** each environment's Healthchecks.io check URL goes in `HEALTHCHECKS_PASS_REMINDERS_URL` in `/etc/hwdojo/<env>.env`.
+- The job pings `/start`, then the check URL on success or `/fail` on failure (with a JSON summary).
+- Set the check's schedule to daily with a grace of a few hours.
+- Without the setting, the job logs that it isn't pinging.
+
+**Run it by hand:** `sudo systemctl start hwdojo-staging-reminders.service`, then `journalctl -u hwdojo-staging-reminders -n 5`.
+

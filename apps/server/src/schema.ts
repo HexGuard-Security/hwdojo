@@ -363,3 +363,21 @@ export const dailyCounters = pgTable(
   },
   (t) => [primaryKey({ columns: [t.day, t.metric, t.key] })],
 );
+
+/**
+ * Pass-expiry reminders already sent: one row per Account, Pass end date and
+ * kind, so a reminder goes once per end date however often the job runs. A new
+ * end date (more Pass time) gets its own reminders.
+ */
+export const passRemindersSent = pgTable(
+  'pass_reminders_sent',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    kind: text('kind').notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.endsAt, t.kind] })],
+);

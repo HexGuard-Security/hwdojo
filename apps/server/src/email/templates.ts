@@ -217,3 +217,32 @@ export function accountDeletedEmail(): Promise<RenderedEmail> {
     footer: 'Questions? Reply to this email.',
   });
 }
+
+/** Pass-expiry reminder, a few days ahead (normally 7). */
+export function passEndingSoonEmail(p: { endsOn: string; daysLeft: number; accountUrl: string; pricingUrl: string }): Promise<RenderedEmail> {
+  const when = p.daysLeft === 1 ? 'tomorrow' : `in ${p.daysLeft} days`;
+  return notice({
+    subject: `Your hwdojo Pass ends ${when}`,
+    heading: `Your Pass ends ${when}`,
+    preview: `Your Pass ends on ${p.endsOn}`,
+    lines: [
+      `Your Pass ends on ${p.endsOn}. Until then, every Paid Lab is open to you.`,
+      `To keep going after that, buy another Pass: it starts when this one ends, so you lose nothing by buying early. ${p.pricingUrl}`,
+    ],
+    footer: `You get this because Pass reminders are on. Turn them off in your Account settings: ${p.accountUrl}`,
+  });
+}
+
+/** Pass-expiry reminder on the day the Pass ends. */
+export function passEndsTodayEmail(p: { endsOn: string; accountUrl: string; pricingUrl: string }): Promise<RenderedEmail> {
+  return notice({
+    subject: 'Your hwdojo Pass ends today',
+    heading: 'Your Pass ends today',
+    preview: `Your Pass ends today, ${p.endsOn}`,
+    lines: [
+      `Your Pass ends today, ${p.endsOn}. After that, Paid Labs need a new Pass; free Labs, Lessons and your Progress stay as they are.`,
+      `See Pass options: ${p.pricingUrl}`,
+    ],
+    footer: `You get this because Pass reminders are on. Turn them off in your Account settings: ${p.accountUrl}`,
+  });
+}

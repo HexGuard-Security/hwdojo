@@ -1,5 +1,5 @@
 import { CODE_MINUTES } from '../auth/auth.ts';
-import { accountDeletedEmail, contactForwardEmail, emailChangeCodeEmail, emailChangedEmail, passGrantedEmail, passRevokedEmail, purchaseConfirmationEmail, type RenderedEmail, signInCodeEmail } from './templates.ts';
+import { passEndingSoonEmail, passEndsTodayEmail, accountDeletedEmail, contactForwardEmail, emailChangeCodeEmail, emailChangedEmail, passGrantedEmail, passRevokedEmail, purchaseConfirmationEmail, type RenderedEmail, signInCodeEmail } from './templates.ts';
 
 /**
  * Every email template with sample data: previewed at /dev/emails in the dev
@@ -15,6 +15,9 @@ export const EMAIL_PREVIEWS: Record<string, () => Promise<RenderedEmail>> = {
   'email-change-code': () => emailChangeCodeEmail({ code: '305118', minutes: 10, email: 'new-address@example.com' }),
   'email-changed': () => emailChangedEmail({ newEmail: 'new-address@example.com' }),
   'account-deleted': () => accountDeletedEmail(),
+  'pass-ending-soon': () => passEndingSoonEmail({ endsOn: '8 Dec 2026', daysLeft: 7, accountUrl: 'https://hwdojo.com/account', pricingUrl: 'https://hwdojo.com/pricing' }),
+  'pass-ending-tomorrow': () => passEndingSoonEmail({ endsOn: '2 Dec 2026', daysLeft: 1, accountUrl: 'https://hwdojo.com/account', pricingUrl: 'https://hwdojo.com/pricing' }),
+  'pass-ends-today': () => passEndsTodayEmail({ endsOn: '1 Dec 2026', accountUrl: 'https://hwdojo.com/account', pricingUrl: 'https://hwdojo.com/pricing' }),
   contact: () =>
     contactForwardEmail({
       from: 'learner@example.com',

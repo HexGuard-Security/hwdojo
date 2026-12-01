@@ -186,6 +186,7 @@ if [ -n "$SECRETS" ]; then
     fill "$ETC/$env.deploy.env" PUBLIC_TURNSTILE_SITE_KEY "$(get TURNSTILE_SITE_KEY)"
     fill "$ETC/$env.env" MAIL_STAGING_ALLOWLIST "$(get MAIL_STAGING_ALLOWLIST)"
     fill "$ETC/$env.env" RESEND_WEBHOOK_SECRET "$(get "RESEND_WEBHOOK_SECRET_$(echo "$env" | tr a-z A-Z)")"
+    fill "$ETC/$env.env" HEALTHCHECKS_PASS_REMINDERS_URL "$(get "HEALTHCHECKS_PASS_REMINDERS_URL_$(echo "$env" | tr a-z A-Z)")"
   done
 fi
 
@@ -198,12 +199,14 @@ sed "s/@ENV@/staging/g" "$HERE/systemd/hwdojo-cleanup.timer.in" >/etc/systemd/sy
 for env in "${ENVS[@]}"; do
   sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-retention.service.in" >"/etc/systemd/system/hwdojo-$env-retention.service"
   sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-retention.timer.in" >"/etc/systemd/system/hwdojo-$env-retention.timer"
+  sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-reminders.service.in" >"/etc/systemd/system/hwdojo-$env-reminders.service"
+  sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-reminders.timer.in" >"/etc/systemd/system/hwdojo-$env-reminders.timer"
 done
 systemctl daemon-reload
 systemctl enable hwdojo-staging.service >/dev/null  # started by the first deploy
 systemctl enable --now hwdojo-staging-cleanup.timer >/dev/null
 # Retention runs in every environment (a no-op until that environment has a release).
-for env in "${ENVS[@]}"; do systemctl enable --now "hwdojo-$env-retention.timer" >/dev/null; done
+for env in "${ENVS[@]}"; do systemctl enable --now "hwdojo-$env-retention.timer" "hwdojo-$env-reminders.timer" >/dev/null; done
 
 # Browser dependencies for the smoke suite (run by the deploy user).
 if [ ! -f /var/lib/hwdojo-playwright-deps ]; then
