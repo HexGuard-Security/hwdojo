@@ -131,3 +131,7 @@ _Avoid_: Comp, gift, voucher
 **Refund**:
 Money returned for a Purchase, available on request within 14 days, issued through the payment provider. Ends the Pass time that Purchase gave; Progress is kept. A chargeback counts as a Refund.
 _Avoid_: Chargeback, cancellation
+
+**Receipt**:
+hwdojo's own numbered record of an INR Purchase, sent to the Learner and downloadable from their Account. Becomes the tax invoice once hwdojo is GST-registered. USD Purchases get the payment provider's invoice instead.
+_Avoid_: Invoice (until GST-registered), bill
