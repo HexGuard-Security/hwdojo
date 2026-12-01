@@ -11,9 +11,14 @@ describe('t', () => {
     expect(t('footer.copyright', { year: '2026' })).toBe('© 2026 hwdojo. All rights reserved.');
   });
 
-  it('parses every message in the catalogue', () => {
+  it('formats every message in the catalogue', () => {
+    const values = { year: '2026', modules: 2, items: 5, number: '1', title: 'T', minutes: 5, path: 'P' };
     for (const key of Object.keys(en) as (keyof typeof en)[]) {
-      expect(() => t(key, { year: '2026' })).not.toThrow();
+      expect(() => t(key, values), key).not.toThrow();
     }
+  });
+
+  it('pluralises counts', () => {
+    expect(t('paths.counts', { modules: 1, items: 3 })).toBe('1 Module · 3 Items');
   });
 });

@@ -11,6 +11,13 @@ export default defineConfig({
       },
       {
         test: {
+          name: 'content',
+          include: ['packages/content/test/**/*.test.ts'],
+          testTimeout: 20_000,
+        },
+      },
+      {
+        test: {
           name: 'integration',
           include: ['apps/server/test/**/*.test.ts'],
           globalSetup: ['apps/server/test/global-setup.ts'],

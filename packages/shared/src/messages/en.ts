@@ -33,13 +33,44 @@ export const en = {
   'landing.how': 'How it works',
 
   'paths.title': 'Paths',
+  'paths.description': 'Structured Paths through hardware hacking, grouped by Level.',
   'paths.empty': 'The first Paths are being written. Check back soon.',
+  'paths.levelEmpty': 'No Paths at this Level yet.',
+  'paths.filter': 'Filter by Level',
+  'paths.filterAll': 'All Levels',
+  'paths.counts': '{modules, plural, one {# Module} other {# Modules}} · {items, plural, one {# Item} other {# Items}}',
+  'paths.level.CHH': 'CHH · Certified Hardware Hacker',
+  'paths.level.CHHP': 'CHHP · Professional',
+  'paths.level.CHHE': 'CHHE · Expert',
+
+  'path.module': 'Module {number}: {title}',
+  'item.lesson': 'Lesson',
+  'item.minutes': '{minutes} min',
+  'item.optional': 'Optional',
+
+  'lesson.meta': 'Lesson · {minutes} min',
+  'lesson.previous': 'Previous',
+  'lesson.next': 'Next',
+  'lesson.pager': 'Lessons in this Path',
+  'lesson.backToPath': 'All of {path}',
+
+  'status.draft': 'Draft',
+  'status.retired': 'Retired',
+  'status.published': 'Published',
+  'retired.path': 'This Path is retired. It stays here for reference, but it is no longer in the catalogue.',
+  'retired.lesson': 'This Lesson is retired. It stays here for reference, but it is no longer part of its Path.',
+
+  'landing.pathsByLevel': 'Paths by Level',
   'labs.title': 'Labs',
   'labs.empty': 'The first Labs are being built. Check back soon.',
 
   'notFound.title': 'Page not found',
   'notFound.body': 'There’s nothing at this address. It may have moved, or the link may be mistyped.',
   'notFound.home': 'Go to the Home Page',
+
+  'callout.note': 'Note',
+  'callout.warning': 'Warning',
+  'callout.legal': 'Legal',
 
   'footer.copyright': '© {year} hwdojo. All rights reserved.',
 } as const;

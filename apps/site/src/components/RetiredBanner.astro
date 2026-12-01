@@ -1,0 +1,20 @@
+---
+import { t } from '@hwdojo/shared';
+interface Props {
+  kind: 'path' | 'lesson';
+}
+const { kind } = Astro.props;
+---
+
+<p class="banner" role="note">{t(kind === 'path' ? 'retired.path' : 'retired.lesson')}</p>
+
+<style>
+  .banner {
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--line);
+    border-inline-start: 4px solid var(--muted);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    color: var(--fg);
+  }
+</style>

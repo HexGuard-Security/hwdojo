@@ -1,3 +1,3 @@
-// The content build (Paths, Lessons, Labs → static pages + server-only manifest).
-// Arrives with "Paths and Lessons from content files".
-export {};
+export { buildContent, type BuildOptions, type BuildResult } from './build.ts';
+export { ContentBuildError, type Problem } from './problems.ts';
+export * from './model.ts';

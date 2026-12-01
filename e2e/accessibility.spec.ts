@@ -2,7 +2,15 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 /** Every page template. Add each new template here as it lands. */
-const templates = ['/', '/paths', '/labs', '/no/such/page'];
+const templates = [
+  '/',
+  '/paths',
+  '/paths/fixture-firmware',
+  '/paths/fixture-firmware/where-firmware-lives',
+  '/paths/fixture-firmware/old-tools',
+  '/labs',
+  '/no/such/page',
+];
 
 const viewports = {
   desktop: { width: 1280, height: 800 },

@@ -18,7 +18,7 @@ test.describe('desktop', () => {
     const skip = page.getByRole('link', { name: 'Skip to content' });
     await expect(skip).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.locator('main#content')).toBeFocused();
+    await expect(page.locator('main#main-content')).toBeFocused();
   });
 });
 

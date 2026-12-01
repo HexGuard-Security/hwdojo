@@ -3,10 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
-    "check": "ASTRO_TELEMETRY_DISABLED=1 astro check"
+    "build": "pnpm content --set ${CONTENT_SET:-test} && ASTRO_TELEMETRY_DISABLED=1 astro build",
+    "check": "pnpm content --set test && ASTRO_TELEMETRY_DISABLED=1 astro check",
+    "content": "node ../../packages/content/src/cli.ts"
   },
   "dependencies": {
+    "@hwdojo/content": "workspace:*",
     "@hwdojo/shared": "workspace:*",
     "astro": "7.4.13"
   },

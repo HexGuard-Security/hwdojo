@@ -38,8 +38,11 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test:unit
+      - run: pnpm test:content
       - run: pnpm test:integration
       - run: pnpm squawk
+      - name: Production content build
+        run: CONTENT_SET=production pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v5

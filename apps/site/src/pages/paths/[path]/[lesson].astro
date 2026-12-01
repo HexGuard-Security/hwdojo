@@ -1,0 +1,89 @@
+---
+import { t } from '@hwdojo/shared';
+import RetiredBanner from '../../../components/RetiredBanner.astro';
+import StatusBadge from '../../../components/StatusBadge.astro';
+import { content, pathBySlug } from '../../../content.ts';
+import AppLayout from '../../../layouts/AppLayout.astro';
+import '../../../styles/prose.css';
+
+export function getStaticPaths() {
+  return content.lessons.map((lesson) => ({ params: { path: lesson.pathSlug, lesson: lesson.slug }, props: { lesson } }));
+}
+
+const { lesson } = Astro.props;
+const path = pathBySlug(lesson.pathSlug);
+const outline = path && {
+  label: path.title,
+  back: { href: path.url, label: path.title },
+  modules: path.modules.map((m) => ({
+    title: m.title,
+    items: m.items.map((i) => ({ title: i.title, url: i.url, status: i.status, current: i.slug === lesson.slug })),
+  })),
+};
+---
+
+<AppLayout
+  title={`${lesson.title} · ${lesson.pathTitle} · hwdojo`}
+  description={lesson.summary}
+  section="paths"
+  outline={outline}
+  crumbs={[
+    { label: t('paths.title'), href: '/paths' },
+    { label: lesson.pathTitle, href: `/paths/${lesson.pathSlug}` },
+    { label: lesson.title },
+  ]}
+>
+  <article class="lesson">
+    {lesson.status === 'retired' && <RetiredBanner kind="lesson" />}
+    <header>
+      <p class="muted meta">{t('lesson.meta', { minutes: lesson.minutes })}</p>
+      <h1 class="title">{lesson.title} <StatusBadge status={lesson.status} /></h1>
+    </header>
+    <div class="prose reading" set:html={lesson.html} />
+    {
+      (lesson.previous || lesson.next) && (
+        <nav class="pager" aria-label={t('lesson.pager')}>
+          {lesson.previous ? (
+            <a class="button" href={lesson.previous.url} rel="prev">
+              <span class="visually-hidden">{t('lesson.previous')}: </span>‹ {lesson.previous.title}
+            </a>
+          ) : (
+            <span />
+          )}
+          {lesson.next && (
+            <a class="button" href={lesson.next.url} rel="next">
+              <span class="visually-hidden">{t('lesson.next')}: </span>
+              {lesson.next.title} ›
+            </a>
+          )}
+        </nav>
+      )
+    }
+  </article>
+</AppLayout>
+
+<style>
+  .lesson {
+    display: grid;
+    gap: 1rem;
+    max-inline-size: 42.5rem;
+  }
+  .meta {
+    font-size: var(--text-s);
+  }
+  .title {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    font-size: var(--text-xl);
+    letter-spacing: -0.01em;
+  }
+  .pager {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.625rem;
+    margin-block-start: 1rem;
+  }
+</style>

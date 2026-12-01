@@ -1,0 +1,194 @@
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import sharp from 'sharp';
+import { describe, expect, it } from 'vitest';
+import { ContentBuildError } from '../src/problems.ts';
+import { build, lessonMd, oneModule, pathMd, tree, validTree } from './tree.ts';
+
+async function errorsOf(files: Record<string, string | Buffer>, set: 'production' | 'test' = 'test'): Promise<string[]> {
+  try {
+    await build(tree(files), set);
+  } catch (e) {
+    if (e instanceof ContentBuildError) return e.problems.filter((p) => p.severity === 'error').map((p) => `${p.file}: ${p.message}`);
+    throw e;
+  }
+  return [];
+}
+
+const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100"/></svg>';
+
+describe('a valid tree', () => {
+  it('builds the catalogue, Path pages and Lesson pages', async () => {
+    const { content, manifest } = await build(tree(validTree()));
+    expect(content.catalogue.find((c) => c.level === 'CHH')?.paths.map((p) => p.slug)).toEqual(['p']);
+    const path = content.paths[0];
+    expect(path).toMatchObject({ slug: 'p', url: '/paths/p', moduleCount: 1, itemCount: 2 });
+    expect(path?.modules[0]?.items.map((i) => [i.slug, i.url, i.minutes])).toEqual([
+      ['a', '/paths/p/a', 5],
+      ['b', '/paths/p/b', 5],
+    ]);
+    const a = content.lessons.find((l) => l.slug === 'a');
+    expect(a).toMatchObject({ moduleTitle: 'Basics', previous: null, next: { title: 'Lesson B', url: '/paths/p/b' } });
+    expect(manifest).toEqual({ contentSet: 'test', urls: ['/paths/p', '/paths/p/a', '/paths/p/b'] });
+  });
+
+  it('renders the directive set, code, links and SVG figures', async () => {
+    const body = [
+      ':::note',
+      'Check the **pinout** first.',
+      ':::',
+      '',
+      'Press :kbd[Ctrl+C] at 10:30 to stop.',
+      '',
+      '::figure[The UART header]{src="./header.svg" alt="Four pins labelled TX, RX, GND and VCC"}',
+      '',
+      'See [the next Lesson](lesson:p/b) and [this Path](path:p).',
+      '',
+      '```c',
+      'int main(void) { return 0; }',
+      '```',
+    ].join('\n');
+    const root = tree(validTree({ 'paths/p/lessons/a/index.md': lessonMd(body), 'paths/p/lessons/a/header.svg': svg }));
+    const { content } = await build(root);
+    const html = content.lessons.find((l) => l.slug === 'a')?.html ?? '';
+    expect(html).toContain('<aside class="callout callout-note" role="note"><p class="callout-title"><strong>Note</strong></p>');
+    expect(html).toContain('<kbd>Ctrl+C</kbd> at 10:30');
+    expect(html).toMatch(/<figure><img src="\/media\/[0-9a-f]{12}\.svg" alt="Four pins labelled TX, RX, GND and VCC" width="200" height="100" loading="lazy" decoding="async"><figcaption>The UART header<\/figcaption><\/figure>/);
+    expect(html).toContain('href="/paths/p/b"');
+    expect(html).toContain('href="/paths/p"');
+    expect(html).toContain('<pre class="shiki shiki-themes github-light-default github-dark-default"');
+    expect(readdirSync(join(root, '.out-media'))).toHaveLength(1);
+  });
+
+  it('turns raster figures into AVIF and WebP at responsive widths', async () => {
+    const png = await sharp({ create: { width: 1000, height: 500, channels: 3, background: '#2f55d4' } }).png().toBuffer();
+    const root = tree(
+      validTree({
+        'paths/p/lessons/a/index.md': lessonMd('::figure[A board]{src="./board.png" alt="A blue board"}'),
+        'paths/p/lessons/a/board.png': png,
+      }),
+    );
+    const { content } = await build(root);
+    const html = content.lessons.find((l) => l.slug === 'a')?.html ?? '';
+    expect(html).toMatch(/<picture><source type="image\/avif" srcset="\/media\/\w{12}-480\.avif 480w, \/media\/\w{12}-960\.avif 960w, \/media\/\w{12}-1000\.avif 1000w"/);
+    expect(html).toMatch(/<img src="\/media\/\w{12}-1000\.webp" alt="A blue board" width="1000" height="500" loading="lazy"/);
+    expect(readdirSync(join(root, '.out-media')).sort()).toHaveLength(6);
+  });
+
+  it('drops raw HTML from Markdown', async () => {
+    const { content } = await build(tree(validTree({ 'paths/p/lessons/a/index.md': lessonMd('Hi <script>alert(1)</script> there') })));
+    expect(content.lessons.find((l) => l.slug === 'a')?.html).not.toContain('<script');
+  });
+
+  it('warns about http:// links without failing', async () => {
+    const result = await build(tree(validTree({ 'paths/p/lessons/a/index.md': lessonMd('[old](http://example.com)') })));
+    expect(result.warnings.map((w) => w.message)).toEqual([expect.stringContaining('Insecure link http://example.com')]);
+  });
+});
+
+describe('content sets and status', () => {
+  const files = validTree({
+    'paths/p/path.md': pathMd({ modules: oneModule('a', 'b', 'c') }),
+    'paths/p/lessons/c/index.md': lessonMd('Draft.', { status: 'draft', title: 'Lesson C' }),
+    'paths/p/lessons/old/index.md': lessonMd('Old.', { status: 'retired', title: 'Old Lesson' }),
+    'catalogue.yaml': 'CHH:\n  - p\n  - wip\n',
+    'paths/wip/path.md': pathMd({ status: 'draft', modules: oneModule('x') }),
+    'paths/wip/lessons/x/index.md': lessonMd('X.', { status: 'draft' }),
+    'fixtures/catalogue.yaml': 'CHHP:\n  - fx\n',
+    'fixtures/paths/fx/path.md': pathMd({ level: 'CHHP', modules: oneModule('y') }),
+    'fixtures/paths/fx/lessons/y/index.md': lessonMd('Y.'),
+  });
+
+  it('production leaves out Fixtures and Drafts', async () => {
+    const { content, manifest } = await build(tree(files), 'production');
+    expect(content.paths.map((p) => p.slug)).toEqual(['p']);
+    expect(content.paths[0]?.modules[0]?.items.map((i) => i.slug)).toEqual(['a', 'b']);
+    expect(manifest.urls).toEqual(['/paths/p', '/paths/p/a', '/paths/p/b', '/paths/p/old']);
+    expect(manifest.contentSet).toBe('production');
+  });
+
+  it('staging and test include Fixtures and Drafts', async () => {
+    const { content } = await build(tree(files), 'staging');
+    expect(content.paths.map((p) => p.slug).sort()).toEqual(['fx', 'p', 'wip']);
+    expect(content.catalogue.map((c) => [c.level, c.paths.map((p) => p.slug)])).toEqual([
+      ['CHH', ['p', 'wip']],
+      ['CHHP', ['fx']],
+      ['CHHE', []],
+    ]);
+    const items = content.paths.find((p) => p.slug === 'p')?.modules[0]?.items;
+    expect(items?.map((i) => [i.slug, i.status])).toEqual([
+      ['a', 'published'],
+      ['b', 'published'],
+      ['c', 'draft'],
+    ]);
+  });
+
+  it('builds a Retired Lesson page outside the Path navigation', async () => {
+    const { content } = await build(tree(files));
+    expect(content.lessons.find((l) => l.slug === 'old')).toMatchObject({ status: 'retired', moduleTitle: null, previous: null, next: null });
+  });
+});
+
+describe('the build fails on', () => {
+  const cases: [string, Record<string, string | Buffer>, string][] = [
+    ['invalid frontmatter', validTree({ 'paths/p/lessons/a/index.md': '---\ntitle: X\nsummary: S\nstatus: published\n---\nBody' }), 'paths/p/lessons/a/index.md: minutes'],
+    ['a Published Path missing from the catalogue', validTree({ 'catalogue.yaml': 'CHH: []\n' }), 'paths/p/path.md: Published Path is missing from catalogue.yaml'],
+    ['a catalogue entry for a Path that does not exist', validTree({ 'catalogue.yaml': 'CHH:\n  - p\n  - ghost\n' }), 'catalogue.yaml: Path "ghost" does not exist'],
+    ['a Path listed under the wrong Level', validTree({ 'catalogue.yaml': 'CHHP:\n  - p\n' }), 'listed under CHHP but its level is CHH'],
+    ['a Path listed twice', validTree({ 'catalogue.yaml': 'CHH:\n  - p\n  - p\n' }), 'Path "p" is listed more than once'],
+    ['a Lesson in no Module', validTree({ 'paths/p/lessons/z/index.md': lessonMd() }), 'paths/p/lessons/z/index.md: Lesson is not listed in any Module'],
+    ['a Lesson listed twice', validTree({ 'paths/p/path.md': pathMd({ modules: oneModule('a', 'b', 'a') }) }), 'Lesson is listed more than once'],
+    ['a Module Item that does not exist', validTree({ 'paths/p/path.md': pathMd({ modules: oneModule('a', 'b', 'nope') }) }), 'Lesson "nope" does not exist in this Path'],
+    ['a Lab Item (no Labs exist yet)', validTree({ 'paths/p/path.md': pathMd({ modules: `${oneModule('a', 'b')}\n      - lab: blink` }) }), 'Lab "blink" does not exist'],
+    ['a Retired Lesson still listed', validTree({ 'paths/p/lessons/b/index.md': lessonMd('B', { status: 'retired' }) }), 'Lesson "b" is Retired and must be removed from its Module'],
+    [
+      'a Published Path with no Published required Items',
+      validTree({
+        'paths/p/path.md': pathMd({ modules: '  - slug: m\n    title: M\n    items:\n      - lesson: a\n        optional: true\n      - lesson: b\n        optional: true' }),
+      }),
+      'Published Path has no Published required Items',
+    ],
+    ['a broken internal link', validTree({ 'paths/p/lessons/a/index.md': lessonMd('[x](lesson:p/missing)') }), 'Link lesson:p/missing: Lesson "p/missing" does not exist'],
+    [
+      'a Published Lesson linking to a Draft',
+      validTree({
+        'paths/p/path.md': pathMd({ modules: oneModule('a', 'b', 'd') }),
+        'paths/p/lessons/d/index.md': lessonMd('D', { status: 'draft' }),
+        'paths/p/lessons/a/index.md': lessonMd('[x](lesson:p/d)'),
+      }),
+      'Lesson "p/d" is a Draft',
+    ],
+    ['a relative link', validTree({ 'paths/p/lessons/a/index.md': lessonMd('[x](../b)') }), 'use lesson:, lab: or path: references'],
+    ['a figure without alt text', validTree({ 'paths/p/lessons/a/index.md': lessonMd('::figure[Cap]{src="./i.svg"}'), 'paths/p/lessons/a/i.svg': svg }), 'figure ./i.svg needs a non-empty alt attribute'],
+    ['a Markdown image without alt text', validTree({ 'paths/p/lessons/a/index.md': lessonMd('![](./i.svg)'), 'paths/p/lessons/a/i.svg': svg }), 'Image ./i.svg needs alt text'],
+    ['an image that does not exist', validTree({ 'paths/p/lessons/a/index.md': lessonMd('![A pin](./gone.png)') }), 'Image ./gone.png does not exist'],
+    [
+      'a source image over 2 MB',
+      validTree({ 'paths/p/lessons/a/index.md': lessonMd('![Big](./big.png)'), 'paths/p/lessons/a/big.png': Buffer.alloc(2 * 1024 * 1024 + 1) }),
+      'Image ./big.png is larger than 2 MB',
+    ],
+    ['unreferenced media', validTree({ 'paths/p/lessons/a/stray.svg': svg }), 'paths/p/lessons/a/stray.svg: media file is not referenced'],
+    ['an unknown directive', validTree({ 'paths/p/lessons/a/index.md': lessonMd(':::tip\nHi\n:::') }), 'Unknown block directive ":::tip"'],
+  ];
+
+  for (const [name, files, expected] of cases) {
+    it(name, async () => {
+      expect((await errorsOf(files)).join('\n')).toContain(expected);
+    });
+  }
+
+  it('a Draft Path is fine in production, even when the catalogue lists it', async () => {
+    const files = validTree({
+      'catalogue.yaml': 'CHH:\n  - p\n  - wip\n',
+      'paths/wip/path.md': pathMd({ status: 'draft', modules: oneModule('x') }),
+      'paths/wip/lessons/x/index.md': lessonMd('X', { status: 'draft' }),
+    });
+    expect(await errorsOf(files, 'production')).toEqual([]);
+  });
+
+  it('the media output stays empty when nothing is referenced', async () => {
+    const root = tree(validTree());
+    await build(root);
+    expect(existsSync(join(root, '.out-media'))).toBe(false);
+  });
+});

@@ -1,0 +1,58 @@
+---
+import { t } from '@hwdojo/shared';
+import ItemRow from '../../../components/ItemRow.astro';
+import RetiredBanner from '../../../components/RetiredBanner.astro';
+import StatusBadge from '../../../components/StatusBadge.astro';
+import { content } from '../../../content.ts';
+import AppLayout from '../../../layouts/AppLayout.astro';
+import '../../../styles/lists.css';
+import '../../../styles/prose.css';
+
+export function getStaticPaths() {
+  return content.paths.map((path) => ({ params: { path: path.slug }, props: { path } }));
+}
+
+const { path } = Astro.props;
+---
+
+<AppLayout
+  title={`${path.title} · hwdojo`}
+  description={path.summary}
+  section="paths"
+  crumbs={[{ label: t('paths.title'), href: '/paths' }, { label: path.title }]}
+>
+  {path.status === 'retired' && <RetiredBanner kind="path" />}
+  <header class="intro">
+    <span class="level-badge">{t(`paths.level.${path.level}`)}</span>
+    <h1 class="large-title">{path.title} <StatusBadge status={path.status} /></h1>
+    <div class="prose muted" set:html={path.introHtml} />
+  </header>
+  {
+    path.modules.map((m, i) => (
+      <section id={m.slug} aria-labelledby={`module-${m.slug}`}>
+        <h2 class="group-heading" id={`module-${m.slug}`}>
+          {t('path.module', { number: String(i + 1), title: m.title })}
+        </h2>
+        <ul class="grouped">
+          {m.items.map((item) => (
+            <ItemRow item={item} />
+          ))}
+        </ul>
+      </section>
+    ))
+  }
+</AppLayout>
+
+<style>
+  .intro {
+    display: grid;
+    gap: 0.5rem;
+    max-inline-size: 60ch;
+  }
+  h1 {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+</style>

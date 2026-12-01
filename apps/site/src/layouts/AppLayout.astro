@@ -1,5 +1,5 @@
 ---
-import Sidebar from '../components/Sidebar.astro';
+import Sidebar, { type Outline } from '../components/Sidebar.astro';
 import TabBar from '../components/TabBar.astro';
 import TopBar, { type Crumb } from '../components/TopBar.astro';
 import type { Section } from '../components/nav.ts';
@@ -10,16 +10,17 @@ interface Props {
   description?: string;
   section?: Section;
   crumbs: Crumb[];
+  outline?: Outline;
 }
-const { title, description, section, crumbs } = Astro.props;
+const { title, description, section, crumbs, outline } = Astro.props;
 ---
 
 <Base title={title} {...description ? { description } : {}}>
   <div class="app">
-    <Sidebar current={section} />
+    <Sidebar current={section} outline={outline} />
     <div class="column">
       <TopBar crumbs={crumbs}><slot name="actions" slot="actions" /></TopBar>
-      <main id="content" tabindex="-1">
+      <main id="main-content" tabindex="-1">
         <slot />
       </main>
     </div>

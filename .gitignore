@@ -8,3 +8,7 @@ playwright-report/
 .env
 .env.*
 !.env.example
+# Content build outputs
+apps/site/src/generated/
+apps/site/public/media/
+build/

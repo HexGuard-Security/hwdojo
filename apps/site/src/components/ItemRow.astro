@@ -1,0 +1,71 @@
+---
+import type { ItemSummary } from '@hwdojo/content';
+import { t } from '@hwdojo/shared';
+import Icon from './Icon.astro';
+import StatusBadge from './StatusBadge.astro';
+
+interface Props {
+  item: ItemSummary;
+}
+const { item } = Astro.props;
+---
+
+<li>
+  <a class="row" href={item.url}>
+    <span class="icon-tile"><Icon name="read" /></span>
+    <span class="text">
+      <span class="title">{item.title}</span>
+      <small>{t('item.lesson')} · {t('item.minutes', { minutes: item.minutes })}</small>
+    </span>
+    <span class="trailing">
+      <StatusBadge status={item.status} />
+      {item.optional && <span class="muted">{t('item.optional')}</span>}
+    </span>
+  </a>
+</li>
+
+<style>
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-block-size: 3rem;
+    padding: 0.6875rem 0.875rem;
+    text-decoration: none;
+  }
+  .row:hover {
+    background: rgb(127 127 127 / 0.06);
+  }
+  li + li .row {
+    border-block-start: 1px solid var(--line);
+  }
+  .icon-tile {
+    display: grid;
+    place-items: center;
+    flex: none;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    border-radius: var(--radius-s);
+    background: var(--tint);
+    color: var(--accent);
+  }
+  .text {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .title {
+    display: block;
+  }
+  small {
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-s);
+  }
+  .trailing {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    font-size: var(--text-s);
+    white-space: nowrap;
+  }
+</style>
