@@ -29,7 +29,7 @@ The difficulty tier of a Path: CHH (Certified Hardware Hacker), CHHP (Profession
 _Avoid_: Tier, grade, track
 
 **Path**:
-An ordered sequence of Modules that takes a Learner from one capability to another.
+An ordered sequence of Modules that takes a Learner from one capability to another. The order of Paths, Modules and Items is a suggestion, never a gate: everything is open from the start, and only a Paid Lab's Bench locks.
 _Avoid_: Course, track, curriculum
 
 **Module**:
@@ -83,6 +83,10 @@ _Avoid_: Unpublished, WIP, soon
 **Published**:
 Content that is live in production for Visitors and Learners.
 _Avoid_: Live, released
+
+**Fixture content**:
+Content made only to exercise the platform on staging and in tests (for example a Lab used in two Paths, or a Retired Lab with Progress). Never Published, and not a Draft: it is never meant to reach production.
+_Avoid_: Test data, sample content, demo
 
 **Retired**:
 Formerly Published content taken out of navigation. Its address and any Progress on it are kept; it is never deleted.
