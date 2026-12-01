@@ -108,7 +108,18 @@ export interface ServerManifest {
   /** Every Lesson in this build, so the server can check Progress requests against content. */
   lessons: { path: string; lesson: string; status: Status; hasCheckpoint: boolean }[];
   /** Every Lab in this build, with where its firmware lives (relative to the content directory). */
-  labs: { slug: string; status: Status; access: 'free' | 'paid'; board: string; firmware: string; flag: { length: number; encoding: string; version: number } }[];
+  labs: {
+    slug: string;
+    status: Status;
+    access: 'free' | 'paid';
+    board: string;
+    firmware: string;
+    flag: { length: number; encoding: string; version: number };
+    /** Bench-only: Step bodies (rendered) and hints. */
+    steps: { slug: string; title: string; html: string; hints: string[] }[];
+    /** The Lab's Checks, bundled as a browser ES module (default export: slug → predicate). */
+    checksJs: string;
+  }[];
   /** Checkpoint answers and explanations, keyed by "<path>/<lesson>". Server-only. */
   checkpoints: Record<string, { questions: GradedQuestion[] }>;
 }

@@ -11,9 +11,17 @@ const SCANNED = new Set(['.html', '.js', '.mjs', '.json', '.txt', '.xml', '.css'
  * answers can legitimately appear in a Lesson's text, so they aren't scanned.)
  */
 export function secretsOf(manifest: ServerManifest): { label: string; text: string }[] {
-  return Object.entries(manifest.checkpoints).flatMap(([lesson, { questions }]) =>
+  const explanations = Object.entries(manifest.checkpoints).flatMap(([lesson, { questions }]) =>
     questions.map((q) => ({ label: `${lesson} question "${q.id}" explanation`, text: q.explanation })),
   );
+  // Bench-only Step material: hints, and each Step body's text (tags stripped).
+  const steps = (manifest.labs ?? []).flatMap((lab) =>
+    lab.steps.flatMap((s) => [
+      ...s.hints.map((h, i) => ({ label: `${lab.slug} Step "${s.slug}" hint ${i + 1}`, text: h })),
+      { label: `${lab.slug} Step "${s.slug}" body`, text: s.html.replace(/<[^>]+>/g, '').trim().split('\n')[0] ?? '' },
+    ]),
+  );
+  return [...explanations, ...steps];
 }
 
 function* files(dir: string): Generator<string> {

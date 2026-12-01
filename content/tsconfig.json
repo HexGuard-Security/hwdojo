@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "outDir": "../.tsbuild/content-labs", "rootDir": ".", "lib": ["es2024"] },
+  "include": ["labs/*/checks.ts", "labs/*/solution.ts"],
+  "references": [{ "path": "../packages/bench" }]
+}

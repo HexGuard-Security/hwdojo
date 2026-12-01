@@ -23,8 +23,9 @@ export interface AppDeps {
   /** /api/learning: Progress and Checkpoints. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   learning?: Hono<any, BlankSchema, '/'>;
-  /** /api/labs: Bench loading. */
-  labs?: Hono;
+  /** /api/labs: Bench loading, Steps and Checks. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
+  labs?: Hono<any, BlankSchema, '/'>;
   /** False outside production: every response says noindex and robots.txt disallows everything. */
   indexable?: boolean;
   /** Outside production only: lets the e2e and smoke suites read sign-in codes. */

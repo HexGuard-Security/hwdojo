@@ -26,7 +26,7 @@ test.describe('narrow screens', () => {
     await page.goto(BENCH);
     await expect(page.getByText('The Bench needs a larger screen.')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Steps' })).toBeVisible();
-    expect(requests.some((u) => u.includes('/api/labs/'))).toBe(false);
+    expect(requests.some((u) => /\/api\/labs\/[^/]+\/bench$/.test(new URL(u).pathname))).toBe(false);
   });
 });
 
@@ -44,6 +44,13 @@ test.describe('signed in', () => {
       timeout: 10_000,
     });
 
+    // Checks run against the BenchView: watching the board meets the first two Steps.
+    const stepsPane = page.getByRole('region', { name: 'Steps' });
+    await expect(stepsPane.locator('[data-step="watch-the-led"]')).toHaveAttribute('data-met', 'true', { timeout: 10_000 });
+    await expect(stepsPane.locator('[data-step="read-the-serial-console"]')).toHaveAttribute('data-met', 'true');
+    await expect(stepsPane.locator('[data-step="find-the-boot-banner"]')).toHaveAttribute('data-met', 'false');
+    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+
     await page.getByRole('button', { name: 'Reset Bench' }).click();
     const dialog = page.getByRole('dialog', { name: 'Reset the Bench?' });
     await expect(dialog).toContainText('Your Step progress is kept.');
@@ -51,6 +58,36 @@ test.describe('signed in', () => {
     // Cleared, then booted fresh: the banner appears exactly once again.
     await expect.poll(async () => ((await terminal.textContent()) ?? '').split('hwdojo blink-serial v2').length - 1).toBe(1);
     await expect(terminal).toContainText('flag: @@HWDOJO_FLAG_PLACEHOLDER_@@@@');
+    // Reset keeps met Steps.
+    await expect(stepsPane.locator('[data-step="watch-the-led"]')).toHaveAttribute('data-met', 'true');
+
+    // Met Steps come back with the next Bench load.
+    await page.reload();
+    await expect(stepsPane.locator('[data-step="watch-the-led"]')).toHaveAttribute('data-met', 'true');
+    await expect(stepsPane.locator('[data-step="read-the-serial-console"]')).toHaveAttribute('data-met', 'true');
+  });
+
+  test('Step bodies and hints appear on the Bench; a revealed hint takes focus', async ({ page }) => {
+    await signIn(page, BENCH);
+    const step = page.getByRole('region', { name: 'Steps' }).locator('[data-step="watch-the-led"]');
+    await expect(step).toContainText('The firmware toggles the on-board LED.');
+    await step.getByRole('button', { name: 'Show Hint (1 of 2)' }).click();
+    await expect(step.getByRole('listitem', { name: 'Hint 1' })).toBeFocused();
+    await expect(step.getByRole('listitem', { name: 'Hint 1' })).toHaveText('The LED labelled L sits next to pin 13 on the board.');
+    await step.getByRole('button', { name: 'Show Hint (2 of 2)' }).click();
+    await expect(step.getByRole('listitem', { name: 'Hint 2' })).toBeFocused();
+    await expect(step.getByRole('button', { name: /Show Hint/ })).toHaveCount(0);
+  });
+
+  test('on a narrow screen, a signed-in Learner reads Step bodies and hints without the Bench starting', async ({ page }) => {
+    await signIn(page, '/labs');
+    await page.setViewportSize({ width: 390, height: 844 });
+    const requests: string[] = [];
+    page.on('request', (r) => requests.push(new URL(r.url()).pathname));
+    await page.goto(BENCH);
+    await expect(page.getByText('The Bench needs a larger screen.')).toBeVisible();
+    await expect(page.locator('[data-step="watch-the-led"]')).toContainText('The firmware toggles the on-board LED.');
+    expect(requests).not.toContain('/api/labs/blink-serial/bench');
   });
 
   test('a signed-out Visitor is asked to sign in, and no firmware is sent', async ({ browser }) => {

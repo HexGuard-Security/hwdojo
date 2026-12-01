@@ -28,6 +28,7 @@ import {
 } from './model.ts';
 import { ContentBuildError, type Problem, Problems } from './problems.ts';
 import { BOARDS, TOOLS } from '@hwdojo/bench/registry';
+import { build as esbuild } from 'esbuild';
 import {
   catalogueSchema,
   checkpointSchema,
@@ -141,6 +142,35 @@ function loadCheckpoint(
     );
   }
   return { public: { questions: publicQuestions }, graded };
+}
+
+/**
+ * Bundles a Lab's checks.ts into a browser ES module, then loads it to confirm
+ * there is exactly one Check (a function) per Step, keyed by the Step's slug.
+ */
+async function bundleChecks(lab: LoadedLab, rel: (f: string) => string, problems: Problems): Promise<string> {
+  const entry = join(lab.dir, 'checks.ts');
+  if (!existsSync(entry)) return '';
+  let code: string;
+  try {
+    const out = await esbuild({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'browser', target: 'es2022', write: false, minify: true, logLevel: 'silent' });
+    code = out.outputFiles[0]?.text ?? '';
+  } catch (error) {
+    problems.error(rel(entry), `checks.ts does not compile: ${String(error).split('\n')[0]}`);
+    return '';
+  }
+  let checks: Record<string, unknown>;
+  try {
+    const mod = (await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)) as { default?: unknown };
+    checks = mod.default && typeof mod.default === 'object' ? (mod.default as Record<string, unknown>) : {};
+  } catch (error) {
+    problems.error(rel(entry), `checks.ts failed to load: ${String(error)}`);
+    return code;
+  }
+  const slugs = new Set(lab.steps.map((s) => s.slug));
+  for (const slug of slugs) if (typeof checks[slug] !== 'function') problems.error(rel(entry), `Step "${slug}" has no Check`);
+  for (const key of Object.keys(checks)) if (!slugs.has(key)) problems.error(rel(entry), `Check "${key}" has no Step`);
+  return code;
 }
 
 /** Builds the public content model and the server manifest, or throws ContentBuildError. */
@@ -474,6 +504,11 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
       introHtml,
       steps: lab.steps.map((s) => ({ slug: s.slug, title: s.title })),
     });
+    const steps: ServerManifest['labs'][number]['steps'] = [];
+    for (const step of lab.steps) {
+      steps.push({ slug: step.slug, title: step.title, hints: step.hints, html: await render(step.body, step.file, lab.dir, lab.fm.status, refs) });
+    }
+    const checksJs = await bundleChecks(lab, rel, problems);
     manifestLabs.push({
       slug: lab.slug,
       status: lab.fm.status,
@@ -481,6 +516,8 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
       board: lab.fm.board,
       firmware: relative(contentDir, join(lab.dir, lab.fm.firmware)),
       flag: lab.fm.flag,
+      steps,
+      checksJs,
     });
   }
 

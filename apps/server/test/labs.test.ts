@@ -18,6 +18,11 @@ const manifest: ServerManifest = {
       board: 'arduino-uno',
       firmware: 'labs/blink-serial/firmware/blink_serial.hex',
       flag: { length: 30, encoding: 'xor8:0x5A', version: 1 },
+      steps: [
+        { slug: 'watch-the-led', title: 'Watch the LED', html: '<p>Watch it blink.</p>', hints: ['Pin 13.'] },
+        { slug: 'read-the-serial-console', title: 'Read the serial console', html: '<p>Open the console.</p>', hints: [] },
+      ],
+      checksJs: "export default { 'watch-the-led': () => true, 'read-the-serial-console': () => true };",
     },
   ],
 };
@@ -43,6 +48,43 @@ describe('Bench load', () => {
     expect(body.board).toBe('arduino-uno');
     expect(body.firmware.format).toBe('hex');
     expect(body.firmware.data).toMatch(/^:[0-9A-F]{10}/);
+  });
+
+  it('serves Step bodies and hints, and the Checks module, only to signed-in Learners', async () => {
+    const { app } = await authApp(database.current, { manifest });
+    const visitor = new Browser(app);
+    expect((await visitor.fetch('/api/labs/blink-serial/steps')).status).toBe(401);
+    expect((await visitor.fetch('/api/labs/blink-serial/checks.js')).status).toBe(401);
+
+    const learner = new Browser(app, '203.0.113.202');
+    await learner.signInWithCode(database.current, `steps-${Date.now()}@test.hwdojo.com`);
+    const steps = (await (await learner.fetch('/api/labs/blink-serial/steps')).json()) as { steps: { slug: string; hints: string[] }[]; met: string[] };
+    expect(steps.steps.map((s) => [s.slug, s.hints])).toEqual([
+      ['watch-the-led', ['Pin 13.']],
+      ['read-the-serial-console', []],
+    ]);
+    expect(steps.met).toEqual([]);
+    const checks = await learner.fetch('/api/labs/blink-serial/checks.js');
+    expect(checks.headers.get('content-type')).toContain('text/javascript');
+    expect(checks.headers.get('cache-control')).toBe('no-store');
+    expect(await checks.text()).toContain('watch-the-led');
+  });
+
+  it('records met Steps unverified, keeps them, and ignores repeats and unknown Steps', async () => {
+    const { app } = await authApp(database.current, { manifest });
+    const learner = new Browser(app, '203.0.113.203');
+    await learner.signInWithCode(database.current, `met-${Date.now()}@test.hwdojo.com`);
+    const met = (step: string) => learner.fetch(`/api/labs/blink-serial/steps/${step}/met`, { method: 'POST', json: {} });
+    expect((await met('watch-the-led')).status).toBe(200);
+    expect((await met('watch-the-led')).status).toBe(200);
+    expect((await met('no-such-step')).status).toBe(404);
+    const crossSite = await learner.fetch('/api/labs/blink-serial/steps/read-the-serial-console/met', {
+      method: 'POST',
+      headers: { origin: 'https://evil.example' },
+    });
+    expect(crossSite.status).toBe(403);
+    const steps = (await (await learner.fetch('/api/labs/blink-serial/steps')).json()) as { met: string[] };
+    expect(steps.met).toEqual(['watch-the-led']);
   });
 
   it('is a 404 for a Lab that is not in this build', async () => {

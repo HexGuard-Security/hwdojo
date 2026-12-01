@@ -1,10 +1,23 @@
 {
   "files": [],
   "references": [
-    { "path": "packages/shared" },
-    { "path": "packages/content" },
-    { "path": "packages/bench" },
-    { "path": "apps/server" },
-    { "path": "e2e" }
+    {
+      "path": "packages/shared"
+    },
+    {
+      "path": "packages/content"
+    },
+    {
+      "path": "packages/bench"
+    },
+    {
+      "path": "content"
+    },
+    {
+      "path": "apps/server"
+    },
+    {
+      "path": "e2e"
+    }
   ]
 }

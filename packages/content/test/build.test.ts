@@ -209,7 +209,19 @@ describe('Labs', () => {
     expect(JSON.stringify(content)).not.toContain('Do the thing.');
     expect(JSON.stringify(content)).not.toContain('A hint.');
     expect(manifest.labs).toEqual([
-      { slug: 'blink', status: 'published', access: 'free', board: 'arduino-uno', firmware: 'labs/blink/firmware/image.hex', flag: { length: 30, encoding: 'xor8:0x5A', version: 1 } },
+      {
+        slug: 'blink',
+        status: 'published',
+        access: 'free',
+        board: 'arduino-uno',
+        firmware: 'labs/blink/firmware/image.hex',
+        flag: { length: 30, encoding: 'xor8:0x5A', version: 1 },
+        steps: [
+          { slug: 'first-step', title: 'First step', hints: ['A hint.'], html: '<p>Do the thing.</p>' },
+          { slug: 'second-step', title: 'Second step', hints: [], html: '<p>Do the next thing.</p>' },
+        ],
+        checksJs: expect.stringContaining('first-step'),
+      },
     ]);
     expect(manifest.urls).toContain('/labs/blink');
   });
@@ -306,6 +318,17 @@ describe('the build fails on', () => {
     ['a Lab with a plain Flag encoding', validTree(labFiles('x', { encoding: 'plain' })), 'flag.encoding: must be a known encoding'],
     ['a Lab whose firmware is missing', validTree(labFiles('x', { firmware: 'firmware/missing.hex' })), 'firmware firmware/missing.hex does not exist'],
     ['a Lab firmware path outside the Lab folder', validTree(labFiles('x', { firmware: '../other/image.hex' })), 'does not exist in the Lab folder'],
+    [
+      'a Step without a Check',
+      validTree({ ...labFiles('x'), 'labs/x/checks.ts': "export default { 'first-step': () => true };\n" }),
+      'Step "second-step" has no Check',
+    ],
+    [
+      'a Check without a Step',
+      validTree({ ...labFiles('x'), 'labs/x/checks.ts': "export default { 'first-step': () => true, 'second-step': () => true, 'ghost': () => true };\n" }),
+      'Check "ghost" has no Step',
+    ],
+    ['Checks that do not compile', validTree({ ...labFiles('x'), 'labs/x/checks.ts': 'export default {\n' }), 'checks.ts does not compile'],
     ['a badly named Step file', validTree({ ...labFiles('x'), 'labs/x/steps/third.md': '---\ntitle: T\n---\nB\n' }), 'Step files are named NN-<slug>.md'],
     [
       'a Published Path including a Draft Lab',

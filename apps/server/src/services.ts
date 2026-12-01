@@ -49,7 +49,7 @@ export async function createServices(
     indexable: config.appEnv === 'production',
     auth: { handler: (req) => auth.handler(req), guard: sendCodeGuard({ db: database.db, turnstile, clock, skipTurnstileForTestAddresses: config.appEnv !== 'production' }) },
     learning: learningRoutes(new Learning(database.db, manifest, clock), { userIdOf, origin: config.baseUrl }),
-    labs: labRoutes(manifest, { contentDir: config.contentDir, userIdOf }),
+    labs: labRoutes(manifest, { db: database.db, clock, contentDir: config.contentDir, origin: config.baseUrl, userIdOf }),
   };
   if (config.appEnv !== 'production' && config.testSinkToken) {
     const { latestEmail } = await import('./email/sink.ts');

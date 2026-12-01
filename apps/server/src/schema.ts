@@ -161,3 +161,20 @@ export const checkpointAnswers = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.path, t.lesson, t.questionId] })],
 );
+
+/**
+ * Steps a Learner has met in a Lab. Reported by the browser and stored unverified:
+ * a convenience record, never proof (ADR 0008). Kept across Bench resets and visits.
+ */
+export const stepProgress = pgTable(
+  'step_progress',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    lab: text('lab').notNull(),
+    step: text('step').notNull(),
+    metAt: timestamp('met_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.lab, t.step] })],
+);

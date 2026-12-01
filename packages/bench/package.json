@@ -6,7 +6,8 @@
     ".": "./src/index.ts",
     "./registry": "./src/registry.ts",
     "./host": "./src/host.ts",
-    "./worker": "./src/worker.ts"
+    "./worker": "./src/worker.ts",
+    "./view": "./src/view.ts"
   },
   "dependencies": {
     "avr8js": "0.21.1"

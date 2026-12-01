@@ -1,5 +1,7 @@
 import type { BenchEvent } from '@hwdojo/bench';
 import { BenchHost } from '@hwdojo/bench/host';
+import { BenchState, type Checks, newlyMet } from '@hwdojo/bench/view';
+import { type StepDto, StepsPane } from './bench-steps.ts';
 import { fill, messages } from './session.ts';
 
 type Key =
@@ -13,23 +15,58 @@ type Key =
   | 'bench.failed'
   | 'bench.loadFailed'
   | 'bench.loading'
-  | 'bench.signIn';
+  | 'bench.signIn'
+  | 'bench.stepMet'
+  | 'bench.met'
+  | 'bench.saved'
+  | 'bench.saving'
+  | 'bench.saveRetry'
+  | 'bench.saveFailed'
+  | 'bench.showHint'
+  | 'bench.hint';
 
 const root = document.querySelector<HTMLElement>('[data-bench]');
 const wide = window.matchMedia('(min-width: 64rem)').matches;
+const strings = messages<Key>('bench-messages');
+const t = (k: Key, v: Record<string, string> = {}) => fill(strings[k] ?? '', v);
+const lab = root?.dataset.lab ?? '';
+const announcer = document.querySelector<HTMLElement>('[data-announcer]');
+const announce = (text: string) => {
+  if (announcer) announcer.textContent = text;
+};
+
+// ---- Steps: Bench-only bodies and hints, for signed-in Learners on any screen. ----
+const stepsRoot = document.querySelector<HTMLElement>('[data-steps]');
+const steps =
+  root && stepsRoot
+    ? new StepsPane(
+        stepsRoot,
+        lab,
+        {
+          met: t('bench.met'),
+          showHint: strings['bench.showHint'] ?? '',
+          hint: strings['bench.hint'] ?? '',
+          stepMet: strings['bench.stepMet'] ?? '',
+          saved: t('bench.saved'),
+          saving: t('bench.saving'),
+          saveRetry: t('bench.saveRetry'),
+          saveFailed: t('bench.saveFailed'),
+        },
+        announce,
+      )
+    : null;
+const stepsLoaded = root
+  ? fetch(`/api/labs/${encodeURIComponent(lab)}/steps`, { credentials: 'same-origin', headers: { accept: 'application/json' } })
+      .then(async (res) => (res.ok ? ((await res.json()) as { steps: StepDto[]; met: string[] }) : null))
+      .catch(() => null)
+  : Promise.resolve(null);
+void stepsLoaded.then((data) => data && steps?.render(data.steps, data.met));
 
 if (root && wide) {
-  const strings = messages<Key>('bench-messages');
-  const t = (k: Key, v: Record<string, string> = {}) => fill(strings[k] ?? '', v);
-  const lab = root.dataset.lab ?? '';
-  const announcer = document.querySelector<HTMLElement>('[data-announcer]');
   const overlay = document.querySelector<HTMLElement>('[data-overlay]');
   const overlayText = document.querySelector<HTMLElement>('[data-overlay-text]');
   const resetButton = document.querySelector<HTMLButtonElement>('[data-reset]');
   const dialog = document.querySelector<HTMLDialogElement>('[data-reset-dialog]');
-  const announce = (text: string) => {
-    if (announcer) announcer.textContent = text;
-  };
   const showOverlay = (text: string, action?: 'signin' | 'reset') => {
     if (!overlay || !overlayText) return;
     overlay.hidden = false;
@@ -110,7 +147,25 @@ if (root && wide) {
     }
   };
 
+  // ---- Checks: pure predicates over BenchView, run at most once per frame; met Steps latch. ----
+  const state = new BenchState();
+  let checks: Checks = {};
+  let checkScheduled = false;
+  const runChecks = () => {
+    checkScheduled = false;
+    if (!steps) return;
+    for (const slug of newlyMet(checks, state.view(), steps.met)) steps.markMet(slug);
+  };
+  const scheduleChecks = () => {
+    if (!checkScheduled) {
+      checkScheduled = true;
+      requestAnimationFrame(runChecks);
+    }
+  };
+
   const handle = (events: BenchEvent[]) => {
+    state.apply(events);
+    scheduleChecks();
     for (const e of events) {
       if (e.type === 'serial') writeTerminal(e.text);
       else if (e.type === 'led') onLed(e.on, e.at);
@@ -125,6 +180,7 @@ if (root && wide) {
   };
 
   const clear = () => {
+    state.reset();
     if (terminal) terminal.replaceChildren();
     partial = '';
     newLines = [];
@@ -144,6 +200,14 @@ if (root && wide) {
     showOverlay(t('bench.loadFailed'));
   } else {
     const data = (await res.json()) as { board: string; firmware: { format: 'hex'; data: string } };
+    // The Lab's Checks module, served behind the same sign-in as the firmware.
+    try {
+      const mod = (await import(/* @vite-ignore */ `/api/labs/${encodeURIComponent(lab)}/checks.js`)) as { default?: Checks };
+      checks = mod.default ?? {};
+    } catch (error) {
+      console.error('Checks failed to load:', error);
+    }
+    await stepsLoaded;
     const host = new BenchHost(data.board, data.firmware, () => new Worker(new URL('../workers/bench.ts', import.meta.url), { type: 'module' }));
     host.subscribe(handle);
     host.start();

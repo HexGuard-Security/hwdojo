@@ -21,9 +21,17 @@ const keys: MessageKey[] = [
   'bench.loadFailed',
   'bench.loading',
   'bench.signIn',
+  'bench.stepMet',
+  'bench.met',
+  'bench.saved',
+  'bench.saving',
+  'bench.saveRetry',
+  'bench.saveFailed',
+  'bench.showHint',
+  'bench.hint',
 ];
 const messages = Object.fromEntries(
-  keys.map((k) => [k, t(k, { rate: '{rate}', id: '{id}', state: '{state}', port: '{port}', count: 1 })]),
+  keys.map((k) => [k, t(k, { rate: '{rate}', id: '{id}', state: '{state}', port: '{port}', count: 1, number: '{number}', title: '{title}', n: '{n}', total: '{total}' })]),
 );
 // Plural for new-line summaries is resolved on the client from these two forms.
 messages['bench.newLines.one'] = t('bench.newLines', { port: '{port}', count: 1 }).replace('1', '{count}');
@@ -51,8 +59,11 @@ const signIn = `/sign-in?next=${encodeURIComponent(lab.benchUrl)}`;
   </header>
 
   <div class="bench" data-bench data-lab={lab.slug} data-board={lab.board.id}>
-    <section class="pane steps" aria-labelledby="steps-heading">
-      <h2 id="steps-heading">{t('bench.steps')}</h2>
+    <section class="pane steps" aria-labelledby="steps-heading" data-steps>
+      <div class="steps-head">
+        <h2 id="steps-heading">{t('bench.steps')}</h2>
+        <p class="saved muted" role="status" data-saved></p>
+      </div>
       <ol>{lab.steps.map((s) => <li data-step={s.slug}>{s.title}</li>)}</ol>
       <a class="back" href={lab.url}>‹ {t('bench.backToLab')}</a>
     </section>
@@ -171,11 +182,84 @@ const signIn = `/sign-in?next=${encodeURIComponent(lab.benchUrl)}`;
     border-inline-end: 1px solid var(--line);
     background: var(--side);
   }
-  .steps ol {
+  .steps-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .saved {
+    font-size: var(--text-xs);
+  }
+  .steps > ol {
     display: grid;
     gap: 0.5rem;
     margin: 0 0 1rem;
     padding-inline-start: 1.25rem;
+  }
+  .steps > ol:has(.step) {
+    padding: 0;
+    list-style: none;
+  }
+  .steps :global(.step) {
+    display: grid;
+    gap: 0.375rem;
+    padding: 0.625rem;
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+    font-size: var(--text-s);
+  }
+  .steps :global(.step h3) {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    font-size: var(--text-m);
+  }
+  .steps :global(.tick) {
+    display: grid;
+    place-items: center;
+    flex: none;
+    inline-size: 1.375rem;
+    block-size: 1.375rem;
+    border: 1.5px solid var(--muted);
+    border-radius: 50%;
+    font-size: var(--text-xs);
+  }
+  .steps :global(.step[data-met='true'] .tick) {
+    border-color: var(--ok);
+    background: var(--ok);
+    color: #fff;
+  }
+  .steps :global(.met-label) {
+    margin-inline-start: auto;
+    color: var(--ok);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+  .steps :global(.step-body p) {
+    margin: 0;
+  }
+  .steps :global(.hints) {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding-inline-start: 1.25rem;
+    color: var(--muted);
+  }
+  .steps :global(.hints:empty) {
+    display: none;
+  }
+  .steps :global(.link-button) {
+    justify-self: start;
+    min-block-size: 2.25rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
   }
   .back {
     color: var(--muted);

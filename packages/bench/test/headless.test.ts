@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { pathToFileURL } from 'node:url';
 import { BenchCore } from '../src/core.ts';
+import { BenchState, type Checks, newlyMet } from '../src/view.ts';
+
+// The Lab's own Checks file, loaded the way the content build sees it (it lives outside this package).
+const checks = (
+  (await import(pathToFileURL(resolve(import.meta.dirname, '../../../content/labs/blink-serial/checks.ts')).href)) as { default: Checks }
+).default;
 import type { BenchEvent } from '../src/protocol.ts';
 
 const firmware = readFileSync(resolve(import.meta.dirname, '../../../content/labs/blink-serial/firmware/blink_serial.hex'), 'utf8');
@@ -45,5 +52,20 @@ describe('blink-serial on the headless Bench', () => {
     const core = new BenchCore();
     core.handle({ type: 'boot', board: 'no-such-board', firmware: { format: 'hex', data: firmware } });
     expect(core.drain()).toEqual([{ type: 'error', message: 'Unknown Board no-such-board' }]);
+  });
+});
+
+describe("blink-serial's Checks against the real firmware", () => {
+  it('the LED and console Steps are met by just watching; the banner Step needs the Flag', () => {
+    const state = new BenchState();
+    state.apply(run(1_600));
+    const met = new Set(newlyMet(checks, state.view(), new Set()));
+    expect([...met]).toEqual(['watch-the-led', 'read-the-serial-console']);
+    state.flagWasAccepted();
+    expect(newlyMet(checks, state.view(), met)).toEqual(['find-the-boot-banner']);
+  });
+
+  it('nothing is met before the board has run', () => {
+    expect(newlyMet(checks, new BenchState().view(), new Set())).toEqual([]);
   });
 });
