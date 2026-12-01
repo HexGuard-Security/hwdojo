@@ -6,6 +6,8 @@ export interface Email {
   html: string;
   /** What kind of email this is, e.g. "sign-in-code". Used for the outbox and logs. */
   kind: string;
+  /** Defaults to support@hwdojo.com. The contact form sets the sender here. */
+  replyTo?: string;
 }
 
 export interface Mailer {

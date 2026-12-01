@@ -18,7 +18,7 @@ export interface Config {
   authSecret: string;
   google?: { clientId: string; clientSecret: string };
   github?: { clientId: string; clientSecret: string };
-  mail: { transport: MailTransport; resendApiKey?: string; stagingAllowlist: string[] };
+  mail: { transport: MailTransport; resendApiKey?: string; stagingAllowlist: string[]; resendWebhookSecret?: string };
   /** Absent only in test and development, where Turnstile is skipped. */
   turnstileSecret?: string;
   /** Version (effective date) of the Terms a new Account accepts. */
@@ -52,6 +52,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const google = pair(env, 'GOOGLE');
   const github = pair(env, 'GITHUB');
   const resendApiKey = env.RESEND_API_KEY;
+  const resendWebhookSecret = env.RESEND_WEBHOOK_SECRET;
   const turnstileSecret = deployed ? required(env, 'TURNSTILE_SECRET') : env.TURNSTILE_SECRET;
   const testSinkToken = env.TEST_SINK_TOKEN;
 
@@ -85,6 +86,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       transport,
       ...(resendApiKey ? { resendApiKey } : {}),
       stagingAllowlist: (env.MAIL_STAGING_ALLOWLIST ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+      ...(resendWebhookSecret ? { resendWebhookSecret } : {}),
     },
     ...(turnstileSecret ? { turnstileSecret } : {}),
     termsVersion: env.TERMS_VERSION ?? '2026-12-01',

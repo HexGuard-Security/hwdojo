@@ -17,6 +17,7 @@ const templates = [
   '/sign-in',
   '/pricing',
   '/admin',
+  '/contact',
   '/no/such/page',
 ];
 

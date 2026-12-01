@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily retention job for hwdojo (@ENV@)
+
+[Timer]
+OnCalendar=*-*-* 03:45:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

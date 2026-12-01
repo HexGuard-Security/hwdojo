@@ -83,3 +83,28 @@ export async function purchaseConfirmationEmail(p: { months: number; currency: C
   );
   return { subject, text: ['Your Pass is active', '', ...lines, '', 'Questions? Reply to this email.'].join('\n'), html: await render(doc) };
 }
+
+/** A contact-form message, forwarded to support@ with Reply-To set to the sender. Text is the sender's own, shown as-is. */
+export async function contactForwardEmail(p: { from: string; topic: string; message: string; account: string | null; id: number }): Promise<RenderedEmail> {
+  const subject = `Contact (${p.topic}) from ${p.from}`;
+  const meta = [`From: ${p.from}`, `Topic: ${p.topic}`, `Account: ${p.account ?? 'not signed in'}`, `Message #${p.id}`];
+  const doc = h(
+    Html,
+    { lang: 'en' },
+    h(Head),
+    h(Preview, null, p.message.slice(0, 80)),
+    h(
+      Body,
+      { style: styles.body },
+      h(
+        Container,
+        { style: styles.container },
+        h(Heading, { as: 'h1', style: styles.heading }, `Contact form: ${p.topic}`),
+        ...meta.map((l) => h(Text, { style: styles.muted }, l)),
+        h(Section, { style: { marginTop: '16px' } }, h(Text, { style: { ...styles.text, whiteSpace: 'pre-wrap' } }, p.message)),
+        h(Text, { style: styles.muted }, 'Reply to this email to answer the sender.'),
+      ),
+    ),
+  );
+  return { subject, text: [...meta, '', p.message, '', 'Reply to this email to answer the sender.'].join('\n'), html: await render(doc) };
+}

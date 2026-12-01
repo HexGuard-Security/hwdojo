@@ -4,6 +4,7 @@ import { createApp } from '../src/app.ts';
 import type { TurnstileVerifier } from '../src/auth/turnstile.ts';
 import { loadConfig } from '../src/config.ts';
 import type { Database } from '../src/db.ts';
+import type { Mailer } from '../src/email/mailer.ts';
 import { latestEmail } from '../src/email/sink.ts';
 import { createServices } from '../src/services.ts';
 import { makeStaticDir } from './static-fixture.ts';
@@ -13,7 +14,7 @@ export const NOW = new Date('2026-12-01T10:00:00Z');
 
 export async function authApp(
   database: Database,
-  opts: { turnstile?: TurnstileVerifier; manifest?: ServerManifest; env?: Record<string, string> } = {},
+  opts: { turnstile?: TurnstileVerifier; manifest?: ServerManifest; env?: Record<string, string>; mailer?: Mailer } = {},
 ) {
   const config = loadConfig({
     APP_ENV: 'test',
@@ -30,6 +31,7 @@ export async function authApp(
     clock,
     manifest: opts.manifest ?? { contentSet: 'test', urls: [], lessons: [], labs: [], pricing: { placeholder: true, plans: [] }, checkpoints: {} },
     ...(opts.turnstile ? { turnstile: opts.turnstile } : {}),
+    ...(opts.mailer ? { mailer: opts.mailer } : {}),
   });
   const app = createApp({ ...services, staticDir: makeStaticDir() });
   return { app, config, clock };

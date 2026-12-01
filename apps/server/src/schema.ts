@@ -312,3 +312,21 @@ export const adminActions = pgTable(
   },
   (t) => [index('admin_actions_target_idx').on(t.targetId), index('admin_actions_created_idx').on(t.createdAt)],
 );
+
+/**
+ * Contact-form messages. Forwarded to support@ when received; kept 12 months
+ * (deleted by the retention job), then gone. No inbox in /admin.
+ */
+export const contactMessages = pgTable(
+  'contact_messages',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    email: text('email').notNull(),
+    topic: text('topic').notNull(),
+    message: text('message').notNull(),
+    /** The signed-in Account that sent it, if any. */
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('contact_messages_email_created_idx').on(t.email, t.createdAt), index('contact_messages_created_idx').on(t.createdAt)],
+);

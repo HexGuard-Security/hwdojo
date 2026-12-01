@@ -1,0 +1,17 @@
+[Unit]
+Description=hwdojo (@ENV@): retention (delete contact messages older than 12 months)
+After=postgresql@18-main.service
+# Production has no release until launch day.
+ConditionPathExists=/srv/hwdojo/@ENV@/current
+
+[Service]
+Type=oneshot
+User=hwdojo-@ENV@
+Group=hwdojo-@ENV@
+EnvironmentFile=/etc/hwdojo/@ENV@.env
+WorkingDirectory=/srv/hwdojo/@ENV@/current
+ExecStart=/opt/node-26/bin/node apps/server/src/jobs/retention.ts
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true

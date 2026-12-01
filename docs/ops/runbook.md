@@ -15,13 +15,14 @@ Everything here is scripted in `ops/` and idempotent. Decisions: ADR 0006, ADR 0
 | Deploy-time secrets (migration URL, Access service token) | `/etc/hwdojo/<env>.deploy.env` (root:hwdojo-deploy, 0640) |
 | Services | `hwdojo-staging` (:4174), `hwdojo-prod` (:4173, installed, stopped until launch) |
 | Nightly test-Account cleanup | `hwdojo-staging-cleanup.timer` (03:30 UTC) |
+| Daily retention (contact messages > 12 months) | `hwdojo-<env>-retention.timer` (03:45 UTC; skipped until the environment has a release) |
 | GitHub Actions runner | `hwdojo-deploy` user, label `hwdojo` |
 
-Staging is `https://staging.hwdojo.com` on the `hwdojo` tunnel, behind Cloudflare Access (allowlisted emails + the `hwdojo-staging-ci` service token). `/healthz` and `/api/webhooks/*` bypass Access. Staging answers `X-Robots-Tag: noindex` and a disallow-all `robots.txt`, and sends all email to the test sink until the sending domain is set up.
+Staging is `https://staging.hwdojo.com` on the `hwdojo` tunnel, behind Cloudflare Access (allowlisted emails + the `hwdojo-staging-ci` service token). `/healthz` and `/api/webhooks/*` bypass Access. Staging answers `X-Robots-Tag: noindex` and a disallow-all `robots.txt`, and sends real email only to `MAIL_STAGING_ALLOWLIST` (with a `[staging]` subject prefix); test-domain mail goes to the sink and everything else is dropped.
 
 ## Common tasks
 
-- **Provision or repair the box:** `sudo ops/provision.sh [--secrets <env file with TURNSTILE_SECRET_KEY, TURNSTILE_SITE_KEY, RESEND_API_KEY, MAIL_STAGING_ALLOWLIST>]`. It never overwrites existing settings or touches `/usr/bin/node`, and never restarts other services.
+- **Provision or repair the box:** `sudo ops/provision.sh [--secrets <env file with TURNSTILE_SECRET_KEY, TURNSTILE_SITE_KEY, RESEND_API_KEY, MAIL_STAGING_ALLOWLIST, RESEND_WEBHOOK_SECRET_STAGING, RESEND_WEBHOOK_SECRET_PROD>]`. It never overwrites existing settings or touches `/usr/bin/node`, and never restarts other services.
 - **Deploy:** merging to `main` runs `.github/workflows/deploy-staging.yml` on the runner, which runs `ops/deploy.sh staging` and then `ops/smoke.sh staging`. By hand: `sudo -u hwdojo-deploy -H bash -lc 'cd <checkout> && ops/deploy.sh staging'`.
 - **Roll back staging:** point `current` at the previous release and restart: `sudo -u hwdojo-deploy ln -sfn <release> /srv/hwdojo/staging/current && sudo systemctl restart hwdojo-staging`. Code only: migrations are expand-then-contract.
 - **Empty staging's data:** `sudo -u hwdojo-deploy -H ops/reset-staging.sh` (asks for confirmation).
@@ -29,3 +30,35 @@ Staging is `https://staging.hwdojo.com` on the `hwdojo` tunnel, behind Cloudflar
 - **Re-register the runner:** `sudo ops/install-runner.sh "$(gh api -X POST repos/seedon198/hwdojo-v2/actions/runners/registration-token --jq .token)"`.
 - **Logs:** `journalctl -u hwdojo-staging -f`.
 - **Local tests against the dev cluster:** `TEST_DATABASE_URL='postgres://ubuntu@localhost/postgres?host=/var/run/postgresql&port=5433'`.
+
+## Email
+
+**Outbound** is Resend, from `hwdojo <no-reply@mail.hwdojo.com>`, with Reply-To `support@hwdojo.com`. Open and click tracking stay off.
+
+DNS records for the sending subdomain, as Resend's domain page lists them:
+
+| Record | Name | Value |
+| --- | --- | --- |
+| DKIM | `resend._domainkey.mail.hwdojo.com` TXT | `p=…` (from Resend) |
+| SPF (Return-Path) | `send.mail.hwdojo.com` TXT | `v=spf1 include:… ~all` (from Resend) |
+| Bounce MX | `send.mail.hwdojo.com` MX | `feedback-smtp.….amazonses.com` or Resend's equivalent |
+| DMARC | `_dmarc.hwdojo.com` TXT | `v=DMARC1; p=none; rua=mailto:dmarc@hwdojo.com` to start; `p=quarantine` once a few weeks of reports are clean |
+
+- Check DNS: `dig +short TXT resend._domainkey.mail.hwdojo.com`, `dig +short TXT send.mail.hwdojo.com`, `dig +short TXT _dmarc.hwdojo.com`.
+- DMARC sits on the organisational domain (`hwdojo.com`) so it also covers anything spoofing the root. With relaxed alignment, `mail.hwdojo.com`'s DKIM aligns with it.
+
+**Inbound** uses Cloudflare Email Routing on `hwdojo.com`. It forwards `support@`, `privacy@`, `security@` (and `dmarc@` for reports) to the owner's verified inbox. No mailbox is hosted on the box.
+
+- Turning Email Routing on means Cloudflare sets the root MX records to `route{1,2,3}.mx.cloudflare.net` and adds its SPF include. Any other root MX has to go first.
+- Each destination inbox must be verified once, by the owner, from Cloudflare's email.
+
+**Bounces and complaints:** a Resend webhook for each environment points at `https://<host>/api/webhooks/resend`, with the events `email.bounced` and `email.complained`.
+
+- Its signing secret (`whsec_…`) goes in `RESEND_WEBHOOK_SECRET` in `/etc/hwdojo/<env>.env`. The route exists only when that is set.
+- On staging, `/api/webhooks/*` already bypasses Access.
+- A hard bounce or complaint marks the Account "email undeliverable", which the admin Account page shows. Only sign-in codes are sent to it until the Learner signs in with a code again.
+
+**Template previews:** in the dev server (`pnpm dev`), open `/dev/emails`. They are also on in test, and never on staging or production. Every template has to be listed in `apps/server/src/email/previews.ts`, and the snapshot tests check each one's subject, text and HTML.
+
+**Contact form:** `/contact` stores each message and forwards it to `support@` with Reply-To set to the sender. Messages are deleted after 12 months by the retention timer. On staging the forward is dropped unless `support@hwdojo.com` is on the allowlist.
+

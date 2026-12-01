@@ -10,7 +10,7 @@ import type { Email, Mailer } from './mailer.ts';
 export function sinkMailer(db: Db): Mailer {
   return {
     async send(email: Email) {
-      await db.insert(emailOutbox).values({ ...email, to: email.to.toLowerCase() });
+      await db.insert(emailOutbox).values({ to: email.to.toLowerCase(), subject: email.subject, text: email.text, html: email.html, kind: email.kind });
     },
   };
 }

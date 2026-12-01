@@ -1,9 +1,11 @@
 import { type Clock, systemClock } from '@hwdojo/shared';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { createAuthMiddleware } from 'better-auth/api';
 import { admin, emailOTP } from 'better-auth/plugins';
 import type { Config } from '../config.ts';
 import type { Db } from '../db.ts';
+import { markDeliverable } from '../email/deliverability.ts';
 import type { Mailer } from '../email/index.ts';
 import { signInCodeEmail } from '../email/templates.ts';
 import { accounts, sessions, users, verifications } from '../schema.ts';
@@ -50,6 +52,12 @@ export function createAuth({ db, config, mailer, clock = systemClock }: AuthDeps
         termsVersion: { type: 'string', required: false, input: false },
         termsAcceptedAt: { type: 'date', required: false, input: false },
       },
+    },
+    hooks: {
+      // Signing in with an emailed code proves the address works again: lift the undeliverable mark.
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === '/sign-in/email-otp' && ctx.context.newSession) await markDeliverable(db, ctx.context.newSession.user.id);
+      }),
     },
     databaseHooks: {
       user: {

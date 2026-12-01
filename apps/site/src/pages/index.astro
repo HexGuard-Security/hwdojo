@@ -90,7 +90,10 @@ const catalogue = content.catalogue.filter((l) => l.paths.length > 0);
     }
   </main>
 
-  <footer class="footer muted">{t('footer.copyright', { year })}</footer>
+  <footer class="footer muted">
+    <a href="/contact">{t('footer.contact')}</a>
+    <span>{t('footer.copyright', { year })}</span>
+  </footer>
 </Base>
 
 <style>
@@ -213,6 +216,9 @@ const catalogue = content.catalogue.filter((l) => l.paths.length > 0);
     font-size: var(--text-s);
   }
   .footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
     padding-block: 1.5rem 2rem;
     border-block-start: 1px solid var(--line);
     font-size: var(--text-s);

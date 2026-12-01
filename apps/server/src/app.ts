@@ -32,6 +32,14 @@ export interface AppDeps {
   /** /api/labs: Bench loading, Steps and Checks. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   labs?: Hono<any, BlankSchema, '/'>;
+  /** /api/contact: the contact form. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
+  contact?: Hono<any, BlankSchema, '/'>;
+  /** /api/webhooks/resend: bounces and complaints (mounted only when its signing secret is set). */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
+  resendWebhook?: Hono<any, BlankSchema, '/'>;
+  /** Development and test only: /dev/emails previews every email template. */
+  emailPreviews?: boolean;
   /** False outside production: every response says noindex and robots.txt disallows everything. */
   indexable?: boolean;
   /** Outside production only: lets the e2e and smoke suites read sign-in codes. */
@@ -56,7 +64,7 @@ const contentSecurityPolicy = {
   frameAncestors: ["'none'"],
 };
 
-export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, testSink, indexable = true }: AppDeps) {
+export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, contact, resendWebhook, emailPreviews, testSink, indexable = true }: AppDeps) {
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const app = new Hono<AppEnv>();
 
@@ -97,6 +105,9 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
   if (learning) app.route('/api/learning', learning);
   if (labs) app.route('/api/labs', labs);
   if (admin) app.route('/api/admin', admin);
+  if (contact) app.route('/api/contact', contact);
+  // Before the payments sub-app, whose /webhooks/:provider would otherwise claim "resend".
+  if (resendWebhook) app.route('/api/webhooks/resend', resendWebhook);
   if (payments) app.route('/api', payments);
 
   if (testSink) {
@@ -105,6 +116,25 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
       const email = await testSink.latest(c.req.query('to') ?? '', c.req.query('kind') ?? '');
       c.header('Cache-Control', 'no-store');
       return email ? c.json({ subject: email.subject, text: email.text }) : c.json({ code: 'NOT_FOUND' }, 404);
+    });
+  }
+
+  if (emailPreviews) {
+    app.get('/dev/emails', async (c) => {
+      const { EMAIL_PREVIEWS } = await import('./email/previews.ts');
+      const links = Object.keys(EMAIL_PREVIEWS)
+        .map((n) => `<li>${n}: <a href="/dev/emails/${n}">HTML</a> · <a href="/dev/emails/${n}.txt">text</a></li>`)
+        .join('');
+      return c.html(`<!doctype html><title>Email previews</title><h1>Email previews</h1><ul>${links}</ul>`);
+    });
+    app.get('/dev/emails/:name', async (c) => {
+      const { EMAIL_PREVIEWS } = await import('./email/previews.ts');
+      const name = c.req.param('name');
+      const asText = name.endsWith('.txt');
+      const render = EMAIL_PREVIEWS[asText ? name.slice(0, -4) : name];
+      if (!render) return c.notFound();
+      const email = await render();
+      return asText ? c.text(`Subject: ${email.subject}\n\n${email.text}`) : c.html(email.html);
     });
   }
 

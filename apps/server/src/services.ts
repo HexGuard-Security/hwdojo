@@ -7,6 +7,9 @@ import { sendCodeGuard } from './auth/guard.ts';
 import { cloudflareTurnstile, skipTurnstile, type TurnstileVerifier } from './auth/turnstile.ts';
 import type { Config } from './config.ts';
 import type { Database } from './db.ts';
+import { contactRoutes } from './contact/routes.ts';
+import { Contact } from './contact/service.ts';
+import { resendWebhookRoutes, suppressUndeliverable } from './email/deliverability.ts';
 import { createMailer, type Mailer } from './email/index.ts';
 import { adminRoutes } from './admin/routes.ts';
 import { Admin } from './admin/service.ts';
@@ -40,7 +43,8 @@ export async function createServices(
   overrides: { mailer?: Mailer; turnstile?: TurnstileVerifier; clock?: Clock; manifest?: ServerManifest } = {},
 ): Promise<Omit<AppDeps, 'staticDir'>> {
   const clock = overrides.clock ?? systemClock;
-  const mailer = overrides.mailer ?? (await createMailer(config, database.db));
+  // Every email goes through the undeliverable-address check, whatever the transport.
+  const mailer = suppressUndeliverable(overrides.mailer ?? (await createMailer(config, database.db)), database.db);
   const turnstile = overrides.turnstile ?? (config.turnstileSecret ? cloudflareTurnstile(config.turnstileSecret) : skipTurnstile);
   const auth = createAuth({ db: database.db, config, mailer, clock });
 
@@ -89,6 +93,9 @@ export async function createServices(
         return { id: session.user.id, role: (session.user as { role?: string | null }).role ?? null, sessionCreatedAt: new Date(session.session.createdAt) };
       },
     }),
+    contact: contactRoutes({ contact: new Contact(database.db, mailer, clock), turnstile, origin: config.baseUrl, now: () => clock.now().getTime(), accountOf }),
+    ...(config.mail.resendWebhookSecret ? { resendWebhook: resendWebhookRoutes({ db: database.db, secret: config.mail.resendWebhookSecret }) } : {}),
+    emailPreviews: config.appEnv === 'development' || config.appEnv === 'test',
     payments: paymentRoutes({ payments, passes, origin: config.baseUrl, accountOf, ...(fakeSecret ? { fake: { secret: fakeSecret } } : {}) }),
   };
   if (config.appEnv !== 'production' && config.testSinkToken) {
