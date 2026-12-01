@@ -1,0 +1,16 @@
+---
+import { t } from '@hwdojo/shared';
+import AppLayout from '../layouts/AppLayout.astro';
+---
+
+<AppLayout title={`${t('paths.title')} · hwdojo`} section="paths" crumbs={[{ label: t('paths.title') }]}>
+  <h1 class="large-title">{t('paths.title')}</h1>
+  <p class="card muted">{t('paths.empty')}</p>
+</AppLayout>
+
+<style>
+  .large-title {
+    font-size: var(--text-xl);
+    letter-spacing: -0.01em;
+  }
+</style>

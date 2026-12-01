@@ -6,5 +6,5 @@ export default defineConfig({
   output: 'static',
   site: 'https://hwdojo.com',
   trailingSlash: 'never',
-  build: { format: 'file' },
+  build: { format: 'directory' },
 });

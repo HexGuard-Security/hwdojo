@@ -1,0 +1,76 @@
+/*
+ * Design tokens, from the look-and-layout prototype (variant A, "Workbench app").
+ * Quiet, system-native look; one indigo accent used only for primary actions,
+ * the selected item and progress. Light and dark follow the system, and
+ * `prefers-contrast: more` swaps in a higher-contrast set for both.
+ *
+ * Text contrast (WCAG 2.2 AA needs 4.5:1):
+ *   light  fg 14.1–16.7  muted 5.0–5.9  accent 5.3–6.2  ok 4.9–5.6
+ *   dark   fg 11.9–15.3  muted 5.8–7.4  accent 5.0–6.5  ok 6.8–8.7
+ *   high contrast  muted ≥ 8.4  accent ≥ 7.0  lines ≥ 3.8 (light) / 3.8 (dark)
+ */
+:root {
+  color-scheme: light dark;
+
+  --font-system: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+
+  --bg: #f5f6f8;
+  --side: #eceef2;
+  --surface: #ffffff;
+  --fg: #1c1e22;
+  --muted: #5e6470;
+  --line: #dadde3;
+  --accent: #2f55d4;
+  --accent-fg: #ffffff;
+  --ok: #19743f;
+  --tint: #e7ecfb;
+  --console-bg: #0f1013;
+  --console-fg: #d6d9df;
+  --shadow-window: 0 1.25rem 3rem rgb(20 30 60 / 0.12);
+
+  --radius-s: 0.4375rem;
+  --radius-m: 0.5625rem;
+  --radius-l: 0.875rem;
+
+  --text-xs: 0.75rem;
+  --text-s: 0.8125rem;
+  --text-m: 0.9375rem;
+  --text-l: 1.0625rem;
+  --text-xl: 1.875rem;
+
+  --sidebar-width: 15.5rem;
+  --tabbar-height: 3.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16171a;
+    --side: #1e2024;
+    --surface: #232529;
+    --fg: #ecedef;
+    --muted: #a2a7b1;
+    --line: #33363c;
+    --accent: #7d96f7;
+    --accent-fg: #0b1020;
+    --ok: #5cc98a;
+    --tint: #242b45;
+    --shadow-window: 0 1.25rem 3rem rgb(0 0 0 / 0.4);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --muted: #3f444d;
+    --line: #7a808b;
+    --accent: #1f43b8;
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root {
+    --muted: #c9cdd4;
+    --line: #7b808a;
+    --accent: #a3b4fa;
+  }
+}

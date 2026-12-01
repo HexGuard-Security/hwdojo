@@ -1,0 +1,57 @@
+---
+import Sidebar from '../components/Sidebar.astro';
+import TabBar from '../components/TabBar.astro';
+import TopBar, { type Crumb } from '../components/TopBar.astro';
+import type { Section } from '../components/nav.ts';
+import Base from './Base.astro';
+
+interface Props {
+  title: string;
+  description?: string;
+  section?: Section;
+  crumbs: Crumb[];
+}
+const { title, description, section, crumbs } = Astro.props;
+---
+
+<Base title={title} {...description ? { description } : {}}>
+  <div class="app">
+    <Sidebar current={section} />
+    <div class="column">
+      <TopBar crumbs={crumbs}><slot name="actions" slot="actions" /></TopBar>
+      <main id="content" tabindex="-1">
+        <slot />
+      </main>
+    </div>
+    <TabBar current={section} />
+  </div>
+</Base>
+
+<style>
+  .app {
+    display: grid;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    min-block-size: 100dvh;
+  }
+  .column {
+    min-inline-size: 0;
+  }
+  main {
+    display: grid;
+    gap: 1.75rem;
+    max-inline-size: 61.25rem;
+    padding: 1.75rem 1.5rem 4rem;
+  }
+  main:focus {
+    outline: none;
+  }
+  @media (max-width: 53.75rem) {
+    .app {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    main {
+      padding-inline: max(1rem, env(safe-area-inset-left));
+      padding-block-end: calc(var(--tabbar-height) + 2rem + env(safe-area-inset-bottom));
+    }
+  }
+</style>

@@ -1,0 +1,55 @@
+---
+import { t } from '@hwdojo/shared';
+import Icon from './Icon.astro';
+import { type Section, sections } from './nav.ts';
+
+interface Props {
+  current?: Section | undefined;
+}
+const { current } = Astro.props;
+---
+
+<nav class="tabbar" aria-label={t('nav.main')}>
+  {
+    sections.map((s) => (
+      <a href={s.href} aria-current={s.id === current ? 'page' : undefined}>
+        <Icon name={s.icon} size={22} />
+        <span>{t(s.label)}</span>
+      </a>
+    ))
+  }
+</nav>
+
+<style>
+  .tabbar {
+    display: none;
+  }
+  @media (max-width: 53.75rem) {
+    .tabbar {
+      position: fixed;
+      inset-inline: 0;
+      inset-block-end: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: space-around;
+      padding: 0.25rem max(1rem, env(safe-area-inset-right)) calc(0.25rem + env(safe-area-inset-bottom))
+        max(1rem, env(safe-area-inset-left));
+      border-block-start: 1px solid var(--line);
+      background: var(--surface);
+    }
+  }
+  a {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    min-inline-size: 4rem;
+    min-block-size: 2.75rem;
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  a[aria-current='page'] {
+    color: var(--accent);
+  }
+</style>

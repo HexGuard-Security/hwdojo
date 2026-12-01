@@ -1,0 +1,29 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+/** Every page template. Add each new template here as it lands. */
+const templates = ['/', '/paths', '/labs', '/no/such/page'];
+
+const viewports = {
+  desktop: { width: 1280, height: 800 },
+  phone: { width: 390, height: 844 },
+};
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  for (const [device, viewport] of Object.entries(viewports)) {
+    test.describe(`${colorScheme}, ${device}`, () => {
+      test.use({ colorScheme, viewport });
+
+      for (const path of templates) {
+        test(`${path} has no serious or critical axe violations`, async ({ page }) => {
+          await page.goto(path);
+          const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+          const blocking = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+          expect(
+            blocking.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
+          ).toEqual([]);
+        });
+      }
+    });
+  }
+}

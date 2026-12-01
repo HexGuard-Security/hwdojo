@@ -50,6 +50,14 @@ describe('static site', () => {
     expect(res.headers.get('content-security-policy')).toContain("default-src 'self'");
   });
 
+  it('serves a page at its extensionless URL', async () => {
+    const app = createApp({ database: database.current, staticDir });
+    const res = await app.request('/paths');
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('<h1>Paths</h1>');
+    expect(res.headers.get('cache-control')).toBe('no-cache');
+  });
+
   it('serves hashed assets as immutable', async () => {
     const app = createApp({ database: database.current, staticDir });
     const res = await app.request('/_astro/app.abc123.js');

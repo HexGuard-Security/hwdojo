@@ -1,0 +1,76 @@
+---
+import { t } from '@hwdojo/shared';
+
+export interface Crumb {
+  label: string;
+  href?: string;
+}
+interface Props {
+  crumbs: Crumb[];
+}
+const { crumbs } = Astro.props;
+---
+
+<header class="topbar">
+  <nav class="crumbs" aria-label={t('nav.breadcrumbs')}>
+    <ol>
+      {
+        crumbs.map((c, i) =>
+          c.href && i < crumbs.length - 1 ? (
+            <li>
+              <a href={c.href}>{c.label}</a>
+            </li>
+          ) : (
+            <li aria-current="page">{c.label}</li>
+          ),
+        )
+      }
+    </ol>
+  </nav>
+  <div class="actions"><slot name="actions" /></div>
+  <!-- The Account avatar arrives with sign-in. -->
+</header>
+
+<style>
+  .topbar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-block-size: 3.25rem;
+    padding: 0.375rem 1.5rem;
+    border-block-end: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .crumbs {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  ol {
+    display: flex;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-s);
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  li + li::before {
+    content: '›';
+    margin-inline-end: 0.375rem;
+  }
+  .actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+  @media (max-width: 53.75rem) {
+    .topbar {
+      padding-inline: 1rem;
+    }
+  }
+</style>

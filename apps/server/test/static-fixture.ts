@@ -7,6 +7,8 @@ export function makeStaticDir(): string {
   const dir = mkdtempSync(join(tmpdir(), 'hwdojo-static-'));
   writeFileSync(join(dir, 'index.html'), '<!doctype html><title>hwdojo</title><h1>Home</h1>');
   writeFileSync(join(dir, '404.html'), '<!doctype html><title>Not found</title><h1>Not found</h1>');
+  mkdirSync(join(dir, 'paths'));
+  writeFileSync(join(dir, 'paths', 'index.html'), '<!doctype html><title>Paths</title><h1>Paths</h1>');
   mkdirSync(join(dir, '_astro'));
   writeFileSync(join(dir, '_astro', 'app.abc123.js'), 'console.log(1)');
   return dir;

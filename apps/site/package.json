@@ -7,6 +7,7 @@
     "check": "ASTRO_TELEMETRY_DISABLED=1 astro check"
   },
   "dependencies": {
+    "@hwdojo/shared": "workspace:*",
     "astro": "7.4.13"
   },
   "devDependencies": {

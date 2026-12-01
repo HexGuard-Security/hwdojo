@@ -1,8 +1,170 @@
 ---
+import { t } from '@hwdojo/shared';
+import BoardPreview from '../components/BoardPreview.astro';
+import BrandMark from '../components/BrandMark.astro';
+import Icon, { type IconName } from '../components/Icon.astro';
+import { sections } from '../components/nav.ts';
 import Base from '../layouts/Base.astro';
+
+const pillars: { icon: IconName; title: string; body: string }[] = [
+  { icon: 'read', title: t('landing.read.title'), body: t('landing.read.body') },
+  { icon: 'practise', title: t('landing.practise.title'), body: t('landing.practise.body') },
+  { icon: 'prove', title: t('landing.prove.title'), body: t('landing.prove.body') },
+];
+const topNav = sections.filter((s) => s.id !== 'home');
+const year = String(new Date().getFullYear());
 ---
 
-<Base title="hwdojo: the Hardware Hacker's Workbench">
-  <h1>hwdojo</h1>
-  <p>The Hardware Hacker's Workbench. Coming soon.</p>
+<Base title={t('landing.title')} description={t('landing.description')}>
+  <header class="top">
+    <BrandMark />
+    <nav aria-label={t('nav.main')}>
+      <ul>{topNav.map((s) => <li><a href={s.href}>{t(s.label)}</a></li>)}</ul>
+    </nav>
+    <!-- "Sign In" arrives with the sign-in ticket. -->
+  </header>
+
+  <main id="content" tabindex="-1">
+    <section class="hero" aria-labelledby="hero-heading">
+      <div class="pitch">
+        <span class="badge">{t('brand.tagline')}</span>
+        <h1 id="hero-heading">{t('landing.heading')}</h1>
+        <p class="lede muted">{t('landing.lede')}</p>
+        <div class="ctas">
+          <a class="button primary" href="/labs">{t('landing.ctaLab')}</a>
+          <a class="button" href="/paths">{t('landing.ctaPaths')}</a>
+        </div>
+      </div>
+      <BoardPreview />
+    </section>
+
+    <section class="pillars" aria-labelledby="how-heading">
+      <h2 id="how-heading" class="visually-hidden">{t('landing.how')}</h2>
+      {
+        pillars.map((p) => (
+          <div class="card pillar">
+            <h3>
+              <span class="pillar-icon">
+                <Icon name={p.icon} />
+              </span>
+              {p.title}
+            </h3>
+            <p class="muted">{p.body}</p>
+          </div>
+        ))
+      }
+    </section>
+  </main>
+
+  <footer class="footer muted">{t('footer.copyright', { year })}</footer>
 </Base>
+
+<style>
+  .top,
+  main,
+  .footer {
+    max-inline-size: 70rem;
+    margin-inline: auto;
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+  }
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 1.125rem;
+    padding-block: 0.5rem;
+  }
+  .top ul {
+    display: flex;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .top nav a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    padding-inline: 0.5rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .top nav a:hover {
+    color: var(--fg);
+  }
+  main {
+    display: grid;
+    gap: 2.25rem;
+    padding-block-end: 4rem;
+  }
+  main:focus {
+    outline: none;
+  }
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 2.5rem;
+    align-items: center;
+    padding-block: 2.5rem;
+  }
+  .pitch {
+    display: grid;
+    gap: 1.125rem;
+  }
+  .badge {
+    justify-self: start;
+    padding: 0.125rem 0.5rem;
+    border-radius: 0.375rem;
+    background: var(--tint);
+    color: var(--accent);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+  h1 {
+    font-size: clamp(1.875rem, 4.2vw, 2.875rem);
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+  }
+  .lede {
+    font-size: 1.125rem;
+  }
+  .ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+  }
+  .pillars {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 0.875rem;
+  }
+  .pillar {
+    display: grid;
+    gap: 0.375rem;
+  }
+  .pillar h3 {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: var(--text-m);
+  }
+  .pillar-icon {
+    display: grid;
+    place-items: center;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    border-radius: var(--radius-s);
+    background: var(--tint);
+    color: var(--accent);
+  }
+  .footer {
+    padding-block: 1.5rem 2rem;
+    border-block-start: 1px solid var(--line);
+    font-size: var(--text-s);
+  }
+  @media (max-width: 53.75rem) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr);
+      padding-block: 1.5rem;
+    }
+  }
+</style>
