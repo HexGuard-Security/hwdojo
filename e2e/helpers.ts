@@ -111,8 +111,19 @@ export async function expectPageViewCounted(visitor: Page, admin: Page) {
 
 /** On /account: downloads the data export and returns it parsed. */
 export async function downloadExport(page: Page): Promise<{ account: { email: string; name: string; passReminders: boolean }; progress: unknown[] }> {
+  const link = page.getByRole('link', { name: 'Download My Data' });
+  await expect(link).toHaveAttribute('href', '/api/account/export');
+  if (process.env.SMOKE_BASE_URL) {
+    // Through Cloudflare Access the smoke suite authenticates with service-token headers, which Chromium
+    // doesn't add to downloads (people pass Access with its cookie, which downloads do carry). So fetch the
+    // same URL with the page's session and headers, and check it is still served as a download.
+    const res = await page.request.get('/api/account/export');
+    expect(res.status()).toBe(200);
+    expect(res.headers()['content-disposition']).toMatch(/^attachment; filename="hwdojo-account-\d{4}-\d{2}-\d{2}\.json"$/);
+    return res.json();
+  }
   const download = page.waitForEvent('download');
-  await page.getByRole('link', { name: 'Download My Data' }).click();
+  await link.click();
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^hwdojo-account-\d{4}-\d{2}-\d{2}\.json$/);
   const { readFile } = await import('node:fs/promises');

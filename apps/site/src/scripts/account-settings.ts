@@ -89,11 +89,13 @@ export async function start() {
   typed?.addEventListener('input', () => {
     if (confirmButton) confirmButton.disabled = typed.value.trim().toUpperCase() !== 'DELETE';
   });
-  $('[data-delete-open]')?.addEventListener('click', () => {
+  const openDelete = $<HTMLButtonElement>('[data-delete-open]');
+  openDelete?.addEventListener('click', () => {
     if (typed) typed.value = '';
     if (confirmButton) confirmButton.disabled = true;
     dialog?.showModal();
   });
+  if (openDelete) openDelete.disabled = false;
   dialog?.addEventListener('close', async () => {
     if (dialog.returnValue !== 'confirm') return;
     const r = await post('/delete', { confirm: 'DELETE' });

@@ -75,7 +75,7 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
   <section class="card settings danger" id="delete" aria-labelledby="delete-h" data-account hidden>
     <h2 id="delete-h">{t('account.delete')}</h2>
     <p class="muted help">{t('account.deleteHelp')}</p>
-    <div><button class="button" type="button" data-delete-open>{t('account.deleteButton')}</button></div>
+    <div><button class="button" type="button" data-delete-open disabled>{t('account.deleteButton')}</button></div>
     <p class="status" role="status" data-delete-status></p>
   </section>
 
