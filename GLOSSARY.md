@@ -66,6 +66,10 @@ _Avoid_: Simulator, sandbox, playground
 A kind of emulated target hardware a Bench can hold, with the pads and connectors the Learner's tools can attach to. Defined once by the platform; each Lab names the Board it runs on and the tools it offers.
 _Avoid_: Device, target, chip
 
+**Tool**:
+An emulated instrument the Learner attaches to a Board's pads to observe or drive it, such as a UART adapter, logic analyzer, multimeter or SWD probe. Provided by the platform; a Lab chooses which Tools its Bench offers.
+_Avoid_: Instrument, widget, panel
+
 **Step**:
 One guided task within a Lab, with free hints and a Check. Steps guide the Learner but never gate the Flag.
 _Avoid_: Task, stage, item
