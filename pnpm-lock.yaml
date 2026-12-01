@@ -273,6 +273,9 @@ importers:
 
   apps/site:
     dependencies:
+      '@hwdojo/bench':
+        specifier: workspace:*
+        version: link:../../packages/bench
       '@hwdojo/content':
         specifier: workspace:*
         version: link:../../packages/content
@@ -293,10 +296,17 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
-  packages/bench: {}
+  packages/bench:
+    dependencies:
+      avr8js:
+        specifier: 0.21.1
+        version: 0.21.1
 
   packages/content:
     dependencies:
+      '@hwdojo/bench':
+        specifier: workspace:*
+        version: link:../bench
       '@hwdojo/shared':
         specifier: workspace:*
         version: link:../shared
@@ -2180,6 +2190,10 @@ packages:
     peerDependenciesMeta:
       '@astrojs/markdown-remark':
         optional: true
+
+  avr8js@0.21.1:
+    resolution: {integrity: sha512-lS1vPaB0gB2GXoPrHFQOUG/5CRORjvnmjbs8SiPZdJpt4HkV0+v6HnNeXxo/X9lPqumqphls2Qyql8zsw9rBaw==}
+    engines: {node: '>= 20.19.0', npm: '>= 10.0.0'}
 
   axe-core@4.14.1:
     resolution: {integrity: sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==}
@@ -5444,6 +5458,8 @@ snapshots:
       - tsx
       - uploadthing
       - yaml
+
+  avr8js@0.21.1: {}
 
   axe-core@4.14.1: {}
 

@@ -9,6 +9,7 @@ const manifest: ServerManifest = {
   contentSet: 'test',
   urls: [],
   lessons: [],
+  labs: [],
   checkpoints: { 'p/a': { questions: [{ id: 'q', kind: 'single', answer: 'x', explanation: 'Ground first, always.' }] } },
 };
 

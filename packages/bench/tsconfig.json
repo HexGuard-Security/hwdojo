@@ -1,1 +1,5 @@
-{ "extends": "../../tsconfig.base.json", "compilerOptions": { "outDir": "../../.tsbuild/bench", "rootDir": "src" }, "include": ["src"] }
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "outDir": "../../.tsbuild/bench", "rootDir": ".", "lib": ["es2024", "dom", "webworker"] },
+  "include": ["src", "test"]
+}

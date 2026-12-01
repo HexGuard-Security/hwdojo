@@ -2,5 +2,13 @@
   "name": "@hwdojo/bench",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" }
+  "exports": {
+    ".": "./src/index.ts",
+    "./registry": "./src/registry.ts",
+    "./host": "./src/host.ts",
+    "./worker": "./src/worker.ts"
+  },
+  "dependencies": {
+    "avr8js": "0.21.1"
+  }
 }

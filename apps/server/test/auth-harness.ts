@@ -24,7 +24,7 @@ export async function authApp(database: Database, opts: { turnstile?: TurnstileV
   const clock = fixedClock(NOW);
   const services = await createServices(config, database, {
     clock,
-    manifest: opts.manifest ?? { contentSet: 'test', urls: [], lessons: [], checkpoints: {} },
+    manifest: opts.manifest ?? { contentSet: 'test', urls: [], lessons: [], labs: [], checkpoints: {} },
     ...(opts.turnstile ? { turnstile: opts.turnstile } : {}),
   });
   const app = createApp({ ...services, staticDir: makeStaticDir() });

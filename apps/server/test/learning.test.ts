@@ -8,6 +8,7 @@ const database = useTestDatabase();
 const manifest: ServerManifest = {
   contentSet: 'test',
   urls: [],
+  labs: [],
   lessons: [
     { path: 'p', lesson: 'intro', status: 'published', hasCheckpoint: false },
     { path: 'p', lesson: 'uart', status: 'published', hasCheckpoint: true },

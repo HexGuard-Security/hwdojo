@@ -8,6 +8,7 @@ import { cloudflareTurnstile, skipTurnstile, type TurnstileVerifier } from './au
 import type { Config } from './config.ts';
 import type { Database } from './db.ts';
 import { createMailer, type Mailer } from './email/index.ts';
+import { labRoutes } from './labs/routes.ts';
 import { learningRoutes } from './learning/routes.ts';
 import { Learning } from './learning/service.ts';
 
@@ -16,7 +17,7 @@ export function loadManifest(config: Config): ServerManifest {
     if (config.appEnv === 'production' || config.appEnv === 'staging') {
       throw new Error(`Server manifest not found at ${config.serverManifest}: run the content build`);
     }
-    return { contentSet: 'test', urls: [], lessons: [], checkpoints: {} };
+    return { contentSet: 'test', urls: [], lessons: [], labs: [], checkpoints: {} };
   }
   const manifest = JSON.parse(readFileSync(config.serverManifest, 'utf8')) as ServerManifest;
   if (config.appEnv === 'production' && manifest.contentSet !== 'production') {
@@ -48,6 +49,7 @@ export async function createServices(
     indexable: config.appEnv === 'production',
     auth: { handler: (req) => auth.handler(req), guard: sendCodeGuard({ db: database.db, turnstile, clock, skipTurnstileForTestAddresses: config.appEnv !== 'production' }) },
     learning: learningRoutes(new Learning(database.db, manifest, clock), { userIdOf, origin: config.baseUrl }),
+    labs: labRoutes(manifest, { contentDir: config.contentDir, userIdOf }),
   };
   if (config.appEnv !== 'production' && config.testSinkToken) {
     const { latestEmail } = await import('./email/sink.ts');

@@ -11,6 +11,8 @@ export interface Config {
   staticDir: string;
   /** Server-only output of the content build (Checkpoint answers, the Lesson list). */
   serverManifest: string;
+  /** The content directory the manifest's file paths (Lab firmware) are relative to. */
+  contentDir: string;
   /** Public origin, e.g. https://hwdojo.com. */
   baseUrl: string;
   authSecret: string;
@@ -63,6 +65,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     databaseUrl: required(env, 'DATABASE_URL'),
     staticDir: resolve(env.STATIC_DIR ?? resolve(import.meta.dirname, '../../site/dist')),
     serverManifest: resolve(env.SERVER_MANIFEST ?? resolve(import.meta.dirname, '../../../build/server-manifest.json')),
+    contentDir: resolve(env.CONTENT_DIR ?? resolve(import.meta.dirname, '../../../content')),
     baseUrl: env.BASE_URL ?? `http://127.0.0.1:${env.PORT ?? 4173}`,
     authSecret: deployed ? required(env, 'AUTH_SECRET') : (env.AUTH_SECRET ?? 'development-only-secret-not-for-deploys-000'),
     ...(google ? { google } : {}),

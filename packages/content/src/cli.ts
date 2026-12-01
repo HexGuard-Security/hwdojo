@@ -40,7 +40,7 @@ try {
     writeFileSync(file, JSON.stringify(data, null, 1));
   }
   console.log(
-    `content (${set}): ${result.content.paths.length} Paths, ${result.content.lessons.length} Lessons, ${result.warnings.length} warning(s)`,
+    `content (${set}): ${result.content.paths.length} Paths, ${result.content.lessons.length} Lessons, ${result.content.labs.length} Labs, ${result.warnings.length} warning(s)`,
   );
 } catch (error) {
   if (error instanceof ContentBuildError) {

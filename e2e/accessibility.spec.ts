@@ -10,6 +10,8 @@ const templates = [
   '/paths/fixture-firmware/spi-flash-basics',
   '/paths/fixture-firmware/old-tools',
   '/labs',
+  '/labs/blink-serial',
+  '/labs/blink-serial/bench',
   '/sign-in',
   '/no/such/page',
 ];

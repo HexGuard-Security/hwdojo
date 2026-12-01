@@ -1,0 +1,84 @@
+---
+import { t } from '@hwdojo/shared';
+import Icon from '../../components/Icon.astro';
+import StatusBadge from '../../components/StatusBadge.astro';
+import { content } from '../../content.ts';
+import AppLayout from '../../layouts/AppLayout.astro';
+import '../../styles/lists.css';
+
+const labs = content.labs.filter((l) => l.status !== 'retired');
+---
+
+<AppLayout title={`${t('labs.title')} · hwdojo`} description={t('labs.description')} section="labs" crumbs={[{ label: t('labs.title') }]}>
+  <h1 class="large-title">{t('labs.title')}</h1>
+  {
+    labs.length === 0 ? (
+      <p class="card muted">{t('labs.empty')}</p>
+    ) : (
+      <ul class="grouped">
+        {labs.map((lab) => (
+          <li>
+            <a class="lab-row" href={lab.url}>
+              <span class="tile">
+                <Icon name="labs" />
+              </span>
+              <span class="text">
+                <span class="title">
+                  {lab.title} <StatusBadge status={lab.status} />
+                </span>
+                <small>{lab.summary}</small>
+                <small>{t('labs.meta', { board: lab.board.name, minutes: lab.minutes })}</small>
+              </span>
+              <span class="access muted">{t(lab.access === 'free' ? 'labs.free' : 'labs.paid')}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</AppLayout>
+
+<style>
+  .lab-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0.875rem;
+    text-decoration: none;
+  }
+  li + li .lab-row {
+    border-block-start: 1px solid var(--line);
+  }
+  .lab-row:hover {
+    background: rgb(127 127 127 / 0.06);
+  }
+  .tile {
+    display: grid;
+    place-items: center;
+    flex: none;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    border-radius: var(--radius-s);
+    background: var(--tint);
+    color: var(--accent);
+  }
+  .text {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .title {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    font-weight: 600;
+  }
+  small {
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-s);
+  }
+  .access {
+    font-size: var(--text-s);
+  }
+</style>

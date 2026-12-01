@@ -17,7 +17,7 @@ if (dataEl?.textContent) {
     const progress = deriveProgress(path, items);
 
     for (const item of path.modules.flatMap((m) => m.items)) {
-      const el = document.querySelector<HTMLElement>(`[data-item-state="${CSS.escape(item.slug)}"]`);
+      const el = document.querySelector<HTMLElement>(`[data-item-state="${CSS.escape(`${item.kind}:${item.slug}`)}"]`);
       const state = progress.stateOf(item);
       if (!el || state === 'not-started') continue;
       el.hidden = false;

@@ -8,9 +8,11 @@ import { isMediaFile, type MediaOutput } from './media.ts';
 import {
   type ContentSet,
   type GradedQuestion,
+  type ItemSummary,
   LEVELS,
   type PublicCheckpoint,
   type PublicQuestion,
+  type LabPage,
   type LessonPage,
   type Level,
   type ModulePage,
@@ -18,14 +20,20 @@ import {
   type PathSummary,
   type ServerManifest,
   type SiteContent,
+  benchUrl,
+  labUrl,
   lessonKey,
   lessonUrl,
   pathUrl,
 } from './model.ts';
 import { ContentBuildError, type Problem, Problems } from './problems.ts';
+import { BOARDS, TOOLS } from '@hwdojo/bench/registry';
 import {
   catalogueSchema,
   checkpointSchema,
+  type LabFrontmatter,
+  labFrontmatter,
+  stepFrontmatter,
   type LessonFrontmatter,
   lessonFrontmatter,
   type PathFrontmatter,
@@ -51,6 +59,15 @@ interface LoadedLesson {
   file: string;
   fm: LessonFrontmatter;
   body: string;
+}
+
+interface LoadedLab {
+  slug: string;
+  dir: string;
+  file: string;
+  fm: LabFrontmatter;
+  body: string;
+  steps: { slug: string; file: string; title: string; hints: string[]; body: string }[];
 }
 
 interface LoadedPath {
@@ -177,6 +194,56 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
     }
   }
 
+  // ---- Labs ----
+  const labs = new Map<string, LoadedLab>();
+  for (const root of roots) {
+    for (const labSlug of listDirs(join(root, 'labs'))) {
+      const dir = join(root, 'labs', labSlug);
+      const file = join(dir, 'lab.md');
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(labSlug)) problems.error(rel(dir), 'folder name must be lowercase words joined by hyphens');
+      if (!existsSync(file)) {
+        problems.error(rel(dir), 'missing lab.md');
+        continue;
+      }
+      if (labs.has(labSlug)) {
+        problems.error(rel(file), `a Lab named "${labSlug}" already exists`);
+        continue;
+      }
+      const loaded = readValidated(file, rel(file), labFrontmatter, problems);
+      if (!loaded) continue;
+      const { fm } = loaded;
+      if (!includeDrafts && fm.status === 'draft') continue;
+
+      const board = BOARDS[fm.board];
+      if (!board) problems.error(rel(file), `board "${fm.board}" is not a known Board (${Object.keys(BOARDS).join(', ')})`);
+      for (const tool of fm.tools) {
+        if (!TOOLS[tool]) problems.error(rel(file), `tool "${tool}" is not a known Tool`);
+        else if (board && !board.tools.includes(tool)) problems.error(rel(file), `the ${board.name} can't attach the "${tool}" Tool`);
+      }
+      const firmware = join(dir, fm.firmware);
+      if (!firmware.startsWith(dir + '/') || !existsSync(firmware)) problems.error(rel(file), `firmware ${fm.firmware} does not exist in the Lab folder`);
+      if (!existsSync(join(dir, 'checks.ts'))) problems.error(rel(dir), 'missing checks.ts');
+
+      const steps: LoadedLab['steps'] = [];
+      const stepDir = join(dir, 'steps');
+      const stepFiles = existsSync(stepDir) ? readdirSync(stepDir).filter((n) => n.endsWith('.md')).sort() : [];
+      for (const name of stepFiles) {
+        const m = /^(\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/.exec(name);
+        const stepFile = join(stepDir, name);
+        if (!m) {
+          problems.error(rel(stepFile), 'Step files are named NN-<slug>.md');
+          continue;
+        }
+        const step = readValidated(stepFile, rel(stepFile), stepFrontmatter, problems);
+        if (!step) continue;
+        if (steps.some((s) => s.slug === m[2])) problems.error(rel(stepFile), `Step slug "${m[2]}" is used twice`);
+        steps.push({ slug: m[2] ?? '', file: stepFile, title: step.fm.title, hints: step.fm.hints, body: step.body });
+      }
+      if (steps.length === 0) problems.error(rel(dir), 'a Lab needs at least one Step in steps/');
+      labs.set(labSlug, { slug: labSlug, dir, file, ...loaded, steps });
+    }
+  }
+
   const visible = (status: string) => status !== 'draft' || includeDrafts;
 
   // ---- catalogue rules ----
@@ -204,6 +271,8 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
 
   // ---- module rules ----
   for (const path of paths.values()) {
+    // A Draft Path isn't part of a production build, so it can't break one.
+    if (!visible(path.fm.status)) continue;
     const f = rel(path.file);
     const listed = new Map<string, number>();
     const moduleSlugs = new Set<string>();
@@ -213,7 +282,15 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
       moduleSlugs.add(mod.slug);
       for (const item of mod.items) {
         if ('lab' in item) {
-          problems.error(f, `Lab "${item.lab}" does not exist`);
+          const lab = labs.get(item.lab);
+          if (!lab) {
+            const exists = roots.some((r) => existsSync(join(r, 'labs', item.lab, 'lab.md')));
+            problems.error(f, exists ? `Lab "${item.lab}" is a Draft` : `Lab "${item.lab}" does not exist`);
+            continue;
+          }
+          if (lab.fm.status === 'retired') problems.error(f, `Lab "${item.lab}" is Retired and must be removed from its Module`);
+          else if (lab.fm.status === 'draft' && path.fm.status === 'published') problems.error(f, `a Published Path may not include the Draft Lab "${item.lab}"`);
+          if (lab.fm.status === 'published' && !item.optional) publishedRequired++;
           continue;
         }
         const lesson = path.lessons.get(item.lesson);
@@ -241,7 +318,12 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
   // ---- links ----
   const isDraft = (status: string) => status === 'draft';
   const resolverFor = (sourceStatus: string) => (scheme: 'lesson' | 'lab' | 'path', target: string): LinkResolution => {
-    if (scheme === 'lab') return { error: `Lab "${target}" does not exist` };
+    if (scheme === 'lab') {
+      const lab = labs.get(target);
+      if (!lab) return { error: `Lab "${target}" does not exist` };
+      if (isDraft(lab.fm.status) && !isDraft(sourceStatus)) return { error: `Lab "${target}" is a Draft` };
+      return { url: labUrl(target) };
+    }
     if (scheme === 'path') {
       const path = paths.get(target);
       if (!path) return { error: `Path "${target}" does not exist` };
@@ -292,8 +374,23 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
     const modules: ModulePage[] = path.fm.modules.map((mod) => ({
       slug: mod.slug,
       title: mod.title,
-      items: mod.items.flatMap((item) => {
-        if (!('lesson' in item)) return [];
+      items: mod.items.flatMap((item): ItemSummary[] => {
+        if ('lab' in item) {
+          const lab = labs.get(item.lab);
+          if (!lab || !visible(lab.fm.status) || lab.fm.status === 'retired') return [];
+          return [
+            {
+              kind: 'lab',
+              slug: lab.slug,
+              title: lab.fm.title,
+              minutes: lab.fm.minutes,
+              status: lab.fm.status,
+              optional: item.optional,
+              url: labUrl(lab.slug),
+              access: lab.fm.access,
+            },
+          ];
+        }
         const lesson = path.lessons.get(item.lesson);
         if (!lesson || !visible(lesson.fm.status) || lesson.fm.status === 'retired') return [];
         return [
@@ -333,7 +430,7 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
       const checkpoint = loadCheckpoint(lesson.dir, rel(join(lesson.dir, 'checkpoint.yaml')), problems);
       if (checkpoint) checkpoints[lessonKey(path.slug, lesson.slug)] = { questions: checkpoint.graded };
       manifestLessons.push({ path: path.slug, lesson: lesson.slug, status: lesson.fm.status, hasCheckpoint: checkpoint !== null });
-      const position = ordered.findIndex((o) => o.item.slug === lesson.slug);
+      const position = ordered.findIndex((o) => o.item.kind === 'lesson' && o.item.slug === lesson.slug);
       const link = (i: number) => {
         const o = ordered[i];
         return o ? { title: o.item.title, url: o.item.url } : null;
@@ -356,6 +453,37 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
     }
   }
 
+  const labPages: LabPage[] = [];
+  const manifestLabs: ServerManifest['labs'] = [];
+  for (const lab of labs.values()) {
+    const refs = new Set<string>();
+    const introHtml = await render(lab.body, lab.file, lab.dir, lab.fm.status, refs);
+    const board = BOARDS[lab.fm.board];
+    labPages.push({
+      slug: lab.slug,
+      title: lab.fm.title,
+      summary: lab.fm.summary,
+      minutes: lab.fm.minutes,
+      status: lab.fm.status,
+      access: lab.fm.access,
+      url: labUrl(lab.slug),
+      benchUrl: benchUrl(lab.slug),
+      board: { id: lab.fm.board, name: board?.name ?? lab.fm.board, mcu: board?.mcu ?? '' },
+      tools: lab.fm.tools,
+      learn: lab.fm.learn,
+      introHtml,
+      steps: lab.steps.map((s) => ({ slug: s.slug, title: s.title })),
+    });
+    manifestLabs.push({
+      slug: lab.slug,
+      status: lab.fm.status,
+      access: lab.fm.access,
+      board: lab.fm.board,
+      firmware: relative(contentDir, join(lab.dir, lab.fm.firmware)),
+      flag: lab.fm.flag,
+    });
+  }
+
   if (problems.errors.length > 0) throw new ContentBuildError(problems.list);
 
   const summaries = new Map(pathPages.map((p): [string, PathSummary] => [p.slug, summaryOf(p)]));
@@ -370,11 +498,13 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
     })),
     paths: pathPages,
     lessons: lessonPages,
+    labs: labPages,
   };
   const manifest: ServerManifest = {
     contentSet,
-    urls: [...pathPages.map((p) => p.url), ...lessonPages.map((l) => l.url)].sort(),
+    urls: [...pathPages.map((p) => p.url), ...lessonPages.map((l) => l.url), ...labPages.map((l) => l.url)].sort(),
     lessons: manifestLessons,
+    labs: manifestLabs,
     checkpoints,
   };
   return { content, manifest, warnings: problems.warnings };

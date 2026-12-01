@@ -5,8 +5,7 @@ export type Status = 'draft' | 'published' | 'retired';
 export type Level = 'CHH' | 'CHHP' | 'CHHE';
 export const LEVELS: readonly Level[] = ['CHH', 'CHHP', 'CHHE'];
 
-export interface ItemSummary {
-  kind: 'lesson';
+interface ItemBase {
   slug: string;
   title: string;
   minutes: number;
@@ -14,6 +13,8 @@ export interface ItemSummary {
   optional: boolean;
   url: string;
 }
+
+export type ItemSummary = (ItemBase & { kind: 'lesson' }) | (ItemBase & { kind: 'lab'; access: 'free' | 'paid' });
 
 export interface ModulePage {
   slug: string;
@@ -74,11 +75,29 @@ export interface LessonPage {
   checkpoint: PublicCheckpoint | null;
 }
 
+export interface LabPage {
+  slug: string;
+  title: string;
+  summary: string;
+  minutes: number;
+  status: Status;
+  access: 'free' | 'paid';
+  url: string;
+  benchUrl: string;
+  board: { id: string; name: string; mcu: string };
+  tools: string[];
+  learn: string[];
+  introHtml: string;
+  /** Step titles are public; Step bodies and hints are Bench-only (ADR 0005). */
+  steps: { slug: string; title: string }[];
+}
+
 export interface SiteContent {
   contentSet: ContentSet;
   catalogue: { level: Level; paths: PathSummary[] }[];
   paths: PathPage[];
   lessons: LessonPage[];
+  labs: LabPage[];
 }
 
 /** Server-only output of the content build. Never part of the static site. */
@@ -88,6 +107,8 @@ export interface ServerManifest {
   urls: string[];
   /** Every Lesson in this build, so the server can check Progress requests against content. */
   lessons: { path: string; lesson: string; status: Status; hasCheckpoint: boolean }[];
+  /** Every Lab in this build, with where its firmware lives (relative to the content directory). */
+  labs: { slug: string; status: Status; access: 'free' | 'paid'; board: string; firmware: string; flag: { length: number; encoding: string; version: number } }[];
   /** Checkpoint answers and explanations, keyed by "<path>/<lesson>". Server-only. */
   checkpoints: Record<string, { questions: GradedQuestion[] }>;
 }
@@ -97,3 +118,4 @@ export const lessonKey = (path: string, lesson: string) => `${path}/${lesson}`;
 export const pathUrl = (path: string) => `/paths/${path}`;
 export const lessonUrl = (path: string, lesson: string) => `/paths/${path}/${lesson}`;
 export const labUrl = (lab: string) => `/labs/${lab}`;
+export const benchUrl = (lab: string) => `/labs/${lab}/bench`;

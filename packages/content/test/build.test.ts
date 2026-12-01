@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { ContentBuildError } from '../src/problems.ts';
-import { build, lessonMd, oneModule, pathMd, tree, validTree } from './tree.ts';
+import { build, labFiles, lessonMd, oneModule, pathMd, tree, validTree } from './tree.ts';
 
 async function errorsOf(files: Record<string, string | Buffer>, set: 'production' | 'test' = 'test'): Promise<string[]> {
   try {
@@ -36,6 +36,7 @@ describe('a valid tree', () => {
         { path: 'p', lesson: 'a', status: 'published', hasCheckpoint: false },
         { path: 'p', lesson: 'b', status: 'published', hasCheckpoint: false },
       ],
+      labs: [],
       checkpoints: {},
     });
   });
@@ -190,6 +191,63 @@ describe('Checkpoints', () => {
   });
 });
 
+describe('Labs', () => {
+  it('publish a Lab page with public Step titles, and the firmware location in the manifest', async () => {
+    const { content, manifest } = await build(tree(validTree(labFiles('blink'))));
+    expect(content.labs).toEqual([
+      expect.objectContaining({
+        slug: 'blink',
+        url: '/labs/blink',
+        benchUrl: '/labs/blink/bench',
+        board: { id: 'arduino-uno', name: 'Arduino Uno', mcu: 'ATmega328P' },
+        steps: [
+          { slug: 'first-step', title: 'First step' },
+          { slug: 'second-step', title: 'Second step' },
+        ],
+      }),
+    ]);
+    expect(JSON.stringify(content)).not.toContain('Do the thing.');
+    expect(JSON.stringify(content)).not.toContain('A hint.');
+    expect(manifest.labs).toEqual([
+      { slug: 'blink', status: 'published', access: 'free', board: 'arduino-uno', firmware: 'labs/blink/firmware/image.hex', flag: { length: 30, encoding: 'xor8:0x5A', version: 1 } },
+    ]);
+    expect(manifest.urls).toContain('/labs/blink');
+  });
+
+  it('can be Items in a Path', async () => {
+    const files = validTree({ ...labFiles('blink'), 'paths/p/path.md': pathMd({ modules: `${oneModule('a', 'b')}\n      - lab: blink` }) });
+    const { content } = await build(tree(files));
+    expect(content.paths[0]?.modules[0]?.items.at(-1)).toEqual({
+      kind: 'lab',
+      slug: 'blink',
+      title: 'Lab blink',
+      minutes: 15,
+      status: 'published',
+      optional: false,
+      url: '/labs/blink',
+      access: 'free',
+    });
+    const b = content.lessons.find((l) => l.slug === 'b');
+    expect(b?.next).toEqual({ title: 'Lab blink', url: '/labs/blink' });
+  });
+
+  it('a Draft Path may list a Draft Lab, and production ignores both', async () => {
+    const files = validTree({
+      ...labFiles('wip', { status: 'draft' }),
+      'catalogue.yaml': 'CHH:\n  - p\n  - draft-path\n',
+      'paths/draft-path/path.md': pathMd({ status: 'draft', modules: `${oneModule('x')}\n      - lab: wip` }),
+      'paths/draft-path/lessons/x/index.md': lessonMd('X', { status: 'draft' }),
+    });
+    expect((await build(tree(files), 'production')).content.paths.map((p) => p.slug)).toEqual(['p']);
+    expect((await build(tree(files), 'staging')).content.paths.map((p) => p.slug).sort()).toEqual(['draft-path', 'p']);
+  });
+
+  it('a Draft Lab is left out of production', async () => {
+    const { content } = await build(tree(validTree(labFiles('wip', { status: 'draft' }))), 'production');
+    expect(content.labs).toEqual([]);
+  });
+});
+
 describe('the build fails on', () => {
   const cases: [string, Record<string, string | Buffer>, string][] = [
     ['invalid frontmatter', validTree({ 'paths/p/lessons/a/index.md': '---\ntitle: X\nsummary: S\nstatus: published\n---\nBody' }), 'paths/p/lessons/a/index.md: minutes'],
@@ -243,6 +301,21 @@ describe('the build fails on', () => {
       'a Checkpoint question without an explanation',
       validTree({ 'paths/p/lessons/a/checkpoint.yaml': 'questions:\n  - id: q\n    kind: short\n    prompt: P?\n    accepted: [x]\n' }),
       'paths/p/lessons/a/checkpoint.yaml: questions.0.explanation',
+    ],
+    ['a Lab on an unknown Board', validTree(labFiles('x', { board: 'esp32' })), 'board "esp32" is not a known Board'],
+    ['a Lab with a plain Flag encoding', validTree(labFiles('x', { encoding: 'plain' })), 'flag.encoding: must be a known encoding'],
+    ['a Lab whose firmware is missing', validTree(labFiles('x', { firmware: 'firmware/missing.hex' })), 'firmware firmware/missing.hex does not exist'],
+    ['a Lab firmware path outside the Lab folder', validTree(labFiles('x', { firmware: '../other/image.hex' })), 'does not exist in the Lab folder'],
+    ['a badly named Step file', validTree({ ...labFiles('x'), 'labs/x/steps/third.md': '---\ntitle: T\n---\nB\n' }), 'Step files are named NN-<slug>.md'],
+    [
+      'a Published Path including a Draft Lab',
+      validTree({ ...labFiles('wip', { status: 'draft' }), 'paths/p/path.md': pathMd({ modules: `${oneModule('a', 'b')}\n      - lab: wip` }) }),
+      'a Published Path may not include the Draft Lab "wip"',
+    ],
+    [
+      'a Retired Lab still listed',
+      validTree({ ...labFiles('old', { status: 'retired' }), 'paths/p/path.md': pathMd({ modules: `${oneModule('a', 'b')}\n      - lab: old` }) }),
+      'Lab "old" is Retired and must be removed from its Module',
     ],
     ['an unknown directive', validTree({ 'paths/p/lessons/a/index.md': lessonMd(':::tip\nHi\n:::') }), 'Unknown block directive ":::tip"'],
   ];

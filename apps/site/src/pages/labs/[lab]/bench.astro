@@ -1,0 +1,310 @@
+---
+import { type MessageKey, t } from '@hwdojo/shared';
+import AccountLink from '../../../components/AccountLink.astro';
+import BrandMark from '../../../components/BrandMark.astro';
+import BoardUno from '../../../components/bench/BoardUno.astro';
+import { content } from '../../../content.ts';
+import Base from '../../../layouts/Base.astro';
+
+export function getStaticPaths() {
+  return content.labs.map((lab) => ({ params: { lab: lab.slug }, props: { lab } }));
+}
+const { lab } = Astro.props;
+const keys: MessageKey[] = [
+  'bench.ledOn',
+  'bench.ledOff',
+  'bench.ledBlinking',
+  'bench.led',
+  'bench.newLines',
+  'bench.usbSerial',
+  'bench.failed',
+  'bench.loadFailed',
+  'bench.loading',
+  'bench.signIn',
+];
+const messages = Object.fromEntries(
+  keys.map((k) => [k, t(k, { rate: '{rate}', id: '{id}', state: '{state}', port: '{port}', count: 1 })]),
+);
+// Plural for new-line summaries is resolved on the client from these two forms.
+messages['bench.newLines.one'] = t('bench.newLines', { port: '{port}', count: 1 }).replace('1', '{count}');
+messages['bench.newLines.other'] = t('bench.newLines', { port: '{port}', count: 2 }).replace('2', '{count}');
+const signIn = `/sign-in?next=${encodeURIComponent(lab.benchUrl)}`;
+---
+
+<Base title={t('bench.title', { lab: lab.title })} noindex>
+  <nav class="bench-skips" aria-label={t('nav.main')}>
+    <a class="skip-link" href="#bench-board">{t('bench.skipToBoard')}</a>
+    <a class="skip-link" href="#bench-console">{t('bench.skipToConsole')}</a>
+    <a class="skip-link" href="#bench-inspector">{t('bench.skipToInspector')}</a>
+  </nav>
+  <header class="bench-bar">
+    <BrandMark />
+    <nav aria-label={t('nav.breadcrumbs')} class="crumbs">
+      <ol>
+        <li><a href="/labs">{t('labs.title')}</a></li>
+        <li><a href={lab.url}>{lab.title}</a></li>
+        <li aria-current="page">{t('lab.bench')}</li>
+      </ol>
+    </nav>
+    <button class="button" type="button" data-reset disabled>{t('bench.reset')}</button>
+    <AccountLink />
+  </header>
+
+  <div class="bench" data-bench data-lab={lab.slug} data-board={lab.board.id}>
+    <section class="pane steps" aria-labelledby="steps-heading">
+      <h2 id="steps-heading">{t('bench.steps')}</h2>
+      <ol>{lab.steps.map((s) => <li data-step={s.slug}>{s.title}</li>)}</ol>
+      <a class="back" href={lab.url}>‹ {t('bench.backToLab')}</a>
+    </section>
+
+    <main id="main-content" class="pane stage" tabindex="-1">
+      <section id="bench-board" class="board-area" aria-labelledby="board-heading" tabindex="-1">
+        <h2 id="board-heading" class="visually-hidden">{t('bench.board')}</h2>
+        <BoardUno />
+        <div class="overlay" data-overlay>
+          <p data-overlay-text>{t('bench.loading')}</p>
+          <a class="button primary" href={signIn} data-overlay-signin hidden>{t('account.signIn')}</a>
+          <button class="button" type="button" data-overlay-reset hidden>{t('bench.reset')}</button>
+        </div>
+      </section>
+
+      <section id="bench-console" class="console-area" aria-labelledby="console-heading" tabindex="-1">
+        <h2 id="console-heading" class="visually-hidden">{t('bench.console')}</h2>
+        <div class="console-bar">
+          <div role="tablist" aria-label={t('bench.console')}>
+            <button role="tab" id="tab-usb" aria-selected="true" aria-controls="panel-usb" type="button">{t('bench.usbSerial')}</button>
+          </div>
+          <label class="read-aloud"><input type="checkbox" data-read-aloud /> {t('bench.readAloud')}</label>
+        </div>
+        <div role="tabpanel" id="panel-usb" aria-labelledby="tab-usb">
+          <div class="terminal" data-terminal tabindex="0" role="region" aria-label={`${t('bench.usbSerial')}: ${t('bench.console')}`}></div>
+        </div>
+      </section>
+    </main>
+
+    <aside id="bench-inspector" class="pane inspector" aria-labelledby="inspector-heading" tabindex="-1">
+      <h2 id="inspector-heading">{t('bench.inspector')}</h2>
+      <p><strong>{lab.board.name}</strong> <span class="muted">({lab.board.mcu})</span></p>
+      <h3>{t('bench.status')}</h3>
+      <ul class="status-list" data-status-list>
+        <li data-status-led="L">{t('bench.led', { id: 'L', state: t('bench.ledOff') })}</li>
+      </ul>
+      <p class="muted">{t('bench.noTools')}</p>
+    </aside>
+  </div>
+
+  <p class="narrow-notice card">{t('bench.narrow')}</p>
+
+  <dialog class="card" data-reset-dialog aria-labelledby="reset-title">
+    <h2 id="reset-title">{t('bench.resetTitle')}</h2>
+    <p class="muted">{t('bench.resetBody')}</p>
+    <form method="dialog" class="dialog-actions">
+      <button class="button" value="cancel">{t('bench.cancel')}</button>
+      <button class="button primary" value="reset">{t('bench.reset')}</button>
+    </form>
+  </dialog>
+
+  <div class="visually-hidden" aria-live="polite" data-announcer></div>
+  <script type="application/json" id="bench-messages" set:html={JSON.stringify(messages)} />
+</Base>
+
+<script>
+  import '../../../scripts/bench.ts';
+</script>
+
+<style>
+  .bench-skips {
+    position: absolute;
+  }
+  .bench-skips .skip-link:nth-child(2):focus {
+    inset-inline-start: 12rem;
+  }
+  .bench-skips .skip-link:nth-child(3):focus {
+    inset-inline-start: 24rem;
+  }
+  .bench-bar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-block-size: 3.25rem;
+    padding: 0.25rem 1rem;
+    border-block-end: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .crumbs {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .crumbs ol {
+    display: flex;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-size: var(--text-s);
+    white-space: nowrap;
+  }
+  .crumbs li + li::before {
+    content: '›';
+    margin-inline-end: 0.375rem;
+  }
+  .bench {
+    display: grid;
+    grid-template-columns: 17rem minmax(0, 1fr) 18rem;
+    block-size: calc(100dvh - 3.25rem);
+  }
+  .pane {
+    overflow: auto;
+    padding: 1rem;
+  }
+  .pane:focus,
+  section:focus {
+    outline: none;
+  }
+  .pane h2 {
+    font-size: var(--text-s);
+    color: var(--muted);
+    margin-block-end: 0.5rem;
+  }
+  .steps {
+    border-inline-end: 1px solid var(--line);
+    background: var(--side);
+  }
+  .steps ol {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0 0 1rem;
+    padding-inline-start: 1.25rem;
+  }
+  .back {
+    color: var(--muted);
+    font-size: var(--text-s);
+  }
+  .stage {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) minmax(11rem, 40%);
+    padding: 0;
+    border-inline-end: 1px solid var(--line);
+  }
+  .board-area {
+    position: relative;
+    display: grid;
+    place-items: center;
+    padding: 1.25rem;
+    background: var(--bg);
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 0.75rem;
+    padding: 1.5rem;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    text-align: center;
+  }
+  .console-area {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    background: var(--console-bg);
+    color: var(--console-fg);
+  }
+  .console-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.25rem 0.75rem;
+    border-block-end: 1px solid #2a2c31;
+    font-size: var(--text-s);
+  }
+  [role='tab'] {
+    min-block-size: 2.25rem;
+    padding: 0 0.75rem;
+    border: 0;
+    border-block-end: 2px solid transparent;
+    background: none;
+    color: inherit;
+    font: inherit;
+  }
+  [role='tab'][aria-selected='true'] {
+    border-block-end-color: #7d96f7;
+    font-weight: 600;
+  }
+  .read-aloud {
+    display: flex;
+    gap: 0.375rem;
+    align-items: center;
+    min-block-size: 2.25rem;
+  }
+  [role='tabpanel'] {
+    min-block-size: 0;
+  }
+  .terminal {
+    block-size: 100%;
+    overflow: auto;
+    padding: 0.625rem 0.875rem;
+    font: var(--text-s) / 1.5 var(--font-mono);
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .terminal:focus-visible {
+    outline: 2px solid #7d96f7;
+    outline-offset: -2px;
+  }
+  .inspector {
+    display: grid;
+    align-content: start;
+    gap: 0.75rem;
+    background: var(--surface);
+  }
+  .inspector h3 {
+    font-size: var(--text-s);
+  }
+  .status-list {
+    margin: 0;
+    padding-inline-start: 1.25rem;
+    font-size: var(--text-s);
+  }
+  .narrow-notice {
+    display: none;
+    margin: 1rem;
+  }
+  dialog {
+    max-inline-size: 26rem;
+    border: 1px solid var(--line);
+    color: var(--fg);
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.35);
+  }
+  dialog h2 {
+    font-size: 1.125rem;
+    margin-block-end: 0.5rem;
+  }
+  .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-block-start: 1rem;
+  }
+  @media (max-width: 63.99rem) {
+    .bench {
+      grid-template-columns: minmax(0, 1fr);
+      block-size: auto;
+    }
+    .stage,
+    .inspector,
+    [data-reset] {
+      display: none;
+    }
+    .steps {
+      border: 0;
+    }
+    .narrow-notice {
+      display: block;
+    }
+  }
+</style>

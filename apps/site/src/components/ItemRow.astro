@@ -12,14 +12,15 @@ const { item } = Astro.props;
 
 <li>
   <a class="row" href={item.url}>
-    <span class="icon-tile"><Icon name="read" /></span>
+    <span class="icon-tile"><Icon name={item.kind === 'lab' ? 'labs' : 'read'} /></span>
     <span class="text">
       <span class="title">{item.title}</span>
-      <small>{t('item.lesson')} · {t('item.minutes', { minutes: item.minutes })}</small>
+      <small>{t(item.kind === 'lab' ? 'item.lab' : 'item.lesson')} · {t('item.minutes', { minutes: item.minutes })}</small>
     </span>
     <span class="trailing">
-      <span class="state" data-item-state={item.slug} hidden></span>
+      <span class="state" data-item-state={`${item.kind}:${item.slug}`} hidden></span>
       <StatusBadge status={item.status} />
+      {item.kind === 'lab' && <span class="muted">{t(item.access === 'free' ? 'labs.free' : 'labs.paid')}</span>}
       {item.optional && <span class="muted">{t('item.optional')}</span>}
     </span>
   </a>

@@ -4,7 +4,7 @@ export type ItemState = 'not-started' | 'in-progress' | 'complete';
 
 /** A Learner's Progress on one Item, as the server reports it. */
 export interface ItemProgress {
-  kind: 'lesson';
+  kind: 'lesson' | 'lab';
   slug: string;
   state: Exclude<ItemState, 'not-started'>;
 }
@@ -27,8 +27,9 @@ export interface PathProgress extends Tally {
  * Optional Items never count. Order is a suggestion: nothing here gates anything.
  */
 export function deriveProgress(path: PathPage, progress: ItemProgress[]): PathProgress {
-  const states = new Map(progress.map((p) => [p.slug, p.state]));
-  const stateOf = (item: ItemSummary): ItemState => states.get(item.slug) ?? 'not-started';
+  const key = (kind: string, slug: string) => `${kind}:${slug}`;
+  const states = new Map(progress.map((p) => [key(p.kind, p.slug), p.state]));
+  const stateOf = (item: ItemSummary): ItemState => states.get(key(item.kind, item.slug)) ?? 'not-started';
   const tally = (items: ItemSummary[]): Tally => {
     const required = items.filter((i) => !i.optional);
     const done = required.filter((i) => stateOf(i) === 'complete').length;

@@ -8,6 +8,7 @@
     "content": "node ../../packages/content/src/cli.ts"
   },
   "dependencies": {
+    "@hwdojo/bench": "workspace:*",
     "@hwdojo/content": "workspace:*",
     "@hwdojo/shared": "workspace:*",
     "astro": "7.4.13",

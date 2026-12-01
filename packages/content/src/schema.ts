@@ -88,3 +88,35 @@ export const checkpointSchema = z
   .strict();
 
 export type CheckpointFile = z.infer<typeof checkpointSchema>;
+
+export const labFrontmatter = z
+  .object({
+    title: z.string().min(1),
+    summary: z.string().min(1),
+    minutes: z.number().int().positive(),
+    status,
+    access: z.enum(['free', 'paid']),
+    board: slug,
+    tools: z.array(slug).default([]),
+    /** The committed firmware image, relative to the Lab folder. */
+    firmware: z.string().min(1),
+    flag: z
+      .object({
+        length: z.number().int().min(24).max(64),
+        /** A named encoding from the server's registry, never plain. */
+        encoding: z.string().regex(/^xor8:0x[0-9a-fA-F]{2}$/, 'must be a known encoding such as xor8:0x5A (plain is not allowed)'),
+        version: z.number().int().positive(),
+      })
+      .strict(),
+    learn: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+
+export const stepFrontmatter = z
+  .object({
+    title: z.string().min(1),
+    hints: z.array(z.string().min(1)).default([]),
+  })
+  .strict();
+
+export type LabFrontmatter = z.infer<typeof labFrontmatter>;
