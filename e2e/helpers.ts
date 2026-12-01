@@ -7,11 +7,21 @@ export const needsDatabase = !process.env.TEST_DATABASE_URL;
 const sinkToken = () => process.env.SMOKE_SINK_TOKEN ?? E2E_SINK_TOKEN;
 
 export async function codeFor(page: Page, email: string): Promise<string> {
-  const res = await page.request.get(`/api/test/emails/latest?to=${encodeURIComponent(email)}&kind=sign-in-code`, {
-    headers: { 'x-test-sink-token': sinkToken() },
-  });
-  expect(res.ok()).toBe(true);
-  const { text } = (await res.json()) as { text: string };
+  // Better Auth sends the code email in the background after answering, so poll the sink briefly.
+  let text = '';
+  await expect
+    .poll(
+      async () => {
+        const res = await page.request.get(`/api/test/emails/latest?to=${encodeURIComponent(email)}&kind=sign-in-code`, {
+          headers: { 'x-test-sink-token': sinkToken() },
+        });
+        if (!res.ok()) return false;
+        ({ text } = (await res.json()) as { text: string });
+        return true;
+      },
+      { timeout: 10_000, intervals: [100, 250, 500, 1000] },
+    )
+    .toBe(true);
   const code = /\b(\d{6})\b/.exec(text)?.[1];
   expect(code).toBeTruthy();
   return code ?? '';
