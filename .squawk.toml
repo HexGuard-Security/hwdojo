@@ -1,0 +1,2 @@
+# drizzle-orm's migrator runs each migration inside a transaction.
+assume_in_transaction = true

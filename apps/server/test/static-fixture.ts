@@ -1,0 +1,13 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+/** A minimal stand-in for the Astro build output. */
+export function makeStaticDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'hwdojo-static-'));
+  writeFileSync(join(dir, 'index.html'), '<!doctype html><title>hwdojo</title><h1>Home</h1>');
+  writeFileSync(join(dir, '404.html'), '<!doctype html><title>Not found</title><h1>Not found</h1>');
+  mkdirSync(join(dir, '_astro'));
+  writeFileSync(join(dir, '_astro', 'app.abc123.js'), 'console.log(1)');
+  return dir;
+}

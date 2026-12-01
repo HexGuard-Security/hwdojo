@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Dependencies allowed to run install scripts (esbuild fetches its binary; used by drizzle-kit and Vite).
+allowBuilds:
+  esbuild: true

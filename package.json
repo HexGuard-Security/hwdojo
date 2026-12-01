@@ -1,0 +1,31 @@
+{
+  "name": "hwdojo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.25.1",
+  "engines": { "node": ">=26" },
+  "scripts": {
+    "build": "pnpm --filter @hwdojo/site build",
+    "start": "node apps/server/src/main.ts",
+    "dev": "pnpm build && node --watch apps/server/src/main.ts",
+    "typecheck": "tsc -b && pnpm --filter @hwdojo/site check",
+    "lint": "eslint .",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:e2e": "playwright test",
+    "db:generate": "pnpm --filter @hwdojo/server db:generate",
+    "db:migrate": "pnpm --filter @hwdojo/server db:migrate",
+    "squawk": "squawk apps/server/drizzle/*.sql"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.11",
+    "eslint": "10.16.0",
+    "globals": "17.14.0",
+    "squawk-cli": "2.74.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

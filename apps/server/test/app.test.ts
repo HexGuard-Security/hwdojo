@@ -1,0 +1,66 @@
+import { healthResponse } from '@hwdojo/shared';
+import { sql } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.ts';
+import { createDatabase } from '../src/db.ts';
+import { makeStaticDir } from './static-fixture.ts';
+import { useTestDatabase } from './test-database.ts';
+
+const database = useTestDatabase();
+const staticDir = makeStaticDir();
+
+describe('GET /healthz', () => {
+  it('reports ok when the database answers', async () => {
+    const app = createApp({ database: database.current, staticDir });
+    const res = await app.request('/healthz');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(healthResponse.parse(await res.json())).toEqual({ status: 'ok', database: 'ok' });
+  });
+
+  it('reports unavailable when the database is unreachable', async () => {
+    const unreachable = createDatabase('postgres://nobody@127.0.0.1:1/none');
+    try {
+      const app = createApp({ database: unreachable, staticDir });
+      const res = await app.request('/healthz');
+      expect(res.status).toBe(503);
+      expect(healthResponse.parse(await res.json())).toEqual({ status: 'unavailable', database: 'unreachable' });
+    } finally {
+      await unreachable.close();
+    }
+  });
+});
+
+describe('the migrated schema', () => {
+  it('has the app_meta table from the first migration', async () => {
+    const { rows } = await database.current.db.execute(
+      sql`select to_regclass('public.app_meta') is not null as present`,
+    );
+    expect(rows[0]).toEqual({ present: true });
+  });
+});
+
+describe('static site', () => {
+  it('serves pages with revalidation and a CSP', async () => {
+    const app = createApp({ database: database.current, staticDir });
+    const res = await app.request('/');
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('<h1>Home</h1>');
+    expect(res.headers.get('cache-control')).toBe('no-cache');
+    expect(res.headers.get('content-security-policy')).toContain("default-src 'self'");
+  });
+
+  it('serves hashed assets as immutable', async () => {
+    const app = createApp({ database: database.current, staticDir });
+    const res = await app.request('/_astro/app.abc123.js');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+  });
+
+  it('answers unknown URLs with the 404 page and a real 404 status', async () => {
+    const app = createApp({ database: database.current, staticDir });
+    const res = await app.request('/no/such/page');
+    expect(res.status).toBe(404);
+    expect(await res.text()).toContain('Not found');
+  });
+});

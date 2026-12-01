@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "outDir": "../../.tsbuild/server", "rootDir": "." },
+  "include": ["src", "test", "drizzle.config.ts"],
+  "references": [{ "path": "../../packages/shared" }]
+}
