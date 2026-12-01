@@ -5,7 +5,7 @@ hwdojo, the Hardware Hacker's Workbench, teaches hardware hacking through struct
 ## People
 
 **Account**:
-The signed-in identity of a person on hwdojo; roles are attached to it. One per verified email, however the person signs in. An Admin may disable an Account (it can't sign in; its data is kept and any Pass keeps running); only its owner can delete it.
+The signed-in identity of a person aged 18 or over on hwdojo; roles are attached to it. One per verified email, however the person signs in. An Admin may disable an Account (it can't sign in; its data is kept and any Pass keeps running); only its owner can delete it.
 _Avoid_: User, profile
 
 **Visitor**:
