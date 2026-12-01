@@ -32,6 +32,14 @@ describe('a valid tree', () => {
     expect(manifest).toEqual({
       contentSet: 'test',
       urls: ['/paths/p', '/paths/p/a', '/paths/p/b'],
+      paths: [
+        {
+          slug: 'p',
+          title: expect.any(String),
+          status: 'published',
+          items: [expect.objectContaining({ kind: 'lesson', slug: 'a', optional: false }), expect.objectContaining({ kind: 'lesson', slug: 'b', optional: false })],
+        },
+      ],
       lessons: [
         { path: 'p', lesson: 'a', status: 'published', hasCheckpoint: false },
         { path: 'p', lesson: 'b', status: 'published', hasCheckpoint: false },
@@ -212,6 +220,7 @@ describe('Labs', () => {
     expect(manifest.labs).toEqual([
       {
         slug: 'blink',
+        title: expect.any(String),
         status: 'published',
         access: 'free',
         board: 'arduino-uno',

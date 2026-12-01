@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { grantThroughAdmin, makeAdmin, signIn, tabTo } from '../helpers.ts';
+import { expectPageViewCounted, grantThroughAdmin, makeAdmin, signIn, tabTo } from '../helpers.ts';
 
 // Proves the deployed system works together: server, real Postgres, mail sink, migrations.
 // Each capability once; the full suite already ran on the pull request.
@@ -61,7 +61,7 @@ test('a Paid Lab is refused without a Pass, and no firmware is sent', async ({ p
   expect(firmware).toEqual(['403']);
 });
 
-test('a Paid Lab opens after an Admin Grant through /admin', async ({ browser }) => {
+test('a Paid Lab opens after an Admin Grant through /admin, and a page view is counted', async ({ browser }) => {
   const learnerContext = await browser.newContext();
   const learner = await learnerContext.newPage();
   await learner.setViewportSize({ width: 1440, height: 900 });
@@ -77,6 +77,9 @@ test('a Paid Lab opens after an Admin Grant through /admin', async ({ browser })
 
   await learner.reload();
   await expect(learner.getByRole('button', { name: 'Reset Bench' })).toBeEnabled();
+
+  // Staging counts page views into its own database.
+  await expectPageViewCounted(learner, admin);
   await learnerContext.close();
   await adminContext.close();
 });

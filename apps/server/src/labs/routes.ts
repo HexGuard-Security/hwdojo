@@ -8,6 +8,7 @@ import type { Db } from '../db.ts';
 import type { Flags } from '../flags/service.ts';
 import type { Passes } from '../passes/service.ts';
 import { loadHex } from '@hwdojo/bench';
+import type { Counting } from '../metrics/counting.ts';
 import { z } from 'zod';
 import { stepProgress } from '../schema.ts';
 
@@ -23,7 +24,17 @@ type Env = { Variables: { userId: string } };
  */
 export function labRoutes(
   manifest: ServerManifest,
-  opts: { db: Db; clock: Clock; flags: Flags; passes: Passes; contentDir: string; origin: string; userIdOf(request: Request): Promise<string | null> },
+  opts: {
+    db: Db;
+    clock: Clock;
+    flags: Flags;
+    passes: Passes;
+    contentDir: string;
+    origin: string;
+    userIdOf(request: Request): Promise<string | null>;
+    /** Daily counters with no Account id: Bench opens, and Pass offer views when the Bench turns a Learner away. */
+    counting?: Pick<Counting, 'increment'>;
+  },
 ) {
   const app = new Hono<Env>();
   const images = new Map<string, Uint8Array>();
@@ -47,6 +58,8 @@ export function labRoutes(
     if (!userId) return c.json({ code: 'SIGN_IN_REQUIRED' }, 401);
     // A Paid Lab's firmware, Steps, hints and Checks are behind a current Pass (ADR 0003, ADR 0004).
     if (labOf(c.req.param('lab'))?.access === 'paid' && !(await opts.passes.hasPass(userId))) {
+      // Only the Bench load is the offer moment; its Steps, hints and Checks requests aren't extra views.
+      if (c.req.method === 'GET' && c.req.path.endsWith('/bench')) await opts.counting?.increment('pass_offer_view', `bench:${c.req.param('lab')}`);
       return c.json({ code: 'PASS_REQUIRED' }, 403);
     }
     c.set('userId', userId);
@@ -59,6 +72,7 @@ export function labRoutes(
     await opts.flags.recordBenchOpen(userId, lab.slug);
     // This Learner's own Flag, patched into the firmware: it never travels on its own (ADR 0003).
     const patched = opts.flags.patchedImage(image(lab.firmware), userId, lab);
+    await opts.counting?.increment('bench_open', lab.slug);
     return c.json({
       lab: lab.slug,
       board: lab.board,

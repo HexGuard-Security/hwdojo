@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { grantThroughAdmin, makeAdmin, needsDatabase, signIn } from './helpers.ts';
+import { expectPageViewCounted, grantThroughAdmin, makeAdmin, needsDatabase, signIn } from './helpers.ts';
 
 test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
 
@@ -77,5 +77,32 @@ test('an Admin grants a month of Pass time, and the Learner\'s Paid Lab opens', 
   await expect(learner.locator('[data-overlay]').getByText('This Lab needs a Pass. Reading about it is free.')).toBeVisible();
 
   await learnerContext.close();
+  await adminContext.close();
+});
+
+test('an Admin reads the metrics tables, switches range, downloads a CSV, and sees the content view', async ({ browser, page }) => {
+  const adminContext = await browser.newContext();
+  const admin = await adminContext.newPage();
+  const adminEmail = await signIn(admin, '/');
+  makeAdmin(adminEmail);
+  await signIn(admin, '/admin', adminEmail);
+  await admin.goto('/admin');
+  await admin.getByRole('navigation', { name: 'Admin pages' }).getByRole('link', { name: 'Metrics' }).click();
+  await expect(admin.getByRole('heading', { level: 1, name: 'Metrics' })).toBeVisible();
+  for (const title of ['Sign-ups', 'Path drop-off', 'Lab health', 'Lab Steps', 'Pass sales', 'Pages read', 'Referring sites']) {
+    await expect(admin.getByRole('heading', { level: 2, name: title })).toBeVisible();
+  }
+  await admin.getByLabel('Last 7 days').check();
+  await expect(admin.getByRole('link', { name: 'Download Sign-ups as CSV' })).toHaveAttribute('href', '/api/admin/metrics/sign-ups.csv?days=7');
+  const download = admin.waitForEvent('download');
+  await admin.getByRole('link', { name: 'Download Sign-ups as CSV' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^hwdojo-sign-ups-7d-\d{4}-\d{2}-\d{2}\.csv$/);
+
+  await expectPageViewCounted(page, admin);
+
+  await admin.goto('/admin/content');
+  await expect(admin.getByRole('heading', { level: 1, name: 'Content' })).toBeVisible();
+  await expect(admin.getByRole('region', { name: 'Labs' }).getByRole('cell', { name: 'blink-serial', exact: true })).toBeVisible();
+  await expect(admin.getByRole('region', { name: 'Paths' }).getByRole('row')).not.toHaveCount(1);
   await adminContext.close();
 });

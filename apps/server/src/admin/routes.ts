@@ -1,6 +1,7 @@
 import type { Clock } from '@hwdojo/shared';
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { type MetricsReport, RANGES, type Range, toCsv } from '../metrics/report.ts';
 import { ROLES, parseRoles } from './roles.ts';
 import type { Admin, AdminError } from './service.ts';
 
@@ -16,7 +17,17 @@ const errorStatus: Record<AdminError, 400 | 404 | 409> = { NOT_FOUND: 404, SELF_
  * /api/admin: behind Cloudflare Access (outside this server), a sign-in within
  * about 12 hours, and the Admin role, checked on every request.
  */
-export function adminRoutes(admin: Admin, opts: { clock: Clock; origin: string; viewerOf(request: Request): Promise<Viewer | null> }) {
+export function adminRoutes(
+  admin: Admin,
+  opts: {
+    clock: Clock;
+    origin: string;
+    viewerOf(request: Request): Promise<Viewer | null>;
+    /** /metrics and /content (read-only). */
+    report?: MetricsReport;
+    release?: { revision: string | null; name: string | null };
+  },
+) {
   const app = new Hono<Env>();
 
   app.use('*', async (c, next) => {
@@ -82,6 +93,31 @@ export function adminRoutes(admin: Admin, opts: { clock: Clock; origin: string; 
   });
 
   app.get('/sharing', async (c) => c.json({ events: await admin.sharing() }));
+
+  const rangeOf = (q: string | undefined): Range | null => {
+    const n = Number(q ?? 30);
+    return (RANGES as readonly number[]).includes(n) ? (n as Range) : null;
+  };
+  app.get('/metrics', async (c) => {
+    const days = rangeOf(c.req.query('days'));
+    if (!opts.report || !days) return c.json({ code: days ? 'NOT_FOUND' : 'BAD_REQUEST' }, days ? 404 : 400);
+    return c.json({ days, generatedAt: opts.clock.now().toISOString(), tables: await opts.report.tables(days) });
+  });
+  app.get('/metrics/:file{[a-z-]+\\.csv}', async (c) => {
+    const days = rangeOf(c.req.query('days'));
+    if (!opts.report || !days) return c.json({ code: days ? 'NOT_FOUND' : 'BAD_REQUEST' }, days ? 404 : 400);
+    const id = c.req.param('file').replace(/\.csv$/, '');
+    const table = (await opts.report.tables(days)).find((t) => t.id === id);
+    if (!table) return c.json({ code: 'NOT_FOUND' }, 404);
+    const day = opts.clock.now().toISOString().slice(0, 10);
+    c.header('Content-Type', 'text/csv; charset=utf-8');
+    c.header('Content-Disposition', `attachment; filename="hwdojo-${id}-${days}d-${day}.csv"`);
+    return c.body(toCsv(table));
+  });
+  app.get('/content', async (c) => {
+    if (!opts.report) return c.json({ code: 'NOT_FOUND' }, 404);
+    return c.json(await opts.report.content(opts.release ?? { revision: null, name: null }));
+  });
 
   app.get('/audit', async (c) => c.json({ actions: await admin.recentActions() }));
 

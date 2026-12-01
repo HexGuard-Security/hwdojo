@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, index, jsonb, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, date, index, jsonb, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull().defaultNow();
@@ -331,4 +331,33 @@ export const contactMessages = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('contact_messages_email_created_idx').on(t.email, t.createdAt), index('contact_messages_created_idx').on(t.createdAt)],
+);
+
+// ---- Metrics (aggregates only: no Account id, IP, user agent or identifier) ----
+
+/** Page views per day, counted server-side as each HTML response is served. '' means none/unknown. */
+export const pageViewsDaily = pgTable(
+  'page_views_daily',
+  {
+    day: date('day', { mode: 'string' }).notNull(),
+    path: text('path').notNull(),
+    referrerHost: text('referrer_host').notNull(),
+    utmSource: text('utm_source').notNull(),
+    country: text('country').notNull(),
+    device: text('device').notNull(),
+    views: bigint('views', { mode: 'number' }).notNull(),
+  },
+  (t) => [primaryKey({ name: 'page_views_daily_pk', columns: [t.day, t.path, t.referrerHost, t.utmSource, t.country, t.device] })],
+);
+
+/** Other daily counters with no Account id: Bench opens per Lab, Pass offer views per place. */
+export const dailyCounters = pgTable(
+  'daily_counters',
+  {
+    day: date('day', { mode: 'string' }).notNull(),
+    metric: text('metric').notNull(),
+    key: text('key').notNull(),
+    count: bigint('count', { mode: 'number' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.metric, t.key] })],
 );

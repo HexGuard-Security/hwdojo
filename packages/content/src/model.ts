@@ -114,11 +114,14 @@ export interface ServerManifest {
   contentSet: ContentSet;
   /** URLs a Visitor can reach in this build (Published and Retired; Drafts only outside production). */
   urls: string[];
+  /** Every Path in this build with its Items in order (metrics' drop-off and the admin content view). */
+  paths: { slug: string; title: string; status: Status; items: { kind: 'lesson' | 'lab'; slug: string; title: string; optional: boolean }[] }[];
   /** Every Lesson in this build, so the server can check Progress requests against content. */
   lessons: { path: string; lesson: string; status: Status; hasCheckpoint: boolean }[];
   /** Every Lab in this build, with where its firmware lives (relative to the content directory). */
   labs: {
     slug: string;
+    title?: string;
     status: Status;
     access: 'free' | 'paid';
     board: string;

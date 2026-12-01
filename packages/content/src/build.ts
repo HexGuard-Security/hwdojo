@@ -554,6 +554,7 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
     const checksJs = await bundleChecks(lab, rel, problems);
     manifestLabs.push({
       slug: lab.slug,
+      title: lab.fm.title,
       status: lab.fm.status,
       access: lab.fm.access,
       board: lab.fm.board,
@@ -605,6 +606,12 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
   const manifest: ServerManifest = {
     contentSet,
     urls: [...pathPages.map((p) => p.url), ...lessonPages.map((l) => l.url), ...labPages.map((l) => l.url)].sort(),
+    paths: pathPages.map((p) => ({
+      slug: p.slug,
+      title: p.title,
+      status: p.status,
+      items: p.modules.flatMap((m) => m.items.map((i) => ({ kind: i.kind, slug: i.slug, title: i.title, optional: i.optional }))),
+    })),
     lessons: manifestLessons,
     labs: manifestLabs,
     pricing,

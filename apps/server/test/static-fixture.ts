@@ -9,6 +9,8 @@ export function makeStaticDir(): string {
   writeFileSync(join(dir, '404.html'), '<!doctype html><title>Not found</title><h1>Not found</h1>');
   mkdirSync(join(dir, 'paths'));
   writeFileSync(join(dir, 'paths', 'index.html'), '<!doctype html><title>Paths</title><h1>Paths</h1>');
+  mkdirSync(join(dir, 'pricing'));
+  writeFileSync(join(dir, 'pricing', 'index.html'), '<!doctype html><title>Pricing</title><h1>Pricing</h1>');
   mkdirSync(join(dir, '_astro'));
   writeFileSync(join(dir, '_astro', 'app.abc123.js'), 'console.log(1)');
   return dir;

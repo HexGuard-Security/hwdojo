@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import type { ServerManifest } from '@hwdojo/content';
 import { type Clock, systemClock } from '@hwdojo/shared';
 import type { AppDeps } from './app.ts';
@@ -11,6 +12,8 @@ import { contactRoutes } from './contact/routes.ts';
 import { Contact } from './contact/service.ts';
 import { resendWebhookRoutes, suppressUndeliverable } from './email/deliverability.ts';
 import { createMailer, type Mailer } from './email/index.ts';
+import { Counting } from './metrics/counting.ts';
+import { MetricsReport } from './metrics/report.ts';
 import { adminRoutes } from './admin/routes.ts';
 import { Admin } from './admin/service.ts';
 import { Flags } from './flags/service.ts';
@@ -22,12 +25,21 @@ import { labRoutes } from './labs/routes.ts';
 import { learningRoutes } from './learning/routes.ts';
 import { Learning } from './learning/service.ts';
 
+/** The deployed Release: deploy.sh writes REVISION into each release directory, which is the server's working directory. */
+export function currentRelease(dir = process.cwd()): { revision: string | null; name: string | null } {
+  try {
+    return { revision: readFileSync(join(dir, 'REVISION'), 'utf8').trim(), name: basename(realpathSync(dir)) };
+  } catch {
+    return { revision: null, name: null };
+  }
+}
+
 export function loadManifest(config: Config): ServerManifest {
   if (!existsSync(config.serverManifest)) {
     if (config.appEnv === 'production' || config.appEnv === 'staging') {
       throw new Error(`Server manifest not found at ${config.serverManifest}: run the content build`);
     }
-    return { contentSet: 'test', urls: [], lessons: [], labs: [], pricing: { placeholder: true, plans: [] }, checkpoints: {} };
+    return { contentSet: 'test', urls: [], paths: [], lessons: [], labs: [], pricing: { placeholder: true, plans: [] }, checkpoints: {} };
   }
   const manifest = JSON.parse(readFileSync(config.serverManifest, 'utf8')) as ServerManifest;
   if (config.appEnv === 'production' && manifest.contentSet !== 'production') {
@@ -56,6 +68,7 @@ export async function createServices(
   const userIdOf = async (request: Request) => (await accountOf(request))?.id ?? null;
 
   const passes = new Passes(database.db, clock);
+  const counting = new Counting(database.db, clock, config.baseUrl);
   const fakeSecret = config.payments.fakeSecret;
   const providers = fakeSecret ? [fakeProvider(fakeSecret)] : [];
   const route = (v: string) => (v === 'off' ? null : v);
@@ -83,10 +96,14 @@ export async function createServices(
       contentDir: config.contentDir,
       origin: config.baseUrl,
       userIdOf,
+      counting,
     }),
+    counting,
     admin: adminRoutes(new Admin(database.db, clock, { passes, mailer, paidLabs: manifest.labs.filter((l) => l.access === 'paid').map((l) => l.slug) }), {
       clock,
       origin: config.baseUrl,
+      report: new MetricsReport(database.db, manifest, clock),
+      release: currentRelease(),
       async viewerOf(request) {
         const session = await auth.api.getSession({ headers: request.headers });
         if (!session) return null;

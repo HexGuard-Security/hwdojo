@@ -90,3 +90,17 @@ export async function grantThroughAdmin(admin: Page, learnerEmail: string, reaso
   await dialog.getByRole('button', { name: 'Confirm' }).click();
   await expect(admin.getByText(/^Active until /)).toBeVisible();
 }
+
+/**
+ * Visits the home page with a unique utm_source, then (as an Admin) reads the
+ * campaigns table on /api/admin/metrics: the view must have been counted.
+ */
+export async function expectPageViewCounted(visitor: Page, admin: Page) {
+  const tag = `check-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+  await visitor.goto(`/?utm_source=${tag}`);
+  await expect(visitor.getByRole('heading', { level: 1 })).toBeVisible();
+  const res = await admin.request.get('/api/admin/metrics?days=7');
+  expect(res.status()).toBe(200);
+  const { tables } = (await res.json()) as { tables: { id: string; rows: (string | number)[][] }[] };
+  expect(tables.find((t) => t.id === 'campaigns')?.rows).toContainEqual([tag, 1]);
+}

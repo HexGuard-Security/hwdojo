@@ -1,0 +1,111 @@
+---
+import { en } from '@hwdojo/shared/messages/en';
+import { t } from '@hwdojo/shared';
+import AppLayout from '../../layouts/AppLayout.astro';
+
+const strings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWith('admin.') || k.startsWith('status.')));
+---
+
+<AppLayout title={`${t('admin.content')} · ${t('admin.title')} · hwdojo`} crumbs={[{ label: t('admin.title'), href: '/admin' }, { label: t('admin.content') }]} noindex>
+  <h1 class="large-title">{t('admin.content')}</h1>
+  <p class="card gate" role="status" data-gate hidden></p>
+
+  <div class="content" data-admin hidden>
+    <p class="muted">{t('admin.contentLede')}</p>
+    <section class="card" aria-labelledby="release-h">
+      <h2 id="release-h">{t('admin.release')}</h2>
+      <dl data-release></dl>
+    </section>
+    <section class="card" aria-labelledby="paths-h">
+      <h2 id="paths-h">{t('admin.paths')}</h2>
+      <div class="scroll" tabindex="0" role="region" aria-labelledby="paths-h">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{t('admin.col.title')}</th>
+              <th scope="col">{t('admin.col.slug')}</th>
+              <th scope="col">{t('admin.col.state')}</th>
+              <th scope="col" class="num">{t('admin.col.items')}</th>
+              <th scope="col" class="num">{t('admin.col.inProgress')}</th>
+              <th scope="col" class="num">{t('admin.col.complete')}</th>
+            </tr>
+          </thead>
+          <tbody data-paths></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="card" aria-labelledby="labs-h">
+      <h2 id="labs-h">{t('admin.labs')}</h2>
+      <div class="scroll" tabindex="0" role="region" aria-labelledby="labs-h">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{t('admin.col.title')}</th>
+              <th scope="col">{t('admin.col.slug')}</th>
+              <th scope="col">{t('admin.col.state')}</th>
+              <th scope="col">{t('admin.col.access')}</th>
+              <th scope="col" class="num">{t('admin.col.inProgress')}</th>
+              <th scope="col" class="num">{t('admin.col.complete')}</th>
+            </tr>
+          </thead>
+          <tbody data-labs></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <script type="application/json" id="admin-messages" set:html={JSON.stringify(strings)} />
+</AppLayout>
+
+<script>
+  import '../../scripts/admin-content.ts';
+</script>
+
+<style>
+  .large-title {
+    font-size: var(--text-xl);
+  }
+  .content {
+    display: grid;
+    gap: 1rem;
+  }
+  h2 {
+    font-size: var(--text-l);
+  }
+  .card {
+    display: grid;
+    gap: 0.5rem;
+    min-inline-size: 0;
+  }
+  dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.375rem 1rem;
+    margin: 0;
+  }
+  dl :global(dt) {
+    color: var(--muted);
+  }
+  dl :global(dd) {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .scroll {
+    overflow-x: auto;
+  }
+  table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-s);
+    font-variant-numeric: tabular-nums;
+  }
+  th,
+  :global(td) {
+    padding: 0.375rem 0.5rem;
+    border-block-end: 1px solid var(--line);
+    text-align: start;
+  }
+  .num,
+  :global(td.num) {
+    text-align: end;
+  }
+</style>

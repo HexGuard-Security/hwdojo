@@ -38,6 +38,8 @@ export interface AppDeps {
   /** /api/webhooks/resend: bounces and complaints (mounted only when its signing secret is set). */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   resendWebhook?: Hono<any, BlankSchema, '/'>;
+  /** Aggregate page-view counting for HTML pages served (no identifiers). */
+  counting?: { pageView(request: Request, path: string): Promise<void> };
   /** Development and test only: /dev/emails previews every email template. */
   emailPreviews?: boolean;
   /** False outside production: every response says noindex and robots.txt disallows everything. */
@@ -64,7 +66,7 @@ const contentSecurityPolicy = {
   frameAncestors: ["'none'"],
 };
 
-export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, contact, resendWebhook, emailPreviews, testSink, indexable = true }: AppDeps) {
+export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, contact, resendWebhook, emailPreviews, counting, testSink, indexable = true }: AppDeps) {
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const app = new Hono<AppEnv>();
 
@@ -148,6 +150,10 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
     if (!found) return;
     const res = result instanceof Response ? result : c.res;
     res.headers.set('Cache-Control', cacheControlFor(c.req.path));
+    if (counting && res.status === 200 && res.headers.get('content-type')?.startsWith('text/html')) {
+      // Counting never breaks a page: a failure is logged and the page is served anyway.
+      await counting.pageView(c.req.raw, c.req.path).catch((e: unknown) => console.error(JSON.stringify({ msg: 'page view not counted', error: String(e) })));
+    }
     return res;
   });
 

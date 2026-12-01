@@ -62,3 +62,25 @@ DNS records for the sending subdomain, as Resend's domain page lists them:
 
 **Contact form:** `/contact` stores each message and forwards it to `support@` with Reply-To set to the sender. Messages are deleted after 12 months by the retention timer. On staging the forward is dropped unless `support@hwdojo.com` is on the allowlist.
 
+
+## Metrics
+
+All metrics are aggregates kept in each environment's own database. There is no script, no third party and no identifier.
+
+**Page views:** each HTML page the server sends adds one to a daily row in `page_views_daily`. A row records the day, path, referring host, `utm_source`, `CF-IPCountry` and device class (phone, tablet or desktop).
+- Not counted: bots, prefetches and prerenders, assets, and 404s.
+- Never stored: the IP address and the full user agent.
+
+**Other daily counters** live in `daily_counters`, with no Account id:
+- `bench_open`: one per successful Bench load, by Lab;
+- `pass_offer_view`: the pricing page, or `bench:<lab>` when the Bench turns away a signed-in Learner without a Pass.
+
+**Where they're read:** `/admin/metrics` (behind Access, a recent sign-in and the Admin role) shows fixed tables for 7, 30 or 90 days, each with a CSV download.
+- Every Account-based table leaves out `@test.hwdojo.com` Accounts.
+- `/admin/content` shows the deployed Release (`REVISION` in the release directory) and each Path and Lab with Learner counts.
+
+**Edge caching:** Cloudflare must not cache HTML, or views won't reach the server.
+- HTML is sent with `Cache-Control: no-cache` and shows `cf-cache-status: DYNAMIC`. `/_astro/*` assets are immutable and may be cached.
+- Check with `curl -sI https://hwdojo.com/ | grep -i cf-cache-status`. Don't add a "Cache Everything" rule for HTML.
+
+**Smoke:** staging's smoke run visits `/?utm_source=check-…` and, as a test Admin, finds that view in the campaigns table.
