@@ -11,7 +11,15 @@ export type BenchCommand =
   /** Bytes typed into a serial port (unused by blink-serial; here for the protocol's shape). */
   | { type: 'serial-write'; port: string; bytes: number[] }
   | { type: 'pause' }
-  | { type: 'resume' };
+  | { type: 'resume' }
+  /** Put a Tool's lead on a pad (null: take it off). */
+  | { type: 'attach'; tool: string; lead: string; pad: string | null }
+  /** Change a Tool setting, e.g. the UART adapter's baud. */
+  | { type: 'set'; tool: string; key: string; value: number }
+  /** Text typed into a Tool's terminal (the UART adapter's TX). */
+  | { type: 'tool-input'; tool: string; text: string }
+  /** Take a logic-analyzer capture. */
+  | { type: 'capture'; tool: string };
 
 export type BenchEvent =
   | { type: 'booted'; board: string; at: number }
@@ -19,6 +27,21 @@ export type BenchEvent =
   | { type: 'led'; id: string; on: boolean; at: number }
   /** Text a Board port or Tool produced, already decoded. */
   | { type: 'serial'; port: string; text: string; at: number }
+  | { type: 'wired'; tool: string; lead: string; pad: string | null; at: number }
+  | { type: 'setting'; tool: string; key: string; value: number; at: number }
+  /** A multimeter reading in volts, or null when there's no reference to read against. */
+  | { type: 'meter'; tool: string; volts: number | null; at: number }
+  | {
+      type: 'capture';
+      tool: string;
+      channel: string | null;
+      grounded: boolean;
+      idle: 0 | 1;
+      durationUs: number;
+      edges: { us: number; level: 0 | 1 }[];
+      measurements: import('./uart.ts').Measurements | null;
+      at: number;
+    }
   /** A platform failure inside the Worker (never a firmware fault, which stays in the simulation). */
   | { type: 'error'; message: string };
 

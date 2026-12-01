@@ -1,0 +1,62 @@
+---
+import { TOOLS } from '@hwdojo/bench';
+import { t } from '@hwdojo/shared';
+/** Lead handles under the board: drag one onto a pad to clip it on. (The inspector menus do the same by keyboard.) */
+interface Props {
+  tools: string[];
+}
+const { tools } = Astro.props;
+---
+
+<div class="dock" data-dock aria-label={t('tools.dock')} role="group">
+  {
+    tools.map((id) => (
+      <div class="dock-tool">
+        <span class="dock-name">{TOOLS[id]?.name}</span>
+        {TOOLS[id]?.leads.map((lead) => (
+          <button class="lead" type="button" data-lead-handle={`${id}:${lead}`} aria-describedby="dock-help" tabindex="-1">
+            {lead}
+          </button>
+        ))}
+      </div>
+    ))
+  }
+  <p id="dock-help" class="visually-hidden">{t('tools.dockHelp')}</p>
+</div>
+
+<style>
+  .dock {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: center;
+  }
+  .dock-tool {
+    display: flex;
+    gap: 0.375rem;
+    align-items: center;
+    padding: 0.375rem 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    font-size: var(--text-s);
+  }
+  .dock-name {
+    font-weight: 600;
+  }
+  .lead {
+    min-block-size: 2rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--muted);
+    border-radius: 1rem;
+    background: var(--bg);
+    color: var(--fg);
+    font: var(--text-xs) var(--font-mono);
+    cursor: grab;
+    touch-action: none;
+  }
+  .lead[data-attached='true'] {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+</style>

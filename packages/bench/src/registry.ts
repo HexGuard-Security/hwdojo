@@ -3,6 +3,15 @@
  * only name Boards and Tools listed here (the content build checks). Plain data,
  * so the content build can import it without loading any emulator.
  */
+
+/** What a pad carries electrically. */
+export type PadSignal = 'gnd' | 'vcc' | 'uart-tx' | 'uart-rx';
+
+export interface PadInfo {
+  id: string;
+  signal: PadSignal;
+}
+
 export interface BoardInfo {
   id: string;
   name: string;
@@ -10,16 +19,45 @@ export interface BoardInfo {
   mcu: string;
   /** Tool ids that can attach to this Board. */
   tools: string[];
+  /** Test pads the Learner can attach Tool leads to (labels are deliberately neutral). */
+  pads: PadInfo[];
+  /** The Board's own USB serial port (an Uno), shown as a console without any Tool. */
+  usbSerial: boolean;
 }
 
 export const BOARDS: Record<string, BoardInfo> = {
-  'arduino-uno': { id: 'arduino-uno', name: 'Arduino Uno', engine: 'avr8js', mcu: 'ATmega328P', tools: [] },
+  'arduino-uno': { id: 'arduino-uno', name: 'Arduino Uno', engine: 'avr8js', mcu: 'ATmega328P', tools: [], pads: [], usbSerial: true },
+  'hwdojo-cam': {
+    id: 'hwdojo-cam',
+    name: 'hwdojo-cam IP camera',
+    engine: 'avr8js',
+    mcu: 'ATmega328P',
+    tools: ['uart-adapter', 'multimeter', 'logic-analyzer'],
+    // Not in VCC/GND/TX/RX order: the layout mustn't be guessable from position.
+    pads: [
+      { id: 'P1', signal: 'uart-rx' },
+      { id: 'P2', signal: 'uart-tx' },
+      { id: 'P3', signal: 'gnd' },
+      { id: 'P4', signal: 'vcc' },
+    ],
+    usbSerial: false,
+  },
 };
 
 export interface ToolInfo {
   id: string;
   name: string;
+  /** Lead names, in the order they're listed. */
+  leads: string[];
+  /** The Tool prints text (gets a console tab). */
+  console: boolean;
 }
 
-/** Tools arrive with "Wiring and the first Tools". */
-export const TOOLS: Record<string, ToolInfo> = {};
+export const TOOLS: Record<string, ToolInfo> = {
+  'uart-adapter': { id: 'uart-adapter', name: 'UART adapter', leads: ['GND', 'RX', 'TX'], console: true },
+  multimeter: { id: 'multimeter', name: 'Multimeter', leads: ['COM', 'V'], console: false },
+  'logic-analyzer': { id: 'logic-analyzer', name: 'Logic analyzer', leads: ['GND', 'CH0'], console: false },
+};
+
+/** Baud rates the UART adapter offers. */
+export const BAUD_RATES = [9600, 19200, 38400, 57600, 115200, 230400];

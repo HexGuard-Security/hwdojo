@@ -1,0 +1,85 @@
+---
+import type { PadInfo } from '@hwdojo/bench';
+/**
+ * The hwdojo-cam board view. Its four test pads are deliberately unlabelled
+ * beyond P1–P4: finding out what they carry is the Lab. The pads are one tab
+ * stop; arrow keys move between them (roving focus, set up by the Bench script).
+ */
+interface Props {
+  pads: PadInfo[];
+}
+const { pads } = Astro.props;
+---
+
+<svg class="board-cam" viewBox="0 0 420 260" data-board="hwdojo-cam" aria-labelledby="cam-title">
+  <title id="cam-title">hwdojo-cam IP camera board</title>
+  <rect x="10" y="10" width="400" height="240" rx="14" class="pcb"></rect>
+  <circle cx="110" cy="110" r="52" class="lens-ring"></circle>
+  <circle cx="110" cy="110" r="30" class="lens"></circle>
+  <rect x="220" y="60" width="120" height="70" rx="4" class="chip"></rect>
+  <text x="280" y="100" text-anchor="middle" class="chip-label">ATmega328P</text>
+  <rect x="300" y="160" width="60" height="40" rx="3" class="chip"></rect>
+  <text x="330" y="185" text-anchor="middle" class="chip-label small">SPI</text>
+  <g role="group" aria-label="Test pads" data-pads>
+    {
+      pads.map((pad, i) => (
+        <g class="pad" data-pad={pad.id} role="button" tabindex={i === 0 ? 0 : -1} aria-label={`${pad.id}, pad, not connected`}>
+          <circle cx={170 + i * 40} cy="205" r="11" class="pad-copper" />
+          <text x={170 + i * 40} y="235" text-anchor="middle" class="silk">
+            {pad.id}
+          </text>
+        </g>
+      ))
+    }
+  </g>
+  <text x="400" y="34" text-anchor="end" class="silk">hwdojo-cam rev B</text>
+</svg>
+
+<style>
+  .board-cam {
+    inline-size: min(100%, 34rem);
+    block-size: auto;
+  }
+  .pcb {
+    fill: #1e5a46;
+  }
+  .lens-ring {
+    fill: #2a2c31;
+  }
+  .lens {
+    fill: #0d1b2a;
+    stroke: #3e5a7a;
+    stroke-width: 3;
+  }
+  .chip {
+    fill: #1b1c1f;
+  }
+  .chip-label {
+    fill: #c9cbd1;
+    font: 11px ui-monospace, monospace;
+  }
+  .small {
+    font-size: 9px;
+  }
+  .silk {
+    fill: #f4f1e6;
+    font: 11px ui-monospace, monospace;
+  }
+  .pad {
+    cursor: pointer;
+    outline: none;
+  }
+  .pad-copper {
+    fill: #c8a15a;
+    stroke: #f4f1e6;
+    stroke-width: 1.5;
+  }
+  .pad:focus-visible .pad-copper,
+  .pad[data-drop='true'] .pad-copper {
+    stroke: #7d96f7;
+    stroke-width: 4;
+  }
+  .pad[data-connected='true'] .pad-copper {
+    fill: #e8c27a;
+  }
+</style>

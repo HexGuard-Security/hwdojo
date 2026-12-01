@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./flags": "./src/flags.ts"
+    "./flags": "./src/flags.ts",
+    "./messages/en": "./src/messages/en.ts"
   },
   "dependencies": {
     "intl-messageformat": "12.2.1",

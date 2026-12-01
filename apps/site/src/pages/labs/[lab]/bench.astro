@@ -2,7 +2,12 @@
 import { type MessageKey, t } from '@hwdojo/shared';
 import AccountLink from '../../../components/AccountLink.astro';
 import BrandMark from '../../../components/BrandMark.astro';
+import { BOARDS, TOOLS } from '@hwdojo/bench';
+import BoardCam from '../../../components/bench/BoardCam.astro';
 import BoardUno from '../../../components/bench/BoardUno.astro';
+import ToolDock from '../../../components/bench/ToolDock.astro';
+import ToolPanels from '../../../components/bench/ToolPanels.astro';
+import { en } from '@hwdojo/shared/messages/en';
 import FlagForm from '../../../components/bench/FlagForm.astro';
 import { content } from '../../../content.ts';
 import Base from '../../../layouts/Base.astro';
@@ -38,6 +43,15 @@ const messages = Object.fromEntries(
 messages['bench.newLines.one'] = t('bench.newLines', { port: '{port}', count: 1 }).replace('1', '{count}');
 messages['bench.newLines.other'] = t('bench.newLines', { port: '{port}', count: 2 }).replace('2', '{count}');
 const signIn = `/sign-in?next=${encodeURIComponent(lab.benchUrl)}`;
+const board = BOARDS[lab.board.id]!;
+/** One console tab per text stream: the Board's own USB serial, and each Tool with a terminal. */
+const consoles = [
+  ...(board.usbSerial ? [{ port: 'usb', label: t('bench.usbSerial'), input: false }] : []),
+  ...lab.tools.filter((id) => TOOLS[id]?.console).map((id) => ({ port: id, label: TOOLS[id]?.name ?? id, input: true })),
+];
+// Tool strings as raw templates (the client fills them), so the page doesn't ship the catalogue.
+const toolMessages = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWith('tools.')));
+const toolNames = Object.fromEntries(Object.values(TOOLS).map((tool) => [tool.id, tool.name]));
 const flagMessages = Object.fromEntries(
   (['flag.checking', 'flag.correct', 'flag.wrong', 'flag.limited', 'flag.failed'] as const).map((k) => [k, t(k, { seconds: '{seconds}' })]),
 );
@@ -74,9 +88,13 @@ const flagMessages = Object.fromEntries(
     </section>
 
     <main id="main-content" class="pane stage" tabindex="-1">
-      <section id="bench-board" class="board-area" aria-labelledby="board-heading" tabindex="-1">
+      <section id="bench-board" class="board-area" aria-labelledby="board-heading" tabindex="-1" data-board-area>
         <h2 id="board-heading" class="visually-hidden">{t('bench.board')}</h2>
-        <BoardUno />
+        <div class="board-stack">
+          {board.id === 'arduino-uno' ? <BoardUno /> : <BoardCam pads={board.pads} />}
+          {lab.tools.length > 0 && <ToolDock tools={lab.tools} />}
+        </div>
+        <svg class="wires" data-wires aria-hidden="true"></svg>
         <div class="overlay" data-overlay>
           <p data-overlay-text>{t('bench.loading')}</p>
           <a class="button primary" href={signIn} data-overlay-signin hidden>{t('account.signIn')}</a>
@@ -87,14 +105,35 @@ const flagMessages = Object.fromEntries(
       <section id="bench-console" class="console-area" aria-labelledby="console-heading" tabindex="-1">
         <h2 id="console-heading" class="visually-hidden">{t('bench.console')}</h2>
         <div class="console-bar">
-          <div role="tablist" aria-label={t('bench.console')}>
-            <button role="tab" id="tab-usb" aria-selected="true" aria-controls="panel-usb" type="button">{t('bench.usbSerial')}</button>
+          <div role="tablist" aria-label={t('bench.console')} data-console-tabs>
+            {
+              consoles.map((c, i) => (
+                <button role="tab" id={`tab-${c.port}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} aria-controls={`panel-${c.port}`} type="button">
+                  {c.label}
+                </button>
+              ))
+            }
           </div>
           <label class="read-aloud"><input type="checkbox" data-read-aloud /> {t('bench.readAloud')}</label>
         </div>
-        <div role="tabpanel" id="panel-usb" aria-labelledby="tab-usb">
-          <div class="terminal" data-terminal tabindex="0" role="region" aria-label={`${t('bench.usbSerial')}: ${t('bench.console')}`}></div>
-        </div>
+        {
+          consoles.map((c, i) => (
+            <div role="tabpanel" id={`panel-${c.port}`} aria-labelledby={`tab-${c.port}`} class="console-panel" hidden={i !== 0}>
+              <div class="terminal" data-terminal={c.port} tabindex="0" role="region" aria-label={`${c.label}: ${t('bench.console')}`} />
+              {c.input && (
+                <form class="terminal-input" data-terminal-input={c.port}>
+                  <label class="visually-hidden" for={`input-${c.port}`}>
+                    {t('tools.type')}
+                  </label>
+                  <input id={`input-${c.port}`} type="text" autocomplete="off" spellcheck="false" placeholder={t('tools.type')} />
+                  <button class="button" type="submit">
+                    {t('tools.send')}
+                  </button>
+                </form>
+              )}
+            </div>
+          ))
+        }
       </section>
     </main>
 
@@ -103,9 +142,9 @@ const flagMessages = Object.fromEntries(
       <p><strong>{lab.board.name}</strong> <span class="muted">({lab.board.mcu})</span></p>
       <h3>{t('bench.status')}</h3>
       <ul class="status-list" data-status-list>
-        <li data-status-led="L">{t('bench.led', { id: 'L', state: t('bench.ledOff') })}</li>
+        {board.id === 'arduino-uno' && <li data-status-led="L">{t('bench.led', { id: 'L', state: t('bench.ledOff') })}</li>}
       </ul>
-      <p class="muted">{t('bench.noTools')}</p>
+      {lab.tools.length > 0 ? <ToolPanels tools={lab.tools} pads={board.pads} /> : <p class="muted">{t('bench.noTools')}</p>}
       <FlagForm id="flag-wide" lab={lab.slug} />
     </aside>
   </div>
@@ -123,6 +162,8 @@ const flagMessages = Object.fromEntries(
 
   <div class="visually-hidden" aria-live="polite" data-announcer></div>
   <script type="application/json" id="bench-messages" set:html={JSON.stringify(messages)} />
+  <script type="application/json" id="tool-messages" set:html={JSON.stringify(toolMessages)} />
+  <script type="application/json" id="tool-names" set:html={JSON.stringify(toolNames)} />
   <script type="application/json" id="flag-messages" set:html={JSON.stringify(flagMessages)} />
 </Base>
 
@@ -296,6 +337,52 @@ const flagMessages = Object.fromEntries(
     background: color-mix(in srgb, var(--bg) 88%, transparent);
     text-align: center;
   }
+  .board-stack {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+    inline-size: 100%;
+  }
+  .wires {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .wires :global(line) {
+    stroke: #7d96f7;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+  }
+  .wires :global(line.dragging) {
+    stroke-dasharray: 6 4;
+  }
+  .console-panel {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-block-size: 0;
+  }
+  .console-panel[hidden] {
+    display: none;
+  }
+  .terminal-input {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.375rem 0.75rem;
+    border-block-start: 1px solid #2a2c31;
+  }
+  .terminal-input input {
+    flex: 1;
+    min-block-size: 2.25rem;
+    padding: 0 0.5rem;
+    border: 1px solid #3a3d44;
+    border-radius: var(--radius-s);
+    background: #16171a;
+    color: var(--console-fg);
+    font: var(--text-s) var(--font-mono);
+  }
   .console-area {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
@@ -330,7 +417,7 @@ const flagMessages = Object.fromEntries(
     align-items: center;
     min-block-size: 2.25rem;
   }
-  [role='tabpanel'] {
+  .console-area > [role='tabpanel'] {
     min-block-size: 0;
   }
   .terminal {

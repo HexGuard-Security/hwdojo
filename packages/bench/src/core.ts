@@ -1,8 +1,9 @@
-import { ArduinoUno } from './engines/arduino-uno.ts';
+import { AvrBoard } from './engines/avr.ts';
 import { loadBin, loadHex } from './hex.ts';
 import type { BoardEngine } from './engines/engine.ts';
 import type { BenchCommand, BenchEvent } from './protocol.ts';
 import { BOARDS } from './registry.ts';
+import { ToolRack } from './tools.ts';
 
 /**
  * The Bench core: everything that runs inside the Worker, without the Worker.
@@ -10,19 +11,25 @@ import { BOARDS } from './registry.ts';
  */
 export class BenchCore {
   private engine: BoardEngine | null = null;
+  private tools: ToolRack | null = null;
   private pending: BenchEvent[] = [];
   private paused = false;
 
   handle(command: BenchCommand): void {
     switch (command.type) {
       case 'boot': {
-        if (!BOARDS[command.board]) {
+        const board = BOARDS[command.board];
+        if (!board) {
           this.pending.push({ type: 'error', message: `Unknown Board ${command.board}` });
           return;
         }
         const emit = (e: BenchEvent) => this.coalesce(e);
         const program = command.firmware.format === 'bin' ? loadBin(command.firmware.data) : loadHex(command.firmware.data);
-        this.engine = new ArduinoUno(program, emit);
+        let rack: ToolRack | null = null;
+        const engine = new AvrBoard(board.id, program, emit, { usbSerial: board.usbSerial, onTx: (byte, cycle) => rack?.onDeviceTx(byte, cycle) });
+        rack = new ToolRack(board, engine, emit);
+        this.engine = engine;
+        this.tools = rack;
         this.pending.push({ type: 'booted', board: command.board, at: 0 });
         return;
       }
@@ -33,6 +40,18 @@ export class BenchCore {
         this.paused = false;
         return;
       case 'serial-write':
+        return;
+      case 'attach':
+        this.tools?.attach(command.tool, command.lead, command.pad);
+        return;
+      case 'set':
+        this.tools?.set(command.tool, command.key, command.value);
+        return;
+      case 'tool-input':
+        this.tools?.input(command.tool, command.text);
+        return;
+      case 'capture':
+        this.tools?.capture(command.tool);
         return;
     }
   }

@@ -12,6 +12,8 @@ const templates = [
   '/labs',
   '/labs/blink-serial',
   '/labs/blink-serial/bench',
+  '/labs/uart-console',
+  '/labs/uart-console/bench',
   '/sign-in',
   '/no/such/page',
 ];

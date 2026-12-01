@@ -2,6 +2,7 @@ import type { BenchEvent, Firmware } from '@hwdojo/bench';
 import { BenchHost } from '@hwdojo/bench/host';
 import { BenchState, type Checks, newlyMet } from '@hwdojo/bench/view';
 import { type StepDto, StepsPane } from './bench-steps.ts';
+import { setUpTools } from './bench-tools.ts';
 import { setUpFlagForms } from './flag-form.ts';
 import { fill, messages } from './session.ts';
 
@@ -81,35 +82,88 @@ if (root && wide) {
     document.querySelector<HTMLElement>('[data-overlay-reset]')!.hidden = action !== 'reset';
   };
 
-  // ---- Terminal: plain DOM text; never a live region (a fast UART would drown a screen reader). ----
-  const terminal = document.querySelector<HTMLElement>('[data-terminal]');
+  // ---- Terminals: plain DOM text, one per port; never a live region (a fast UART would drown a screen reader). ----
   const readAloud = document.querySelector<HTMLInputElement>('[data-read-aloud]');
   const MAX_LINES = 2000;
-  let partial = '';
-  let newLines: string[] = [];
-  const writeTerminal = (text: string) => {
-    if (!terminal) return;
-    const atBottom = terminal.scrollTop + terminal.clientHeight >= terminal.scrollHeight - 4;
+  const terminals = new Map<string, { el: HTMLElement; partial: string; newLines: string[]; label: string }>();
+  for (const el of document.querySelectorAll<HTMLElement>('[data-terminal]')) {
+    const port = el.dataset.terminal ?? '';
+    terminals.set(port, { el, partial: '', newLines: [], label: (el.getAttribute('aria-label') ?? port).split(':')[0] ?? port });
+  }
+  /** A character followed by a backspace (how a console erases what you typed). */
+  const BACKSPACED = new RegExp(`.${String.fromCharCode(8)}`, 'g');
+  /** After the Learner sends a command, its response is read out in full (not summarised). */
+  let respondingUntil = 0;
+  let response: string[] = [];
+  const writeTerminal = (port: string, text: string) => {
+    const term = terminals.get(port);
+    if (!term) return;
+    const { el } = term;
+    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
     // eslint-disable-next-line no-control-regex -- strips ANSI escape sequences (ESC [ … letter) from UART output
-    const chunks = (partial + text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/\r/g, '')).split('\n');
-    partial = chunks.pop() ?? '';
+    const clean = (term.partial + text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')).replace(/\r/g, '');
+    const chunks = clean.split('\n');
+    term.partial = chunks.pop() ?? '';
+    const last = el.lastElementChild as HTMLElement | null;
+    const open = last?.dataset.open === 'true' ? last : null;
     for (const line of chunks) {
-      const div = document.createElement('div');
-      div.textContent = line || ' ';
-      terminal.append(div);
-      newLines.push(line);
+      const div = open && line === chunks[0] ? open : document.createElement('div');
+      div.dataset.open = 'false';
+      div.textContent = line.replace(BACKSPACED, '') || '\u00a0';
+      if (div !== open) el.append(div);
+      if (performance.now() < respondingUntil) response.push(line);
+      else term.newLines.push(line);
     }
-    while (terminal.childElementCount > MAX_LINES) terminal.firstElementChild?.remove();
-    if (atBottom) terminal.scrollTop = terminal.scrollHeight;
+    // The unfinished line (a prompt such as "login: ") is shown as it arrives.
+    if (term.partial) {
+      let tail = el.lastElementChild as HTMLElement | null;
+      if (tail?.dataset.open !== 'true') {
+        tail = document.createElement('div');
+        tail.dataset.open = 'true';
+        el.append(tail);
+      }
+      tail.textContent = term.partial;
+    }
+    while (el.childElementCount > MAX_LINES) el.firstElementChild?.remove();
+    if (atBottom) el.scrollTop = el.scrollHeight;
   };
-  // Polite summary at most every 3 s; or every line when the Learner opted in.
+  // Polite summary at most every 3 s per port; or every line when the Learner opted in.
   setInterval(() => {
-    if (newLines.length === 0) return;
-    const port = t('bench.usbSerial');
-    if (readAloud?.checked) announce(newLines.filter(Boolean).join('. '));
-    else announce(t(newLines.length === 1 ? 'bench.newLines.one' : 'bench.newLines.other', { port, count: String(newLines.length) }));
-    newLines = [];
-  }, 3000);
+    if (response.length && performance.now() >= respondingUntil) {
+      announce(response.filter(Boolean).join('. '));
+      response = [];
+    }
+    for (const term of terminals.values()) {
+      if (term.newLines.length === 0) continue;
+      if (readAloud?.checked) announce(term.newLines.filter(Boolean).join('. '));
+      else announce(t(term.newLines.length === 1 ? 'bench.newLines.one' : 'bench.newLines.other', { port: term.label, count: String(term.newLines.length) }));
+      term.newLines = [];
+    }
+  }, 1000);
+
+  // Console tabs (one per port), with arrow keys.
+  const consoleTabs = [...document.querySelectorAll<HTMLButtonElement>('[data-console-tabs] [role="tab"]')];
+  const pickConsole = (tab: HTMLButtonElement) => {
+    for (const other of consoleTabs) {
+      const on = other === tab;
+      other.setAttribute('aria-selected', String(on));
+      other.tabIndex = on ? 0 : -1;
+      const panel = document.getElementById(other.getAttribute('aria-controls') ?? '');
+      if (panel) panel.hidden = !on;
+    }
+  };
+  consoleTabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => pickConsole(tab));
+    tab.addEventListener('keydown', (e) => {
+      const next = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : null;
+      if (next === null) return;
+      const target = consoleTabs[(next + consoleTabs.length) % consoleTabs.length];
+      if (target) {
+        pickConsole(target);
+        target.focus();
+      }
+    });
+  });
 
   // ---- LED: state in words, visual flips capped at 3 per second (WCAG 2.3.1). ----
   const ledBody = document.querySelector<SVGElement>('[data-led-body]');
@@ -153,6 +207,8 @@ if (root && wide) {
     }
   };
 
+  let tools: ReturnType<typeof setUpTools> | null = null;
+
   // ---- Checks: pure predicates over BenchView, run at most once per frame; met Steps latch. ----
   const state = new BenchState();
   let checks: Checks = {};
@@ -172,8 +228,9 @@ if (root && wide) {
   const handle = (events: BenchEvent[]) => {
     state.apply(events);
     scheduleChecks();
+    tools?.handle(events);
     for (const e of events) {
-      if (e.type === 'serial') writeTerminal(e.text);
+      if (e.type === 'serial') writeTerminal(e.port, e.text);
       else if (e.type === 'led') onLed(e.on, e.at);
       else if (e.type === 'booted') {
         if (overlay) overlay.hidden = true;
@@ -187,9 +244,12 @@ if (root && wide) {
 
   const clear = () => {
     state.reset();
-    if (terminal) terminal.replaceChildren();
-    partial = '';
-    newLines = [];
+    for (const term of terminals.values()) {
+      term.el.replaceChildren();
+      term.partial = '';
+      term.newLines = [];
+    }
+    tools?.reset();
     toggles = [];
     lastState = '';
     onLed(false, 0);
@@ -222,6 +282,25 @@ if (root && wide) {
     const host = new BenchHost(data.board, data.firmware, () => new Worker(new URL('../workers/bench.ts', import.meta.url), { type: 'module' }));
     host.subscribe(handle);
     host.start();
+    if (document.querySelector('[data-tool-panels]')) {
+      tools = setUpTools({
+        send: (command) => host.send(command),
+        announce,
+        strings: messages<string>('tool-messages'),
+        toolNames: messages<string>('tool-names'),
+      });
+    }
+    // Typing into a Tool's terminal (the UART adapter): each line goes out with Enter as CR.
+    for (const form of document.querySelectorAll<HTMLFormElement>('[data-terminal-input]')) {
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const input = form.querySelector('input');
+        host.send({ type: 'tool-input', tool: form.dataset.terminalInput ?? '', text: `${input?.value ?? ''}\r` });
+        if (input) input.value = '';
+        respondingUntil = performance.now() + 1500;
+        response = [];
+      });
+    }
 
     const reset = () => {
       clear();
