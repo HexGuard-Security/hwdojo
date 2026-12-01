@@ -96,6 +96,10 @@ _Avoid_: Test data, sample content, demo
 Formerly Published content taken out of navigation. Its address and any Progress on it are kept; it is never deleted.
 _Avoid_: Deleted, archived, removed
 
+**Release**:
+A tagged version of hwdojo, already proven on staging, promoted to production. Content becomes Published only through a Release; a Release can be rolled back to the previous one.
+_Avoid_: Deploy, version, build
+
 ## Progress
 
 **Progress**:
