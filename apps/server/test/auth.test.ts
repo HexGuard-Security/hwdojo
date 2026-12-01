@@ -67,15 +67,22 @@ describe('signing in with an email code', () => {
 });
 
 describe('abuse protection on requesting codes', () => {
-  it('requires a passing Turnstile check', async () => {
+  it('requires a passing Turnstile check for real addresses', async () => {
     const { app } = await authApp(database.current, { turnstile: async (token) => token === 'good' });
-    const { email, ip } = unique();
+    const { ip } = unique();
+    const email = `real-${Date.now()}@example.com`;
     const browser = new Browser(app, ip);
     const res = await browser.sendCode(email, 'bad');
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ code: 'TURNSTILE_FAILED' });
     expect(await latestEmail(database.current.db, email, 'sign-in-code')).toBeUndefined();
     expect((await browser.sendCode(email, 'good')).status).toBe(200);
+  });
+
+  it('outside production, test-domain addresses skip Turnstile (their mail only reaches the sink)', async () => {
+    const { app } = await authApp(database.current, { turnstile: async () => false });
+    const { email, ip } = unique();
+    expect((await new Browser(app, ip).sendCode(email, 'none')).status).toBe(200);
   });
 
   it('limits codes per email address, whatever the IP', async () => {

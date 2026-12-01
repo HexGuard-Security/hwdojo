@@ -17,6 +17,7 @@ export const E2E_SINK_TOKEN = 'e2e-sink-token';
 
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: 'smoke/**',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',

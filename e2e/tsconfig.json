@@ -1,5 +1,16 @@
 {
   "extends": "../tsconfig.base.json",
-  "compilerOptions": { "outDir": "../.tsbuild/e2e", "rootDir": "..", "lib": ["es2024", "dom"] },
-  "include": [".", "../playwright.config.ts"]
+  "compilerOptions": {
+    "outDir": "../.tsbuild/e2e",
+    "rootDir": "..",
+    "lib": [
+      "es2024",
+      "dom"
+    ]
+  },
+  "include": [
+    ".",
+    "../playwright.config.ts",
+    "../playwright.smoke.config.ts"
+  ]
 }

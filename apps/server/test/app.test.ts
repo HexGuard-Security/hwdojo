@@ -72,3 +72,19 @@ describe('static site', () => {
     expect(await res.text()).toContain('Not found');
   });
 });
+
+describe('indexing outside production', () => {
+  it('says noindex on every response and disallows everything in robots.txt', async () => {
+    const app = createApp({ database: database.current, staticDir, indexable: false });
+    const page = await app.request('/');
+    expect(page.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+    const robots = await app.request('/robots.txt');
+    expect(await robots.text()).toBe('User-agent: *\nDisallow: /\n');
+    expect(robots.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+  });
+
+  it('production pages carry no noindex header', async () => {
+    const app = createApp({ database: database.current, staticDir });
+    expect((await app.request('/')).headers.get('x-robots-tag')).toBeNull();
+  });
+});

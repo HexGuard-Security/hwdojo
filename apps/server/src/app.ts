@@ -23,6 +23,8 @@ export interface AppDeps {
   /** /api/learning: Progress and Checkpoints. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   learning?: Hono<any, BlankSchema, '/'>;
+  /** False outside production: every response says noindex and robots.txt disallows everything. */
+  indexable?: boolean;
   /** Outside production only: lets the e2e and smoke suites read sign-in codes. */
   testSink?: { token: string; latest(to: string, kind: string): Promise<{ subject: string; text: string } | undefined> };
 }
@@ -45,7 +47,7 @@ const contentSecurityPolicy = {
   frameAncestors: ["'none'"],
 };
 
-export function createApp({ database, staticDir, clock = systemClock, auth, learning, testSink }: AppDeps) {
+export function createApp({ database, staticDir, clock = systemClock, auth, learning, testSink, indexable = true }: AppDeps) {
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const app = new Hono<AppEnv>();
 
@@ -53,7 +55,12 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
   app.use(async (c, next) => {
     c.set('clock', clock);
     await next();
+    if (!indexable) c.header('X-Robots-Tag', 'noindex, nofollow');
   });
+
+  if (!indexable) {
+    app.get('/robots.txt', (c) => c.text('User-agent: *\nDisallow: /\n'));
+  }
 
   app.get('/healthz', async (c) => {
     const databaseOk = await database.ping();

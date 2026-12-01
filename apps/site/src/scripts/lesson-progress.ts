@@ -85,6 +85,8 @@ if (root) {
           if (button) button.disabled = false;
         }
       });
+      const submit = form.querySelector<HTMLButtonElement>('[data-checkpoint-submit]');
+      if (submit) submit.disabled = false;
     }
 
     if (markDone) {

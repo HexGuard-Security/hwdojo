@@ -45,7 +45,8 @@ export async function createServices(
   const deps: Omit<AppDeps, 'staticDir'> = {
     database,
     clock,
-    auth: { handler: (req) => auth.handler(req), guard: sendCodeGuard({ db: database.db, turnstile, clock }) },
+    indexable: config.appEnv === 'production',
+    auth: { handler: (req) => auth.handler(req), guard: sendCodeGuard({ db: database.db, turnstile, clock, skipTurnstileForTestAddresses: config.appEnv !== 'production' }) },
     learning: learningRoutes(new Learning(database.db, manifest, clock), { userIdOf, origin: config.baseUrl }),
   };
   if (config.appEnv !== 'production' && config.testSinkToken) {

@@ -3,9 +3,12 @@ import { E2E_SINK_TOKEN } from '../playwright.config.ts';
 
 export const needsDatabase = !process.env.TEST_DATABASE_URL;
 
+/** The smoke suite passes the deployed environment's sink token; local e2e uses the fixed one. */
+const sinkToken = () => process.env.SMOKE_SINK_TOKEN ?? E2E_SINK_TOKEN;
+
 export async function codeFor(page: Page, email: string): Promise<string> {
   const res = await page.request.get(`/api/test/emails/latest?to=${encodeURIComponent(email)}&kind=sign-in-code`, {
-    headers: { 'x-test-sink-token': E2E_SINK_TOKEN },
+    headers: { 'x-test-sink-token': sinkToken() },
   });
   expect(res.ok()).toBe(true);
   const { text } = (await res.json()) as { text: string };

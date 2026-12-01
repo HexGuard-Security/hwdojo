@@ -2,6 +2,7 @@ import { type Clock, systemClock } from '@hwdojo/shared';
 import { and, count, eq, gte, lt } from 'drizzle-orm';
 import type { MiddlewareHandler } from 'hono';
 import type { Db } from '../db.ts';
+import { isTestAddress } from '../email/mailer.ts';
 import { emailCodeRequests } from '../schema.ts';
 import type { TurnstileVerifier } from './turnstile.ts';
 
@@ -17,14 +18,23 @@ export const EMAIL_LIMITS = [
  * In front of "send me a code": Turnstile, then the per-email limit.
  * OAuth sign-ins never pass through here.
  */
-export function sendCodeGuard({ db, turnstile, clock = systemClock }: { db: Db; turnstile: TurnstileVerifier; clock?: Clock }): MiddlewareHandler {
+export function sendCodeGuard({
+  db,
+  turnstile,
+  clock = systemClock,
+  skipTurnstileForTestAddresses = false,
+}: {
+  db: Db;
+  turnstile: TurnstileVerifier;
+  clock?: Clock;
+  /**
+   * Outside production only: test-domain addresses (whose mail never leaves the
+   * platform) skip Turnstile, so the staging smoke suite can sign in.
+   */
+  skipTurnstileForTestAddresses?: boolean;
+}): MiddlewareHandler {
   return async (c, next) => {
     if (c.req.method !== 'POST' || c.req.path !== SEND_CODE_PATH) return next();
-
-    const ip = c.req.header('cf-connecting-ip');
-    if (!(await turnstile(c.req.header('x-turnstile-token'), ip))) {
-      return c.json({ code: 'TURNSTILE_FAILED', message: 'Please complete the check and try again.' }, 403);
-    }
 
     let email = '';
     try {
@@ -32,6 +42,12 @@ export function sendCodeGuard({ db, turnstile, clock = systemClock }: { db: Db; 
       email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     } catch {
       // Better Auth answers malformed bodies itself.
+    }
+
+    const ip = c.req.header('cf-connecting-ip');
+    const skip = skipTurnstileForTestAddresses && email !== '' && isTestAddress(email);
+    if (!skip && !(await turnstile(c.req.header('x-turnstile-token'), ip))) {
+      return c.json({ code: 'TURNSTILE_FAILED', message: 'Please complete the check and try again.' }, 403);
     }
     if (email) {
       const now = clock.now();

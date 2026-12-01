@@ -65,7 +65,8 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
             </fieldset>
           ))}
           <div class="actions">
-            <button class="button primary" type="submit">
+            {/* Enabled by the script once it handles submission (no native submit race). */}
+            <button class="button primary" type="submit" disabled data-checkpoint-submit>
               {t('checkpoint.check')}
             </button>
           </div>

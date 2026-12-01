@@ -1,0 +1,29 @@
+name: Deploy staging
+
+# Every merge to main deploys to staging on the box (ADR 0007).
+# Runs only on the self-hosted runner, only for main.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, hwdojo]
+    timeout-minutes: 20
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - name: Deploy
+        run: ops/deploy.sh staging
+      - name: Smoke test staging
+        run: ops/smoke.sh staging
