@@ -62,6 +62,10 @@ _Avoid_: Exercise, challenge, module
 The emulated workbench a Lab runs on: exactly one target board running its real firmware, and the Learner's tools (probes, adapters, consoles). Starts fresh on every visit and can be reset at any time; anything it produces (such as a flash dump) can be downloaded.
 _Avoid_: Simulator, sandbox, playground
 
+**Board**:
+A kind of emulated target hardware a Bench can hold, with the pads and connectors the Learner's tools can attach to. Defined once by the platform; each Lab names the Board it runs on and the tools it offers.
+_Avoid_: Device, target, chip
+
 **Step**:
 One guided task within a Lab, with free hints and a Check. Steps guide the Learner but never gate the Flag.
 _Avoid_: Task, stage, item
