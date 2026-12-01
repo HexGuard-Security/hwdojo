@@ -1,5 +1,6 @@
 ---
 import { t } from '@hwdojo/shared';
+import AccountLink from './AccountLink.astro';
 
 export interface Crumb {
   label: string;
@@ -28,7 +29,7 @@ const { crumbs } = Astro.props;
     </ol>
   </nav>
   <div class="actions"><slot name="actions" /></div>
-  <!-- The Account avatar arrives with sign-in. -->
+  <AccountLink />
 </header>
 
 <style>

@@ -1,0 +1,24 @@
+import { Resend } from 'resend';
+import type { Email, Mailer } from './mailer.ts';
+
+export const FROM = 'hwdojo <no-reply@mail.hwdojo.com>';
+export const REPLY_TO = 'support@hwdojo.com';
+
+/** Sends through Resend. Open and click tracking stay off (they are off by default and never enabled here). */
+export function resendMailer(apiKey: string): Mailer {
+  const resend = new Resend(apiKey);
+  return {
+    async send(email: Email) {
+      const { error } = await resend.emails.send({
+        from: FROM,
+        replyTo: REPLY_TO,
+        to: email.to,
+        subject: email.subject,
+        text: email.text,
+        html: email.html,
+        tags: [{ name: 'kind', value: email.kind }],
+      });
+      if (error) throw new Error(`Resend refused ${email.kind} email: ${error.name}: ${error.message}`);
+    },
+  };
+}

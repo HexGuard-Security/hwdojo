@@ -11,11 +11,12 @@ interface Props {
   section?: Section;
   crumbs: Crumb[];
   outline?: Outline;
+  noindex?: boolean;
 }
-const { title, description, section, crumbs, outline } = Astro.props;
+const { title, description, section, crumbs, outline, noindex = false } = Astro.props;
 ---
 
-<Base title={title} {...description ? { description } : {}}>
+<Base title={title} noindex={noindex} {...description ? { description } : {}}>
   <div class="app">
     <Sidebar current={section} outline={outline} />
     <div class="column">

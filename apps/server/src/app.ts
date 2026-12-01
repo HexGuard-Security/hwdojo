@@ -2,34 +2,46 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { type Clock, type HealthResponse, systemClock } from '@hwdojo/shared';
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { secureHeaders } from 'hono/secure-headers';
 import type { Database } from './db.ts';
 import { cacheControlFor } from './static.ts';
+
+/** Sign-in: Better Auth's handler plus the guard in front of "send me a code". */
+export interface AuthRoutes {
+  handler(request: Request): Promise<Response>;
+  guard: MiddlewareHandler;
+}
 
 export interface AppDeps {
   database: Pick<Database, 'ping'>;
   /** Directory holding the static site build (Astro `dist`). */
   staticDir: string;
   clock?: Clock;
+  auth?: AuthRoutes;
+  /** Outside production only: lets the e2e and smoke suites read sign-in codes. */
+  testSink?: { token: string; latest(to: string, kind: string): Promise<{ subject: string; text: string } | undefined> };
 }
 
 export type AppEnv = { Variables: { clock: Clock } };
 
+const TURNSTILE = 'https://challenges.cloudflare.com';
+
 const contentSecurityPolicy = {
   defaultSrc: ["'self'"],
-  scriptSrc: ["'self'"],
+  scriptSrc: ["'self'", TURNSTILE],
   styleSrc: ["'self'", "'unsafe-inline'"],
   imgSrc: ["'self'", 'data:'],
   fontSrc: ["'self'"],
   connectSrc: ["'self'"],
+  frameSrc: [TURNSTILE],
   objectSrc: ["'none'"],
   baseUri: ["'self'"],
   formAction: ["'self'"],
   frameAncestors: ["'none'"],
 };
 
-export function createApp({ database, staticDir, clock = systemClock }: AppDeps) {
+export function createApp({ database, staticDir, clock = systemClock, auth, testSink }: AppDeps) {
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const app = new Hono<AppEnv>();
 
@@ -47,6 +59,24 @@ export function createApp({ database, staticDir, clock = systemClock }: AppDeps)
     c.header('Cache-Control', 'no-store');
     return c.json(body, databaseOk ? 200 : 503);
   });
+
+  if (auth) {
+    app.use('/api/auth/*', async (c, next) => {
+      c.header('Cache-Control', 'no-store');
+      await next();
+    });
+    app.use('/api/auth/*', auth.guard);
+    app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
+  }
+
+  if (testSink) {
+    app.get('/api/test/emails/latest', async (c) => {
+      if (c.req.header('x-test-sink-token') !== testSink.token) return c.json({ code: 'FORBIDDEN' }, 403);
+      const email = await testSink.latest(c.req.query('to') ?? '', c.req.query('kind') ?? '');
+      c.header('Cache-Control', 'no-store');
+      return email ? c.json({ subject: email.subject, text: email.text }) : c.json({ code: 'NOT_FOUND' }, 404);
+    });
+  }
 
   const staticFiles = serveStatic({ root: staticDir });
   app.use('*', async (c, next) => {

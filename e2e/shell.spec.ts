@@ -44,3 +44,10 @@ test.describe('phone', () => {
     }
   });
 });
+
+test('the sign-in screen starts at the email step', async ({ page }) => {
+  await page.goto('/sign-in');
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  await expect(page.getByLabel('Sign-in code')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Sign In' })).toBeHidden();
+});

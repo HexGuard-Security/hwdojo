@@ -1,0 +1,110 @@
+import { type Clock, systemClock } from '@hwdojo/shared';
+import { betterAuth } from 'better-auth';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { admin, emailOTP } from 'better-auth/plugins';
+import type { Config } from '../config.ts';
+import type { Db } from '../db.ts';
+import type { Mailer } from '../email/index.ts';
+import { signInCodeEmail } from '../email/templates.ts';
+import { accounts, sessions, users, verifications } from '../schema.ts';
+
+export const CODE_MINUTES = 10;
+const DAY = 24 * 60 * 60;
+
+export interface AuthDeps {
+  db: Db;
+  config: Config;
+  mailer: Mailer;
+  clock?: Clock;
+}
+
+/**
+ * Better Auth: Google, GitHub and email one-time codes; no passwords. Sign-in
+ * methods that share a verified email link to the same Account. Rolling
+ * sessions of about 30 days. Admins disable Accounts through the admin plugin.
+ */
+export function createAuth({ db, config, mailer, clock = systemClock }: AuthDeps) {
+  const secure = config.baseUrl.startsWith('https://');
+  return betterAuth({
+    appName: 'hwdojo',
+    baseURL: config.baseUrl,
+    basePath: '/api/auth',
+    secret: config.authSecret,
+    trustedOrigins: [config.baseUrl],
+    telemetry: { enabled: false },
+    database: drizzleAdapter(db, { provider: 'pg', usePlural: true, schema: { users, sessions, accounts, verifications } }),
+    emailAndPassword: { enabled: false },
+    socialProviders: {
+      ...(config.google ? { google: { ...config.google, prompt: 'select_account' as const } } : {}),
+      ...(config.github ? { github: config.github } : {}),
+    },
+    account: {
+      accountLinking: { enabled: true, trustedProviders: ['google', 'github', 'email-otp'] },
+    },
+    session: {
+      expiresIn: 30 * DAY,
+      updateAge: DAY,
+    },
+    user: {
+      additionalFields: {
+        termsVersion: { type: 'string', required: false, input: false },
+        termsAcceptedAt: { type: 'date', required: false, input: false },
+      },
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          // Creating an Account means accepting the Terms shown on the sign-in screen.
+          before: async (user) => ({
+            data: {
+              ...user,
+              name: user.name?.trim() || user.email.split('@')[0] || 'Learner',
+              termsVersion: config.termsVersion,
+              termsAcceptedAt: clock.now(),
+            },
+          }),
+        },
+      },
+      session: {
+        create: {
+          // Minimal Account data: no IP address or user agent kept with sessions.
+          before: async (session) => ({ data: { ...session, ipAddress: null, userAgent: null } }),
+        },
+      },
+    },
+    rateLimit: {
+      enabled: true,
+      storage: 'memory',
+      window: 60,
+      max: 100,
+      customRules: {
+        '/email-otp/send-verification-otp': { window: 10 * 60, max: 10 },
+        '/sign-in/email-otp': { window: 60, max: 10 },
+      },
+    },
+    advanced: {
+      cookiePrefix: 'hwdojo',
+      useSecureCookies: secure,
+      ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
+    },
+    plugins: [
+      emailOTP({
+        otpLength: 6,
+        expiresIn: CODE_MINUTES * 60,
+        allowedAttempts: 5,
+        storeOTP: 'hashed',
+        rateLimit: { window: 10 * 60, max: 10 },
+        async sendVerificationOTP({ email, otp, type }) {
+          if (type !== 'sign-in') return;
+          const rendered = await signInCodeEmail(otp, CODE_MINUTES);
+          await mailer.send({ to: email, kind: 'sign-in-code', ...rendered });
+        },
+      }),
+      admin({
+        bannedUserMessage: 'This Account is disabled. Contact support@hwdojo.com if you think this is a mistake.',
+      }),
+    ],
+  });
+}
+
+export type Auth = ReturnType<typeof createAuth>;

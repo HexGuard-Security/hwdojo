@@ -9,12 +9,20 @@
   "dependencies": {
     "@hono/node-server": "2.1.11",
     "@hwdojo/shared": "workspace:*",
+    "@react-email/components": "1.0.12",
+    "@react-email/render": "2.3.1",
+    "better-auth": "1.7.29",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.23",
-    "pg": "8.23.1"
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "resend": "6.41.0"
   },
   "devDependencies": {
     "@types/pg": "8.23.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.2.3",
     "drizzle-kit": "0.31.11"
   }
 }

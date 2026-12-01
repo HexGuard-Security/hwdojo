@@ -1,6 +1,7 @@
 ---
 import { t } from '@hwdojo/shared';
 import BoardPreview from '../components/BoardPreview.astro';
+import AccountLink from '../components/AccountLink.astro';
 import BrandMark from '../components/BrandMark.astro';
 import Icon, { type IconName } from '../components/Icon.astro';
 import { sections } from '../components/nav.ts';
@@ -24,7 +25,8 @@ const catalogue = content.catalogue.filter((l) => l.paths.length > 0);
     <nav aria-label={t('nav.main')}>
       <ul>{topNav.map((s) => <li><a href={s.href}>{t(s.label)}</a></li>)}</ul>
     </nav>
-    <!-- "Sign In" arrives with the sign-in ticket. -->
+    <span class="spacer"></span>
+    <AccountLink />
   </header>
 
   <main id="main-content" tabindex="-1">
@@ -101,6 +103,9 @@ const catalogue = content.catalogue.filter((l) => l.paths.length > 0);
     align-items: center;
     gap: 1.125rem;
     padding-block: 0.5rem;
+  }
+  .spacer {
+    flex: 1;
   }
   .top ul {
     display: flex;

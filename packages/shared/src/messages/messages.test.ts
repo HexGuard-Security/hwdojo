@@ -12,7 +12,7 @@ describe('t', () => {
   });
 
   it('formats every message in the catalogue', () => {
-    const values = { year: '2026', modules: 2, items: 5, number: '1', title: 'T', minutes: 5, path: 'P' };
+    const values = { year: '2026', modules: 2, items: 5, number: '1', title: 'T', minutes: 5, path: 'P', name: 'N', email: 'e@x', terms: 'Terms', privacy: 'Privacy' };
     for (const key of Object.keys(en) as (keyof typeof en)[]) {
       expect(() => t(key, values), key).not.toThrow();
     }

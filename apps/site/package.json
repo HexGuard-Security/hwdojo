@@ -10,7 +10,8 @@
   "dependencies": {
     "@hwdojo/content": "workspace:*",
     "@hwdojo/shared": "workspace:*",
-    "astro": "7.4.13"
+    "astro": "7.4.13",
+    "better-auth": "1.7.29"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",

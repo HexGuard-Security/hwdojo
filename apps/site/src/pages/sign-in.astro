@@ -1,0 +1,163 @@
+---
+import { t } from '@hwdojo/shared';
+import BrandMark from '../components/BrandMark.astro';
+import Base from '../layouts/Base.astro';
+
+const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
+const providers = (import.meta.env.PUBLIC_OAUTH_PROVIDERS ?? 'google,github').split(',').filter(Boolean);
+const clientMessages = Object.fromEntries(
+  (
+    [
+      'signIn.working',
+      'signIn.codeSent',
+      'signIn.error.generic',
+      'signIn.error.code',
+      'signIn.error.turnstile',
+      'signIn.error.tooMany',
+      'signIn.error.disabled',
+      'signIn.error.oauth',
+    ] as const
+  ).map((k) => [k, t(k, { email: '{email}' })]),
+);
+const [agreeBefore, agreeMiddle, agreeAfter] = t('signIn.agree', { terms: '\u0000', privacy: '\u0000' }).split('\u0000');
+---
+
+<Base title={`${t('signIn.title')} · hwdojo`} noindex>
+  <main id="main-content" tabindex="-1" class="page">
+    <BrandMark />
+    <div class="card panel">
+      <h1>{t('signIn.title')}</h1>
+      <p class="muted">{t('signIn.lede')}</p>
+
+      <p class="status" role="status" aria-live="polite" data-status></p>
+
+      {
+        providers.length > 0 && (
+          <div class="providers">
+            {providers.includes('google') && (
+              <button class="button" type="button" data-provider="google">
+                {t('signIn.google')}
+              </button>
+            )}
+            {providers.includes('github') && (
+              <button class="button" type="button" data-provider="github">
+                {t('signIn.github')}
+              </button>
+            )}
+          </div>
+          <p class="divider" aria-hidden="true"><span>{t('signIn.or')}</span></p>
+        )
+      }
+
+      <form data-step="email" novalidate>
+        <label for="email">{t('signIn.email')}</label>
+        <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required spellcheck="false" />
+        {siteKey && <div class="cf-turnstile" data-sitekey={siteKey} data-response-field="false"></div>}
+        <button class="button primary" type="submit">{t('signIn.sendCode')}</button>
+      </form>
+
+      <form data-step="code" hidden novalidate>
+        <p data-code-sent></p>
+        <label for="code">{t('signIn.code')}</label>
+        <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+        <button class="button primary" type="submit">{t('signIn.submit')}</button>
+        <button class="link-button" type="button" data-restart>{t('signIn.differentEmail')}</button>
+      </form>
+
+      <p class="legal muted">
+        {agreeBefore}<a href="/legal/terms">{t('signIn.terms')}</a>{agreeMiddle}<a href="/legal/privacy">{t('signIn.privacy')}</a>{agreeAfter}
+      </p>
+    </div>
+  </main>
+  <script type="application/json" id="sign-in-messages" set:html={JSON.stringify(clientMessages)} />
+  {siteKey && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
+</Base>
+
+<script>
+  import '../scripts/sign-in.ts';
+</script>
+
+<style>
+  .page {
+    display: grid;
+    justify-items: center;
+    gap: 1.5rem;
+    min-block-size: 100dvh;
+    align-content: center;
+    padding: 2rem max(1rem, env(safe-area-inset-left));
+  }
+  .page:focus {
+    outline: none;
+  }
+  .panel {
+    display: grid;
+    gap: 1rem;
+    inline-size: min(100%, 26rem);
+    padding: 1.5rem;
+  }
+  h1 {
+    font-size: 1.5rem;
+  }
+  .status:empty {
+    display: none;
+  }
+  .status {
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--line);
+    border-inline-start: 4px solid var(--accent);
+    border-radius: var(--radius-m);
+  }
+  .providers {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--muted);
+    font-size: var(--text-s);
+  }
+  .divider::before,
+  .divider::after {
+    content: '';
+    flex: 1;
+    border-block-start: 1px solid var(--line);
+  }
+  form {
+    display: grid;
+    gap: 0.5rem;
+  }
+  label {
+    font-size: var(--text-s);
+    font-weight: 600;
+  }
+  input {
+    min-block-size: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+    font-size: var(--text-l);
+  }
+  #code {
+    font-family: var(--font-mono);
+    letter-spacing: 0.3em;
+  }
+  .link-button {
+    justify-self: start;
+    min-block-size: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .legal {
+    font-size: var(--text-s);
+  }
+</style>

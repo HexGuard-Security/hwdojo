@@ -9,6 +9,7 @@ const templates = [
   '/paths/fixture-firmware/where-firmware-lives',
   '/paths/fixture-firmware/old-tools',
   '/labs',
+  '/sign-in',
   '/no/such/page',
 ];
 

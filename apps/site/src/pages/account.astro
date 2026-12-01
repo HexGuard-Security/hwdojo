@@ -1,0 +1,72 @@
+---
+import { t } from '@hwdojo/shared';
+import AppLayout from '../layouts/AppLayout.astro';
+---
+
+<AppLayout title={`${t('account.title')} · hwdojo`} crumbs={[{ label: t('account.title') }]} noindex>
+  <h1 class="large-title">{t('account.title')}</h1>
+  <section class="card details" aria-labelledby="who" data-account hidden>
+    <h2 id="who" class="muted label">{t('account.signedInAs')}</h2>
+    <p><strong data-name></strong></p>
+    <p class="muted" data-email></p>
+  </section>
+  <p class="muted" data-loading>{t('account.loading')}</p>
+  <section class="actions" data-account hidden>
+    <div><button class="button" type="button" data-sign-out>{t('account.signOut')}</button></div>
+    <div class="everywhere">
+      <button class="button" type="button" data-sign-out-everywhere>{t('account.signOutEverywhere')}</button>
+      <p class="muted help">{t('account.signOutEverywhereHelp')}</p>
+    </div>
+  </section>
+</AppLayout>
+
+<script>
+  import { authClient } from '../scripts/auth-client.ts';
+  import { currentUser } from '../scripts/session.ts';
+
+  const user = await currentUser();
+  if (!user) {
+    location.replace(`/sign-in?next=${encodeURIComponent('/account')}`);
+  } else {
+    document.querySelector('[data-loading]')?.remove();
+    for (const el of document.querySelectorAll<HTMLElement>('[data-account]')) el.hidden = false;
+    const name = document.querySelector('[data-name]');
+    const email = document.querySelector('[data-email]');
+    if (name) name.textContent = user.name;
+    if (email) email.textContent = user.email;
+    document.querySelector('[data-sign-out]')?.addEventListener('click', async () => {
+      await authClient.signOut();
+      location.assign('/');
+    });
+    document.querySelector('[data-sign-out-everywhere]')?.addEventListener('click', async () => {
+      await authClient.revokeSessions();
+      location.assign('/');
+    });
+  }
+</script>
+
+<style>
+  .large-title {
+    font-size: var(--text-xl);
+  }
+  .details {
+    display: grid;
+    gap: 0.25rem;
+    max-inline-size: 32rem;
+  }
+  .label {
+    font-size: var(--text-s);
+    font-weight: 600;
+  }
+  .actions {
+    display: grid;
+    gap: 1rem;
+  }
+  .everywhere {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .help {
+    font-size: var(--text-s);
+  }
+</style>

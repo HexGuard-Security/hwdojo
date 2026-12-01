@@ -2,22 +2,39 @@ import { defineConfig, devices } from '@playwright/test';
 
 // Not 4173/4174: those belong to production and staging on the box.
 const port = 4190;
+const baseURL = `http://127.0.0.1:${port}`;
+
+/** With the dev/test Postgres cluster available, the e2e server gets its own fresh database. */
+function e2eDatabaseUrl(): string | undefined {
+  const admin = process.env.TEST_DATABASE_URL;
+  if (!admin) return undefined;
+  const url = new URL(admin);
+  url.pathname = '/hwdojo_e2e';
+  return url.toString();
+}
+const databaseUrl = e2eDatabaseUrl();
+export const E2E_SINK_TOKEN = 'e2e-sink-token';
 
 export default defineConfig({
   testDir: 'e2e',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
-  use: { baseURL: `http://127.0.0.1:${port}` },
+  use: { baseURL },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'pnpm build && node apps/server/src/main.ts',
-    url: `http://127.0.0.1:${port}/`,
+    command: 'pnpm build && node apps/server/test/prepare-e2e-db.ts && node apps/server/src/main.ts',
+    url: `${baseURL}/`,
     reuseExistingServer: !process.env.CI,
     env: {
       PORT: String(port),
-      // Pages don't touch the database; an unreachable URL is fine here.
-      DATABASE_URL: process.env.DATABASE_URL ?? 'postgres://nobody@127.0.0.1:1/none',
+      APP_ENV: 'test',
+      BASE_URL: baseURL,
+      MAIL_TRANSPORT: 'sink',
+      TEST_SINK_TOKEN: E2E_SINK_TOKEN,
+      // Pages don't need the database; sign-in tests skip without one.
+      DATABASE_URL: databaseUrl ?? 'postgres://nobody@127.0.0.1:1/none',
+      ...(process.env.TEST_DATABASE_URL ? { TEST_DATABASE_URL: process.env.TEST_DATABASE_URL } : {}),
     },
   },
 });

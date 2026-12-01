@@ -1,10 +1,26 @@
 import { resolve } from 'node:path';
 
+export type AppEnv = 'production' | 'staging' | 'test' | 'development';
+export type MailTransport = 'resend' | 'staging' | 'sink';
+
 export interface Config {
+  appEnv: AppEnv;
   port: number;
   host: string;
   databaseUrl: string;
   staticDir: string;
+  /** Public origin, e.g. https://hwdojo.com. */
+  baseUrl: string;
+  authSecret: string;
+  google?: { clientId: string; clientSecret: string };
+  github?: { clientId: string; clientSecret: string };
+  mail: { transport: MailTransport; resendApiKey?: string; stagingAllowlist: string[] };
+  /** Absent only in test and development, where Turnstile is skipped. */
+  turnstileSecret?: string;
+  /** Version (effective date) of the Terms a new Account accepts. */
+  termsVersion: string;
+  /** Shared secret for reading the test mail sink (never set in production). */
+  testSinkToken?: string;
 }
 
 function required(env: NodeJS.ProcessEnv, name: string): string {
@@ -13,11 +29,48 @@ function required(env: NodeJS.ProcessEnv, name: string): string {
   return value;
 }
 
+function pair(env: NodeJS.ProcessEnv, prefix: string) {
+  const clientId = env[`${prefix}_CLIENT_ID`];
+  const clientSecret = env[`${prefix}_CLIENT_SECRET`];
+  return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const appEnv = (env.APP_ENV ?? 'development') as AppEnv;
+  if (!['production', 'staging', 'test', 'development'].includes(appEnv)) throw new Error(`Unknown APP_ENV ${appEnv}`);
+  const deployed = appEnv === 'production' || appEnv === 'staging';
+  const transport = (env.MAIL_TRANSPORT ?? (deployed ? 'resend' : 'sink')) as MailTransport;
+
+  const google = pair(env, 'GOOGLE');
+  const github = pair(env, 'GITHUB');
+  const resendApiKey = env.RESEND_API_KEY;
+  const turnstileSecret = deployed ? required(env, 'TURNSTILE_SECRET') : env.TURNSTILE_SECRET;
+  const testSinkToken = env.TEST_SINK_TOKEN;
+
+  if (appEnv === 'production') {
+    // Production only ever sends real email, and never exposes the test sink.
+    if (transport !== 'resend') throw new Error('Production must use MAIL_TRANSPORT=resend');
+    if (testSinkToken) throw new Error('TEST_SINK_TOKEN must not be set in production');
+  }
+  if (transport !== 'sink' && !resendApiKey) throw new Error('RESEND_API_KEY is required unless MAIL_TRANSPORT=sink');
+
   return {
+    appEnv,
     port: Number(env.PORT ?? 4173),
     host: env.HOST ?? '127.0.0.1',
     databaseUrl: required(env, 'DATABASE_URL'),
     staticDir: resolve(env.STATIC_DIR ?? resolve(import.meta.dirname, '../../site/dist')),
+    baseUrl: env.BASE_URL ?? `http://127.0.0.1:${env.PORT ?? 4173}`,
+    authSecret: deployed ? required(env, 'AUTH_SECRET') : (env.AUTH_SECRET ?? 'development-only-secret-not-for-deploys-000'),
+    ...(google ? { google } : {}),
+    ...(github ? { github } : {}),
+    mail: {
+      transport,
+      ...(resendApiKey ? { resendApiKey } : {}),
+      stagingAllowlist: (env.MAIL_STAGING_ALLOWLIST ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+    },
+    ...(turnstileSecret ? { turnstileSecret } : {}),
+    termsVersion: env.TERMS_VERSION ?? '2026-12-01',
+    ...(testSinkToken ? { testSinkToken } : {}),
   };
 }

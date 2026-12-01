@@ -21,6 +21,11 @@ a {
   color: inherit;
 }
 
+/* Author display rules must never undo the hidden attribute. */
+[hidden] {
+  display: none !important;
+}
+
 h1,
 h2,
 h3 {
