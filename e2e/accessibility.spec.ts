@@ -12,6 +12,8 @@ const templates = [
   '/paths/getting-started',
   '/paths/getting-started/measuring-with-a-multimeter',
   '/paths/getting-started/how-labs-work',
+  '/paths/wired-interfaces',
+  '/paths/wired-interfaces/uart-consoles',
   '/labs',
   '/labs/blink-serial',
   '/labs/blink-serial/bench',

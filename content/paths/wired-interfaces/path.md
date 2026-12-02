@@ -1,0 +1,21 @@
+---
+title: Wired interfaces
+level: CHH
+summary: Find a device's serial console and its debug port, then use them to log in, read its memory, and rewrite its flash.
+status: published
+modules:
+  - slug: uart
+    title: Serial consoles
+    items:
+      - lesson: uart-consoles
+      - lab: uart-console
+  - slug: swd
+    title: Debug ports
+    items:
+      - lesson: jtag-and-swd
+      - lab: swd-dump
+      - lab: swd-patch
+---
+Most devices keep two doors that engineers used in the factory: a serial console that prints the boot log, and a debug port that can stop the processor and read its memory. This Path shows you how to find both on a board and walk through them.
+
+The serial console Lab is free. The two debug port Labs need a Pass. Every Lesson is open to everyone.

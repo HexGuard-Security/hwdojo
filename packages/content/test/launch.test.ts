@@ -42,3 +42,28 @@ describe('the Getting started Path', () => {
     }
   });
 });
+
+describe('the Wired interfaces Path', () => {
+  it('is Published at CHH after Getting started: a UART Module and an SWD Module, each a Lesson then its Labs', async () => {
+    const { content } = await built;
+    expect(content.catalogue.find((c) => c.level === 'CHH')?.paths.map((p) => p.slug)).toEqual(['getting-started', 'wired-interfaces']);
+    const path = content.paths.find((p) => p.slug === 'wired-interfaces');
+    expect(path?.status).toBe('published');
+    const modules = path?.modules.map((m) => m.items.map((i) => (i.kind === 'lab' ? `${i.slug} (${i.access})` : i.slug)));
+    expect(modules).toEqual([
+      ['uart-consoles', 'uart-console (free)'],
+      ['jtag-and-swd', 'swd-dump (paid)', 'swd-patch (paid)'],
+    ]);
+    for (const lab of ['uart-console', 'swd-dump', 'swd-patch']) expect(content.labs.find((l) => l.slug === lab)?.status).toBe('published');
+  });
+
+  it('ends both Lessons in a Checkpoint and gives each figure alt text', async () => {
+    const { content } = await built;
+    const lessons = content.lessons.filter((l) => l.pathSlug === 'wired-interfaces');
+    expect(lessons.map((l) => [l.slug, l.checkpoint?.questions.length ?? 0]).sort()).toEqual([
+      ['jtag-and-swd', 5],
+      ['uart-consoles', 5],
+    ]);
+    for (const l of lessons) expect(l.html).toMatch(/<img\b[^>]*\balt="[^"]{20,}"[^>]*>/);
+  });
+});

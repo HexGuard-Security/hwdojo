@@ -1,0 +1,45 @@
+questions:
+  - id: which-pad-is-tx
+    kind: single
+    prompt: Four pads sit in a row. With the board powered, one is a steady 3.3 V, one is 0 V, one toggles in bursts on a logic analyzer while the device boots, and one idles high and never changes. Which is the device's TX?
+    options:
+      - { id: toggles, text: "The one that toggles in bursts during boot" }
+      - { id: steady, text: "The steady 3.3 V pad" }
+      - { id: idle-high, text: "The one that idles high and never changes" }
+      - { id: zero, text: "The 0 V pad" }
+    answer: toggles
+    explanation: TX is the line the device talks on, and it talks most at boot. The steady 3.3 V pad is likely VCC, the 0 V pad is ground, and the quiet pad that idles high is likely RX, waiting for input.
+  - id: baud-from-pulse
+    kind: short
+    prompt: The shortest pulse in your capture is about 104 microseconds. What baud rate do you set on the adapter?
+    accepted: ["9600", "9600 baud", "9600 bps", "9,600"]
+    explanation: One bit lasts 104 µs, and 1 / 0.000104 s is about 9615 bits per second. The nearest standard rate is 9600.
+  - id: garbage
+    kind: single
+    prompt: You wire the adapter and see a stream of random-looking characters every time the device boots. What is the most likely cause?
+    options:
+      - { id: wrong-baud, text: "The adapter is set to the wrong baud rate" }
+      - { id: wrong-pad, text: "You are connected to the device's RX" }
+      - { id: no-vcc, text: "The adapter's VCC isn't connected" }
+      - { id: broken, text: "The device's console is broken" }
+    answer: wrong-baud
+    explanation: Characters that arrive exactly when the device boots mean you are on its TX and the timing is off. RX would be silent, and VCC should be left unconnected on a powered device anyway.
+  - id: wiring
+    kind: multiple
+    prompt: You want to read the boot log and type commands on a device that has its own power supply. Which connections do you make?
+    options:
+      - { id: gnd, text: "Adapter GND to device GND" }
+      - { id: rx-tx, text: "Adapter RX to device TX" }
+      - { id: tx-rx, text: "Adapter TX to device RX" }
+      - { id: vcc, text: "Adapter VCC to device VCC" }
+    answer: [gnd, rx-tx, tx-rx]
+    explanation: Share ground and cross the data lines, so each side receives what the other transmits. Leave VCC unconnected, or two supplies end up fighting each other.
+  - id: help-list
+    kind: single
+    prompt: You've logged in to a device's console, and `help` lists five commands. What should you assume?
+    options:
+      - { id: maybe-more, text: "There may be more commands than help lists" }
+      - { id: complete, text: "Those five are the only commands" }
+      - { id: nothing, text: "A console with so few commands isn't worth exploring" }
+    answer: maybe-more
+    explanation: Maintenance and factory commands are often left in the firmware but left out of the help text. The strings in a firmware dump, or a manual for a related product, can reveal them.
