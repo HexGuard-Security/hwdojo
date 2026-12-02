@@ -12,7 +12,7 @@ Until launch, `hwdojo.com` is served by the placeholder (`hwdojo-placeholder`, a
   - [ ] `HEALTHCHECKS_PASS_REMINDERS_URL` (with #56).
   - [ ] `PAYMENTS_INR` / `PAYMENTS_USD` stay unset (off) until a provider is approved and built (#47, #48).
 - [ ] **Content and pages:** the lawyer's review of Terms, Privacy and Refunds, every legal placeholder filled (the production build warns about each), real prices in `content/pricing.yaml` with `placeholder: false`.
-- [ ] **Backups** running for production (#56) before real Learners sign up.
+- [ ] **Backups** running for production before real Learners sign up, and one box-rebuild rehearsal done ([backups.md](backups.md)).
 
 ## The cutover
 

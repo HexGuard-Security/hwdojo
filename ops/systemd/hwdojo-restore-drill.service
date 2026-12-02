@@ -1,0 +1,8 @@
+[Unit]
+Description=hwdojo monthly restore drill into a scratch instance
+After=postgresql@18-main.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/hwdojo/restore-drill.sh
+Nice=10

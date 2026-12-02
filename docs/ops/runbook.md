@@ -18,6 +18,7 @@ Everything here is scripted in `ops/` and idempotent. Decisions: ADR 0006, ADR 0
 | Daily retention (contact messages > 12 months) | `hwdojo-<env>-retention.timer` (03:45 UTC; skipped until the environment has a release) |
 | Pass-expiry reminders | `hwdojo-<env>-reminders.timer` (04:00 UTC = 09:30 IST); pings Healthchecks.io |
 | GitHub Actions runner | `hwdojo-deploy` user, label `hwdojo` |
+| Backups (pgBackRest + env files, encrypted, to R2) | `hwdojo-backup.timer` (02:30 UTC), `hwdojo-restore-drill.timer` (1st, 05:00 UTC); see [backups.md](backups.md) |
 
 Staging is `https://staging.hwdojo.com` on the `hwdojo` tunnel, behind Cloudflare Access (allowlisted emails + the `hwdojo-staging-ci` service token). `/healthz` and `/api/webhooks/*` bypass Access. Staging answers `X-Robots-Tag: noindex` and a disallow-all `robots.txt`, and sends real email only to `MAIL_STAGING_ALLOWLIST` (with a `[staging]` subject prefix); test-domain mail goes to the sink and everything else is dropped.
 
@@ -45,7 +46,7 @@ Production changes only when a Release tag is pushed (ADR 0007). Tags are `v<yea
    - if the smoke fails, `ops/rollback.sh prod` puts the previous release back, and the workflow fails.
 4. **By hand** (the runner is down): `sudo -u hwdojo-deploy -H bash -lc 'cd <checkout at the tag> && ops/release.sh'`.
 
-Before launch day, production runs on `127.0.0.1:4175` and the smoke goes there; after the cutover it goes through `https://hwdojo.com`. A deploy never takes over a port something else holds. The restore point before production migrations arrives with backups (#56): `ops/deploy.sh` calls `/usr/local/sbin/hwdojo-restore-point` once it exists.
+Before launch day, production runs on `127.0.0.1:4175` and the smoke goes there; after the cutover it goes through `https://hwdojo.com`. A deploy never takes over a port something else holds. Before migrating production, `ops/deploy.sh` marks a named restore point (`release-<sha12>`) once backups are set up ([backups.md](backups.md)).
 
 ## Email
 

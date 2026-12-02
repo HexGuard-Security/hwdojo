@@ -1,0 +1,9 @@
+[Unit]
+Description=hwdojo production backup: pgBackRest full backup and env files to R2
+After=postgresql@18-main.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/hwdojo/backup-daily.sh
+Nice=10
+IOSchedulingClass=idle
