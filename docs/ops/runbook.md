@@ -13,7 +13,7 @@ Everything here is scripted in `ops/` and idempotent. Decisions: ADR 0006, ADR 0
 | Releases | `/srv/hwdojo/<env>/releases/<time>-<sha>`, `current` → the live one |
 | Runtime settings and secrets | `/etc/hwdojo/<env>.env` (root:hwdojo-<env>, 0640) |
 | Deploy-time secrets (migration URL, Access service token) | `/etc/hwdojo/<env>.deploy.env` (root:hwdojo-deploy, 0640) |
-| Services | `hwdojo-staging` (:4174), `hwdojo-prod` (:4173, installed, stopped until launch) |
+| Services | `hwdojo-staging` (:4174), `hwdojo-prod` (127.0.0.1:4175 until launch day, then :4173; see [launch.md](launch.md)) |
 | Nightly test-Account cleanup | `hwdojo-staging-cleanup.timer` (03:30 UTC) |
 | Daily retention (contact messages > 12 months) | `hwdojo-<env>-retention.timer` (03:45 UTC; skipped until the environment has a release) |
 | Pass-expiry reminders | `hwdojo-<env>-reminders.timer` (04:00 UTC = 09:30 IST); pings Healthchecks.io |
@@ -25,12 +25,27 @@ Staging is `https://staging.hwdojo.com` on the `hwdojo` tunnel, behind Cloudflar
 
 - **Provision or repair the box:** `sudo ops/provision.sh [--secrets <env file with TURNSTILE_SECRET_KEY, TURNSTILE_SITE_KEY, RESEND_API_KEY, MAIL_STAGING_ALLOWLIST, RESEND_WEBHOOK_SECRET_STAGING, RESEND_WEBHOOK_SECRET_PROD, HEALTHCHECKS_PASS_REMINDERS_URL_STAGING, HEALTHCHECKS_PASS_REMINDERS_URL_PROD>]`. It never overwrites existing settings or touches `/usr/bin/node`, and never restarts other services.
 - **Deploy:** merging to `main` runs `.github/workflows/deploy-staging.yml` on the runner, which runs `ops/deploy.sh staging` and then `ops/smoke.sh staging`. By hand: `sudo -u hwdojo-deploy -H bash -lc 'cd <checkout> && ops/deploy.sh staging'`.
-- **Roll back staging:** point `current` at the previous release and restart: `sudo -u hwdojo-deploy ln -sfn <release> /srv/hwdojo/staging/current && sudo systemctl restart hwdojo-staging`. Code only: migrations are expand-then-contract.
+- **Roll back one release:** `sudo -u hwdojo-deploy -H ops/rollback.sh staging|prod` flips `current` back to `previous` and restarts. Code only: migrations are expand-then-contract. It goes back one step; to go further, release an older tag.
 - **Empty staging's data:** `sudo -u hwdojo-deploy -H ops/reset-staging.sh` (asks for confirmation).
 - **Cloudflare (staging hostname, Access, tunnel rule):** `CLOUDFLARE_API_TOKEN=… ALLOW_EMAILS=… python3 ops/cloudflare_staging.py`. It adds only the staging rule to the tunnel and keeps the existing ones.
 - **Re-register the runner:** `sudo ops/install-runner.sh "$(gh api -X POST repos/seedon198/hwdojo-v2/actions/runners/registration-token --jq .token)"`.
 - **Logs:** `journalctl -u hwdojo-staging -f`.
 - **Local tests against the dev cluster:** `TEST_DATABASE_URL='postgres://ubuntu@localhost/postgres?host=/var/run/postgresql&port=5433'`.
+
+## Releases
+
+Production changes only when a Release tag is pushed (ADR 0007). Tags are `v<year>.<month>.<day>`, with `.2`, `.3` for more on the same day.
+
+1. **Publish in a PR.** If the Release Publishes something new, record the URLs in the same or a follow-up PR: `node packages/content/src/cli.ts --set production --record-urls`, and commit `content/published-urls.txt`. A Release whose list is out of date is refused.
+2. **Merge and wait for staging.** The staging deploy runs the smoke suite and the Web Vitals budget, then `ops/mark-verified.sh` records the commit in `/srv/hwdojo/staging/verified/<sha>`. Only a commit with that marker can be released.
+3. **Tag it:** `git tag v2026.12.15 <sha> && git push origin v2026.12.15`. The *Release production* workflow runs `ops/release.sh` on the runner:
+   - refuses unless the commit is on `main`, is verified on staging, passes Squawk, and its Published URLs are recorded;
+   - `ops/deploy.sh prod`: builds the `production` content set, refuses any build whose manifest says otherwise, and scans the static output for Draft or Fixture pages and the mail sink (`packages/content/src/release-scan-cli.ts`). Then migrates, flips `current` and checks `/healthz`;
+   - `ops/smoke.sh prod`: the read-only production smoke (`e2e/smoke-production`): `/healthz`, robots and sitemap, every Published page (200, canonical, indexable, no links to unpublished pages), the sign-in page, the Bench API refusing a Visitor, no mail sink;
+   - if the smoke fails, `ops/rollback.sh prod` puts the previous release back, and the workflow fails.
+4. **By hand** (the runner is down): `sudo -u hwdojo-deploy -H bash -lc 'cd <checkout at the tag> && ops/release.sh'`.
+
+Before launch day, production runs on `127.0.0.1:4175` and the smoke goes there; after the cutover it goes through `https://hwdojo.com`. A deploy never takes over a port something else holds. The restore point before production migrations arrives with backups (#56): `ops/deploy.sh` calls `/usr/local/sbin/hwdojo-restore-point` once it exists.
 
 ## Email
 

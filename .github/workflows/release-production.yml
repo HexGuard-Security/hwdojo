@@ -1,0 +1,30 @@
+name: Release production
+
+# Pushing a Release tag (v*) promotes that commit to production (ADR 0007).
+# ops/release.sh refuses unless the commit is on main and passed staging, then deploys,
+# runs the read-only production smoke, and rolls back automatically if it fails.
+on:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: release-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: [self-hosted, hwdojo]
+    timeout-minutes: 30
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      # Full history: "Updated" dates and sitemap lastmod come from each content folder's last commit.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Release
+        run: ops/release.sh

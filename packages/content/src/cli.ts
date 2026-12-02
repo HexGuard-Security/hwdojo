@@ -40,7 +40,7 @@ try {
     writeFileSync(file, JSON.stringify(data, null, 1));
   }
   if (values['record-urls']) {
-    // Run at a Release: what this build Publishes becomes the list later builds must keep (or redirect).
+    // Run before tagging a Release: what this build Publishes becomes the list later builds must keep (or redirect).
     if (set !== 'production') throw new Error('--record-urls only records the production content set');
     const file = resolve(repo, 'content/published-urls.txt');
     const header = readFileSync(file, 'utf8')

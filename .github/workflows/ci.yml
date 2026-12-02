@@ -46,6 +46,8 @@ jobs:
       - run: pnpm squawk
       - name: Production content build
         run: CONTENT_SET=production pnpm build
+      - name: Release scan (no Draft or Fixture pages, no mail sink)
+        run: node packages/content/src/release-scan-cli.ts
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v5

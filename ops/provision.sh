@@ -171,6 +171,13 @@ ENV
   fi
 done
 
+# ---- Production before launch: the placeholder owns :4173, so production runs on a local port ----
+# The launch-day cutover (docs/ops/launch.md) moves it to :4173 and creates $ETC/prod.launched.
+if [ ! -f "$ETC/prod.launched" ] && ! grep -qx "PORT=$PRELAUNCH_PORT" "$ETC/prod.env"; then
+  log "Production: local port $PRELAUNCH_PORT until launch"
+  sed -i "s/^PORT=.*/PORT=$PRELAUNCH_PORT/" "$ETC/prod.env"
+fi
+
 # ---- Per-environment Flag key (ADR 0003): created once, never overwritten (rotation is a deliberate act) ----
 for env in "${ENVS[@]}"; do
   grep -q '^FLAG_KEY=.' "$ETC/$env.env" || fill "$ETC/$env.env" FLAG_KEY "$(secret)$(secret)"
@@ -214,7 +221,7 @@ if [ ! -f /var/lib/hwdojo-playwright-deps ]; then
   (cd "$HERE/.." && PATH="$NODE_DIR/bin:$PATH" "$NODE_DIR/bin/npx" --yes playwright@$(sed -n 's/.*"@playwright\/test": "\([^"]*\)".*/\1/p' package.json) install-deps chromium >/dev/null)
   touch /var/lib/hwdojo-playwright-deps
 fi
-# Production stays installed and stopped until launch day (the placeholder owns :4173).
+# Production is started by its first Release, on the local port above until launch day.
 
 # The deploy user may restart only the hwdojo units.
 cat >/etc/sudoers.d/hwdojo-deploy <<SUDO

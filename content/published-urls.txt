@@ -1,5 +1,22 @@
-# The Published URLs of the last production Release (ADR 0005).
-# The production content build fails if one of these disappears without being
-# Retired or redirected in content/redirects.yaml. Record a new list at each
-# Release with: node packages/content/src/cli.ts --set production --record-urls
-# (Empty until the first production Release.)
+# The Published URLs production keeps (ADR 0005). The production content build fails if one
+# of these disappears without being Retired or redirected in content/redirects.yaml.
+# A Release tag is refused unless this list matches what the tagged commit Publishes:
+# after Publishing something new, record it with
+#   node packages/content/src/cli.ts --set production --record-urls
+# and merge that before tagging (docs/ops/runbook.md, Releases).
+/labs/blink-serial
+/labs/swd-dump
+/labs/swd-patch
+/labs/uart-console
+/paths/getting-started
+/paths/getting-started/building-a-safe-lab
+/paths/getting-started/essential-tools
+/paths/getting-started/how-labs-work
+/paths/getting-started/legal-and-ethics
+/paths/getting-started/logic-analyzers-and-adapters
+/paths/getting-started/measuring-with-a-multimeter
+/paths/getting-started/soldering-basics
+/paths/getting-started/what-is-hardware-hacking
+/paths/wired-interfaces
+/paths/wired-interfaces/jtag-and-swd
+/paths/wired-interfaces/uart-consoles
