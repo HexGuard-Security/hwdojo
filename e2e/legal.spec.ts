@@ -16,7 +16,10 @@ test('the footer links to the Terms, which say when they took effect', async ({ 
 test('every page links to the policies, and the sign-in page links resolve', async ({ page, request }) => {
   await page.goto('/labs');
   const legal = page.getByRole('contentinfo').getByRole('navigation', { name: 'Legal and help' });
-  for (const name of ['Terms', 'Privacy', 'Refunds', 'Accessibility', 'Contact']) await expect(legal.getByRole('link', { name })).toBeVisible();
+  for (const name of ['Terms', 'Privacy', 'Refunds', 'Accessibility', 'Contact', 'Open-source notices']) await expect(legal.getByRole('link', { name })).toBeVisible();
+  const notices = await (await request.get('/third-party-notices.txt')).text();
+  expect(notices).toContain('mufplib');
+  expect(notices).toContain('rp2040js');
   for (const path of ['/legal/terms', '/legal/privacy', '/legal/refunds', '/accessibility']) expect((await request.get(path)).status(), path).toBe(200);
 });
 

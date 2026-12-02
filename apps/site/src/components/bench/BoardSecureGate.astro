@@ -1,0 +1,112 @@
+---
+import type { PadInfo } from '@hwdojo/bench';
+/**
+ * The SecureGate access controller: an RP2040 with its flash chip, a status
+ * LED, and a five-pad debug header (J1–J5) with no labels beyond that. Pads are
+ * one tab stop; arrow keys move between them (roving focus, from the Bench script).
+ */
+interface Props {
+  pads: PadInfo[];
+}
+const { pads } = Astro.props;
+---
+
+<svg class="board-gate" viewBox="0 0 420 260" data-board="hwdojo-securegate" aria-labelledby="gate-title">
+  <title id="gate-title">SecureGate access controller board</title>
+  <rect x="10" y="10" width="400" height="240" rx="14" class="pcb"></rect>
+  <rect x="150" y="56" width="92" height="92" rx="4" class="chip"></rect>
+  <text x="196" y="100" text-anchor="middle" class="chip-label">RP2040</text>
+  <text x="196" y="116" text-anchor="middle" class="chip-label small">B1</text>
+  <rect x="270" y="70" width="64" height="40" rx="3" class="chip"></rect>
+  <text x="302" y="94" text-anchor="middle" class="chip-label small">W25Q16</text>
+  <rect x="36" y="56" width="70" height="44" rx="4" class="relay"></rect>
+  <text x="71" y="83" text-anchor="middle" class="chip-label small">RELAY</text>
+  <g data-led="STATUS">
+    <rect x="356" y="44" width="18" height="10" rx="2" class="led" data-led-body></rect>
+    <text x="365" y="70" class="silk small" text-anchor="middle">STATUS</text>
+  </g>
+  <text x="114" y="182" class="silk small">DEBUG</text>
+  <rect x="104" y="188" width="212" height="40" rx="6" class="header"></rect>
+  <g role="group" aria-label="Debug header pads" data-pads>
+    {
+      pads.map((pad, i) => (
+        <g class="pad" data-pad={pad.id} role="button" tabindex={i === 0 ? 0 : -1} aria-label={`${pad.id}, pad, not connected`}>
+          <circle cx={130 + i * 40} cy="208" r="11" class="pad-copper" />
+          <text x={130 + i * 40} y="243" text-anchor="middle" class="silk">
+            {pad.id}
+          </text>
+        </g>
+      ))
+    }
+  </g>
+  <text x="400" y="34" text-anchor="end" class="silk">SecureGate v2.3</text>
+</svg>
+
+<style>
+  .board-gate {
+    inline-size: min(100%, 34rem);
+    block-size: auto;
+  }
+  .pcb {
+    fill: #1d3f6e;
+  }
+  .chip {
+    fill: #1b1c1f;
+  }
+  .relay {
+    fill: #2c4a7d;
+    stroke: #c9cbd1;
+    stroke-width: 1;
+  }
+  .header {
+    fill: none;
+    stroke: #f4f1e6;
+    stroke-dasharray: 4 3;
+  }
+  .chip-label {
+    fill: #c9cbd1;
+    font: 11px ui-monospace, monospace;
+  }
+  .small {
+    font-size: 9px;
+  }
+  .silk {
+    fill: #f4f1e6;
+    font: 11px ui-monospace, monospace;
+  }
+  .pad {
+    cursor: pointer;
+    outline: none;
+  }
+  .pad-copper {
+    fill: #c8a15a;
+    stroke: #f4f1e6;
+    stroke-width: 1.5;
+  }
+  .pad:focus-visible .pad-copper,
+  .pad[data-drop='true'] .pad-copper {
+    stroke: #7d96f7;
+    stroke-width: 4;
+  }
+  .pad[data-connected='true'] .pad-copper {
+    fill: #e8c27a;
+  }
+  .led {
+    fill: #1f4a2a;
+    transition: fill 80ms linear;
+  }
+  .led[data-on='true'] {
+    fill: #46d37b;
+    filter: drop-shadow(0 0 6px #46d37b);
+  }
+  .led[data-blinking='true'][data-reduced='true'] {
+    fill: #3cb36a;
+    filter: none;
+    outline: 2px dashed #46d37b;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .led {
+      transition: none;
+    }
+  }
+</style>

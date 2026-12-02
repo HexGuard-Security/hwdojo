@@ -11,6 +11,7 @@
     "./solution": "./src/solution.ts"
   },
   "dependencies": {
-    "avr8js": "0.21.1"
+    "avr8js": "0.21.1",
+    "rp2040js": "1.4.2"
   }
 }

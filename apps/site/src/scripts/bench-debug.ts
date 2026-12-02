@@ -1,0 +1,275 @@
+import type { BenchCommand, BenchEvent } from '@hwdojo/bench';
+
+/**
+ * The SWD side of the Bench page: the probe's status and buttons, the Downloads
+ * menu (Tool outputs as in-memory files, never uploaded) and the Dump viewer
+ * (hex and strings over a dump the Learner made; never live memory).
+ */
+const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? '');
+const hex = (n: number, width = 8) => `0x${(n >>> 0).toString(16).padStart(width, '0')}`;
+const size = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} bytes`);
+const ROWS = 16;
+const PAGE = ROWS * 16;
+
+interface Dump {
+  /** The name in Downloads: the Tool's file name plus when it was made. */
+  file: string;
+  /** The name the Learner gave it (what Checks see). */
+  name: string;
+  address: number;
+  data: Uint8Array;
+  url: string;
+}
+
+/** "ram.bin" made at 14:05:09 on 2 Dec 2026 → "ram-20261202-140509.bin". */
+export function timestamped(name: string, when: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  const stamp = `${when.getFullYear()}${p(when.getMonth() + 1)}${p(when.getDate())}-${p(when.getHours())}${p(when.getMinutes())}${p(when.getSeconds())}`;
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? `${name.slice(0, dot)}-${stamp}${name.slice(dot)}` : `${name}-${stamp}`;
+}
+
+/** Runs of 4+ printable ASCII characters, with where they start. */
+export function strings(data: Uint8Array, base: number, max = 300): { address: number; text: string }[] {
+  const out: { address: number; text: string }[] = [];
+  let start = -1;
+  for (let i = 0; i <= data.length; i++) {
+    const b = data[i];
+    const printable = b !== undefined && b >= 0x20 && b < 0x7f;
+    if (printable && start < 0) start = i;
+    if (!printable && start >= 0) {
+      if (i - start >= 4) out.push({ address: base + start, text: String.fromCharCode(...data.subarray(start, i)) });
+      start = -1;
+      if (out.length >= max) break;
+    }
+  }
+  return out;
+}
+
+export function setUpDebug(opts: {
+  send(command: BenchCommand): void;
+  announce(text: string): void;
+  strings: Record<string, string>;
+  /** The Learner downloaded a file: Checks can see it. */
+  onDownload(name: string): void;
+}): { handle(events: BenchEvent[]): void; reset(): void; dispose(): void } {
+  const { send, announce } = opts;
+  const t = (k: string, v: Record<string, string> = {}) => fill(opts.strings[k] ?? k, v);
+  const $ = <T extends Element>(sel: string) => document.querySelector<T>(sel);
+
+  // ---- The probe panel ----
+  const status = $<HTMLElement>('[data-swd-status]');
+  const buttons = new Map([...document.querySelectorAll<HTMLButtonElement>('[data-swd]')].map((b) => [b.dataset.swd ?? '', b]));
+  for (const [command, button] of buttons) button.addEventListener('click', () => send({ type: 'tool-input', tool: 'swd-probe', text: command }));
+  const showProbe = (connected: boolean, halted: boolean, idcode: number | null) => {
+    const text = !connected ? t('tools.swdIdle') : t(halted ? 'tools.swdHalted' : 'tools.swdRunning', { idcode: hex(idcode ?? 0) });
+    if (status && status.textContent !== text) {
+      status.textContent = text;
+      announce(text);
+    }
+    const halt = buttons.get('halt');
+    const resume = buttons.get('resume');
+    if (halt) halt.disabled = !connected || halted;
+    if (resume) resume.disabled = !connected || !halted;
+  };
+
+  // ---- Downloads ----
+  const dumps: Dump[] = [];
+  const toggle = $<HTMLButtonElement>('[data-downloads-toggle]');
+  const menu = $<HTMLElement>('[data-downloads-menu]');
+  const list = $<HTMLElement>('[data-downloads-list]');
+  const empty = $<HTMLElement>('[data-downloads-empty]');
+  const setOpen = (open: boolean) => {
+    if (!menu || !toggle) return;
+    menu.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+  };
+  toggle?.addEventListener('click', () => setOpen(menu?.hidden === true));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && menu && !menu.hidden) {
+      setOpen(false);
+      toggle?.focus();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    if (menu && !menu.hidden && !(e.target as Element).closest('[data-downloads]')) setOpen(false);
+  });
+  const renderDownloads = () => {
+    if (toggle) toggle.textContent = dumps.length ? t('tools.downloadsCount', { count: String(dumps.length) }) : t('tools.downloads');
+    if (empty) empty.hidden = dumps.length > 0;
+    list?.replaceChildren(
+      ...dumps.map((d) => {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.href = d.url;
+        a.download = d.file;
+        a.textContent = `${d.file} · ${size(d.data.length)}`;
+        a.setAttribute('aria-label', t('tools.downloadItem', { name: d.file, size: size(d.data.length) }));
+        a.addEventListener('click', () => opts.onDownload(d.name));
+        li.append(a);
+        return li;
+      }),
+    );
+  };
+
+  // ---- The Dump viewer ----
+  const viewerEmpty = $<HTMLElement>('[data-dump-empty]');
+  const viewerBody = $<HTMLElement>('[data-dump-body]');
+  const pick = $<HTMLSelectElement>('[data-dump-pick]');
+  const hexView = $<HTMLElement>('[data-dump-hex]');
+  const viewStatus = $<HTMLElement>('[data-dump-status]');
+  const stringList = $<HTMLElement>('[data-dump-strings]');
+  let current: Dump | null = null;
+  let offset = 0;
+  let mark: { from: number; to: number } | null = null;
+
+  const renderHex = () => {
+    if (!current || !hexView) return;
+    const { data, address } = current;
+    offset = Math.max(0, Math.min(offset, Math.max(0, data.length - 1)));
+    offset -= offset % 16;
+    const rows: (string | HTMLElement)[] = [];
+    for (let row = offset; row < Math.min(data.length, offset + PAGE); row += 16) {
+      const bytes = [...data.subarray(row, row + 16)];
+      const line = document.createElement('span');
+      const cells = bytes.map((b, i) => {
+        const s = b.toString(16).padStart(2, '0');
+        const at = row + i;
+        return mark && at >= mark.from && at < mark.to ? `[${s}]` : s;
+      });
+      const ascii = bytes.map((b) => (b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : '.')).join('');
+      line.textContent = `${hex(address + row)}  ${cells.join(' ').padEnd(16 * 3 - 1)}  ${ascii}\n`;
+      if (mark && mark.from < row + 16 && mark.to > row) {
+        const m = document.createElement('mark');
+        m.textContent = line.textContent;
+        rows.push(m);
+      } else rows.push(line);
+    }
+    hexView.replaceChildren(...rows);
+    if (viewStatus) {
+      viewStatus.textContent = t('tools.dumpShowing', {
+        start: hex(address + offset),
+        end: hex(address + Math.min(data.length, offset + PAGE) - 1),
+        name: current.file,
+      });
+    }
+  };
+  const renderStrings = () => {
+    if (!current || !stringList) return;
+    const found = strings(current.data, current.address);
+    stringList.replaceChildren(
+      ...(found.length
+        ? found.map((s) => {
+            const li = document.createElement('li');
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = `${hex(s.address)}  ${s.text}`;
+            b.addEventListener('click', () => {
+              offset = s.address - (current?.address ?? 0);
+              mark = { from: offset, to: offset + s.text.length };
+              renderHex();
+              hexView?.focus();
+            });
+            li.append(b);
+            return li;
+          })
+        : [Object.assign(document.createElement('li'), { textContent: t('tools.dumpNoStrings') })]),
+    );
+  };
+  const show = (dump: Dump | null) => {
+    current = dump;
+    offset = 0;
+    mark = null;
+    if (viewerEmpty) viewerEmpty.hidden = !!dump;
+    if (viewerBody) viewerBody.hidden = !dump;
+    if (pick && dump) pick.value = dump.file;
+    renderHex();
+    renderStrings();
+  };
+  pick?.addEventListener('change', () => show(dumps.find((d) => d.file === pick.value) ?? null));
+  $('[data-dump-prev]')?.addEventListener('click', () => {
+    offset -= PAGE;
+    mark = null;
+    renderHex();
+  });
+  $('[data-dump-next]')?.addEventListener('click', () => {
+    if (current && offset + PAGE < current.data.length) offset += PAGE;
+    mark = null;
+    renderHex();
+  });
+  $<HTMLFormElement>('[data-dump-goto]')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!current) return;
+    const raw = ($<HTMLInputElement>('#dump-goto')?.value ?? '').trim();
+    const target = /^0x[0-9a-f]+$/i.test(raw) ? Number.parseInt(raw, 16) : Number.NaN;
+    const rel = target - current.address;
+    if (!(rel >= 0 && rel < current.data.length)) {
+      const text = t('tools.dumpOutside', { address: raw || '?', start: hex(current.address), end: hex(current.address + current.data.length - 1) });
+      if (viewStatus) viewStatus.textContent = text;
+      announce(text);
+      return;
+    }
+    offset = rel;
+    mark = { from: rel, to: rel + 1 };
+    renderHex();
+  });
+  let lastFind = -1;
+  $<HTMLFormElement>('[data-dump-search]')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!current) return;
+    const needle = ($<HTMLInputElement>('#dump-search')?.value ?? '').toLowerCase();
+    if (!needle) return;
+    const haystack = String.fromCharCode(...current.data).toLowerCase();
+    let at = haystack.indexOf(needle, lastFind + 1);
+    if (at < 0) at = haystack.indexOf(needle);
+    lastFind = at;
+    const text = at < 0 ? t('tools.dumpNotFound') : t('tools.dumpFound', { address: hex(current.address + at) });
+    if (at >= 0) {
+      offset = at;
+      mark = { from: at, to: at + needle.length };
+      renderHex();
+    }
+    if (viewStatus) viewStatus.textContent = text;
+    announce(text);
+  });
+
+  const addDump = (e: Extract<BenchEvent, { type: 'artifact' }>) => {
+    const file = timestamped(e.name, new Date());
+    const url = URL.createObjectURL(new Blob([new Uint8Array(e.data)], { type: 'application/octet-stream' }));
+    // A new dump of the same name replaces the older file.
+    const old = dumps.findIndex((d) => d.name === e.name);
+    if (old >= 0) URL.revokeObjectURL(dumps.splice(old, 1)[0]?.url ?? '');
+    const dump: Dump = { file, name: e.name, address: e.address, data: e.data, url };
+    dumps.push(dump);
+    renderDownloads();
+    if (pick) {
+      pick.replaceChildren(...dumps.map((d) => Object.assign(document.createElement('option'), { value: d.file, textContent: `${d.file} (${hex(d.address)}, ${size(d.data.length)})` })));
+    }
+    show(dump);
+    announce(t('tools.newFile', { name: file }));
+  };
+
+  const clear = () => {
+    for (const d of dumps) URL.revokeObjectURL(d.url);
+    dumps.length = 0;
+    renderDownloads();
+    pick?.replaceChildren();
+    show(null);
+    setOpen(false);
+  };
+
+  renderDownloads();
+  return {
+    handle(events) {
+      for (const e of events) {
+        if (e.type === 'debug') showProbe(e.connected, e.halted, e.idcode);
+        else if (e.type === 'artifact') addDump(e);
+      }
+    },
+    reset() {
+      clear();
+      showProbe(false, false, null);
+    },
+    dispose: clear,
+  };
+}

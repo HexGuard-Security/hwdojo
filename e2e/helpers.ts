@@ -140,3 +140,14 @@ export async function deleteAccount(page: Page) {
   await expect(page).toHaveURL(/\/account-deleted$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Your Account has been deleted' })).toBeVisible();
 }
+
+/** Local e2e only: gives an Account 30 days of Pass time straight in the e2e database (a Grant). */
+export function givePass(email: string) {
+  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
+  url.pathname = '/hwdojo_e2e';
+  execFileSync(
+    'psql',
+    [url.toString(), '-qc', `insert into pass_entries (user_id, source, days, acquired_at) select id, 'grant', 30, now() from users where email = '${email.replace(/'/g, "''")}'`],
+    { stdio: 'pipe' },
+  );
+}

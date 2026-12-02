@@ -4,6 +4,7 @@ import AccountLink from '../../../components/AccountLink.astro';
 import BrandMark from '../../../components/BrandMark.astro';
 import { BOARDS, TOOLS } from '@hwdojo/bench';
 import BoardCam from '../../../components/bench/BoardCam.astro';
+import BoardSecureGate from '../../../components/bench/BoardSecureGate.astro';
 import BoardUno from '../../../components/bench/BoardUno.astro';
 import ToolDock from '../../../components/bench/ToolDock.astro';
 import ToolPanels from '../../../components/bench/ToolPanels.astro';
@@ -47,9 +48,13 @@ const signIn = `/sign-in?next=${encodeURIComponent(lab.benchUrl)}`;
 const board = BOARDS[lab.board.id]!;
 /** One console tab per text stream: the Board's own USB serial, and each Tool with a terminal. */
 const consoles = [
-  ...(board.usbSerial ? [{ port: 'usb', label: t('bench.usbSerial'), input: false }] : []),
-  ...lab.tools.filter((id) => TOOLS[id]?.console).map((id) => ({ port: id, label: TOOLS[id]?.name ?? id, input: true })),
+  ...(board.usbSerial ? [{ port: 'usb', label: t('bench.usbSerial'), input: false, prompt: '' }] : []),
+  ...lab.tools.filter((id) => TOOLS[id]?.console).map((id) => ({ port: id, label: TOOLS[id]?.name ?? id, input: true, prompt: id === 'swd-probe' ? t('tools.typeSwd') : t('tools.type') })),
 ];
+/** Tools whose output becomes files (memory dumps) get the Downloads menu. */
+const makesFiles = lab.tools.includes('swd-probe');
+/** The Board's own LED, named as on its silkscreen. */
+const boardLed = board.id === 'arduino-uno' ? 'L' : board.id === 'hwdojo-securegate' ? 'STATUS' : null;
 // Tool strings as raw templates (the client fills them), so the page doesn't ship the catalogue.
 const toolMessages = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWith('tools.')));
 const toolNames = Object.fromEntries(Object.values(TOOLS).map((tool) => [tool.id, tool.name]));
@@ -73,6 +78,22 @@ const flagMessages = Object.fromEntries(
         <li aria-current="page">{t('lab.bench')}</li>
       </ol>
     </nav>
+    {
+      makesFiles && (
+        <div class="downloads" data-downloads>
+          <button class="button" type="button" aria-expanded="false" aria-controls="downloads-menu" data-downloads-toggle>
+            {t('tools.downloads')}
+          </button>
+          <div id="downloads-menu" class="downloads-menu card" data-downloads-menu hidden>
+            <p class="muted small" data-downloads-empty>
+              {t('tools.downloadsNone')}
+            </p>
+            <ul data-downloads-list />
+            <p class="muted small">{t('tools.downloadsNote')}</p>
+          </div>
+        </div>
+      )
+    }
     <button class="button" type="button" data-reset disabled>{t('bench.reset')}</button>
     <AccountLink />
   </header>
@@ -95,7 +116,7 @@ const flagMessages = Object.fromEntries(
       <section id="bench-board" class="board-area" aria-labelledby="board-heading" tabindex="-1" data-board-area>
         <h2 id="board-heading" class="visually-hidden">{t('bench.board')}</h2>
         <div class="board-stack">
-          {board.id === 'arduino-uno' ? <BoardUno /> : <BoardCam pads={board.pads} />}
+          {board.id === 'arduino-uno' ? <BoardUno /> : board.id === 'hwdojo-securegate' ? <BoardSecureGate pads={board.pads} /> : <BoardCam pads={board.pads} />}
           {lab.tools.length > 0 && <ToolDock tools={lab.tools} />}
         </div>
         <svg class="wires" data-wires aria-hidden="true"></svg>
@@ -128,9 +149,9 @@ const flagMessages = Object.fromEntries(
               {c.input && (
                 <form class="terminal-input" data-terminal-input={c.port}>
                   <label class="visually-hidden" for={`input-${c.port}`}>
-                    {t('tools.type')}
+                    {c.prompt}
                   </label>
-                  <input id={`input-${c.port}`} type="text" autocomplete="off" spellcheck="false" placeholder={t('tools.type')} />
+                  <input id={`input-${c.port}`} type="text" autocomplete="off" spellcheck="false" placeholder={c.prompt} />
                   <button class="button" type="submit">
                     {t('tools.send')}
                   </button>
@@ -147,7 +168,7 @@ const flagMessages = Object.fromEntries(
       <p><strong>{lab.board.name}</strong> <span class="muted">({lab.board.mcu})</span></p>
       <h3>{t('bench.status')}</h3>
       <ul class="status-list" data-status-list>
-        {board.id === 'arduino-uno' && <li data-status-led="L">{t('bench.led', { id: 'L', state: t('bench.ledOff') })}</li>}
+        {boardLed && <li data-status-led={boardLed}>{t('bench.led', { id: boardLed, state: t('bench.ledOff') })}</li>}
       </ul>
       {lab.tools.length > 0 ? <ToolPanels tools={lab.tools} pads={board.pads} /> : <p class="muted">{t('bench.noTools')}</p>}
       <FlagForm id="flag-wide" lab={lab.slug} />
@@ -194,6 +215,36 @@ const flagMessages = Object.fromEntries(
     padding: 0.25rem 1rem;
     border-block-end: 1px solid var(--line);
     background: var(--bg);
+  }
+  .downloads {
+    position: relative;
+  }
+  /* Narrow screens get the read-only Bench (no emulator, so no files): keep the bar for the breadcrumbs. */
+  @media (max-width: 63.99rem) {
+    .downloads {
+      display: none;
+    }
+  }
+  .downloads-menu {
+    position: absolute;
+    inset-inline-end: 0;
+    inset-block-start: calc(100% + 0.375rem);
+    z-index: 20;
+    display: grid;
+    gap: 0.5rem;
+    inline-size: min(22rem, 90vw);
+    padding: 0.75rem;
+    box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+  }
+  .downloads-menu ul {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .downloads-menu .small {
+    font-size: var(--text-s);
   }
   .crumbs {
     flex: 1;

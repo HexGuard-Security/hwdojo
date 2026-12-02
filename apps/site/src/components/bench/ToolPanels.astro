@@ -120,15 +120,159 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
         </div>
       )
     }
-    {!has('multimeter') && !has('logic-analyzer') && <p class="muted">{t('tools.noneHere')}</p>}
+    {
+      has('swd-probe') && (
+        <div class="tool">
+          <h3>{TOOLS['swd-probe']?.name}</h3>
+          {TOOLS['swd-probe']?.leads.map((lead) => (
+            <label class="field">
+              {`${TOOLS['swd-probe']?.name} ${lead}`}
+              <select data-lead={`swd-probe:${lead}`}>
+                <option value="">{t('tools.notConnected')}</option>
+                {pads.map((p) => (
+                  <option value={p.id}>{p.id}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <p class="reading" data-swd-status>
+            {t('tools.swdIdle')}
+          </p>
+          <div class="swd-buttons">
+            <button class="button" type="button" data-swd="init">
+              {t('tools.swdConnect')}
+            </button>
+            <button class="button" type="button" data-swd="halt" disabled>
+              {t('tools.swdHalt')}
+            </button>
+            <button class="button" type="button" data-swd="resume" disabled>
+              {t('tools.swdResume')}
+            </button>
+          </div>
+          <p class="muted small">{t('tools.swdMore')}</p>
+        </div>
+      )
+    }
+    {!has('multimeter') && !has('logic-analyzer') && !has('swd-probe') && <p class="muted">{t('tools.noneHere')}</p>}
   </section>
 
   <section role="tabpanel" id="panel-flash" aria-labelledby="seg-flash" class="panel" hidden>
-    <p class="muted">{t('tools.noFlash')}</p>
+    {
+      has('swd-probe') ? (
+        <div class="dump-viewer" data-dump-viewer>
+          <h3>{t('tools.dumpViewer')}</h3>
+          <p class="muted small" data-dump-empty>
+            {t('tools.dumpNone')}
+          </p>
+          <div class="dump-body" data-dump-body hidden>
+            <label class="field">
+              {t('tools.dumpPick')}
+              <select data-dump-pick />
+            </label>
+            <form class="dump-row" data-dump-goto>
+              <label for="dump-goto">{t('tools.dumpGoto')}</label>
+              <input id="dump-goto" type="text" inputmode="text" spellcheck="false" autocomplete="off" placeholder="0x20000000" />
+              <button class="button" type="submit">
+                {t('tools.dumpGo')}
+              </button>
+            </form>
+            <form class="dump-row" data-dump-search>
+              <label for="dump-search">{t('tools.dumpSearch')}</label>
+              <input id="dump-search" type="search" spellcheck="false" autocomplete="off" />
+              <button class="button" type="submit">
+                {t('tools.dumpFind')}
+              </button>
+            </form>
+            <p class="muted small" role="status" data-dump-status />
+            <pre class="hex" tabindex="0" role="region" aria-label={t('tools.dumpHex')} data-dump-hex />
+            <div class="dump-row">
+              <button class="button" type="button" data-dump-prev>
+                {t('tools.dumpPrev')}
+              </button>
+              <button class="button" type="button" data-dump-next>
+                {t('tools.dumpNext')}
+              </button>
+            </div>
+            <h4>{t('tools.dumpStrings')}</h4>
+            <ul class="strings" data-dump-strings />
+          </div>
+        </div>
+      ) : (
+        <p class="muted">{t('tools.noFlash')}</p>
+      )
+    }
   </section>
 </div>
 
 <style>
+  .swd-buttons,
+  .dump-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    align-items: center;
+  }
+  .dump-row label {
+    flex-basis: 100%;
+    font-size: var(--text-s);
+    font-weight: 600;
+  }
+  .dump-row input {
+    flex: 1;
+    min-inline-size: 8rem;
+    min-block-size: 2.25rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius-s);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+  }
+  .dump-viewer,
+  .dump-body {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .hex {
+    margin: 0;
+    padding: 0.5rem;
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-s);
+    background: var(--surface);
+    font: 11px/1.45 ui-monospace, monospace;
+  }
+  .hex :global(mark) {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+  .strings {
+    max-block-size: 14rem;
+    overflow: auto;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font: 11px/1.4 ui-monospace, monospace;
+  }
+  .strings :global(button) {
+    inline-size: 100%;
+    min-block-size: 1.75rem;
+    padding: 0.125rem 0.25rem;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  .strings :global(button:hover),
+  .strings :global(button:focus-visible) {
+    background: rgb(127 127 127 / 0.15);
+  }
+  .small {
+    font-size: var(--text-s);
+  }
   .tool-panels {
     display: grid;
     gap: 0.75rem;

@@ -28,7 +28,9 @@ describe('Lab solutions', () => {
   for (const lab of manifest.labs) {
     it(`${lab.slug}: the solution recovers the Learner's Flag and meets every Step in order`, async () => {
       const flags = new Flags(database.current.db, 'solution-test-key', fixedClock(new Date('2026-12-01T00:00:00Z')));
-      const image = new Uint8Array(loadHex(readFileSync(resolve(contentDir, lab.firmware), 'utf8')).buffer);
+      const file = resolve(contentDir, lab.firmware);
+      // Intel HEX for the AVR Labs; a raw flash image (from 0x10000000) for the RP2040 Labs.
+      const image = lab.firmware.endsWith('.hex') ? new Uint8Array(loadHex(readFileSync(file, 'utf8')).buffer) : new Uint8Array(readFileSync(file));
       const patched = flags.patchedImage(image, 'solver-account', lab);
 
       const core = new BenchCore();

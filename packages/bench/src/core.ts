@@ -1,4 +1,5 @@
 import { AvrBoard } from './engines/avr.ts';
+import { Rp2040Board } from './engines/rp2040.ts';
 import { loadBin, loadHex } from './hex.ts';
 import type { BoardEngine } from './engines/engine.ts';
 import type { BenchCommand, BenchEvent } from './protocol.ts';
@@ -24,12 +25,34 @@ export class BenchCore {
           return;
         }
         const emit = (e: BenchEvent) => this.coalesce(e);
-        const program = command.firmware.format === 'bin' ? loadBin(command.firmware.data) : loadHex(command.firmware.data);
-        let rack: ToolRack | null = null;
-        const engine = new AvrBoard(board.id, program, emit, { usbSerial: board.usbSerial, onTx: (byte, cycle) => rack?.onDeviceTx(byte, cycle) });
-        rack = new ToolRack(board, engine, emit);
-        this.engine = engine;
-        this.tools = rack;
+        if (board.engine === 'rp2040js') {
+          if (command.firmware.format !== 'bin') {
+            this.pending.push({ type: 'error', message: 'An RP2040 Board boots from a flash image (bin)' });
+            return;
+          }
+          // A flash image. A target reset (from the SWD probe) rebuilds the board from it.
+          const image = Uint8Array.from(atob(command.firmware.data), (c) => c.charCodeAt(0));
+          const build = () => {
+            const b = new Rp2040Board(board.id, image, emit);
+            return { millis: () => b.millis(), cycles: () => b.cycles(), run: (c: number) => b.run(c), id: b.id, frequency: b.frequency, debugPort: () => b };
+          };
+          let current = build();
+          const rack = new ToolRack(board, current, emit, (halt) => {
+            current = build();
+            if (halt) current.debugPort().halt();
+            this.engine = current;
+            rack.retarget(current);
+          });
+          this.engine = current;
+          this.tools = rack;
+        } else {
+          const program = command.firmware.format === 'bin' ? loadBin(command.firmware.data) : loadHex(command.firmware.data);
+          let rack: ToolRack | null = null;
+          const engine = new AvrBoard(board.id, program, emit, { usbSerial: board.usbSerial, onTx: (byte, cycle) => rack?.onDeviceTx(byte, cycle) });
+          rack = new ToolRack(board, engine, emit);
+          this.engine = engine;
+          this.tools = rack;
+        }
         this.pending.push({ type: 'booted', board: command.board, at: 0 });
         return;
       }

@@ -1,7 +1,17 @@
-import type { AvrBoard } from './engines/avr.ts';
+import type { DebugPort } from './engines/rp2040.ts';
 import type { BenchEvent } from './protocol.ts';
 import { BAUD_RATES, type BoardInfo, type PadSignal, TOOLS } from './registry.ts';
+import { SwdProbe } from './swd.ts';
 import { type Edge, frameEdges, measure, receive } from './uart.ts';
+
+/** What the Tools can reach on a Board: time, and whichever of a UART and a debug port it has. */
+export interface ToolTarget {
+  millis(): number;
+  cycles(): number;
+  uartBaud?(): number;
+  writeRx?(bytes: number[]): void;
+  debugPort?(): DebugPort | null;
+}
 
 const CPU_HZ = 16_000_000;
 const MAX_EDGES = 50_000;
@@ -13,7 +23,8 @@ const CAPTURE_MS = 20;
  */
 export class ToolRack {
   private board: BoardInfo;
-  private engine: AvrBoard;
+  private engine: ToolTarget;
+  private probe: SwdProbe | null = null;
   private emit: (e: BenchEvent) => void;
   /** tool → lead → pad id */
   private wiring = new Map<string, Map<string, string | null>>();
@@ -21,10 +32,26 @@ export class ToolRack {
   /** The device's UART TX line as it really toggled. */
   private txEdges: Edge[] = [];
 
-  constructor(board: BoardInfo, engine: AvrBoard, emit: (e: BenchEvent) => void) {
+  constructor(board: BoardInfo, engine: ToolTarget, emit: (e: BenchEvent) => void, resetTarget: (halt: boolean) => void = () => {}) {
     this.board = board;
     this.engine = engine;
     this.emit = emit;
+    if (board.tools.includes('swd-probe')) {
+      this.probe = new SwdProbe({
+        tool: 'swd-probe',
+        target: () => this.engine.debugPort?.() ?? null,
+        wiredOk: () => this.lead('swd-probe', 'GND') === 'gnd' && this.lead('swd-probe', 'SWDIO') === 'swdio' && this.lead('swd-probe', 'SWCLK') === 'swclk',
+        emit,
+        millis: () => this.engine.millis(),
+        resetTarget,
+      });
+    }
+  }
+
+  /** The Board was rebuilt (a target reset): Tools keep their wiring and point at the new one. */
+  retarget(engine: ToolTarget): void {
+    this.engine = engine;
+    this.probe?.targetReset();
   }
 
   private signal(pad: string | null | undefined): PadSignal | null {
@@ -43,6 +70,7 @@ export class ToolRack {
     this.wiring.set(tool, leads);
     this.emit({ type: 'wired', tool, lead, pad, at: this.engine.millis() });
     if (tool === 'multimeter') this.readMeter();
+    this.probe?.wiringChanged();
   }
 
   set(tool: string, key: string, value: number): void {
@@ -54,7 +82,7 @@ export class ToolRack {
 
   /** A byte the device transmitted: it becomes line edges, and the adapter decodes it at its own baud. */
   onDeviceTx(byte: number, cycle: number): void {
-    const deviceBaud = this.engine.uartBaud();
+    const deviceBaud = this.engine.uartBaud?.() ?? 9600;
     this.txEdges.push(...frameEdges(byte, cycle, deviceBaud, CPU_HZ));
     if (this.txEdges.length > MAX_EDGES) this.txEdges.splice(0, this.txEdges.length - MAX_EDGES);
 
@@ -68,13 +96,17 @@ export class ToolRack {
 
   /** Text typed into the adapter's terminal, sent at the adapter's baud to whatever its TX lead touches. */
   input(tool: string, text: string): void {
+    if (tool === 'swd-probe') {
+      for (const line of text.split('\n')) this.probe?.command(line);
+      return;
+    }
     if (tool !== 'uart-adapter') return;
     if (this.lead('uart-adapter', 'TX') !== 'uart-rx' || this.lead('uart-adapter', 'GND') !== 'gnd') return;
-    const deviceBaud = this.engine.uartBaud();
+    const deviceBaud = this.engine.uartBaud?.() ?? 9600;
     const bytes = [...text]
       .map((c) => receive(c.charCodeAt(0) & 0xff, this.adapterBaud, deviceBaud, CPU_HZ))
       .filter((b): b is number => b !== null);
-    this.engine.writeRx(bytes);
+    this.engine.writeRx?.(bytes);
   }
 
   /** DC volts between V and COM, once both leads sit on pads. */
@@ -82,8 +114,10 @@ export class ToolRack {
     const com = this.lead('multimeter', 'COM');
     const v = this.lead('multimeter', 'V');
     if (!com || !v) return;
-    const level = (s: PadSignal) => (s === 'gnd' ? 0 : 3.3);
-    const volts = com === 'gnd' || v === 'gnd' ? level(v) - level(com) : null; // no ground on either lead: nothing to read against
+    // SWCLK is held low; SWDIO idles high; a pad that goes nowhere floats (no reading).
+    const level = (s: PadSignal) => (s === 'gnd' || s === 'swclk' ? 0 : 3.3);
+    const floating = com === 'nc' || v === 'nc';
+    const volts = !floating && (com === 'gnd' || v === 'gnd') ? level(v) - level(com) : null; // no ground on either lead: nothing to read against
     this.emit({ type: 'meter', tool: 'multimeter', volts: volts === null ? null : Math.round(volts * 100) / 100, at: this.engine.millis() });
   }
 

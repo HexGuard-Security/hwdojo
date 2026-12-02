@@ -2,6 +2,7 @@ import type { BenchEvent, Firmware } from '@hwdojo/bench';
 import { BenchHost } from '@hwdojo/bench/host';
 import { BenchState, type Checks, newlyMet } from '@hwdojo/bench/view';
 import { type StepDto, StepsPane } from './bench-steps.ts';
+import { setUpDebug } from './bench-debug.ts';
 import { setUpTools } from './bench-tools.ts';
 import { setUpFlagForms } from './flag-form.ts';
 import { fill, messages } from './session.ts';
@@ -173,7 +174,8 @@ if (root && wide) {
 
   // ---- LED: state in words, visual flips capped at 3 per second (WCAG 2.3.1). ----
   const ledBody = document.querySelector<SVGElement>('[data-led-body]');
-  const ledStatus = document.querySelector<HTMLElement>('[data-status-led="L"]');
+  const ledStatus = document.querySelector<HTMLElement>('[data-status-led]');
+  const ledId = ledStatus?.dataset.statusLed ?? 'L';
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let toggles: number[] = [];
   let ledOn = false;
@@ -203,7 +205,7 @@ if (root && wide) {
       ledBody.dataset.reduced = String(reduced);
     }
     if (!(reduced && blinking)) renderLed();
-    const text = t('bench.led', { id: 'L', state });
+    const text = t('bench.led', { id: ledId, state });
     if (ledStatus) ledStatus.textContent = text;
     // Announce changes of kind (off → blinking), never each blink.
     const kind = blinking ? 'blinking' : on ? 'on' : 'off';
@@ -214,6 +216,7 @@ if (root && wide) {
   };
 
   let tools: ReturnType<typeof setUpTools> | null = null;
+  let debug: ReturnType<typeof setUpDebug> | null = null;
 
   // ---- Checks: pure predicates over BenchView, run at most once per frame; met Steps latch. ----
   const state = new BenchState();
@@ -235,6 +238,7 @@ if (root && wide) {
     state.apply(events);
     scheduleChecks();
     tools?.handle(events);
+    debug?.handle(events);
     for (const e of events) {
       if (e.type === 'serial') writeTerminal(e.port, e.text);
       else if (e.type === 'led') onLed(e.on, e.at);
@@ -256,6 +260,7 @@ if (root && wide) {
       term.newLines = [];
     }
     tools?.reset();
+    debug?.reset();
     toggles = [];
     lastState = '';
     onLed(false, 0);
@@ -298,6 +303,17 @@ if (root && wide) {
         toolNames: messages<string>('tool-names'),
       });
     }
+    if (document.querySelector('[data-swd-status]')) {
+      debug = setUpDebug({
+        send: (command) => host.send(command),
+        announce,
+        strings: messages<string>('tool-messages'),
+        onDownload: (name) => {
+          state.downloaded(name);
+          scheduleChecks();
+        },
+      });
+    }
     // Typing into a Tool's terminal (the UART adapter): each line goes out with Enter as CR.
     for (const form of document.querySelectorAll<HTMLFormElement>('[data-terminal-input]')) {
       form.addEventListener('submit', (event) => {
@@ -320,6 +336,10 @@ if (root && wide) {
       if (dialog.returnValue === 'reset') reset();
     });
     document.querySelector('[data-overlay-reset]')?.addEventListener('click', reset);
-    window.addEventListener('pagehide', () => host.dispose());
+    window.addEventListener('pagehide', () => {
+      // Files made on the Bench live only in this tab: leaving clears them.
+      debug?.dispose();
+      host.dispose();
+    });
   }
 }

@@ -1,0 +1,158 @@
+import type { DebugPort } from './engines/rp2040.ts';
+import type { BenchEvent } from './protocol.ts';
+
+/** The largest dump_image the probe takes in one go (all of a 2 MB flash). */
+export const MAX_DUMP = 2 * 1024 * 1024;
+const MAX_MDW = 256;
+
+const hex = (n: number, width = 8) => `0x${(n >>> 0).toString(16).padStart(width, '0')}`;
+const parseNumber = (s: string | undefined): number | null => {
+  if (!s) return null;
+  const n = /^0x[0-9a-f]+$/i.test(s) ? Number.parseInt(s, 16) : /^\d+$/.test(s) ? Number.parseInt(s, 10) : Number.NaN;
+  return Number.isSafeInteger(n) && n >= 0 && n <= 0xffffffff ? n : null;
+};
+
+const HELP = [
+  'Commands (OpenOCD style):',
+  '  init                              connect to the target over SWD',
+  '  halt | resume                     stop or restart the CPU',
+  '  reg [name]                        show core registers (halted only)',
+  '  mdw <address> [count]             read 32-bit words',
+  '  dump_image <file> <address> <size> save memory to a file (see Downloads)',
+  '  reset [run|halt]                  reset the target',
+].join('\n');
+
+/**
+ * The SWD probe, modelled at the transaction level (no bit-banged wire protocol):
+ * it answers only with GND, SWDIO and SWCLK on the right pads, then reads the
+ * target through its debug port. Its terminal speaks a small OpenOCD subset.
+ */
+export class SwdProbe {
+  private connected = false;
+  private readonly tool: string;
+  private readonly target: () => DebugPort | null;
+  private readonly wiredOk: () => boolean;
+  private readonly emit: (e: BenchEvent) => void;
+  private readonly millis: () => number;
+  private readonly resetTarget: (halt: boolean) => void;
+
+  constructor(opts: {
+    tool: string;
+    target: () => DebugPort | null;
+    wiredOk: () => boolean;
+    emit: (e: BenchEvent) => void;
+    millis: () => number;
+    resetTarget: (halt: boolean) => void;
+  }) {
+    this.tool = opts.tool;
+    this.target = opts.target;
+    this.wiredOk = opts.wiredOk;
+    this.emit = opts.emit;
+    this.millis = opts.millis;
+    this.resetTarget = opts.resetTarget;
+  }
+
+  private say(text: string): void {
+    this.emit({ type: 'serial', port: this.tool, text: text.endsWith('\n') ? text : `${text}\n`, at: this.millis() });
+  }
+
+  private state(): void {
+    const t = this.target();
+    this.emit({ type: 'debug', tool: this.tool, connected: this.connected, halted: this.connected && !!t?.halted, idcode: this.connected && t ? t.idcode : null, at: this.millis() });
+  }
+
+  /** A lead moved: losing the wiring drops the connection. */
+  wiringChanged(): void {
+    if (this.connected && !this.wiredOk()) {
+      this.connected = false;
+      this.say('Error: lost connection to the target (check the probe leads)');
+      this.state();
+    }
+  }
+
+  /** After the target was rebuilt by a reset, report its state again. */
+  targetReset(): void {
+    if (this.connected) this.state();
+  }
+
+  command(line: string): void {
+    const [cmd = '', ...args] = line.trim().split(/\s+/);
+    if (!cmd) return;
+    this.say(`> ${line.trim()}`);
+    const t = this.target();
+    switch (cmd) {
+      case 'help':
+        return this.say(HELP);
+      case 'init':
+      case 'connect':
+        if (!t || !this.wiredOk()) {
+          this.connected = false;
+          this.say('Error: Error connecting DP: cannot read IDR\n(no answer on SWDIO/SWCLK: check the probe leads, including GND)');
+        } else {
+          this.connected = true;
+          this.say(`Info : SWD DPIDR ${hex(t.idcode)}\nInfo : rp2040.core0: hardware has 4 breakpoints, 2 watchpoints\nInfo : rp2040.core0: target state: ${t.halted ? 'halted' : 'running'}`);
+        }
+        return this.state();
+    }
+    if (!this.connected || !t) return this.say('Error: not connected to a target: run init first');
+    switch (cmd) {
+      case 'halt': {
+        t.halt();
+        const reg = (n: string) => t.registers().find((r) => r.name === n)?.value ?? 0;
+        this.say(`target halted due to debug-request, current mode: Thread\nxPSR: ${hex(reg('xPSR'))} pc: ${hex(reg('pc'))} msp: ${hex(reg('sp'))}`);
+        return this.state();
+      }
+      case 'resume':
+        t.resume();
+        this.say('Info : rp2040.core0: target state: running');
+        return this.state();
+      case 'reg': {
+        if (!t.halted) return this.say('Error: target not halted');
+        const regs = t.registers().filter((r) => !args[0] || r.name === args[0]);
+        if (!regs.length) return this.say(`Error: no register named ${args[0]}`);
+        return this.say(regs.map((r) => `${r.name} (/32): ${hex(r.value)}`).join('\n'));
+      }
+      case 'mdw': {
+        const address = parseNumber(args[0]);
+        const count = args[1] === undefined ? 1 : parseNumber(args[1]);
+        if (address === null || count === null || count < 1) return this.say('usage: mdw <address> [count]');
+        if (count > MAX_MDW) return this.say(`Error: at most ${MAX_MDW} words at a time (use dump_image for more)`);
+        if (address % 4) return this.say('Error: address must be 4-byte aligned');
+        const rows: string[] = [];
+        for (let i = 0; i < count; i += 4) {
+          const words: string[] = [];
+          for (let j = i; j < Math.min(count, i + 4); j++) {
+            const w = t.readWord(address + j * 4);
+            if (w === null) {
+              rows.push(`Error: Failed to read memory at ${hex(address + j * 4)}`);
+              return this.say(rows.join('\n'));
+            }
+            words.push((w >>> 0).toString(16).padStart(8, '0'));
+          }
+          rows.push(`${hex(address + i * 4)}: ${words.join(' ')}`);
+        }
+        return this.say(rows.join('\n'));
+      }
+      case 'dump_image': {
+        const [file, a, s] = args;
+        const address = parseNumber(a);
+        const size = parseNumber(s);
+        if (!file || address === null || size === null || size < 1) return this.say('usage: dump_image <file> <address> <size>');
+        if (!/^[\w.-]{1,64}$/.test(file)) return this.say('Error: file names use letters, digits, dots, dashes and underscores');
+        if (size > MAX_DUMP) return this.say(`Error: at most ${MAX_DUMP} bytes per dump`);
+        const data = t.read(address, size);
+        if (!data) return this.say(`Error: Failed to read memory at ${hex(address)} (+${size} bytes): dump from ROM, flash or SRAM`);
+        this.emit({ type: 'artifact', tool: this.tool, name: file, address, data, at: this.millis() });
+        return this.say(`dumped ${size} bytes in 0.0${Math.max(1, Math.round(size / 65536))}s (${file} is in Downloads)`);
+      }
+      case 'reset': {
+        const halt = args[0] === 'halt';
+        this.resetTarget(halt);
+        this.say(halt ? 'target halted due to debug-request, current mode: Thread' : 'Info : rp2040.core0: target state: running');
+        return this.state();
+      }
+      default:
+        return this.say(`invalid command name "${cmd}" (try help)`);
+    }
+  }
+}

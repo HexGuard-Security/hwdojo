@@ -42,6 +42,10 @@ export type BenchEvent =
       measurements: import('./uart.ts').Measurements | null;
       at: number;
     }
+  /** The SWD probe's view of the target: connected (with its IDCODE), and whether the core is halted. */
+  | { type: 'debug'; tool: string; connected: boolean; halted: boolean; idcode: number | null; at: number }
+  /** A file a Tool produced (a memory dump), held in memory for the Learner to download or inspect. */
+  | { type: 'artifact'; tool: string; name: string; address: number; data: Uint8Array; at: number }
   /** A platform failure inside the Worker (never a firmware fault, which stays in the simulation). */
   | { type: 'error'; message: string };
 

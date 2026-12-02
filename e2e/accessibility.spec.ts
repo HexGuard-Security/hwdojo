@@ -14,6 +14,8 @@ const templates = [
   '/labs/blink-serial/bench',
   '/labs/uart-console',
   '/labs/uart-console/bench',
+  '/labs/swd-dump',
+  '/labs/swd-dump/bench',
   '/sign-in',
   '/pricing',
   '/admin',

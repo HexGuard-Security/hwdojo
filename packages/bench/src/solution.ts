@@ -9,6 +9,8 @@ export interface SolutionDriver {
   /** Everything a serial port has printed so far. */
   serial(port: string): string;
   command(command: BenchCommand): void;
+  /** The bytes of a file a Tool produced (a memory dump), as the Learner could download it. */
+  artifact(name: string): Uint8Array | null;
 }
 
 /** A Lab's solution.ts default export: drives the Bench and returns the Flag it recovered. */
@@ -38,6 +40,7 @@ export async function runSolution(core: BenchCore, checks: Checks, solution: Sol
       core.handle(command);
       evaluate();
     },
+    artifact: (name) => state.artifactData(name),
   };
   evaluate();
   const flag = await solution(driver);

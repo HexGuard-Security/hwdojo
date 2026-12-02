@@ -5,7 +5,7 @@
  */
 
 /** What a pad carries electrically. */
-export type PadSignal = 'gnd' | 'vcc' | 'uart-tx' | 'uart-rx';
+export type PadSignal = 'gnd' | 'vcc' | 'uart-tx' | 'uart-rx' | 'swdio' | 'swclk' | 'nc';
 
 export interface PadInfo {
   id: string;
@@ -42,6 +42,22 @@ export const BOARDS: Record<string, BoardInfo> = {
     ],
     usbSerial: false,
   },
+  'hwdojo-securegate': {
+    id: 'hwdojo-securegate',
+    name: 'SecureGate access controller',
+    engine: 'rp2040js',
+    mcu: 'RP2040',
+    tools: ['swd-probe', 'multimeter'],
+    // A five-pad debug header: SWD, ground, power and one pad that goes nowhere. Not in a guessable order.
+    pads: [
+      { id: 'J1', signal: 'swclk' },
+      { id: 'J2', signal: 'gnd' },
+      { id: 'J3', signal: 'nc' },
+      { id: 'J4', signal: 'swdio' },
+      { id: 'J5', signal: 'vcc' },
+    ],
+    usbSerial: false,
+  },
 };
 
 export interface ToolInfo {
@@ -57,6 +73,7 @@ export const TOOLS: Record<string, ToolInfo> = {
   'uart-adapter': { id: 'uart-adapter', name: 'UART adapter', leads: ['GND', 'RX', 'TX'], console: true },
   multimeter: { id: 'multimeter', name: 'Multimeter', leads: ['COM', 'V'], console: false },
   'logic-analyzer': { id: 'logic-analyzer', name: 'Logic analyzer', leads: ['GND', 'CH0'], console: false },
+  'swd-probe': { id: 'swd-probe', name: 'SWD probe', leads: ['GND', 'SWDIO', 'SWCLK'], console: true },
 };
 
 /** Baud rates the UART adapter offers. */
