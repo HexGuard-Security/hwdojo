@@ -29,6 +29,8 @@ export interface Config {
   payments: { INR: 'fake' | 'razorpay' | 'paddle' | 'off'; USD: 'fake' | 'razorpay' | 'paddle' | 'off'; fakeSecret?: string };
   /** Shared secret for reading the test mail sink (never set in production). */
   testSinkToken?: string;
+  /** Sentry project DSN: errors from the server and the browser are reported there (scrubbed). */
+  sentryDsn?: string;
 }
 
 function required(env: NodeJS.ProcessEnv, name: string): string {
@@ -97,5 +99,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     flagKey: deployed ? required(env, 'FLAG_KEY') : (env.FLAG_KEY ?? 'development-only-flag-key-not-for-deploys'),
     ...(testSinkToken ? { testSinkToken } : {}),
+    ...(env.SENTRY_DSN ? { sentryDsn: env.SENTRY_DSN } : {}),
   };
 }

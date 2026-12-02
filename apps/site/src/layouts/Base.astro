@@ -45,5 +45,8 @@ const canonical = absolute(canonicalPath(Astro.url.pathname));
   <body>
     <a class="skip-link" href="#main-content">{t('nav.skipToContent')}</a>
     <slot />
+    <script>
+      import '../scripts/error-reporting.ts';
+    </script>
   </body>
 </html>

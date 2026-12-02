@@ -5,6 +5,8 @@ After=postgresql@18-main.service
 ConditionPathExists=/srv/hwdojo/@ENV@/current
 
 [Service]
+# Own journal, kept 30 days (/etc/systemd/journald@hwdojo.conf): journalctl --namespace=hwdojo -u <unit>
+LogNamespace=hwdojo
 Type=oneshot
 User=hwdojo-@ENV@
 Group=hwdojo-@ENV@

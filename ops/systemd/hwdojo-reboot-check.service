@@ -1,0 +1,6 @@
+[Unit]
+Description=Report a pending reboot to Healthchecks.io
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/hwdojo/reboot-check.sh

@@ -30,7 +30,7 @@ Staging is `https://staging.hwdojo.com` on the `hwdojo` tunnel, behind Cloudflar
 - **Empty staging's data:** `sudo -u hwdojo-deploy -H ops/reset-staging.sh` (asks for confirmation).
 - **Cloudflare (staging hostname, Access, tunnel rule):** `CLOUDFLARE_API_TOKEN=… ALLOW_EMAILS=… python3 ops/cloudflare_staging.py`. It adds only the staging rule to the tunnel and keeps the existing ones.
 - **Re-register the runner:** `sudo ops/install-runner.sh "$(gh api -X POST repos/seedon198/hwdojo-v2/actions/runners/registration-token --jq .token)"`.
-- **Logs:** `journalctl -u hwdojo-staging -f`.
+- **Logs:** `journalctl --namespace=hwdojo -u hwdojo-staging -f` (hwdojo has its own journal, kept 30 days; see [monitoring.md](monitoring.md)).
 - **Local tests against the dev cluster:** `TEST_DATABASE_URL='postgres://ubuntu@localhost/postgres?host=/var/run/postgresql&port=5433'`.
 
 ## Releases
@@ -121,7 +121,7 @@ All metrics are aggregates kept in each environment's own database. There is no 
 - Set the check's schedule to daily with a grace of a few hours.
 - Without the setting, the job logs that it isn't pinging.
 
-**Run it by hand:** `sudo systemctl start hwdojo-staging-reminders.service`, then `journalctl -u hwdojo-staging-reminders -n 5`.
+**Run it by hand:** `sudo systemctl start hwdojo-staging-reminders.service`, then `journalctl --namespace=hwdojo -u hwdojo-staging-reminders -n 5`.
 
 
 ## SEO and URLs

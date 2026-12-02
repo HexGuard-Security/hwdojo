@@ -31,7 +31,9 @@ fi
 
 log "Building $sha ($content_set content)"
 pnpm install --frozen-lockfile --prefer-offline >/dev/null
-CONTENT_SET=$content_set PUBLIC_TURNSTILE_SITE_KEY="${PUBLIC_TURNSTILE_SITE_KEY:-}" pnpm build
+# The browser reports errors to the same Sentry project as the server (SENTRY_DSN in the runtime env file).
+public_sentry_dsn=$(sed -n 's/^SENTRY_DSN=//p' "$ETC/$env.env" | tail -1)
+CONTENT_SET=$content_set PUBLIC_TURNSTILE_SITE_KEY="${PUBLIC_TURNSTILE_SITE_KEY:-}" PUBLIC_SENTRY_DSN="$public_sentry_dsn" pnpm build
 
 log "Checking the build"
 built=$(node -p "require('./build/server-manifest.json').contentSet")

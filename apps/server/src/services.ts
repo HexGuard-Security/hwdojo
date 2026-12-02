@@ -14,6 +14,7 @@ import { resendWebhookRoutes, suppressUndeliverable } from './email/deliverabili
 import { createMailer, type Mailer } from './email/index.ts';
 import { Counting } from './metrics/counting.ts';
 import { MetricsReport } from './metrics/report.ts';
+import { ingestOrigin, sentryReporter } from './monitoring.ts';
 import { accountRoutes } from './account/routes.ts';
 import { AccountService } from './account/service.ts';
 import { adminRoutes } from './admin/routes.ts';
@@ -128,6 +129,11 @@ export async function createServices(
     emailPreviews: config.appEnv === 'development' || config.appEnv === 'test',
     payments: paymentRoutes({ payments, passes, origin: config.baseUrl, accountOf, ...(fakeSecret ? { fake: { secret: fakeSecret } } : {}) }),
   };
+  if (config.sentryDsn) {
+    const revision = currentRelease().revision;
+    deps.reportError = await sentryReporter({ dsn: config.sentryDsn, environment: config.appEnv, ...(revision ? { release: revision } : {}) });
+    deps.errorReportingOrigin = ingestOrigin(config.sentryDsn);
+  }
   if (config.appEnv !== 'production' && config.testSinkToken) {
     const { latestEmail } = await import('./email/sink.ts');
     deps.testSink = { token: config.testSinkToken, latest: (to, kind) => latestEmail(database.db, to, kind) };

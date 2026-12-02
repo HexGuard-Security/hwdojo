@@ -4,7 +4,9 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { type Clock, type HealthResponse, systemClock } from '@hwdojo/shared';
 import { Hono, type MiddlewareHandler } from 'hono';
 import type { BlankSchema } from 'hono/types';
+import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
+import type { ReportError } from './monitoring.ts';
 import type { Database } from './db.ts';
 import { cacheControlFor } from './static.ts';
 
@@ -51,6 +53,10 @@ export interface AppDeps {
   redirects?: { from: string; to: string }[];
   /** False outside production: every response says noindex and robots.txt disallows everything. */
   indexable?: boolean;
+  /** Sends an unhandled error to Sentry (set when SENTRY_DSN is). Errors are always logged as well. */
+  reportError?: ReportError;
+  /** Where browsers send their error reports, allowed in the Content Security Policy's connect-src. */
+  errorReportingOrigin?: string;
   /** Outside production only: lets the e2e and smoke suites read sign-in codes. */
   testSink?: { token: string; latest(to: string, kind: string): Promise<{ subject: string; text: string } | undefined> };
 }
@@ -59,7 +65,7 @@ export type AppEnv = { Variables: { clock: Clock } };
 
 const TURNSTILE = 'https://challenges.cloudflare.com';
 
-const contentSecurityPolicy = {
+const baseContentSecurityPolicy = {
   defaultSrc: ["'self'"],
   scriptSrc: ["'self'", TURNSTILE],
   styleSrc: ["'self'", "'unsafe-inline'"],
@@ -73,7 +79,10 @@ const contentSecurityPolicy = {
   frameAncestors: ["'none'"],
 };
 
-export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, account, contact, resendWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true }: AppDeps) {
+export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, account, contact, resendWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
+  const contentSecurityPolicy = errorReportingOrigin
+    ? { ...baseContentSecurityPolicy, connectSrc: [...baseContentSecurityPolicy.connectSrc, errorReportingOrigin] }
+    : baseContentSecurityPolicy;
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const app = new Hono<AppEnv>();
 
@@ -185,6 +194,16 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
   app.notFound((c) => {
     c.header('Cache-Control', 'no-cache');
     return c.html(notFoundPage, 404);
+  });
+
+  // Anything a route didn't handle: one JSON log line for journald, a report to Sentry, and a plain 500.
+  // The log carries the route but never the query string, body or who was signed in.
+  app.onError((error, c) => {
+    if (error instanceof HTTPException) return error.getResponse();
+    console.error(JSON.stringify({ msg: 'unhandled error', method: c.req.method, path: c.req.path, error: String(error), stack: error.stack }));
+    reportError?.(error, { method: c.req.method, path: c.req.path });
+    c.header('Cache-Control', 'no-store');
+    return c.text('Something went wrong on our side. Please try again in a moment.', 500);
   });
 
   return app;

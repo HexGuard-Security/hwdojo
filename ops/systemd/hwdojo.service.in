@@ -4,6 +4,8 @@ After=network-online.target postgresql@18-main.service
 Wants=postgresql@18-main.service
 
 [Service]
+# Own journal, kept 30 days (/etc/systemd/journald@hwdojo.conf): journalctl --namespace=hwdojo -u <unit>
+LogNamespace=hwdojo
 Type=simple
 User=hwdojo-@ENV@
 Group=hwdojo-@ENV@

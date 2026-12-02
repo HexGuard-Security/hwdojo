@@ -194,8 +194,22 @@ if [ -n "$SECRETS" ]; then
     fill "$ETC/$env.env" MAIL_STAGING_ALLOWLIST "$(get MAIL_STAGING_ALLOWLIST)"
     fill "$ETC/$env.env" RESEND_WEBHOOK_SECRET "$(get "RESEND_WEBHOOK_SECRET_$(echo "$env" | tr a-z A-Z)")"
     fill "$ETC/$env.env" HEALTHCHECKS_PASS_REMINDERS_URL "$(get "HEALTHCHECKS_PASS_REMINDERS_URL_$(echo "$env" | tr a-z A-Z)")"
+    # One Sentry project for both environments, told apart by their environment tag.
+    fill "$ETC/$env.env" SENTRY_DSN "$(get SENTRY_DSN)"
   done
+  [ -f "$ETC/monitoring.env" ] || install -m 0600 /dev/null "$ETC/monitoring.env"
+  fill "$ETC/monitoring.env" HC_REBOOT_URL "$(get HC_REBOOT_URL)"
 fi
+
+# ---- Monitoring (#56) ----
+# hwdojo's logs go to their own journal namespace, kept 30 days (the rest of the box is untouched).
+install -m 0644 "$HERE/systemd/journald@hwdojo.conf" /etc/systemd/journald@hwdojo.conf
+# Security updates install themselves; a reboot they need is reported, never done automatically.
+dpkg -s unattended-upgrades >/dev/null 2>&1 || apt-get install -y -qq unattended-upgrades >/dev/null
+install -d -m 0755 /usr/local/lib/hwdojo
+install -m 0644 "$HERE/lib.sh" /usr/local/lib/hwdojo/lib.sh
+install -m 0755 "$HERE/reboot-check.sh" /usr/local/lib/hwdojo/reboot-check.sh
+install -m 0644 "$HERE/systemd/hwdojo-reboot-check.service" "$HERE/systemd/hwdojo-reboot-check.timer" /etc/systemd/system/
 
 # ---- systemd units ----
 for env in "${ENVS[@]}"; do
@@ -214,6 +228,7 @@ systemctl enable hwdojo-staging.service >/dev/null  # started by the first deplo
 systemctl enable --now hwdojo-staging-cleanup.timer >/dev/null
 # Retention runs in every environment (a no-op until that environment has a release).
 for env in "${ENVS[@]}"; do systemctl enable --now "hwdojo-$env-retention.timer" "hwdojo-$env-reminders.timer" >/dev/null; done
+systemctl enable --now hwdojo-reboot-check.timer >/dev/null
 
 # Browser dependencies for the smoke suite (run by the deploy user).
 if [ ! -f /var/lib/hwdojo-playwright-deps ]; then

@@ -118,3 +118,39 @@ describe('one URL per page', () => {
     expect((await app().request('/paths/old-name', { method: 'POST' })).status).not.toBe(301);
   });
 });
+
+describe('unhandled errors', () => {
+  it('answer a plain 500, are logged as one JSON line and reported without the query string', async () => {
+    const { Hono } = await import('hono');
+    const learning = new Hono().get('/boom', () => {
+      throw new Error('kaboom');
+    });
+    const reported: { error: unknown; where: { method: string; path: string } }[] = [];
+    const logged: string[] = [];
+    const original = console.error;
+    console.error = (line: string) => logged.push(line);
+    try {
+      const app = createApp({ database: database.current, staticDir, learning, reportError: (error, where) => reported.push({ error, where }) });
+      const res = await app.request('/api/learning/boom?email=a@example.com');
+      expect(res.status).toBe(500);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(await res.text()).toBe('Something went wrong on our side. Please try again in a moment.');
+    } finally {
+      console.error = original;
+    }
+    expect(reported).toHaveLength(1);
+    expect(String(reported[0]!.error)).toBe('Error: kaboom');
+    expect(reported[0]!.where).toEqual({ method: 'GET', path: '/api/learning/boom' });
+    const line = JSON.parse(logged[0]!) as Record<string, string>;
+    expect(line).toMatchObject({ msg: 'unhandled error', method: 'GET', path: '/api/learning/boom', error: 'Error: kaboom' });
+    expect(logged.join()).not.toContain('example.com');
+  });
+
+  it('let the browser send error reports to Sentry, and nowhere else', async () => {
+    const plain = await createApp({ database: database.current, staticDir }).request('/healthz');
+    expect(plain.headers.get('content-security-policy')).toContain("connect-src 'self';");
+    const app = createApp({ database: database.current, staticDir, errorReportingOrigin: 'https://o1.ingest.de.sentry.io' });
+    const res = await app.request('/healthz');
+    expect(res.headers.get('content-security-policy')).toContain("connect-src 'self' https://o1.ingest.de.sentry.io;");
+  });
+});
