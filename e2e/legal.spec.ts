@@ -1,0 +1,32 @@
+import { expect, test } from '@playwright/test';
+
+test('the footer links to the Terms, which say when they took effect', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Legal and help' }).getByRole('link', { name: 'Terms' }).click();
+  await expect(page).toHaveURL(/\/legal\/terms$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Terms of Service' })).toBeVisible();
+  await expect(page.getByText('In effect from 1 Dec 2026')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Acceptable use' })).toBeVisible();
+  // The dated version is readable for good, and isn't indexed.
+  await page.goto('/legal/terms/2026-12-01');
+  await expect(page.getByText('This is the version in effect.')).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+});
+
+test('every page links to the policies, and the sign-in page links resolve', async ({ page, request }) => {
+  await page.goto('/labs');
+  const legal = page.getByRole('contentinfo').getByRole('navigation', { name: 'Legal and help' });
+  for (const name of ['Terms', 'Privacy', 'Refunds', 'Accessibility', 'Contact']) await expect(legal.getByRole('link', { name })).toBeVisible();
+  for (const path of ['/legal/terms', '/legal/privacy', '/legal/refunds', '/accessibility']) expect((await request.get(path)).status(), path).toBe(200);
+});
+
+test('security.txt points to security@, and the policies are in the sitemap', async ({ request }) => {
+  const res = await request.get('/.well-known/security.txt');
+  expect(res.status()).toBe(200);
+  expect(res.headers()['content-type']).toMatch(/^text\/plain/);
+  const body = await res.text();
+  expect(body).toContain('Contact: mailto:security@hwdojo.com');
+  expect(new Date(/Expires: (\S+)/.exec(body)?.[1] ?? '').getTime()).toBeGreaterThan(Date.now());
+  const sitemap = await (await request.get('/sitemap.xml')).text();
+  for (const path of ['/legal/terms', '/legal/privacy', '/legal/refunds', '/accessibility']) expect(sitemap).toContain(`<loc>https://hwdojo.com${path}</loc>`);
+});

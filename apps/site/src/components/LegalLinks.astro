@@ -1,0 +1,43 @@
+---
+import { t } from '@hwdojo/shared';
+
+/** Legal and help links: in the sidebar and in every page's footer. */
+interface Props {
+  label: string;
+}
+const { label } = Astro.props;
+const links = [
+  { href: '/legal/terms', label: t('legal.terms') },
+  { href: '/legal/privacy', label: t('legal.privacy') },
+  { href: '/legal/refunds', label: t('legal.refunds') },
+  { href: '/accessibility', label: t('legal.accessibility') },
+  { href: '/contact', label: t('footer.contact') },
+];
+---
+
+<nav class="legal-links" aria-label={label}>
+  <ul>
+    {
+      links.map((l) => (
+        <li>
+          <a href={l.href}>{l.label}</a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>
+
+<style>
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-s);
+  }
+  a {
+    color: var(--muted);
+  }
+</style>

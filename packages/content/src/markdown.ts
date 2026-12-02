@@ -29,6 +29,8 @@ export interface RenderContext {
   warn(message: string): void;
   /** Absolute paths of media files this document referenced. */
   referencedMedia: Set<string>;
+  /** Site pages (not content) this document may link to by path, e.g. "/pricing". Only the legal pages use it. */
+  sitePaths?: readonly string[];
 }
 
 const CALLOUTS = new Set(['note', 'warning', 'legal']);
@@ -98,6 +100,8 @@ function rehypeHwdojoLinksAndMedia(ctx: RenderContext) {
           const result = ctx.resolveLink(ref[1] as 'lesson' | 'lab' | 'path', ref[2] ?? '');
           if ('error' in result) ctx.error(`Link ${href}: ${result.error}`);
           else node.properties.href = result.url;
+        } else if (ctx.sitePaths?.includes(href.replace(/#.*$/, ''))) {
+          // A fixed site page, allowed by name.
         } else if (href.startsWith('http://')) {
           ctx.warn(`Insecure link ${href}: use https:// if the site supports it`);
         } else if (!/^(https:\/\/|mailto:|#)/.test(href)) {

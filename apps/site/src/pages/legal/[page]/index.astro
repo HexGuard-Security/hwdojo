@@ -1,0 +1,51 @@
+---
+import { t } from '@hwdojo/shared';
+import { formatDate } from '@hwdojo/shared/format';
+import { content } from '../../../content.ts';
+import AppLayout from '../../../layouts/AppLayout.astro';
+import '../../../styles/prose.css';
+
+/** The version of a policy in effect, with links to earlier versions. */
+export function getStaticPaths() {
+  return content.legal.map((page) => ({ params: { page: page.id }, props: { page } }));
+}
+const { page } = Astro.props;
+const [current, ...earlier] = page.versions;
+---
+
+<AppLayout title={`${page.title} · hwdojo`} description={page.description} crumbs={[{ label: page.title }]}>
+  <article class="legal">
+    <header>
+      <h1 class="large-title">{page.title}</h1>
+      {current && <p class="muted">{t('legal.effective', { date: formatDate(new Date(current.effective)) })}</p>}
+    </header>
+    {current && <div class="prose reading" set:html={current.html} />}
+    {
+      earlier.length > 0 && (
+        <section aria-labelledby="earlier-h">
+          <h2 id="earlier-h">{t('legal.earlier')}</h2>
+          <ul>
+            {earlier.map((v) => (
+              <li>
+                <a href={v.url}>{t('legal.effective', { date: formatDate(new Date(v.effective)) })}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
+  </article>
+</AppLayout>
+
+<style>
+  .legal {
+    display: grid;
+    gap: 1.25rem;
+  }
+  .large-title {
+    font-size: var(--text-xl);
+  }
+  h2 {
+    font-size: var(--text-l);
+  }
+</style>

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse } from 'yaml';
+import { z as zod } from 'zod';
 import type { z } from 'zod';
 import { splitFrontmatter } from './frontmatter.ts';
 import { type LinkResolution, renderMarkdown } from './markdown.ts';
@@ -13,7 +14,9 @@ import {
   LEVELS,
   type PublicCheckpoint,
   type PublicQuestion,
+  LEGAL_PAGES,
   type LabPage,
+  type LegalPage,
   type LessonPage,
   type Level,
   type ModulePage,
@@ -277,6 +280,81 @@ export function readPublishedUrls(contentDir: string): string[] {
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith('#'));
+}
+
+const legalFrontmatter = zod.object({ title: zod.string().min(1), description: zod.string().min(1) }).strict();
+const accessibilityFrontmatter = legalFrontmatter.extend({ updated: zod.iso.date() }).strict();
+const sellerSchema = zod.object({ legalName: zod.string(), tradingAs: zod.string(), entity: zod.string(), city: zod.string(), state: zod.string(), country: zod.string(), grievanceOfficer: zod.string() }).strict();
+/** Site pages the legal texts may link to directly. */
+export const LEGAL_SITE_PATHS = ['/', '/pricing', '/contact', '/account', '/accessibility', '/legal/terms', '/legal/privacy', '/legal/refunds', '/.well-known/security.txt'] as const;
+/** A value someone still has to fill in, e.g. "[City]". */
+export const PLACEHOLDER = /\[(?:Seller|City|State|Grievance|Confirm)[^\]]*\]/;
+
+/**
+ * content/legal: Terms, Privacy and Refunds as dated versions (<page>/<YYYY-MM-DD>.md; the
+ * newest is in effect), the accessibility statement, and seller.yaml, whose values fill
+ * {{seller.<field>}} so the seller is named in one place.
+ */
+async function buildLegal(contentDir: string, problems: Problems, render: (body: string, file: string, dir: string) => Promise<string>) {
+  const dir = join(contentDir, 'legal');
+  const legal: LegalPage[] = [];
+  if (!existsSync(dir)) return { legal, accessibility: null, placeholders: [] as string[] };
+  const sellerFile = join(dir, 'seller.yaml');
+  const sellerParsed = sellerSchema.safeParse(existsSync(sellerFile) ? parse(readFileSync(sellerFile, 'utf8')) : {});
+  if (!sellerParsed.success) problems.error('legal/seller.yaml', sellerParsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
+  const seller: Record<string, string> = sellerParsed.success ? sellerParsed.data : {};
+  const placeholders: string[] = [];
+  const fill = (text: string, file: string) => {
+    const out = text.replace(/\{\{seller\.(\w+)\}\}/g, (m, k: string) => {
+      if (!(k in seller)) problems.error(file, `${m}: seller.yaml has no "${k}"`);
+      return seller[k] ?? m;
+    });
+    const left = PLACEHOLDER.exec(out);
+    if (left) placeholders.push(`${file}: ${left[0]}`);
+    return out;
+  };
+  for (const id of LEGAL_PAGES) {
+    const pageDir = join(dir, id);
+    const files = existsSync(pageDir) ? readdirSync(pageDir).filter((f) => f.endsWith('.md')).sort().reverse() : [];
+    if (files.length === 0) {
+      problems.error(`legal/${id}`, 'needs at least one version, named <YYYY-MM-DD>.md');
+      continue;
+    }
+    const versions: LegalPage['versions'] = [];
+    let title = '';
+    let description = '';
+    for (const name of files) {
+      const file = `legal/${id}/${name}`;
+      const effective = name.replace(/\.md$/, '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(effective) || Number.isNaN(Date.parse(effective))) {
+        problems.error(file, 'name must be the effective date, <YYYY-MM-DD>.md');
+        continue;
+      }
+      const split = splitFrontmatter(readFileSync(join(pageDir, name), 'utf8'));
+      if (!split) {
+        problems.error(file, 'missing frontmatter (title, description)');
+        continue;
+      }
+      const { data, body } = split;
+      const fm = legalFrontmatter.safeParse(data);
+      if (!fm.success) {
+        problems.error(file, fm.error.issues.map((i) => `${i.path.join('.') || 'frontmatter'}: ${i.message}`).join('; '));
+        continue;
+      }
+      if (versions.length === 0) ({ title, description } = fm.data);
+      versions.push({ effective, url: `/legal/${id}/${effective}`, html: await render(fill(body, file), join(pageDir, name), pageDir) });
+    }
+    legal.push({ id, title, description, url: `/legal/${id}`, versions });
+  }
+  let accessibility: SiteContent['accessibility'] = null;
+  const a11yFile = join(dir, 'accessibility.md');
+  if (existsSync(a11yFile)) {
+    const split = splitFrontmatter(readFileSync(a11yFile, 'utf8'));
+    const fm = accessibilityFrontmatter.safeParse(split?.data);
+    if (fm.success && split) accessibility = { ...fm.data, html: await render(fill(split.body, 'legal/accessibility.md'), a11yFile, dir) };
+    else problems.error('legal/accessibility.md', (fm.error?.issues ?? []).map((i) => `${i.path.join('.') || 'frontmatter'}: ${i.message}`).join('; ') || 'missing frontmatter');
+  }
+  return { legal, accessibility, placeholders };
 }
 
 /** Builds the public content model and the server manifest, or throws ContentBuildError. */
@@ -659,6 +737,13 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
     }
   }
 
+  // ---- legal pages ----
+  const { legal, accessibility, placeholders } = await buildLegal(contentDir, problems, (body, file, dir) =>
+    renderMarkdown(body, { file: rel(file), dir, media, resolveLink: resolverFor('published'), error: (m) => problems.error(rel(file), m), warn: (m) => problems.warn(rel(file), m), referencedMedia: new Set(), sitePaths: LEGAL_SITE_PATHS }),
+  );
+  // Placeholders must be filled before launch; the lawyer review (#21) checks them.
+  for (const p of placeholders) problems.warn(p.split(':')[0] ?? 'legal', `still has a placeholder to fill in before launch: ${p.split(': ').slice(1).join(': ')}`);
+
   // ---- URLs: redirects, and nothing from the last Release may disappear (ADR 0005) ----
   const urls = [...pathPages.map((p) => p.url), ...lessonPages.map((l) => l.url), ...labPages.map((l) => l.url)].sort();
   const redirects = loadRedirects(contentDir, new Set(urls), problems);
@@ -676,6 +761,8 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
   const summaries = new Map(pathPages.map((p): [string, PathSummary] => [p.slug, summaryOf(p)]));
   const content: SiteContent = {
     contentSet,
+    legal,
+    accessibility,
     catalogue: LEVELS.map((level) => ({
       level,
       paths: catalogue[level].flatMap((slug) => {
@@ -691,6 +778,7 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
   const manifest: ServerManifest = {
     contentSet,
     urls,
+    termsVersion: legal.find((l) => l.id === 'terms')?.versions[0]?.effective ?? null,
     redirects,
     paths: pathPages.map((p) => ({
       slug: p.slug,

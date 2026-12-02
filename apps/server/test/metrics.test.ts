@@ -31,6 +31,7 @@ const manifest: ServerManifest = {
   contentSet: 'test',
   urls: [],
   redirects: [],
+  termsVersion: null,
   paths: [
     {
       slug: 'getting-started',

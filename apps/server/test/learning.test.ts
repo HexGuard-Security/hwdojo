@@ -7,7 +7,7 @@ const database = useTestDatabase();
 
 const manifest: ServerManifest = {
   contentSet: 'test',
-  urls: [], paths: [], redirects: [],
+  urls: [], paths: [], redirects: [], termsVersion: null,
   labs: [],
   pricing: { placeholder: true, plans: [] },
   lessons: [

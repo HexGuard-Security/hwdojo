@@ -11,6 +11,8 @@ const PAGES = ['/', '/paths', '/labs', '/pricing', '/contact'];
 export const GET: APIRoute = () => {
   const entries: { loc: string; lastmod: string | null }[] = [
     ...PAGES.map((p) => ({ loc: p, lastmod: null })),
+    ...content.legal.map((l) => ({ loc: l.url, lastmod: l.versions[0]?.effective ?? null })),
+    ...(content.accessibility ? [{ loc: '/accessibility', lastmod: content.accessibility.updated }] : []),
     ...content.paths.filter((p) => p.status === 'published').map((p) => ({ loc: p.url, lastmod: p.updatedAt })),
     ...content.lessons.filter((l) => l.status === 'published').map((l) => ({ loc: l.url, lastmod: l.updatedAt })),
     ...content.labs.filter((l) => l.status === 'published').map((l) => ({ loc: l.url, lastmod: l.updatedAt })),

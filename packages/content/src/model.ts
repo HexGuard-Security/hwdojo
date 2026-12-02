@@ -110,8 +110,22 @@ export interface Pricing {
   plans: { id: string; months: number; prices: Record<Currency, number> }[];
 }
 
+export const LEGAL_PAGES = ['terms', 'privacy', 'refunds'] as const;
+export type LegalPageId = (typeof LEGAL_PAGES)[number];
+
+/** A legal policy and every version of it, newest (the one in effect) first. */
+export interface LegalPage {
+  id: LegalPageId;
+  title: string;
+  description: string;
+  url: string;
+  versions: { effective: string; url: string; html: string }[];
+}
+
 export interface SiteContent {
   contentSet: ContentSet;
+  legal: LegalPage[];
+  accessibility: { title: string; description: string; updated: string; html: string } | null;
   catalogue: { level: Level; paths: PathSummary[] }[];
   paths: PathPage[];
   lessons: LessonPage[];
@@ -124,6 +138,8 @@ export interface ServerManifest {
   contentSet: ContentSet;
   /** URLs a Visitor can reach in this build (Published and Retired; Drafts only outside production). */
   urls: string[];
+  /** Effective date of the Terms in this build: what a new Account records as accepted. */
+  termsVersion: string | null;
   /** content/redirects.yaml: renamed URLs, served as 301s. */
   redirects: { from: string; to: string }[];
   /** Every Path in this build with its Items in order (metrics' drop-off and the admin content view). */

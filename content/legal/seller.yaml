@@ -1,0 +1,12 @@
+# Who sells hwdojo and answers for it. Named here once, so it can change later
+# without editing every policy. The production content
+# build warns while any value is still a [placeholder]; the lawyer review (#21)
+# checks this file before the launch Release.
+legalName: 'Hexguard Security (OPC) Private Limited'
+tradingAs: hwdojo
+# How the Terms describe the seller.
+entity: a One Person Company incorporated in India
+city: Bengaluru
+state: Karnataka
+country: India
+grievanceOfficer: Adlin Dsouza

@@ -5,6 +5,8 @@ import TopBar, { type Crumb } from '../components/TopBar.astro';
 import type { Section } from '../components/nav.ts';
 import { breadcrumbs, canonicalPath } from '../lib/seo.ts';
 import Base from './Base.astro';
+import LegalLinks from '../components/LegalLinks.astro';
+import { t } from '@hwdojo/shared';
 
 interface Props {
   title: string;
@@ -30,6 +32,7 @@ const data = [breadcrumbs(crumbs, canonicalPath(Astro.url.pathname)), ...structu
       <main id="main-content" tabindex="-1">
         <slot />
       </main>
+      <footer class="app-footer"><LegalLinks label={t('legal.footer')} /></footer>
     </div>
     <TabBar current={section} />
   </div>
@@ -53,11 +56,20 @@ const data = [breadcrumbs(crumbs, canonicalPath(Astro.url.pathname)), ...structu
   main:focus {
     outline: none;
   }
+  .app-footer {
+    max-inline-size: 61.25rem;
+    padding: 1.25rem 1.5rem 2rem;
+    border-block-start: 1px solid var(--line);
+  }
   @media (max-width: 53.75rem) {
     .app {
       grid-template-columns: minmax(0, 1fr);
     }
     main {
+      padding-inline: max(1rem, env(safe-area-inset-left));
+    }
+    /* The footer, not the content, makes room for the tab bar. */
+    .app-footer {
       padding-inline: max(1rem, env(safe-area-inset-left));
       padding-block-end: calc(var(--tabbar-height) + 2rem + env(safe-area-inset-bottom));
     }

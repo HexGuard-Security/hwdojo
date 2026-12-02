@@ -246,3 +246,19 @@ export function passEndsTodayEmail(p: { endsOn: string; accountUrl: string; pric
     footer: `You get this because Pass reminders are on. Turn them off in your Account settings: ${p.accountUrl}`,
   });
 }
+
+/** The 30-day notice of a material change to a policy (a legal notice, so every Account gets it). */
+export function legalChangeEmail(p: { policy: string; effective: string; summary: string; url: string }): Promise<RenderedEmail> {
+  return notice({
+    subject: `We're updating the hwdojo ${p.policy}`,
+    heading: `Changes to our ${p.policy}`,
+    preview: `New ${p.policy} from ${p.effective}`,
+    lines: [
+      `On ${p.effective}, a new version of our ${p.policy} takes effect.`,
+      `What changes: ${p.summary}`,
+      `Read the new version: ${p.url}`,
+      'If you keep using hwdojo after that date, the new version applies. If you don’t agree, you can download your data and delete your Account from your Account page before then.',
+    ],
+    footer: 'This is a legal notice, sent to every Account.',
+  });
+}

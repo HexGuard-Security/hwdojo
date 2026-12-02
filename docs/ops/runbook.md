@@ -140,3 +140,17 @@ Canonical tags are always absolute on `https://hwdojo.com`.
 - A page over budget fails the deploy run, and a failed run isn't promoted.
 - Results go to the run's `web-vitals` artifact.
 - By hand against any URL: `node ops/web-vitals.ts <base URL>`.
+
+## Legal pages
+
+**Files:** each of the Terms, Privacy and Refund policies is a set of dated files in `content/legal/<page>/<YYYY-MM-DD>.md`, where the file name is the effective date. The newest file is in effect at `/legal/<page>`, and every version stays readable at `/legal/<page>/<date>` (noindex).
+- `/accessibility` comes from `content/legal/accessibility.md`.
+- `/.well-known/security.txt` is in `apps/site/public`. Renew its `Expires` date before it passes.
+- `content/legal/seller.yaml` names the seller once. The texts use `{{seller.<field>}}`. The production build warns while any `[placeholder]` remains, and those must be gone before the launch Release.
+
+**Terms version:** a new Account records the effective date of the newest Terms file in its build.
+
+**A material change:**
+1. Add the new dated version, with an effective date at least 30 days away, and release it.
+2. Dry run, which counts the recipients: `node apps/server/src/legal/send-notice.ts --page terms --effective <date> --summary "<what changes>"`, run with the environment's settings, like `ops/make-admin.sh`.
+3. Send: the same command with `--send`. It emails every Account except undeliverable addresses, and refuses less than 30 days of notice.

@@ -20,6 +20,10 @@ const templates = [
   '/admin/metrics',
   '/admin/content',
   '/contact',
+  '/legal/terms',
+  '/legal/privacy',
+  '/legal/refunds',
+  '/accessibility',
   '/account-deleted',
   '/no/such/page',
 ];

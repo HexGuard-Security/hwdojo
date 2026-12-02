@@ -41,7 +41,7 @@ export function loadManifest(config: Config): ServerManifest {
     if (config.appEnv === 'production' || config.appEnv === 'staging') {
       throw new Error(`Server manifest not found at ${config.serverManifest}: run the content build`);
     }
-    return { contentSet: 'test', urls: [], paths: [], redirects: [], lessons: [], labs: [], pricing: { placeholder: true, plans: [] }, checkpoints: {} };
+    return { contentSet: 'test', urls: [], paths: [], redirects: [], termsVersion: null, lessons: [], labs: [], pricing: { placeholder: true, plans: [] }, checkpoints: {} };
   }
   const manifest = JSON.parse(readFileSync(config.serverManifest, 'utf8')) as ServerManifest;
   if (config.appEnv === 'production' && manifest.contentSet !== 'production') {
@@ -60,9 +60,10 @@ export async function createServices(
   // Every email goes through the undeliverable-address check, whatever the transport.
   const mailer = suppressUndeliverable(overrides.mailer ?? (await createMailer(config, database.db)), database.db);
   const turnstile = overrides.turnstile ?? (config.turnstileSecret ? cloudflareTurnstile(config.turnstileSecret) : skipTurnstile);
-  const auth = createAuth({ db: database.db, config, mailer, clock });
-
   const manifest = overrides.manifest ?? loadManifest(config);
+  // A new Account accepts the Terms in effect in this build (content/legal/terms/<date>.md).
+  const auth = createAuth({ db: database.db, config: { ...config, termsVersion: manifest.termsVersion ?? config.termsVersion }, mailer, clock });
+
   const accountOf = async (request: Request) => {
     const session = await auth.api.getSession({ headers: request.headers });
     return session ? { id: session.user.id, email: session.user.email } : null;

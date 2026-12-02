@@ -7,7 +7,7 @@ import type { ServerManifest } from '../src/model.ts';
 
 const manifest: ServerManifest = {
   contentSet: 'test',
-  urls: [], paths: [], redirects: [],
+  urls: [], paths: [], redirects: [], termsVersion: null,
   lessons: [],
   labs: [],
   pricing: { placeholder: true, plans: [] },
