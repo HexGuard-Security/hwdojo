@@ -1,0 +1,5 @@
+# The Published URLs of the last production Release (ADR 0005).
+# The production content build fails if one of these disappears without being
+# Retired or redirected in content/redirects.yaml. Record a new list at each
+# Release with: node packages/content/src/cli.ts --set production --record-urls
+# (Empty until the first production Release.)

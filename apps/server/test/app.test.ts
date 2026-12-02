@@ -89,3 +89,32 @@ describe('indexing outside production', () => {
     expect((await app.request('/')).headers.get('x-robots-tag')).toBeNull();
   });
 });
+
+describe('one URL per page', () => {
+  const app = () =>
+    createApp({ database: database.current, staticDir, canonicalHost: 'hwdojo.com', redirects: [{ from: '/paths/old-name', to: '/paths/new-name' }] });
+  const where = async (path: string, init?: RequestInit) => {
+    const res = await app().request(path, init);
+    return [res.status, res.headers.get('location')];
+  };
+
+  it('sends www to the apex, keeping the path and query', async () => {
+    expect(await where('http://www.hwdojo.com/labs/blink-serial?utm_source=x', { headers: { host: 'www.hwdojo.com' } })).toEqual([301, 'https://hwdojo.com/labs/blink-serial?utm_source=x']);
+    expect(await where('/paths', { headers: { host: 'hwdojo.com' } })).toEqual([200, null]);
+  });
+
+  it('drops trailing slashes and lowercases content slugs', async () => {
+    expect(await where('/paths/')).toEqual([301, '/paths']);
+    expect(await where('/paths/Getting-Started/?x=1')).toEqual([301, '/paths/getting-started?x=1']);
+    expect(await where('/LABS/Blink-Serial')).toEqual([301, '/labs/blink-serial']);
+    // Hashed asset names and the API keep their case.
+    expect((await where('/_astro/app.abc123.js'))[0]).toBe(200);
+    expect((await app().request('/api/nothing/')).status).not.toBe(301);
+  });
+
+  it('answers content/redirects.yaml entries with a permanent redirect', async () => {
+    expect(await where('/paths/old-name?ref=hn')).toEqual([301, '/paths/new-name?ref=hn']);
+    expect(await where('/paths/old-name/')).toEqual([301, '/paths/new-name']);
+    expect((await app().request('/paths/old-name', { method: 'POST' })).status).not.toBe(301);
+  });
+});

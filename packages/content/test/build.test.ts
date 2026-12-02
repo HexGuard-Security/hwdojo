@@ -32,6 +32,7 @@ describe('a valid tree', () => {
     expect(manifest).toEqual({
       contentSet: 'test',
       urls: ['/paths/p', '/paths/p/a', '/paths/p/b'],
+      redirects: [],
       paths: [
         {
           slug: 'p',

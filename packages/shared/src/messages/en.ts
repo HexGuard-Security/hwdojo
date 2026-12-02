@@ -382,6 +382,10 @@ export const en = {
   'callout.legal': 'Legal',
 
   'footer.contact': 'Contact',
+  'content.updated': 'Updated {date}',
+  'pricing.options': 'Pass options',
+  'lesson.reading': '{minutes, plural, one {# min read} other {# min read}}',
+  'contact.description': 'Ask a question about your hwdojo Account, a Pass, or a Lab. We reply by email.',
   'contact.title': 'Contact',
   'contact.lede': 'Questions about your Account, a Pass, or a Lab? Send us a message and we’ll reply by email, usually within two working days.',
   'contact.email': 'Your email address',

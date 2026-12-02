@@ -1,0 +1,38 @@
+import { expect, test } from '@playwright/test';
+
+test('a Lesson has an absolute canonical URL, its own OG image, breadcrumbs and a LearningResource', async ({ page, request }) => {
+  await page.goto('/paths/fixture-firmware/reading-a-datasheet');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://hwdojo.com/paths/fixture-firmware/reading-a-datasheet');
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', 'https://hwdojo.com/og/paths/fixture-firmware/reading-a-datasheet.png');
+  const types = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((s) => (JSON.parse(s) as { '@type': string })['@type']);
+  expect(types).toEqual(['BreadcrumbList', 'LearningResource']);
+  await expect(page.getByText(/\d+ min read/)).toBeVisible();
+
+  const og = await request.get('/og/paths/fixture-firmware/reading-a-datasheet.png');
+  expect(og.headers()['content-type']).toBe('image/png');
+  expect((await og.body()).subarray(1, 4).toString()).toBe('PNG');
+});
+
+test('a Path is a Course and the landing page names the Organization and WebSite', async ({ page }) => {
+  await page.goto('/paths/fixture-firmware');
+  const course = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((s) => JSON.parse(s) as Record<string, unknown>).find((d) => d['@type'] === 'Course');
+  expect(course).toMatchObject({ isAccessibleForFree: true, educationalLevel: 'Professional', url: 'https://hwdojo.com/paths/fixture-firmware' });
+  await page.goto('/');
+  const types = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((s) => (JSON.parse(s) as { '@type': string })['@type']);
+  expect(types).toEqual(['Organization', 'WebSite']);
+});
+
+test('Retired pages are noindex and, like Drafts, stay out of the sitemap', async ({ page, request }) => {
+  await page.goto('/paths/fixture-firmware/old-tools');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+  const sitemap = await (await request.get('/sitemap.xml')).text();
+  expect(sitemap).toContain('<loc>https://hwdojo.com/paths/fixture-firmware/reading-a-datasheet</loc>');
+  expect(sitemap).not.toContain('old-tools');
+  expect(sitemap).not.toContain('draft-notes');
+});
+
+test('trailing slashes and capitals redirect to the one URL', async ({ request }) => {
+  const res = await request.get('/Paths/Fixture-Firmware/', { maxRedirects: 0 });
+  expect(res.status()).toBe(301);
+  expect(res.headers().location).toBe('/paths/fixture-firmware');
+});

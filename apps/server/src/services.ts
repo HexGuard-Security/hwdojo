@@ -41,7 +41,7 @@ export function loadManifest(config: Config): ServerManifest {
     if (config.appEnv === 'production' || config.appEnv === 'staging') {
       throw new Error(`Server manifest not found at ${config.serverManifest}: run the content build`);
     }
-    return { contentSet: 'test', urls: [], paths: [], lessons: [], labs: [], pricing: { placeholder: true, plans: [] }, checkpoints: {} };
+    return { contentSet: 'test', urls: [], paths: [], redirects: [], lessons: [], labs: [], pricing: { placeholder: true, plans: [] }, checkpoints: {} };
   }
   const manifest = JSON.parse(readFileSync(config.serverManifest, 'utf8')) as ServerManifest;
   if (config.appEnv === 'production' && manifest.contentSet !== 'production') {
@@ -88,6 +88,8 @@ export async function createServices(
     database,
     clock,
     indexable: config.appEnv === 'production',
+    redirects: manifest.redirects,
+    ...(config.appEnv === 'production' ? { canonicalHost: new URL(config.baseUrl).hostname } : {}),
     auth: { handler: (req) => auth.handler(req), guard: sendCodeGuard({ db: database.db, turnstile, clock, skipTurnstileForTestAddresses: config.appEnv !== 'production' }) },
     learning: learningRoutes(new Learning(database.db, manifest, clock), { userIdOf, origin: config.baseUrl }),
     labs: labRoutes(manifest, {

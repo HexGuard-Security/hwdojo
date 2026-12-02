@@ -4,15 +4,11 @@ type Currency = 'INR' | 'USD';
 const KEY = 'hwdojo.currency';
 const strings = messages<'unavailable' | 'failed'>('pricing-messages');
 const status = document.querySelector<HTMLElement>('[data-pricing-status]');
-const sections = [...document.querySelectorAll<HTMLElement>('section[data-currency]')];
 const radios = [...document.querySelectorAll<HTMLInputElement>('input[name="currency"]')];
+const checked = () => (radios.find((r) => r.checked)?.value as Currency | undefined) ?? null;
 
-const show = (currency: Currency) => {
-  for (const s of sections) s.hidden = s.dataset.currency !== currency;
-  for (const r of radios) r.checked = r.value === currency;
-};
-
-// Without JavaScript both price lists show. With it: the remembered choice, else the Cloudflare country's default.
+// The remembered choice, else the Cloudflare country's default. Choosing only ticks a radio:
+// CSS swaps the prices in place, so nothing on the page moves.
 let chosen: Currency | null = null;
 try {
   const saved = localStorage.getItem(KEY);
@@ -25,11 +21,9 @@ if (!chosen) {
     .then(async (r) => ((await r.json()) as { currency: Currency }).currency)
     .catch(() => 'USD' as Currency);
 }
-document.querySelector<HTMLElement>('[data-currency-switch]')!.hidden = false;
-show(chosen);
+if (!checked()) for (const r of radios) r.checked = r.value === chosen;
 for (const r of radios) {
   r.addEventListener('change', () => {
-    show(r.value as Currency);
     try {
       localStorage.setItem(KEY, r.value);
     } catch {
@@ -50,7 +44,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-buy]'))
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ plan: button.dataset.buy, currency: button.dataset.currency }),
+      body: JSON.stringify({ plan: button.dataset.buy, currency: checked() ?? chosen }),
     }).catch(() => null);
     button.disabled = false;
     if (res?.ok) {

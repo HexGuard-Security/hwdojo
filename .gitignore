@@ -12,3 +12,4 @@ playwright-report/
 apps/site/src/generated/
 apps/site/public/media/
 build/
+web-vitals/

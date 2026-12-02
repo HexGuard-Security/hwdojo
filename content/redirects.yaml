@@ -1,0 +1,5 @@
+# Renamed Published URLs, served as permanent (301) redirects by the server.
+# Point each old URL straight at its final URL (no chains), e.g.
+# - from: /paths/old-slug
+#   to: /paths/new-slug
+[]

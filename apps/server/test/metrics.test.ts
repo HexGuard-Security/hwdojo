@@ -30,6 +30,7 @@ const paid = { ...free, slug: 'fixture-paid-lab', title: 'Paid fixture', access:
 const manifest: ServerManifest = {
   contentSet: 'test',
   urls: [],
+  redirects: [],
   paths: [
     {
       slug: 'getting-started',
@@ -73,7 +74,7 @@ describe('page views', () => {
   it('counts an HTML page into a daily aggregate row: path, referrer host, utm_source, country, device; nothing identifying', async () => {
     const { app } = await setup();
     const h = { 'user-agent': IPHONE, referer: 'https://news.ycombinator.com/item?id=1', 'cf-ipcountry': 'IN', 'cf-connecting-ip': '198.51.100.7' };
-    await get(app, '/paths/?utm_source=HN-launch', h);
+    await get(app, '/paths?utm_source=HN-launch', h);
     await get(app, '/paths', h);
     const rows = await views(eq(pageViewsDaily.utmSource, 'hn-launch'));
     expect(rows).toEqual([{ day: '2026-12-01', path: '/paths', referrerHost: 'news.ycombinator.com', utmSource: 'hn-launch', country: 'IN', device: 'phone', views: 1 }]);
@@ -101,7 +102,7 @@ describe('page views', () => {
   it('the pricing page is a Pass offer view', async () => {
     const { app } = await setup();
     const before = await counter('pass_offer_view', 'pricing');
-    await get(app, '/pricing/', { 'user-agent': CHROME });
+    await get(app, '/pricing', { 'user-agent': CHROME });
     expect(await counter('pass_offer_view', 'pricing')).toBe(before + 1);
   });
 });
@@ -131,6 +132,8 @@ describe('/api/admin/metrics', () => {
     const db = database.current.db;
     const a = await person('example.com');
     const b = await person('example.com');
+    // Sign-ups are stamped with the real time; pin them to the test clock's day.
+    for (const p of [a, b]) await db.update(users).set({ createdAt: NOW }).where(eq(users.id, p.id));
     await db.insert(itemProgress).values([
       { userId: a.id, kind: 'lesson', path: 'getting-started', item: 'what-is-firmware', state: 'complete', completedAt: NOW, updatedAt: NOW },
       { userId: b.id, kind: 'lesson', path: 'getting-started', item: 'what-is-firmware', state: 'in_progress', updatedAt: NOW },

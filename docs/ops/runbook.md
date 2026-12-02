@@ -107,3 +107,36 @@ All metrics are aggregates kept in each environment's own database. There is no 
 
 **Run it by hand:** `sudo systemctl start hwdojo-staging-reminders.service`, then `journalctl -u hwdojo-staging-reminders -n 5`.
 
+
+## SEO and URLs
+
+**One URL per page:**
+- the apex `hwdojo.com`: production sends `www` there with a 301 and keeps the path;
+- no trailing slash;
+- lowercase `/paths` and `/labs` slugs.
+
+Canonical tags are always absolute on `https://hwdojo.com`.
+
+**Renamed content:** add `- from: /old` / `to: /new` to `content/redirects.yaml`. The server answers with 301s.
+- The build refuses a source that still exists, a target that doesn't, duplicates and chains.
+
+**Keeping URLs alive:** `content/published-urls.txt` holds the last Release's Published URLs.
+- The production content build fails if one of them disappears without being Retired (a Retired page keeps its URL) or redirected.
+- At each production Release, record the new list: `node packages/content/src/cli.ts --set production --record-urls`, then commit it.
+
+**Sitemap and robots:** `/sitemap.xml` lists the fixed public pages plus Published Paths, Lessons and Labs, never Drafts or Retired pages. `lastmod` is the content folder's last git commit, so CI and the deploy check out full history.
+- Production's `robots.txt` blocks only `/admin` and `/api/`, and points at the sitemap. Staging's server answers `Disallow: /` instead.
+- Search Console: submit `https://hwdojo.com/sitemap.xml` once at launch.
+
+**OG images and structured data:**
+- Each Path, Lesson and Lab gets a 1200×630 PNG at `/og/<page URL>.png`, built from `apps/site/src/lib/og.ts`.
+- Structured data:
+  - `Organization` and `WebSite` on the landing page;
+  - `BreadcrumbList` everywhere;
+  - `Course` per Path;
+  - `LearningResource` for Lessons and Labs.
+
+**Core Web Vitals budget:** after each staging deploy, `ops/web-vitals.sh staging` runs Lighthouse's mobile profile (median of 3) on the public page types. The budget is LCP < 2.5 s, CLS < 0.1, and TBT < 200 ms (the lab stand-in for INP).
+- A page over budget fails the deploy run, and a failed run isn't promoted.
+- Results go to the run's `web-vitals` artifact.
+- By hand against any URL: `node ops/web-vitals.ts <base URL>`.

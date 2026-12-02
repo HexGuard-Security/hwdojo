@@ -22,7 +22,7 @@ const paidLab = {
 };
 const manifest: ServerManifest = {
   contentSet: 'test',
-  urls: [], paths: [],
+  urls: [], paths: [], redirects: [],
   lessons: [],
   checkpoints: {},
   labs: [paidLab, { ...paidLab, slug: 'free-lab', access: 'free' }],

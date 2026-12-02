@@ -29,7 +29,7 @@ export async function authApp(
   const clock = fixedClock(NOW);
   const services = await createServices(config, database, {
     clock,
-    manifest: opts.manifest ?? { contentSet: 'test', urls: [], paths: [], lessons: [], labs: [], pricing: { placeholder: true, plans: [] }, checkpoints: {} },
+    manifest: opts.manifest ?? { contentSet: 'test', urls: [], paths: [], redirects: [], lessons: [], labs: [], pricing: { placeholder: true, plans: [] }, checkpoints: {} },
     ...(opts.turnstile ? { turnstile: opts.turnstile } : {}),
     ...(opts.mailer ? { mailer: opts.mailer } : {}),
   });

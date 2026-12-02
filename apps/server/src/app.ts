@@ -45,6 +45,10 @@ export interface AppDeps {
   counting?: { pageView(request: Request, path: string): Promise<void> };
   /** Development and test only: /dev/emails previews every email template. */
   emailPreviews?: boolean;
+  /** Production only: requests for www.<host> are sent here, keeping the path (e.g. "hwdojo.com"). */
+  canonicalHost?: string;
+  /** content/redirects.yaml: renamed URLs, answered with 301s. */
+  redirects?: { from: string; to: string }[];
   /** False outside production: every response says noindex and robots.txt disallows everything. */
   indexable?: boolean;
   /** Outside production only: lets the e2e and smoke suites read sign-in codes. */
@@ -69,7 +73,7 @@ const contentSecurityPolicy = {
   frameAncestors: ["'none'"],
 };
 
-export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, account, contact, resendWebhook, emailPreviews, counting, testSink, indexable = true }: AppDeps) {
+export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, account, contact, resendWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true }: AppDeps) {
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const app = new Hono<AppEnv>();
 
@@ -80,6 +84,22 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
     c.set('clock', clock);
     await next();
     if (!indexable) c.header('X-Robots-Tag', 'noindex, nofollow');
+  });
+
+  // One URL per page (ADR 0005): the apex host, no trailing slash, lowercase content slugs, and
+  // renamed content redirected. All permanent (301).
+  const moved = new Map(redirects.map((r) => [r.from, r.to]));
+  app.use(async (c, next) => {
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return next();
+    const url = new URL(c.req.url);
+    const host = (c.req.header('host') ?? url.host).toLowerCase();
+    if (canonicalHost && host === `www.${canonicalHost}`) return c.redirect(`https://${canonicalHost}${url.pathname}${url.search}`, 301);
+    if (url.pathname.startsWith('/api/')) return next();
+    let path = url.pathname;
+    if (path.length > 1 && path.endsWith('/')) path = path.replace(/\/+$/, '') || '/';
+    if (/^\/(paths|labs)(\/|$)/i.test(path)) path = path.toLowerCase();
+    path = moved.get(path) ?? path;
+    return path === url.pathname ? next() : c.redirect(`${path}${url.search}`, 301);
   });
 
   if (!indexable) {

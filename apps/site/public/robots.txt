@@ -1,0 +1,7 @@
+# hwdojo: everything public is indexable except the admin area and the API.
+# Sign-in, Account and Bench pages stay crawlable so crawlers can see their noindex.
+User-agent: *
+Disallow: /admin
+Disallow: /api/
+
+Sitemap: https://hwdojo.com/sitemap.xml

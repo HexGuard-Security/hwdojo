@@ -3,13 +3,22 @@ import { t } from '@hwdojo/shared';
 import '../styles/tokens.css';
 import '../styles/base.css';
 
+import { absolute, canonicalPath, jsonLd } from '../lib/seo.ts';
+import { ogUrl } from '../lib/og.ts';
+
 interface Props {
   title: string;
   description?: string;
-  /** Sign-in, Account and Bench pages are served but never indexed. */
+  /** Sign-in, Account and Bench pages are served but never indexed; so are Retired pages. */
   noindex?: boolean;
+  /** This page's own Open Graph image (built per Path, Lesson and Lab); the site image otherwise. */
+  ogImage?: string;
+  ogType?: 'website' | 'article';
+  /** Structured data for this page (schema.org objects, without @context). */
+  structuredData?: object[];
 }
-const { title, description, noindex = false } = Astro.props;
+const { title, description, noindex = false, ogImage = ogUrl('/'), ogType = 'website', structuredData = [] } = Astro.props;
+const canonical = absolute(canonicalPath(Astro.url.pathname));
 ---
 
 <!doctype html>
@@ -21,6 +30,17 @@ const { title, description, noindex = false } = Astro.props;
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
     {noindex && <meta name="robots" content="noindex" />}
+    <link rel="canonical" href={canonical} />
+    <meta property="og:site_name" content="hwdojo" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={title} />
+    {description && <meta property="og:description" content={description} />}
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={absolute(ogImage)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    {structuredData.map((d) => <script type="application/ld+json" set:html={jsonLd(d)} />)}
   </head>
   <body>
     <a class="skip-link" href="#main-content">{t('nav.skipToContent')}</a>

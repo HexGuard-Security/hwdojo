@@ -7,10 +7,12 @@ test('the pricing page shows both price lists, a currency switch, and that price
   await expect(page.getByRole('note')).toContainText('placeholders');
   // No Cloudflare country locally: the default is USD, and the switch changes it.
   await expect(page.getByRole('radio', { name: 'USD' })).toBeChecked();
-  await expect(page.getByRole('region', { name: 'USD' })).toContainText('US$19');
-  await expect(page.getByRole('region', { name: 'INR' })).toBeHidden();
+  const options = page.getByRole('region', { name: 'Pass options' });
+  await expect(options).toContainText('US$19');
+  await expect(options.getByText('₹1,499')).toBeHidden();
   await page.getByRole('radio', { name: 'INR' }).check();
-  await expect(page.getByRole('region', { name: 'INR' })).toContainText('₹1,499');
+  await expect(options.getByText('₹1,499')).toBeVisible();
+  await expect(options.getByText('US$19')).toBeHidden();
   expect(await page.content()).toContain('US$49'); // both lists are in the HTML for no-JS readers and crawlers
 });
 
@@ -25,7 +27,7 @@ test.describe('buying a Pass', () => {
     await expect(page).toHaveURL(/\/pricing$/);
 
     await page.getByRole('radio', { name: 'INR' }).check();
-    await page.getByRole('region', { name: 'INR' }).getByRole('button', { name: 'Buy a 3-Month Pass' }).click();
+    await page.getByRole('region', { name: 'Pass options' }).getByRole('button', { name: 'Buy a 3-Month Pass' }).click();
     await expect(page.getByRole('heading', { name: 'Test checkout' })).toBeVisible();
     await page.getByRole('button', { name: 'Pay (test)' }).click();
 

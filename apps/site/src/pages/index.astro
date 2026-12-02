@@ -7,6 +7,7 @@ import Icon, { type IconName } from '../components/Icon.astro';
 import { sections } from '../components/nav.ts';
 import Base from '../layouts/Base.astro';
 import { content } from '../content.ts';
+import { ORIGIN, organization } from '../lib/seo.ts';
 import '../styles/lists.css';
 
 const pillars: { icon: IconName; title: string; body: string }[] = [
@@ -19,7 +20,11 @@ const year = String(new Date().getFullYear());
 const catalogue = content.catalogue.filter((l) => l.paths.length > 0);
 ---
 
-<Base title={t('landing.title')} description={t('landing.description')}>
+<Base
+  title={t('landing.title')}
+  description={t('landing.description')}
+  structuredData={[organization, { '@type': 'WebSite', name: 'hwdojo', url: `${ORIGIN}/`, inLanguage: 'en' }]}
+>
   <header class="top">
     <BrandMark />
     <nav aria-label={t('nav.main')}>

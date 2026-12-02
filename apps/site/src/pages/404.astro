@@ -3,7 +3,7 @@ import { t } from '@hwdojo/shared';
 import AppLayout from '../layouts/AppLayout.astro';
 ---
 
-<AppLayout title={`${t('notFound.title')} · hwdojo`} crumbs={[{ label: t('notFound.title') }]}>
+<AppLayout title={`${t('notFound.title')} · hwdojo`} crumbs={[{ label: t('notFound.title') }]} noindex>
   <div class="card notfound">
     <h1>{t('notFound.title')}</h1>
     <p class="muted">{t('notFound.body')}</p>

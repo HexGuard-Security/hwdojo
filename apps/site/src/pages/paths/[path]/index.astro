@@ -5,6 +5,9 @@ import RetiredBanner from '../../../components/RetiredBanner.astro';
 import StatusBadge from '../../../components/StatusBadge.astro';
 import { content } from '../../../content.ts';
 import AppLayout from '../../../layouts/AppLayout.astro';
+import { ogUrl } from '../../../lib/og.ts';
+import { absolute, organization } from '../../../lib/seo.ts';
+import { levelNames } from '../../../content.ts';
 import '../../../styles/lists.css';
 import '../../../styles/prose.css';
 
@@ -13,6 +16,17 @@ export function getStaticPaths() {
 }
 
 const { path } = Astro.props;
+const course = {
+  '@type': 'Course',
+  name: path.title,
+  description: path.summary,
+  url: absolute(path.url),
+  provider: organization,
+  educationalLevel: levelNames[path.level],
+  isAccessibleForFree: true,
+  inLanguage: 'en',
+  ...(path.updatedAt ? { dateModified: path.updatedAt } : {}),
+};
 const messages = Object.fromEntries(
   (['progress.complete', 'progress.inProgress', 'progress.meter', 'progress.continue', 'progress.pathComplete'] as const).map((k) => [
     k,
@@ -26,6 +40,9 @@ const messages = Object.fromEntries(
   description={path.summary}
   section="paths"
   crumbs={[{ label: t('paths.title'), href: '/paths' }, { label: path.title }]}
+  noindex={path.status === 'retired'}
+  ogImage={ogUrl(path.url)}
+  structuredData={[course]}
 >
   <a slot="actions" class="button primary" href={path.url} data-continue hidden>{t('progress.continue')}</a>
   {path.status === 'retired' && <RetiredBanner kind="path" />}

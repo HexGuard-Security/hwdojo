@@ -22,6 +22,7 @@ const path: PathPage = {
   moduleCount: 2,
   itemCount: 4,
   introHtml: '',
+  updatedAt: null,
   modules: [
     { slug: 'one', title: 'One', items: [item('a'), item('b')] },
     { slug: 'two', title: 'Two', items: [item('c'), item('extra', true)] },

@@ -4,6 +4,9 @@ import RetiredBanner from '../../../components/RetiredBanner.astro';
 import StatusBadge from '../../../components/StatusBadge.astro';
 import { content } from '../../../content.ts';
 import AppLayout from '../../../layouts/AppLayout.astro';
+import { ogUrl } from '../../../lib/og.ts';
+import { absolute, organization } from '../../../lib/seo.ts';
+import { formatDate } from '@hwdojo/shared/format';
 import '../../../styles/lists.css';
 import '../../../styles/prose.css';
 
@@ -11,6 +14,17 @@ export function getStaticPaths() {
   return content.labs.map((lab) => ({ params: { lab: lab.slug }, props: { lab } }));
 }
 const { lab } = Astro.props;
+const learningResource = {
+  '@type': 'LearningResource',
+  name: lab.title,
+  description: lab.summary,
+  url: absolute(lab.url),
+  learningResourceType: 'Lab',
+  inLanguage: 'en',
+  timeRequired: `PT${lab.minutes}M`,
+  provider: organization,
+  ...(lab.updatedAt ? { dateModified: lab.updatedAt } : {}),
+};
 ---
 
 <AppLayout
@@ -18,12 +32,17 @@ const { lab } = Astro.props;
   description={lab.summary}
   section="labs"
   crumbs={[{ label: t('labs.title'), href: '/labs' }, { label: lab.title }]}
+  noindex={lab.status === 'retired'}
+  ogImage={ogUrl(lab.url)}
+  ogType="article"
+  structuredData={[learningResource]}
 >
   <a slot="actions" class="button primary" href={lab.benchUrl}>{t('lab.open')}</a>
   {lab.status === 'retired' && <RetiredBanner kind="lesson" />}
   <header class="intro">
     <span class="level-badge">{t(lab.access === 'free' ? 'labs.free' : 'labs.paid')} · {t('labs.meta', { board: lab.board.name, minutes: lab.minutes })}</span>
     <h1 class="large-title">{lab.title} <StatusBadge status={lab.status} /></h1>
+    {lab.updatedAt && <p class="muted updated">{t('content.updated', { date: formatDate(new Date(lab.updatedAt)) })}</p>}
     <div class="prose reading" set:html={lab.introHtml} />
   </header>
 

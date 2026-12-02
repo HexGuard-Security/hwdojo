@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse } from 'yaml';
@@ -209,6 +210,73 @@ async function bundleChecks(lab: LoadedLab, rel: (f: string) => string, problems
   for (const slug of slugs) if (typeof checks[slug] !== 'function') problems.error(rel(entry), `Step "${slug}" has no Check`);
   for (const key of Object.keys(checks)) if (!slugs.has(key)) problems.error(rel(entry), `Check "${key}" has no Step`);
   return code;
+}
+
+/** Date of the last git commit touching a file or folder, or null (not in git, or uncommitted). */
+export function gitUpdated(path: string): string | null {
+  try {
+    const out = execFileSync('git', ['log', '-1', '--format=%cI', '--', path], { cwd: statSync(path).isDirectory() ? path : join(path, '..'), stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim();
+    return out ? new Date(out).toISOString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Reading time at about 200 words a minute, from the rendered body. */
+export function readingMinutes(html: string): number {
+  const words = html
+    .replace(/<pre[\s\S]*?<\/pre>/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean).length;
+  return Math.max(1, Math.round(words / 200));
+}
+
+/** Pages outside the content files that a redirect may point at. */
+export const STATIC_URLS = ['/', '/paths', '/labs', '/pricing', '/contact'];
+const URL_SHAPE = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*\/?)*$/;
+
+/**
+ * content/redirects.yaml: a list of { from, to } (renamed URLs, served as 301s).
+ * Sources must be gone, targets must exist, and redirects never chain.
+ */
+export function loadRedirects(contentDir: string, liveUrls: Set<string>, problems: Problems): { from: string; to: string }[] {
+  const file = join(contentDir, 'redirects.yaml');
+  if (!existsSync(file)) return [];
+  const raw = (parse(readFileSync(file, 'utf8')) ?? []) as unknown;
+  if (!Array.isArray(raw)) {
+    problems.error('redirects.yaml', 'must be a list of { from, to }');
+    return [];
+  }
+  const out: { from: string; to: string }[] = [];
+  const froms = new Set<string>();
+  for (const [i, r] of raw.entries()) {
+    const from = typeof r?.from === 'string' ? r.from : '';
+    const to = typeof r?.to === 'string' ? r.to : '';
+    const where = `redirects.yaml entry ${i + 1}`;
+    for (const [name, url] of [['from', from], ['to', to]] as const) {
+      if (!URL_SHAPE.test(url) || (url !== '/' && url.endsWith('/'))) problems.error(where, `${name} "${url}" must be a lowercase, hyphenated path like /paths/new-slug, with no trailing slash`);
+    }
+    if (liveUrls.has(from)) problems.error(where, `${from} still exists, so it can't be redirected`);
+    if (!liveUrls.has(to) && !STATIC_URLS.includes(to)) problems.error(where, `${to} is not a page in this build`);
+    if (froms.has(from)) problems.error(where, `${from} is redirected twice`);
+    froms.add(from);
+    out.push({ from, to });
+  }
+  for (const r of out) if (froms.has(r.to)) problems.error('redirects.yaml', `${r.from} → ${r.to} chains into another redirect: point it at the final URL`);
+  return out;
+}
+
+/** content/published-urls.txt: the last Release's Published URLs (one per line). */
+export function readPublishedUrls(contentDir: string): string[] {
+  const file = join(contentDir, 'published-urls.txt');
+  if (!existsSync(file)) return [];
+  return readFileSync(file, 'utf8')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'));
 }
 
 /** Builds the public content model and the server manifest, or throws ContentBuildError. */
@@ -493,6 +561,7 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
       itemCount,
       introHtml,
       modules,
+      updatedAt: gitUpdated(path.dir),
     });
 
     for (const lesson of path.lessons.values()) {
@@ -522,6 +591,9 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
         previous: position >= 0 ? link(position - 1) : null,
         next: position >= 0 ? link(position + 1) : null,
         checkpoint: checkpoint?.public ?? null,
+        level: path.fm.level,
+        updatedAt: gitUpdated(lesson.dir),
+        readingMinutes: readingMinutes(html),
       });
     }
   }
@@ -546,6 +618,7 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
       learn: lab.fm.learn,
       introHtml,
       steps: lab.steps.map((s) => ({ slug: s.slug, title: s.title })),
+      updatedAt: gitUpdated(lab.dir),
     });
     const steps: ServerManifest['labs'][number]['steps'] = [];
     for (const step of lab.steps) {
@@ -586,6 +659,18 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
     }
   }
 
+  // ---- URLs: redirects, and nothing from the last Release may disappear (ADR 0005) ----
+  const urls = [...pathPages.map((p) => p.url), ...lessonPages.map((l) => l.url), ...labPages.map((l) => l.url)].sort();
+  const redirects = loadRedirects(contentDir, new Set(urls), problems);
+  if (contentSet === 'production') {
+    const live = new Set([...urls, ...redirects.map((r) => r.from)]);
+    for (const url of readPublishedUrls(contentDir)) {
+      if (!live.has(url)) {
+        problems.error('published-urls.txt', `${url} was Published in the last Release but is gone: Retire it instead, or add a redirect to content/redirects.yaml`);
+      }
+    }
+  }
+
   if (problems.errors.length > 0) throw new ContentBuildError(problems.list);
 
   const summaries = new Map(pathPages.map((p): [string, PathSummary] => [p.slug, summaryOf(p)]));
@@ -605,7 +690,8 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
   };
   const manifest: ServerManifest = {
     contentSet,
-    urls: [...pathPages.map((p) => p.url), ...lessonPages.map((l) => l.url), ...labPages.map((l) => l.url)].sort(),
+    urls,
+    redirects,
     paths: pathPages.map((p) => ({
       slug: p.slug,
       title: p.title,

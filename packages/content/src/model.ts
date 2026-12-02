@@ -36,6 +36,8 @@ export interface PathSummary {
 export interface PathPage extends PathSummary {
   introHtml: string;
   modules: ModulePage[];
+  /** Last git commit touching the Path's folder (ISO date), or null outside git. */
+  updatedAt: string | null;
 }
 
 export interface LessonLink {
@@ -73,6 +75,12 @@ export interface LessonPage {
   previous: LessonLink | null;
   next: LessonLink | null;
   checkpoint: PublicCheckpoint | null;
+  /** The Path's Level, for structured data. */
+  level: Level;
+  /** Last git commit touching the Lesson's folder (ISO date), or null outside git. */
+  updatedAt: string | null;
+  /** Estimated reading time of the body, in minutes (at least 1). */
+  readingMinutes: number;
 }
 
 export interface LabPage {
@@ -90,6 +98,8 @@ export interface LabPage {
   introHtml: string;
   /** Step titles are public; Step bodies and hints are Bench-only (ADR 0005). */
   steps: { slug: string; title: string }[];
+  /** Last git commit touching the Lab's folder (ISO date), or null outside git. */
+  updatedAt: string | null;
 }
 
 export type Currency = 'INR' | 'USD';
@@ -114,6 +124,8 @@ export interface ServerManifest {
   contentSet: ContentSet;
   /** URLs a Visitor can reach in this build (Published and Retired; Drafts only outside production). */
   urls: string[];
+  /** content/redirects.yaml: renamed URLs, served as 301s. */
+  redirects: { from: string; to: string }[];
   /** Every Path in this build with its Items in order (metrics' drop-off and the admin content view). */
   paths: { slug: string; title: string; status: Status; items: { kind: 'lesson' | 'lab'; slug: string; title: string; optional: boolean }[] }[];
   /** Every Lesson in this build, so the server can check Progress requests against content. */

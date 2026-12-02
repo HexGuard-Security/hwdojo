@@ -22,8 +22,20 @@ jobs:
     env:
       ASTRO_TELEMETRY_DISABLED: '1'
     steps:
+      # Full history: "Updated" dates and sitemap lastmod come from each content folder's last commit.
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - name: Deploy
         run: ops/deploy.sh staging
       - name: Smoke test staging
         run: ops/smoke.sh staging
+      # Core Web Vitals budget (ADR 0005): a page over budget fails this run, so the Release isn't promoted.
+      - name: Web Vitals budget (staging)
+        run: ops/web-vitals.sh staging
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: web-vitals
+          path: web-vitals/
+          if-no-files-found: ignore

@@ -3,6 +3,7 @@ import Sidebar, { type Outline } from '../components/Sidebar.astro';
 import TabBar from '../components/TabBar.astro';
 import TopBar, { type Crumb } from '../components/TopBar.astro';
 import type { Section } from '../components/nav.ts';
+import { breadcrumbs, canonicalPath } from '../lib/seo.ts';
 import Base from './Base.astro';
 
 interface Props {
@@ -12,11 +13,16 @@ interface Props {
   crumbs: Crumb[];
   outline?: Outline;
   noindex?: boolean;
+  ogImage?: string;
+  ogType?: 'website' | 'article';
+  structuredData?: object[];
 }
-const { title, description, section, crumbs, outline, noindex = false } = Astro.props;
+const { title, description, section, crumbs, outline, noindex = false, ogImage, ogType, structuredData = [] } = Astro.props;
+// BreadcrumbList everywhere (ADR 0005), from the same crumbs the top bar shows.
+const data = [breadcrumbs(crumbs, canonicalPath(Astro.url.pathname)), ...structuredData];
 ---
 
-<Base title={title} noindex={noindex} {...description ? { description } : {}}>
+<Base title={title} noindex={noindex} structuredData={data} {...description ? { description } : {}} {...ogImage ? { ogImage } : {}} {...ogType ? { ogType } : {}}>
   <div class="app">
     <Sidebar current={section} outline={outline} />
     <div class="column">

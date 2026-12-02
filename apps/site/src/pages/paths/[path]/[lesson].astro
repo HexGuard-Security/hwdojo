@@ -5,6 +5,10 @@ import RetiredBanner from '../../../components/RetiredBanner.astro';
 import StatusBadge from '../../../components/StatusBadge.astro';
 import { content, pathBySlug } from '../../../content.ts';
 import AppLayout from '../../../layouts/AppLayout.astro';
+import { ogUrl } from '../../../lib/og.ts';
+import { absolute, organization } from '../../../lib/seo.ts';
+import { levelNames } from '../../../content.ts';
+import { formatDate } from '@hwdojo/shared/format';
 import '../../../styles/prose.css';
 
 export function getStaticPaths() {
@@ -13,6 +17,20 @@ export function getStaticPaths() {
 
 const { lesson } = Astro.props;
 const path = pathBySlug(lesson.pathSlug);
+const learningResource = {
+  '@type': 'LearningResource',
+  name: lesson.title,
+  description: lesson.summary,
+  url: absolute(lesson.url),
+  learningResourceType: 'Lesson',
+  educationalLevel: levelNames[lesson.level],
+  isAccessibleForFree: true,
+  inLanguage: 'en',
+  timeRequired: `PT${lesson.readingMinutes}M`,
+  provider: organization,
+  isPartOf: { '@type': 'Course', name: lesson.pathTitle, url: absolute(`/paths/${lesson.pathSlug}`) },
+  ...(lesson.updatedAt ? { dateModified: lesson.updatedAt } : {}),
+};
 const outline = path && {
   label: path.title,
   back: { href: path.url, label: path.title },
@@ -33,11 +51,17 @@ const outline = path && {
     { label: lesson.pathTitle, href: `/paths/${lesson.pathSlug}` },
     { label: lesson.title },
   ]}
+  noindex={lesson.status === 'retired'}
+  ogImage={ogUrl(lesson.url)}
+  ogType="article"
+  structuredData={[learningResource]}
 >
   <article class="lesson">
     {lesson.status === 'retired' && <RetiredBanner kind="lesson" />}
     <header>
-      <p class="muted meta">{t('lesson.meta', { minutes: lesson.minutes })}</p>
+      <p class="muted meta">
+        {t('lesson.reading', { minutes: lesson.readingMinutes })}{lesson.updatedAt && <> · {t('content.updated', { date: formatDate(new Date(lesson.updatedAt)) })}</>}
+      </p>
       <h1 class="title">{lesson.title} <StatusBadge status={lesson.status} /></h1>
     </header>
     <div class="prose reading" set:html={lesson.html} />
