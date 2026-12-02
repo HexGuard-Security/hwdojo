@@ -58,6 +58,23 @@ export const BOARDS: Record<string, BoardInfo> = {
     ],
     usbSerial: false,
   },
+  'hwdojo-doorlock': {
+    id: 'hwdojo-doorlock',
+    name: 'DoorLock controller',
+    engine: 'rp2040js',
+    mcu: 'RP2040',
+    tools: ['uart-adapter', 'swd-probe', 'multimeter'],
+    // One six-pad test header carrying the console UART and SWD, in no guessable order.
+    pads: [
+      { id: 'TP1', signal: 'uart-tx' },
+      { id: 'TP2', signal: 'swdio' },
+      { id: 'TP3', signal: 'gnd' },
+      { id: 'TP4', signal: 'uart-rx' },
+      { id: 'TP5', signal: 'swclk' },
+      { id: 'TP6', signal: 'vcc' },
+    ],
+    usbSerial: false,
+  },
 };
 
 export interface ToolInfo {

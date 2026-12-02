@@ -1,3 +1,4 @@
+import { encodingFor } from '@hwdojo/shared/flags';
 import { z } from 'zod';
 
 export const slug = z
@@ -106,7 +107,7 @@ export const labFrontmatter = z
         word: z.string().regex(/^[a-z0-9]+$/, 'must be lowercase letters and digits'),
         length: z.number().int().min(27).max(64),
         /** A named encoding from the server's registry, never plain. */
-        encoding: z.string().regex(/^xor8:0x[0-9a-fA-F]{2}$/, 'must be a known encoding such as xor8:0x5A (plain is not allowed)'),
+        encoding: z.string().refine((name) => encodingFor(name) !== null, 'must be a known encoding such as xor8:0x5A or xorseq:0xA7 (plain is not allowed)'),
         version: z.number().int().positive(),
       })
       .strict(),

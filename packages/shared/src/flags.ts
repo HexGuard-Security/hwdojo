@@ -23,15 +23,25 @@ export interface Encoding {
   encode(bytes: Uint8Array): Uint8Array;
 }
 
-/** The registry: named encodings a Lab may declare. `plain` never exists. */
+/** How far the xorseq key moves on per byte. */
+export const XORSEQ_STEP = 0x1f;
+
+/**
+ * The registry: named encodings a Lab may declare. `plain` never exists.
+ * - `xor8:0xKK`: every byte XOR KK.
+ * - `xorseq:0xKK`: byte i XOR (KK + 0x1F·i) mod 256, so no single key byte
+ *   decodes it (a firmware that never decodes its Flag doesn't give it away to a
+ *   one-byte XOR search of a dump).
+ */
 export function encodingFor(name: string): Encoding | null {
-  const xor = /^xor8:0x([0-9a-fA-F]{2})$/.exec(name);
-  if (xor) {
-    const key = Number.parseInt(xor[1] ?? '0', 16);
+  const m = /^(xor8|xorseq):0x([0-9a-fA-F]{2})$/.exec(name);
+  if (!m) return null;
+  const key = Number.parseInt(m[2] ?? '0', 16);
+  if (m[1] === 'xor8') {
     if (key === 0) return null; // xor with 0 is plain text
     return { name, encode: (bytes) => bytes.map((b) => b ^ key) };
   }
-  return null;
+  return { name, encode: (bytes) => bytes.map((b, i) => b ^ ((key + XORSEQ_STEP * i) & 0xff)) };
 }
 
 const ascii = (text: string) => new TextEncoder().encode(text);

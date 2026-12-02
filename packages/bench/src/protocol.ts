@@ -19,7 +19,17 @@ export type BenchCommand =
   /** Text typed into a Tool's terminal (the UART adapter's TX). */
   | { type: 'tool-input'; tool: string; text: string }
   /** Take a logic-analyzer capture. */
-  | { type: 'capture'; tool: string };
+  | { type: 'capture'; tool: string }
+  /**
+   * A file the Learner brought to the Bench: opened from their computer, or a
+   * dump they patched in the Dump viewer. It joins the Bench's files, so the SWD
+   * probe's flash write_image can use it. `address` is where its bytes belong
+   * (a patched dump keeps its dump's; an opened file says 0).
+   */
+  | { type: 'add-file'; name: string; source: FileSource; address: number; data: Uint8Array };
+
+/** Where a Bench file came from: a Tool's dump, a file the Learner opened, or a dump they patched. */
+export type FileSource = 'swd-probe' | 'opened' | 'patched';
 
 export type BenchEvent =
   | { type: 'booted'; board: string; at: number }
@@ -44,8 +54,13 @@ export type BenchEvent =
     }
   /** The SWD probe's view of the target: connected (with its IDCODE), and whether the core is halted. */
   | { type: 'debug'; tool: string; connected: boolean; halted: boolean; idcode: number | null; at: number }
-  /** A file a Tool produced (a memory dump), held in memory for the Learner to download or inspect. */
-  | { type: 'artifact'; tool: string; name: string; address: number; data: Uint8Array; at: number }
+  /** A file on the Bench (a Tool's dump, or one the Learner added), held in memory to download, inspect or write back. */
+  | { type: 'artifact'; tool: FileSource; name: string; address: number; data: Uint8Array; at: number }
+  /**
+   * The SWD probe wrote to the target: words over the bus (`memory`, into SRAM
+   * or a peripheral) or a file into flash. `verified`: flash read back as written.
+   */
+  | { type: 'write'; tool: string; kind: 'memory' | 'flash'; address: number; size: number; file: string | null; verified: boolean; at: number }
   /** A platform failure inside the Worker (never a firmware fault, which stays in the simulation). */
   | { type: 'error'; message: string };
 

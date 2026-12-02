@@ -18,6 +18,16 @@ describe('flags', () => {
     expect(encodingFor('xor8:0x00')).toBeNull();
   });
 
+  it('knows xorseq encodings: the key moves on 0x1F per byte, so no single XOR byte decodes them', () => {
+    const enc = encodingFor('xorseq:0xA7')!;
+    expect(enc.encode(new Uint8Array([0x41, 0x41, 0x41]))).toEqual(new Uint8Array([0x41 ^ 0xa7, 0x41 ^ 0xc6, 0x41 ^ 0xe5]));
+    const placeholder = encodedPlaceholder(30, enc);
+    for (let k = 1; k < 256; k++) {
+      expect(new TextDecoder('latin1').decode(placeholder.map((b) => b ^ k))).not.toContain('PLACEHOLDER');
+    }
+    expect(encodingFor('xorseq:0xZZ')).toBeNull();
+  });
+
   it('finds the encoded placeholder and patches an encoded Flag over it', () => {
     const enc = encodingFor('xor8:0x5A')!;
     const ph = encodedPlaceholder(30, enc);

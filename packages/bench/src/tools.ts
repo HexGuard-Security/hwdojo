@@ -6,6 +6,8 @@ import { type Edge, frameEdges, measure, receive } from './uart.ts';
 
 /** What the Tools can reach on a Board: time, and whichever of a UART and a debug port it has. */
 export interface ToolTarget {
+  /** Clock cycles per second, for turning cycle counts into line timing. */
+  readonly frequency: number;
   millis(): number;
   cycles(): number;
   uartBaud?(): number;
@@ -13,7 +15,6 @@ export interface ToolTarget {
   debugPort?(): DebugPort | null;
 }
 
-const CPU_HZ = 16_000_000;
 const MAX_EDGES = 50_000;
 const CAPTURE_MS = 20;
 
@@ -32,7 +33,14 @@ export class ToolRack {
   /** The device's UART TX line as it really toggled. */
   private txEdges: Edge[] = [];
 
-  constructor(board: BoardInfo, engine: ToolTarget, emit: (e: BenchEvent) => void, resetTarget: (halt: boolean) => void = () => {}) {
+  constructor(
+    board: BoardInfo,
+    engine: ToolTarget,
+    emit: (e: BenchEvent) => void,
+    resetTarget: (halt: boolean) => void = () => {},
+    /** The Bench's files (dumps, uploads, patched copies), for flash write_image. */
+    file: (name: string) => Uint8Array | null = () => null,
+  ) {
     this.board = board;
     this.engine = engine;
     this.emit = emit;
@@ -44,6 +52,7 @@ export class ToolRack {
         emit,
         millis: () => this.engine.millis(),
         resetTarget,
+        file,
       });
     }
   }
@@ -82,13 +91,13 @@ export class ToolRack {
 
   /** A byte the device transmitted: it becomes line edges, and the adapter decodes it at its own baud. */
   onDeviceTx(byte: number, cycle: number): void {
-    const deviceBaud = this.engine.uartBaud?.() ?? 9600;
-    this.txEdges.push(...frameEdges(byte, cycle, deviceBaud, CPU_HZ));
+    const deviceBaud = this.engine.uartBaud?.() || 9600;
+    this.txEdges.push(...frameEdges(byte, cycle, deviceBaud, this.engine.frequency));
     if (this.txEdges.length > MAX_EDGES) this.txEdges.splice(0, this.txEdges.length - MAX_EDGES);
 
     // The adapter hears the device only with its RX lead on the TX pad and a shared ground.
     if (this.lead('uart-adapter', 'RX') === 'uart-tx' && this.lead('uart-adapter', 'GND') === 'gnd') {
-      const got = receive(byte, deviceBaud, this.adapterBaud, CPU_HZ);
+      const got = receive(byte, deviceBaud, this.adapterBaud, this.engine.frequency);
       const ch = got === null ? '·' : got === 10 || got === 13 || got === 8 || (got >= 32 && got < 127) ? String.fromCharCode(got) : '·';
       this.emit({ type: 'serial', port: 'uart-adapter', text: ch, at: this.engine.millis() });
     }
@@ -102,9 +111,9 @@ export class ToolRack {
     }
     if (tool !== 'uart-adapter') return;
     if (this.lead('uart-adapter', 'TX') !== 'uart-rx' || this.lead('uart-adapter', 'GND') !== 'gnd') return;
-    const deviceBaud = this.engine.uartBaud?.() ?? 9600;
+    const deviceBaud = this.engine.uartBaud?.() || 9600;
     const bytes = [...text]
-      .map((c) => receive(c.charCodeAt(0) & 0xff, this.adapterBaud, deviceBaud, CPU_HZ))
+      .map((c) => receive(c.charCodeAt(0) & 0xff, this.adapterBaud, deviceBaud, this.engine.frequency))
       .filter((b): b is number => b !== null);
     this.engine.writeRx?.(bytes);
   }
@@ -126,6 +135,7 @@ export class ToolRack {
     if (tool !== 'logic-analyzer') return;
     const ch0 = this.lead('logic-analyzer', 'CH0');
     const grounded = this.lead('logic-analyzer', 'GND') === 'gnd';
+    const CPU_HZ = this.engine.frequency;
     const now = this.engine.cycles();
     const windowCycles = (CAPTURE_MS / 1000) * CPU_HZ;
     let edges: Edge[] = [];

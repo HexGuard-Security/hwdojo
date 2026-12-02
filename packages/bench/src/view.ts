@@ -17,8 +17,14 @@ export interface BenchView {
   captures(tool: string): { channel: string | null; edges: number; inferredBaud: number | null }[];
   /** The SWD probe's session: connected now (and the IDCODE it read), halted now, and how often each happened. */
   debug(tool: string): { connected: boolean; halted: boolean; idcode: number | null; connects: number; halts: number };
-  /** Files Tools produced (memory dumps): where they start, how big they are, and whether the Learner downloaded them. */
+  /**
+   * The Bench's files: Tool dumps (`tool` is the Tool) and files the Learner added
+   * (`opened` from their computer, `patched` in the Dump viewer). Where each starts,
+   * how big it is, and whether the Learner downloaded it.
+   */
   artifacts(): { name: string; tool: string; address: number; size: number; downloaded: boolean }[];
+  /** What the SWD probe wrote to the target, in order: bus writes (`memory`) and flash programming. */
+  writes(tool: string): { kind: 'memory' | 'flash'; address: number; size: number; file: string | null; verified: boolean }[];
   /** How many times the Learner reset the Bench. */
   readonly resets: number;
   /** Whether the Learner's Flag for this Lab has been accepted. */
@@ -41,6 +47,7 @@ export class BenchState {
   private caps = new Map<string, { channel: string | null; edges: number; inferredBaud: number | null }[]>();
   private flag = false;
   private debugs = new Map<string, { connected: boolean; halted: boolean; idcode: number | null; connects: number; halts: number }>();
+  private writeLog = new Map<string, { kind: 'memory' | 'flash'; address: number; size: number; file: string | null; verified: boolean }[]>();
   private files: { name: string; tool: string; address: number; size: number; downloaded: boolean; data: Uint8Array }[] = [];
 
   apply(events: BenchEvent[]): void {
@@ -67,6 +74,9 @@ export class BenchState {
       } else if (e.type === 'artifact') {
         // A file of the same name replaces the earlier one, as saving over a file would.
         this.files = [...this.files.filter((f) => f.name !== e.name), { name: e.name, tool: e.tool, address: e.address, size: e.data.length, downloaded: false, data: e.data }];
+      } else if (e.type === 'write') {
+        const { kind, address, size, file, verified } = e;
+        this.writeLog.set(e.tool, [...(this.writeLog.get(e.tool) ?? []), { kind, address, size, file, verified }]);
       } else if (e.type === 'serial') {
         const text = (this.ports.get(e.port) ?? '') + e.text;
         this.ports.set(e.port, text.length > MAX_SERIAL ? text.slice(-MAX_SERIAL) : text);
@@ -83,6 +93,7 @@ export class BenchState {
     this.caps.clear();
     this.debugs.clear();
     this.files = [];
+    this.writeLog.clear();
     this.resetCount += 1;
   }
 
@@ -108,6 +119,7 @@ export class BenchState {
     const caps = this.caps;
     const debugs = this.debugs;
     const files = this.files;
+    const writeLog = this.writeLog;
     return Object.freeze({
       led: (id: string) => ({ ...(leds.get(id) ?? { on: false, toggles: 0 }) }),
       serial: (port: string) => {
@@ -121,6 +133,7 @@ export class BenchState {
       captures: (tool: string) => (caps.get(tool) ?? []).map((c) => ({ ...c })),
       debug: (tool: string) => ({ ...(debugs.get(tool) ?? { connected: false, halted: false, idcode: null, connects: 0, halts: 0 }) }),
       artifacts: () => files.map((f) => ({ name: f.name, tool: f.tool, address: f.address, size: f.size, downloaded: f.downloaded })),
+      writes: (tool: string) => (writeLog.get(tool) ?? []).map((w) => ({ ...w })),
       resets: this.resetCount,
       flagAccepted: this.flag,
     });

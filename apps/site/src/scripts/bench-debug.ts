@@ -2,8 +2,10 @@ import type { BenchCommand, BenchEvent } from '@hwdojo/bench';
 
 /**
  * The SWD side of the Bench page: the probe's status and buttons, the Downloads
- * menu (Tool outputs as in-memory files, never uploaded) and the Dump viewer
- * (hex and strings over a dump the Learner made; never live memory).
+ * menu (the Bench's files, in memory, never uploaded) and the Dump viewer (hex
+ * and strings over a file; never live memory). Files are the probe's dumps, plus
+ * files the Learner opens from their computer or patches here: those go to the
+ * Worker, so the probe's flash write_image can program them.
  */
 const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? '');
 const hex = (n: number, width = 8) => `0x${(n >>> 0).toString(16).padStart(width, '0')}`;
@@ -27,6 +29,26 @@ export function timestamped(name: string, when: Date): string {
   const stamp = `${when.getFullYear()}${p(when.getMonth() + 1)}${p(when.getDate())}-${p(when.getHours())}${p(when.getMinutes())}${p(when.getSeconds())}`;
   const dot = name.lastIndexOf('.');
   return dot > 0 ? `${name.slice(0, dot)}-${stamp}${name.slice(dot)}` : `${name}-${stamp}`;
+}
+
+/** "02 00 0a ff", "02000aff" or "0x02 0x00" → bytes; null unless it's whole hex pairs (1 to 4096 of them). */
+export function parseHexBytes(text: string): Uint8Array | null {
+  const digits = text.replace(/0x/gi, '').replace(/[\s,]+/g, '');
+  if (!digits || digits.length % 2 || digits.length > 8192 || !/^[0-9a-f]+$/i.test(digits)) return null;
+  return Uint8Array.from(digits.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
+}
+
+/** The name a patched copy of a file gets: config.bin → config-patched.bin (patching that again keeps the name). */
+export function patchedName(name: string): string {
+  const dot = name.lastIndexOf('.');
+  const [base, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+  return base.endsWith('-patched') ? name : `${base}-patched${ext}`.slice(-64);
+}
+
+/** A file name the Bench accepts (letters, digits, dots, dashes, underscores; at most 64). */
+export function benchFileName(name: string): string {
+  const clean = name.replace(/[^\w.-]+/g, '_').replace(/^\.+/, '');
+  return (clean || 'file.bin').slice(-64);
 }
 
 /** Runs of 4+ printable ASCII characters, with where they start. */
@@ -122,6 +144,12 @@ export function setUpDebug(opts: {
   let current: Dump | null = null;
   let offset = 0;
   let mark: { from: number; to: number } | null = null;
+  /** The bytes just patched, to mark when their file comes back from the Worker. */
+  let pendingMark: { name: string; from: number; to: number } | null = null;
+  const say = (text: string) => {
+    if (viewStatus) viewStatus.textContent = text;
+    announce(text);
+  };
 
   const renderHex = () => {
     if (!current || !hexView) return;
@@ -182,11 +210,11 @@ export function setUpDebug(opts: {
     mark = null;
     if (viewerEmpty) viewerEmpty.hidden = !!dump;
     if (viewerBody) viewerBody.hidden = !dump;
-    if (pick && dump) pick.value = dump.file;
+    if (pick && dump) pick.value = dump.name;
     renderHex();
     renderStrings();
   };
-  pick?.addEventListener('change', () => show(dumps.find((d) => d.file === pick.value) ?? null));
+  pick?.addEventListener('change', () => show(dumps.find((d) => d.name === pick.value) ?? null));
   $('[data-dump-prev]')?.addEventListener('click', () => {
     offset -= PAGE;
     mark = null;
@@ -233,6 +261,40 @@ export function setUpDebug(opts: {
     announce(text);
   });
 
+  // Open a file from the Learner's computer: it stays in this tab, like every Bench file.
+  const opener = $<HTMLInputElement>('[data-dump-open]');
+  opener?.addEventListener('change', async () => {
+    const chosen = opener.files?.[0];
+    opener.value = '';
+    if (!chosen) return;
+    const name = benchFileName(chosen.name);
+    if (chosen.size > 2 * 1024 * 1024) {
+      announce(t('tools.openTooBig', { name }));
+      return;
+    }
+    send({ type: 'add-file', name, source: 'opened', address: 0, data: new Uint8Array(await chosen.arrayBuffer()) });
+  });
+
+  // Patch a copy: the same bytes with some changed, saved under a new name.
+  $<HTMLFormElement>('[data-dump-patch]')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!current) return;
+    const rawAddress = ($<HTMLInputElement>('#patch-address')?.value ?? '').trim();
+    const bytes = parseHexBytes($<HTMLInputElement>('#patch-bytes')?.value ?? '');
+    const end = hex(current.address + current.data.length - 1);
+    if (!bytes) return say(t('tools.patchBadBytes'));
+    const target = /^0x[0-9a-f]+$/i.test(rawAddress) ? Number.parseInt(rawAddress, 16) : Number.NaN;
+    const rel = target - current.address;
+    if (!(rel >= 0 && rel < current.data.length)) return say(t('tools.dumpOutside', { address: rawAddress || '?', start: hex(current.address), end }));
+    if (rel + bytes.length > current.data.length) return say(t('tools.patchOutside', { start: hex(current.address), end }));
+    const data = current.data.slice();
+    data.set(bytes, rel);
+    const name = patchedName(current.name);
+    pendingMark = { name, from: rel, to: rel + bytes.length };
+    send({ type: 'add-file', name, source: 'patched', address: current.address, data });
+    say(t('tools.patched', { name, address: hex(target) }));
+  });
+
   const addDump = (e: Extract<BenchEvent, { type: 'artifact' }>) => {
     const file = timestamped(e.name, new Date());
     const url = URL.createObjectURL(new Blob([new Uint8Array(e.data)], { type: 'application/octet-stream' }));
@@ -243,10 +305,19 @@ export function setUpDebug(opts: {
     dumps.push(dump);
     renderDownloads();
     if (pick) {
-      pick.replaceChildren(...dumps.map((d) => Object.assign(document.createElement('option'), { value: d.file, textContent: `${d.file} (${hex(d.address)}, ${size(d.data.length)})` })));
+      pick.replaceChildren(...dumps.map((d) => Object.assign(document.createElement('option'), { value: d.name, textContent: `${d.name} (${hex(d.address)}, ${size(d.data.length)})` })));
     }
     show(dump);
-    announce(t('tools.newFile', { name: file }));
+    if (pendingMark?.name === e.name) {
+      // Back from the Worker: show the patched bytes, keeping the confirmation already announced.
+      offset = pendingMark.from;
+      mark = { from: pendingMark.from, to: pendingMark.to };
+      pendingMark = null;
+      renderHex();
+      return;
+    }
+    if (e.tool === 'opened') say(t('tools.opened', { name: e.name }));
+    else announce(t('tools.newFile', { name: file }));
   };
 
   const clear = () => {
@@ -254,6 +325,7 @@ export function setUpDebug(opts: {
     dumps.length = 0;
     renderDownloads();
     pick?.replaceChildren();
+    pendingMark = null;
     show(null);
     setOpen(false);
   };

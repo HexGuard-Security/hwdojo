@@ -1,5 +1,5 @@
 import { AvrBoard } from './engines/avr.ts';
-import { Rp2040Board } from './engines/rp2040.ts';
+import { Rp2040Board, flashWith } from './engines/rp2040.ts';
 import { loadBin, loadHex } from './hex.ts';
 import type { BoardEngine } from './engines/engine.ts';
 import type { BenchCommand, BenchEvent } from './protocol.ts';
@@ -15,6 +15,10 @@ export class BenchCore {
   private tools: ToolRack | null = null;
   private pending: BenchEvent[] = [];
   private paused = false;
+  /** The Bench's files by name: Tool dumps and files the Learner added. A Bench reset clears them (a new core). */
+  private files = new Map<string, Uint8Array>();
+  /** Most bytes one added file may have (a whole flash chip). */
+  static readonly MAX_FILE = 2 * 1024 * 1024;
 
   handle(command: BenchCommand): void {
     switch (command.type) {
@@ -24,25 +28,46 @@ export class BenchCore {
           this.pending.push({ type: 'error', message: `Unknown Board ${command.board}` });
           return;
         }
-        const emit = (e: BenchEvent) => this.coalesce(e);
+        this.files.clear();
+        const emit = (e: BenchEvent) => {
+          if (e.type === 'artifact') this.files.set(e.name, e.data);
+          this.coalesce(e);
+        };
         if (board.engine === 'rp2040js') {
           if (command.firmware.format !== 'bin') {
             this.pending.push({ type: 'error', message: 'An RP2040 Board boots from a flash image (bin)' });
             return;
           }
-          // A flash image. A target reset (from the SWD probe) rebuilds the board from it.
-          const image = Uint8Array.from(atob(command.firmware.data), (c) => c.charCodeAt(0));
+          // The flash chip's contents: the image, then whatever the SWD probe programs. A target
+          // reset rebuilds the board around the same chip; a Bench reset boots a new core from the image.
+          const flash = flashWith(Uint8Array.from(atob(command.firmware.data), (c) => c.charCodeAt(0)));
+          let rack: ToolRack | null = null;
           const build = () => {
-            const b = new Rp2040Board(board.id, image, emit);
-            return { millis: () => b.millis(), cycles: () => b.cycles(), run: (c: number) => b.run(c), id: b.id, frequency: b.frequency, debugPort: () => b };
+            const b = new Rp2040Board(board.id, flash, emit, { onTx: (byte, cycle) => rack?.onDeviceTx(byte, cycle) });
+            return {
+              id: b.id,
+              frequency: b.frequency,
+              millis: () => b.millis(),
+              cycles: () => b.cycles(),
+              run: (c: number) => b.run(c),
+              uartBaud: () => b.uartBaud(),
+              writeRx: (bytes: number[]) => b.writeRx(bytes),
+              debugPort: () => b,
+            };
           };
           let current = build();
-          const rack = new ToolRack(board, current, emit, (halt) => {
-            current = build();
-            if (halt) current.debugPort().halt();
-            this.engine = current;
-            rack.retarget(current);
-          });
+          rack = new ToolRack(
+            board,
+            current,
+            emit,
+            (halt) => {
+              current = build();
+              if (halt) current.debugPort().halt();
+              this.engine = current;
+              rack?.retarget(current);
+            },
+            (name) => this.files.get(name) ?? null,
+          );
           this.engine = current;
           this.tools = rack;
         } else {
@@ -76,6 +101,14 @@ export class BenchCore {
       case 'capture':
         this.tools?.capture(command.tool);
         return;
+      case 'add-file': {
+        if (!this.engine || !/^[\w.-]{1,64}$/.test(command.name) || command.data.length > BenchCore.MAX_FILE) return;
+        if (command.source === 'swd-probe') return; // only the probe itself makes dumps
+        const data = new Uint8Array(command.data);
+        this.files.set(command.name, data);
+        this.pending.push({ type: 'artifact', tool: command.source, name: command.name, address: command.address >>> 0, data, at: this.engine.millis() });
+        return;
+      }
     }
   }
 

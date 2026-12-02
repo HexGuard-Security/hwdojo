@@ -1,9 +1,10 @@
-import type { DebugPort } from './engines/rp2040.ts';
+import { type DebugPort, REGIONS } from './engines/rp2040.ts';
 import type { BenchEvent } from './protocol.ts';
 
 /** The largest dump_image the probe takes in one go (all of a 2 MB flash). */
 export const MAX_DUMP = 2 * 1024 * 1024;
 const MAX_MDW = 256;
+const MAX_MWW = 256;
 
 const hex = (n: number, width = 8) => `0x${(n >>> 0).toString(16).padStart(width, '0')}`;
 const parseNumber = (s: string | undefined): number | null => {
@@ -18,7 +19,10 @@ const HELP = [
   '  halt | resume                     stop or restart the CPU',
   '  reg [name]                        show core registers (halted only)',
   '  mdw <address> [count]             read 32-bit words',
+  '  mww <address> <value> [count]     write a 32-bit word (count times)',
   '  dump_image <file> <address> <size> save memory to a file (see Downloads)',
+  '  flash write_image [erase] <file> <address>',
+  '                                    program a file into flash (halted only)',
   '  reset [run|halt]                  reset the target',
 ].join('\n');
 
@@ -35,6 +39,7 @@ export class SwdProbe {
   private readonly emit: (e: BenchEvent) => void;
   private readonly millis: () => number;
   private readonly resetTarget: (halt: boolean) => void;
+  private readonly file: (name: string) => Uint8Array | null;
 
   constructor(opts: {
     tool: string;
@@ -43,6 +48,8 @@ export class SwdProbe {
     emit: (e: BenchEvent) => void;
     millis: () => number;
     resetTarget: (halt: boolean) => void;
+    /** A Bench file by name (a dump, an opened file or a patched copy), for flash write_image. */
+    file?: (name: string) => Uint8Array | null;
   }) {
     this.tool = opts.tool;
     this.target = opts.target;
@@ -50,6 +57,7 @@ export class SwdProbe {
     this.emit = opts.emit;
     this.millis = opts.millis;
     this.resetTarget = opts.resetTarget;
+    this.file = opts.file ?? (() => null);
   }
 
   private say(text: string): void {
@@ -142,9 +150,33 @@ export class SwdProbe {
         if (size > MAX_DUMP) return this.say(`Error: at most ${MAX_DUMP} bytes per dump`);
         const data = t.read(address, size);
         if (!data) return this.say(`Error: Failed to read memory at ${hex(address)} (+${size} bytes): dump from ROM, flash or SRAM`);
-        this.emit({ type: 'artifact', tool: this.tool, name: file, address, data, at: this.millis() });
+        this.emit({ type: 'artifact', tool: 'swd-probe', name: file, address, data, at: this.millis() });
         return this.say(`dumped ${size} bytes in 0.0${Math.max(1, Math.round(size / 65536))}s (${file} is in Downloads)`);
       }
+      case 'mww': {
+        const address = parseNumber(args[0]);
+        const value = parseNumber(args[1]);
+        const count = args[2] === undefined ? 1 : parseNumber(args[2]);
+        if (address === null || value === null || count === null || count < 1) return this.say('usage: mww <address> <value> [count]');
+        if (count > MAX_MWW) return this.say(`Error: at most ${MAX_MWW} words at a time`);
+        if (address % 4) return this.say('Error: address must be 4-byte aligned');
+        for (let i = 0; i < count; i++) {
+          const at = address + i * 4;
+          const result = t.writeWord(at, value);
+          if (result === 'read-only') {
+            return this.say(
+              at >= REGIONS.flash.start && at < REGIONS.flash.start + REGIONS.flash.size
+                ? `Error: Failed to write memory at ${hex(at)}: flash is read-only on the bus (program it with flash write_image)`
+                : `Error: Failed to write memory at ${hex(at)}: ROM is read-only`,
+            );
+          }
+          if (result === 'fault') return this.say(`Error: Failed to write memory at ${hex(at)}`);
+        }
+        this.emit({ type: 'write', tool: this.tool, kind: 'memory', address, size: count * 4, file: null, verified: true, at: this.millis() });
+        return;
+      }
+      case 'flash':
+        return this.flash(t, args);
       case 'reset': {
         const halt = args[0] === 'halt';
         this.resetTarget(halt);
@@ -154,5 +186,42 @@ export class SwdProbe {
       default:
         return this.say(`invalid command name "${cmd}" (try help)`);
     }
+  }
+
+  /** `flash write_image [erase] <file> <address>`: OpenOCD's flash programming, for the one flash bank. */
+  private flash(t: DebugPort, args: string[]): void {
+    const usage = 'usage: flash write_image [erase] <file> <address>';
+    if (args[0] !== 'write_image') return this.say(`Error: only flash write_image is supported here\n${usage}`);
+    const rest = args.slice(1);
+    const erase = rest[0] === 'erase';
+    if (erase) rest.shift();
+    const [name, a] = rest;
+    if (!name) return this.say(usage);
+    const data = this.file(name);
+    if (!data) return this.say(`Error: no file named ${name} (dump one, open one or save a patched copy first)`);
+    if (!data.length) return this.say(`Error: ${name} is empty`);
+    const address = a === undefined ? 0 : parseNumber(a);
+    if (address === null) return this.say(usage);
+    const { start, size } = REGIONS.flash;
+    if (address < start || address >= start + size) {
+      return this.say(`Error: no flash bank found for address ${hex(address)} (the flash starts at ${hex(start)}: give the address to write to)`);
+    }
+    if (address + data.length > start + size) return this.say(`Error: ${name} (${data.length} bytes) doesn't fit in flash from ${hex(address)}`);
+    if (!t.halted) return this.say('Error: target not halted (halt the target before programming flash)');
+    const { verified, sectors } = t.programFlash(address - start, data, erase);
+    const lines: string[] = [];
+    if (erase) {
+      lines.push('auto erase enabled');
+      const covered = (sectors[1] - sectors[0] + 1) * 4096;
+      if (covered !== data.length) {
+        lines.push(`Warn : erased sectors ${sectors[0]} through ${sectors[1]}: ${covered - data.length} bytes of them outside ${name} now read 0xff`);
+      }
+    }
+    lines.push(`wrote ${data.length} bytes from file ${name} in 0.0${Math.max(1, Math.round(data.length / 16384))}s`);
+    if (!verified) {
+      lines.push(`Warn : flash at ${hex(address)} doesn't read back as ${name}: flash bits only clear when programmed, so erase first (flash write_image erase ...)`);
+    }
+    this.emit({ type: 'write', tool: this.tool, kind: 'flash', address, size: data.length, file: name, verified, at: this.millis() });
+    this.say(lines.join('\n'));
   }
 }

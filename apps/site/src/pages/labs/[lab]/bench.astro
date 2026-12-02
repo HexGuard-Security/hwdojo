@@ -4,6 +4,7 @@ import AccountLink from '../../../components/AccountLink.astro';
 import BrandMark from '../../../components/BrandMark.astro';
 import { BOARDS, TOOLS } from '@hwdojo/bench';
 import BoardCam from '../../../components/bench/BoardCam.astro';
+import BoardDoorLock from '../../../components/bench/BoardDoorLock.astro';
 import BoardSecureGate from '../../../components/bench/BoardSecureGate.astro';
 import BoardUno from '../../../components/bench/BoardUno.astro';
 import ToolDock from '../../../components/bench/ToolDock.astro';
@@ -54,7 +55,7 @@ const consoles = [
 /** Tools whose output becomes files (memory dumps) get the Downloads menu. */
 const makesFiles = lab.tools.includes('swd-probe');
 /** The Board's own LED, named as on its silkscreen. */
-const boardLed = board.id === 'arduino-uno' ? 'L' : board.id === 'hwdojo-securegate' ? 'STATUS' : null;
+const boardLed = board.id === 'arduino-uno' ? 'L' : board.engine === 'rp2040js' ? 'STATUS' : null;
 // Tool strings as raw templates (the client fills them), so the page doesn't ship the catalogue.
 const toolMessages = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWith('tools.')));
 const toolNames = Object.fromEntries(Object.values(TOOLS).map((tool) => [tool.id, tool.name]));
@@ -116,7 +117,15 @@ const flagMessages = Object.fromEntries(
       <section id="bench-board" class="board-area" aria-labelledby="board-heading" tabindex="-1" data-board-area>
         <h2 id="board-heading" class="visually-hidden">{t('bench.board')}</h2>
         <div class="board-stack">
-          {board.id === 'arduino-uno' ? <BoardUno /> : board.id === 'hwdojo-securegate' ? <BoardSecureGate pads={board.pads} /> : <BoardCam pads={board.pads} />}
+          {board.id === 'arduino-uno' ? (
+            <BoardUno />
+          ) : board.id === 'hwdojo-securegate' ? (
+            <BoardSecureGate pads={board.pads} />
+          ) : board.id === 'hwdojo-doorlock' ? (
+            <BoardDoorLock pads={board.pads} />
+          ) : (
+            <BoardCam pads={board.pads} />
+          )}
           {lab.tools.length > 0 && <ToolDock tools={lab.tools} />}
         </div>
         <svg class="wires" data-wires aria-hidden="true"></svg>
@@ -255,10 +264,27 @@ const flagMessages = Object.fromEntries(
     gap: 0.375rem;
     margin: 0;
     padding: 0;
+    overflow: hidden;
     list-style: none;
     color: var(--muted);
     font-size: var(--text-s);
     white-space: nowrap;
+  }
+  /* A long Lab title gives way (with an ellipsis) rather than running under the buttons beside it. */
+  .crumbs li {
+    flex-shrink: 0;
+  }
+  .crumbs li:nth-child(2) {
+    display: flex;
+    flex-shrink: 1;
+    min-inline-size: 3rem;
+  }
+  .crumbs li:nth-child(2) a {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bench-bar > :not(.crumbs) {
+    flex-shrink: 0;
   }
   .crumbs li + li::before {
     content: '›';

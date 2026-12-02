@@ -164,6 +164,10 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
           <p class="muted small" data-dump-empty>
             {t('tools.dumpNone')}
           </p>
+          <label class="field">
+            {t('tools.openFile')}
+            <input type="file" data-dump-open />
+          </label>
           <div class="dump-body" data-dump-body hidden>
             <label class="field">
               {t('tools.dumpPick')}
@@ -193,6 +197,19 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
                 {t('tools.dumpNext')}
               </button>
             </div>
+            <h4 id="patch-heading">{t('tools.patchHeading')}</h4>
+            <p class="muted small" id="patch-help">
+              {t('tools.patchHelp')}
+            </p>
+            <form class="dump-row patch" data-dump-patch aria-labelledby="patch-heading" aria-describedby="patch-help">
+              <label for="patch-address">{t('tools.patchAddress')}</label>
+              <input id="patch-address" type="text" spellcheck="false" autocomplete="off" placeholder="0x10001000" />
+              <label for="patch-bytes">{t('tools.patchBytes')}</label>
+              <input id="patch-bytes" type="text" spellcheck="false" autocomplete="off" placeholder="02 00 00 00" />
+              <button class="button" type="submit">
+                {t('tools.patchSave')}
+              </button>
+            </form>
             <h4>{t('tools.dumpStrings')}</h4>
             <ul class="strings" data-dump-strings />
           </div>

@@ -25,8 +25,21 @@ export const REGIONS = {
   flash: { start: 0x1000_0000, size: 2 * 1024 * 1024 },
   sram: { start: 0x2000_0000, size: 264 * 1024 },
 } as const;
+/** The flash chip's erase unit. */
+export const SECTOR = 4096;
 
-/** A W25Q16-style SPI NOR flash, read-only: serial and fast read, status, JEDEC and unique ID. */
+/** A blank 2 MB flash chip with `image` programmed from its start: the Bench's flash backing store. */
+export function flashWith(image: Uint8Array): Uint8Array {
+  const flash = new Uint8Array(REGIONS.flash.size).fill(0xff);
+  flash.set(image.subarray(0, REGIONS.flash.size));
+  return flash;
+}
+
+/**
+ * A W25Q16-style SPI NOR flash as the boot ROM sees it: serial and fast read,
+ * status, JEDEC and unique ID. Firmware never writes its own flash; the SWD
+ * probe programs it (Rp2040Board.programFlash).
+ */
 class FlashChip {
   private readonly data: Uint8Array;
   private selected = false;
@@ -143,6 +156,18 @@ export interface DebugPort {
   read(address: number, length: number): Uint8Array | null;
   /** A 32-bit word over the bus (any mapped address), or null if the access faults. */
   readWord(address: number): number | null;
+  /**
+   * Writes a 32-bit word over the bus. Flash is execute-in-place, so a bus write
+   * to it (or to ROM) changes nothing: 'read-only'. 'fault' for unmapped addresses.
+   */
+  writeWord(address: number, value: number): 'ok' | 'read-only' | 'fault';
+  /**
+   * Programs flash at a byte offset, the way the probe's flash algorithm does:
+   * `erase` first erases every 4 KB sector the data touches (all of it, so the
+   * rest of a partly covered sector reads 0xff); programming only clears bits.
+   * Returns whether the flash now reads back as `data`.
+   */
+  programFlash(offset: number, data: Uint8Array, erase: boolean): { verified: boolean; sectors: [number, number] };
 }
 
 export class Rp2040Board implements BoardEngine, DebugPort {
@@ -153,14 +178,20 @@ export class Rp2040Board implements BoardEngine, DebugPort {
   private isHalted = false;
   private led = false;
 
-  constructor(id: string, image: Uint8Array, emit: EngineListener) {
+  private readonly store: Uint8Array;
+
+  /**
+   * `flash` is the backing store (a full 2 MB chip, see flashWith), or a shorter
+   * image to program into a blank chip. A full-size store is shared, not copied:
+   * the probe's writes land in it, so they outlive a target reset, as on a real
+   * chip.
+   */
+  constructor(id: string, flash: Uint8Array, emit: EngineListener, opts: { onTx?(byte: number, cycle: number): void } = {}) {
     this.id = id;
     const mcu = new RP2040();
     mcu.logger = { debug() {}, info() {}, warn() {}, error() {} } as unknown as RP2040['logger'];
-    const flashImage = new Uint8Array(REGIONS.flash.size);
-    flashImage.fill(0xff);
-    flashImage.set(image.subarray(0, REGIONS.flash.size));
-    const chip = new FlashChip(flashImage);
+    this.store = flash.length === REGIONS.flash.size ? flash : flashWith(flash);
+    const chip = new FlashChip(mcu.flash);
     const peripherals = mcu.peripherals as Record<number, BasePeripheral>;
     peripherals[0x18000] = new Ssi(mcu, chip);
     peripherals[0x40018] = new IoQspi(mcu, chip);
@@ -169,10 +200,13 @@ export class Rp2040Board implements BoardEngine, DebugPort {
     const ss = mcu.qspi[1] as unknown as { padValue: number; setInputValue(v: boolean): void } | undefined;
     if (ss) ss.padValue = 0x5a; // PADS_QSPI SS reset value: input enabled, pull-up on
     ss?.setInputValue(true);
-    mcu.loadBootrom(bootromB1());
-    // XIP reads come straight from rp2040js's flash array: keep it identical to the chip's contents.
-    mcu.flash.set(flashImage);
+    mcu.loadBootrom(bootromB1()); // (this erases rp2040js's flash array, so load it afterwards)
+    // The chip (for the ROM's SSI reads) and XIP (rp2040js's flash array) read the same bytes.
+    mcu.flash.set(this.store);
     mcu.core.reset();
+    // UART0 (GP0 TX, GP1 RX): each byte the firmware sends goes to the Tools with the cycle it left at.
+    const uart = mcu.uart[0];
+    if (uart && opts.onTx) uart.onByte = (byte: number) => opts.onTx?.(byte, mcu.core.cycles);
     mcu.gpio[LED_PIN]?.addListener(() => {
       const on = mcu.gpio[LED_PIN]?.value === GPIOPinState.High;
       if (on !== this.led) {
@@ -208,6 +242,17 @@ export class Rp2040Board implements BoardEngine, DebugPort {
       const used = core.executeInstruction();
       (clock as unknown as { tick(n: number): void }).tick(used * NANOS_PER_CYCLE);
     }
+  }
+
+  /** UART0's baud as the firmware programmed it (from clk_peri and its divisors), or 0 before it's set up. */
+  uartBaud(): number {
+    const uart = this.mcu.uart[0];
+    return uart?.baudDivider ? uart.baudRate : 0;
+  }
+
+  /** Bytes arriving on UART0's RX pin. */
+  writeRx(bytes: number[]): void {
+    for (const b of bytes) this.mcu.uart[0]?.feedByte(b);
   }
 
   get halted(): boolean {
@@ -256,5 +301,31 @@ export class Rp2040Board implements BoardEngine, DebugPort {
     const peripheral = this.mcu.findPeripheral(address);
     if (!peripheral || peripheral.constructor.name === 'UnimplementedPeripheral') return null;
     return this.mcu.readUint32(address) >>> 0;
+  }
+
+  writeWord(address: number, value: number): 'ok' | 'read-only' | 'fault' {
+    if (address % 4 !== 0) return 'fault';
+    const inRegion = (r: { start: number; size: number }) => address >= r.start && address < r.start + r.size;
+    if (inRegion(REGIONS.rom) || inRegion(REGIONS.flash)) return 'read-only';
+    if (inRegion(REGIONS.sram)) {
+      new DataView(this.mcu.sram.buffer, this.mcu.sram.byteOffset).setUint32(address - REGIONS.sram.start, value >>> 0, true);
+      return 'ok';
+    }
+    const peripheral = this.mcu.findPeripheral(address);
+    if (!peripheral || peripheral.constructor.name === 'UnimplementedPeripheral') return 'fault';
+    this.mcu.writeUint32(address, value >>> 0);
+    return 'ok';
+  }
+
+  programFlash(offset: number, data: Uint8Array, erase: boolean): { verified: boolean; sectors: [number, number] } {
+    const first = Math.floor(offset / SECTOR);
+    const last = Math.floor((offset + data.length - 1) / SECTOR);
+    for (const target of [this.store, this.mcu.flash]) {
+      if (erase) target.fill(0xff, first * SECTOR, (last + 1) * SECTOR);
+      for (let i = 0; i < data.length; i++) target[offset + i] = (target[offset + i] ?? 0xff) & (data[i] ?? 0xff);
+    }
+    let verified = true;
+    for (let i = 0; i < data.length && verified; i++) verified = this.mcu.flash[offset + i] === data[i];
+    return { verified, sectors: [first, last] };
   }
 }

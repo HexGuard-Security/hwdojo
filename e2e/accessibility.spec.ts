@@ -16,6 +16,8 @@ const templates = [
   '/labs/uart-console/bench',
   '/labs/swd-dump',
   '/labs/swd-dump/bench',
+  '/labs/swd-patch',
+  '/labs/swd-patch/bench',
   '/sign-in',
   '/pricing',
   '/admin',

@@ -182,6 +182,9 @@ if (root && wide) {
   let lastFlip = 0;
   let flipTimer = 0;
   let lastState = '';
+  /** A steady LED sends no events: once none has come for a while, it isn't blinking any more. */
+  let steadyTimer = 0;
+  const STEADY_MS = 2500;
   const renderLed = () => {
     if (!ledBody) return;
     const now = performance.now();
@@ -196,6 +199,15 @@ if (root && wide) {
   const onLed = (on: boolean, at: number) => {
     ledOn = on;
     toggles = [...toggles.filter((x) => at - x < 2000), at];
+    window.clearTimeout(steadyTimer);
+    steadyTimer = window.setTimeout(() => {
+      toggles = [];
+      describeLed();
+    }, STEADY_MS);
+    describeLed();
+  };
+  const describeLed = () => {
+    const on = ledOn;
     const blinking = toggles.length >= 3;
     const state = blinking
       ? t('bench.ledBlinking', { rate: String(Math.max(1, Math.round(toggles.length / 2 / 2))) })
