@@ -13,7 +13,8 @@ body {
   margin: 0;
   min-block-size: 100dvh;
   font: var(--text-m) / 1.5 var(--font-system);
-  background: var(--bg);
+  /* The ESD mat: a dot grid every 22 px (pitch black, with faint dots, in dark mode). */
+  background: radial-gradient(circle, var(--mat-dot) 1.2px, transparent 1.6px) 0 0 / 22px 22px, var(--bg);
   color: var(--fg);
 }
 
@@ -121,5 +122,11 @@ p {
   [aria-current='page'] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
+  }
+}
+
+@media (forced-colors: active) {
+  body {
+    background: Canvas;
   }
 }

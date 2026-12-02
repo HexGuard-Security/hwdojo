@@ -22,6 +22,7 @@ const catalogue = content.catalogue.filter((l) => l.paths.length > 0);
 ---
 
 <Base
+  preloadFonts
   title={t('landing.title')}
   description={t('landing.description')}
   structuredData={[organization, { '@type': 'WebSite', name: 'hwdojo', url: `${ORIGIN}/`, inLanguage: 'en' }]}
@@ -228,6 +229,21 @@ const catalogue = content.catalogue.filter((l) => l.paths.length > 0);
     padding-block: 1.5rem 2rem;
     border-block-start: 1px solid var(--line);
     font-size: var(--text-s);
+  }
+  /* Narrow phones: the section links take their own row under the logo, so the bar never overflows.
+     (Interim: the one adaptive shell replaces this bar.) */
+  @media (max-width: 30rem) {
+    .top {
+      flex-wrap: wrap;
+      row-gap: 0;
+    }
+    .top nav {
+      order: 3;
+      flex-basis: 100%;
+    }
+    .top nav ul {
+      margin-inline-start: -0.5rem;
+    }
   }
   @media (max-width: 53.75rem) {
     .hero {

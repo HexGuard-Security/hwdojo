@@ -16,8 +16,10 @@ interface Props {
   ogType?: 'website' | 'article';
   /** Structured data for this page (schema.org objects, without @context). */
   structuredData?: object[];
+  /** The landing page preloads the text font: it is the first thing most Visitors see. */
+  preloadFonts?: boolean;
 }
-const { title, description, noindex = false, ogImage = ogUrl('/'), ogType = 'website', structuredData = [] } = Astro.props;
+const { title, description, noindex = false, ogImage = ogUrl('/'), ogType = 'website', structuredData = [], preloadFonts = false } = Astro.props;
 const canonical = absolute(canonicalPath(Astro.url.pathname));
 ---
 
@@ -28,6 +30,13 @@ const canonical = absolute(canonicalPath(Astro.url.pathname));
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <title>{title}</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#d9e0e5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    {preloadFonts && <link rel="preload" href="/fonts/hwdojo-text.woff2" as="font" type="font/woff2" crossorigin />}
     {description && <meta name="description" content={description} />}
     {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} />

@@ -1,43 +1,68 @@
 /*
- * Design tokens, from the look-and-layout prototype (variant A, "Workbench app").
- * Quiet, system-native look; one indigo accent used only for primary actions,
- * the selected item and progress. Light and dark follow the system, and
+ * Design tokens: the bench-mat identity (spec #95, map #87).
+ * Light is the ESD mat (blue-grey, dot grid) with white surfaces lying on it; dark is
+ * pitch black with surfaces one step lighter. Solder-mask green is the one accent: primary
+ * actions, the current place, met. Copper is for the logo only. The scope colours belong
+ * to instruments (the landing capture, the Bench console) and stay the same in both modes.
  * `prefers-contrast: more` swaps in a higher-contrast set for both.
  *
- * Text contrast (WCAG 2.2 AA needs 4.5:1):
- *   light  fg 14.1–16.7  muted 5.0–5.9  accent 5.3–6.2  ok 4.9–5.6
- *   dark   fg 11.9–15.3  muted 5.8–7.4  accent 5.0–6.5  ok 6.8–8.7
- *   high contrast  muted ≥ 8.4  accent ≥ 7.0  lines ≥ 3.8 (light) / 3.8 (dark)
+ * Every text pair is checked against WCAG 2.2 AA by tokens.test.ts.
  */
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('/fonts/hwdojo-text.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Mono';
+  src: url('/fonts/hwdojo-mono.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light dark;
 
-  --font-system: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  --font-system: 'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
-  --bg: #f5f6f8;
-  --side: #eceef2;
+  --bg: #d9e0e5;
+  --mat-dot: #b9c4cc;
+  --side: #cfd7dd;
   --surface: #ffffff;
-  --fg: #1c1e22;
-  --muted: #5e6470;
-  --line: #dadde3;
-  --accent: #2f55d4;
+  --fg: #16212a;
+  --muted: #46535e;
+  --line: #bcc7cf;
+  --accent: #17633f;
   --accent-fg: #ffffff;
-  --ok: #19743f;
-  --tint: #e7ecfb;
-  --console-bg: #0f1013;
-  --console-fg: #d6d9df;
-  --shadow-window: 0 1.25rem 3rem rgb(20 30 60 / 0.12);
+  --ok: #17633f;
+  --tint: #dcefe4;
+  --brand: #b8733a;
 
-  --radius-s: 0.4375rem;
-  --radius-m: 0.5625rem;
-  --radius-l: 0.875rem;
+  /* Instruments: the same in both modes. */
+  --scope-bg: #090e13;
+  --scope-grid: #1c2733;
+  --scope-ch1: #f5c518;
+  --scope-ch2: #3fc8e4;
+  --scope-fg: #e4ebf1;
+  --scope-muted: #97a6b4;
+  --console-bg: var(--scope-bg);
+  --console-fg: #d6dde3;
 
-  --text-xs: 0.75rem;
-  --text-s: 0.8125rem;
-  --text-m: 0.9375rem;
+  --shadow-window: 0 1.25rem 3rem rgb(20 40 50 / 0.14);
+  --shadow-part: 0 1px 0 var(--line), 0 0.5rem 1.5rem rgb(20 40 50 / 0.08);
+
+  --radius-s: 0.5rem;
+  --radius-m: 0.625rem;
+  --radius-l: 1rem;
+
+  /* 17 px body (Apple's default reading size); nothing below 13 px. */
+  --text-xs: 0.8125rem;
+  --text-s: 0.9375rem;
+  --text-m: 1.0625rem;
   --text-l: 1.0625rem;
-  --text-xl: 1.875rem;
+  --text-xl: 2rem;
 
   --sidebar-width: 15.5rem;
   --tabbar-height: 3.5rem;
@@ -45,32 +70,37 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #16171a;
-    --side: #1e2024;
-    --surface: #232529;
-    --fg: #ecedef;
-    --muted: #a2a7b1;
-    --line: #33363c;
-    --accent: #7d96f7;
-    --accent-fg: #0b1020;
-    --ok: #5cc98a;
-    --tint: #242b45;
-    --shadow-window: 0 1.25rem 3rem rgb(0 0 0 / 0.4);
+    --bg: #000000;
+    --mat-dot: #121a1f;
+    --side: #000000;
+    --surface: #0e1316;
+    --fg: #e8eef2;
+    --muted: #a2b0ba;
+    --line: #222b31;
+    --accent: #5cc48f;
+    --accent-fg: #0d1a13;
+    --ok: #5cc48f;
+    --tint: #10261b;
+    --brand: #e0a066;
+    --shadow-window: 0 1.25rem 3rem rgb(0 0 0 / 0.6);
+    --shadow-part: 0 0 0 1px var(--line);
   }
 }
 
 @media (prefers-contrast: more) {
   :root {
-    --muted: #3f444d;
-    --line: #7a808b;
-    --accent: #1f43b8;
+    --muted: #2f3a43;
+    --line: #6b7883;
+    --accent: #0f4d30;
+    --ok: #0f4d30;
   }
 }
 
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
   :root {
-    --muted: #c9cdd4;
-    --line: #7b808a;
-    --accent: #a3b4fa;
+    --muted: #c7d2da;
+    --line: #6d7b85;
+    --accent: #7fe0ac;
+    --ok: #7fe0ac;
   }
 }
