@@ -81,6 +81,30 @@
   background: var(--surface);
 }
 
+.prose table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-m);
+  line-height: 1.45;
+}
+
+.prose th,
+.prose td {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+.prose th {
+  font-weight: 600;
+}
+
+.prose thead th {
+  border-block-end-width: 2px;
+}
+
 .prose figcaption {
   color: var(--muted);
   font-size: var(--text-s);
