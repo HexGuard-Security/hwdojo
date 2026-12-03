@@ -23,7 +23,7 @@ test('a Visitor signs in with an email code and signs out everywhere', async ({ 
   const avatar = page.getByRole('link', { name: `Account: ${email.split('@')[0]}` });
   await expect(avatar).toBeVisible();
   await avatar.click();
-  await expect(page.getByText(email)).toBeVisible();
+  await expect(page.getByText(email, { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign Out Everywhere' }).click();
   await expect(page).toHaveURL(/\/$/);

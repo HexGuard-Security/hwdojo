@@ -48,6 +48,9 @@ export async function signIn(page: Page, next = '/', existingEmail?: string): Pr
   await expect(page.getByLabel('Sign-in code')).toBeFocused();
   await page.getByLabel('Sign-in code').fill(await codeFor(page, email));
   await page.getByRole('button', { name: 'Sign In' }).click();
+  // Sign-in has the shared top bar too, so the Account avatar can appear before the page moves on:
+  // wait for the navigation to the next page first, or a following goto() interrupts it.
+  await page.waitForURL((url) => url.pathname !== '/sign-in');
   await expect(page.getByRole('link', { name: /^Account:/ })).toBeVisible();
   return email;
 }

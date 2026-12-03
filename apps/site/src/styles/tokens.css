@@ -12,7 +12,20 @@
   font-family: 'Atkinson Hyperlegible Next';
   src: url('/fonts/hwdojo-text.woff2') format('woff2');
   font-weight: 200 800;
-  font-display: swap;
+  /* optional, not swap: every page preloads this file, so it is normally there for first paint; if a
+     slow first visit misses it, that page keeps the fallback instead of reflowing (layout shift), and
+     the next page uses it from cache. */
+  font-display: optional;
+}
+/* A local fallback sized to Atkinson's metrics, so the swap when the web font arrives barely
+   moves anything (layout shift on slow phones). Values computed from the font's own tables. */
+@font-face {
+  font-family: 'Atkinson Fallback';
+  src: local('Arial'), local('Helvetica'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 99.46%;
+  ascent-override: 98.94%;
+  descent-override: 31.77%;
+  line-gap-override: 0%;
 }
 @font-face {
   font-family: 'Atkinson Hyperlegible Mono';
@@ -24,7 +37,7 @@
 :root {
   color-scheme: light dark;
 
-  --font-system: 'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-system: 'Atkinson Hyperlegible Next', 'Atkinson Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: 'Atkinson Hyperlegible Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   --bg: #d9e0e5;
