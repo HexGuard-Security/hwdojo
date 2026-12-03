@@ -1,8 +1,8 @@
 [Unit]
 Description=hwdojo (@ENV@): run a due content Release or a requested rollback
 After=postgresql@18-main.service
-# Nothing to release until the environment has a release.
-ConditionPathExists=/srv/hwdojo/@ENV@/current
+# Nothing to do until the running release has the worker (production gets it with its next tag).
+ConditionPathExists=/srv/hwdojo/@ENV@/current/apps/server/src/content/release-worker.ts
 
 [Service]
 # Own journal, kept 30 days (/etc/systemd/journald@hwdojo.conf): journalctl --namespace=hwdojo -u <unit>
