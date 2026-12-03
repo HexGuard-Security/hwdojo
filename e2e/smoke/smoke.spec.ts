@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { deleteAccount, downloadExport, emailText, expectPageViewCounted, grantThroughAdmin, makeAdmin, signIn, tabTo } from '../helpers.ts';
+import { deleteAccount, downloadExport, emailText, expectEmailFrame, expectPageViewCounted, grantThroughAdmin, makeAdmin, signIn, sinkEmail, tabTo } from '../helpers.ts';
 
 // Proves the deployed system works together: server, real Postgres, mail sink, migrations.
 // Each capability once; the full suite already ran on the pull request.
@@ -27,7 +27,9 @@ for (const path of ['/', '/paths', '/paths/fixture-firmware', '/paths/fixture-fi
 }
 
 test('a new Learner signs in by email code and answers a Checkpoint', async ({ page }) => {
-  await signIn(page, '/paths/fixture-firmware/spi-flash-basics');
+  const email = await signIn(page, '/paths/fixture-firmware/spi-flash-basics');
+  // The sign-in code email, as the mail sink holds it, is in the restyled frame.
+  expectEmailFrame((await sinkEmail(page, email, 'sign-in-code')).html);
   const checkpoint = page.getByRole('region', { name: 'Checkpoint' });
   await checkpoint.getByLabel('Your answer').fill('0x9F');
   await checkpoint.getByRole('radio', { name: 'CS' }).check();

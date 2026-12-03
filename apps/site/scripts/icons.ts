@@ -2,9 +2,10 @@
  * Generates the favicon and app icons from the ensō (spec #95). Run when the mark changes:
  *   node apps/site/scripts/icons.ts
  * Writes into apps/site/public: favicon.svg (with a dark variant), favicon-32.png,
- * apple-touch-icon.png (180, opaque on the mat), icon-192.png and icon-512.png (padded for maskable use).
+ * apple-touch-icon.png (180, opaque on the mat), icon-192.png and icon-512.png (padded for maskable use),
+ * and the email logo, email/logo.png and email/logo@2x.png (20 px, transparent, beside the wordmark).
  */
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
 
@@ -24,4 +25,8 @@ const tile = (size: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox=
 png(tile(180), 180, 'apple-touch-icon.png');
 png(tile(192), 192, 'icon-192.png');
 png(tile(512), 512, 'icon-512.png');
+// Email: the ensō beside the text wordmark, at 1× and 2× (spec #95).
+mkdirSync(resolve(out, 'email'), { recursive: true });
+png(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${enso('#b8733a')}</svg>`, 20, 'email/logo.png');
+png(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${enso('#b8733a')}</svg>`, 40, 'email/logo@2x.png');
 console.log('icons written to', out);

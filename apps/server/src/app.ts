@@ -58,7 +58,7 @@ export interface AppDeps {
   /** Where browsers send their error reports, allowed in the Content Security Policy's connect-src. */
   errorReportingOrigin?: string;
   /** Outside production only: lets the e2e and smoke suites read sign-in codes. */
-  testSink?: { token: string; latest(to: string, kind: string): Promise<{ subject: string; text: string } | undefined> };
+  testSink?: { token: string; latest(to: string, kind: string): Promise<{ subject: string; text: string; html: string } | undefined> };
 }
 
 export type AppEnv = { Variables: { clock: Clock } };
@@ -152,7 +152,7 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
       if (c.req.header('x-test-sink-token') !== testSink.token) return c.json({ code: 'FORBIDDEN' }, 403);
       const email = await testSink.latest(c.req.query('to') ?? '', c.req.query('kind') ?? '');
       c.header('Cache-Control', 'no-store');
-      return email ? c.json({ subject: email.subject, text: email.text }) : c.json({ code: 'NOT_FOUND' }, 404);
+      return email ? c.json({ subject: email.subject, text: email.text, html: email.html }) : c.json({ code: 'NOT_FOUND' }, 404);
     });
   }
 

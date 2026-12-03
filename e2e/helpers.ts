@@ -14,8 +14,8 @@ export async function codeFor(page: Page, email: string, kind = 'sign-in-code'):
 }
 
 /** The newest email of a kind sent to a test address, from the sink (polled: some email is sent in the background). */
-export async function emailText(page: Page, email: string, kind: string): Promise<string> {
-  let text = '';
+export async function sinkEmail(page: Page, email: string, kind: string): Promise<{ subject: string; text: string; html: string }> {
+  let found = { subject: '', text: '', html: '' };
   await expect
     .poll(
       async () => {
@@ -23,13 +23,26 @@ export async function emailText(page: Page, email: string, kind: string): Promis
           headers: { 'x-test-sink-token': sinkToken() },
         });
         if (!res.ok()) return false;
-        ({ text } = (await res.json()) as { text: string });
+        found = (await res.json()) as typeof found;
         return true;
       },
       { timeout: 10_000, intervals: [100, 250, 500, 1000] },
     )
     .toBe(true);
-  return text;
+  return found;
+}
+
+/** The plain-text part of the newest email of a kind sent to a test address. */
+export const emailText = async (page: Page, email: string, kind: string) => (await sinkEmail(page, email, kind)).text;
+
+/** Checks an email's HTML is in the one frame (spec #95): wordmark, hosted 1×/2× logo, dark mode, no remote fonts. */
+export function expectEmailFrame(html: string) {
+  expect(html).toContain('>hwdojo</p>');
+  expect(html).toContain('https://hwdojo.com/email/logo@2x.png');
+  expect(html).toContain('https://hwdojo.com/email/logo.png 1x');
+  expect(html).toContain('<meta name="color-scheme" content="light dark"');
+  expect(html).toContain('@media (prefers-color-scheme: dark)');
+  expect(html).not.toMatch(/@font-face|@import|fonts\.googleapis/);
 }
 
 /** Signs a test Learner in through the real sign-in screen: a fresh Account, or `existingEmail` again. */

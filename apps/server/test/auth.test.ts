@@ -27,7 +27,9 @@ describe('signing in with an email code', () => {
 
     const mail = await latestEmail(database.current.db, email, 'sign-in-code');
     expect(mail?.subject).toMatch(/^Your hwdojo sign-in code: \d{6}$/);
-    expect(mail?.html).not.toContain('<img');
+    // The only image is the hosted logo (spec #95), beside the text wordmark.
+    expect(mail?.html.match(/<img\b/g)).toHaveLength(1);
+    expect(mail?.html).toContain('src="https://hwdojo.com/email/logo@2x.png"');
 
     const session = await browser.session();
     expect(session?.user).toMatchObject({ email, emailVerified: true, termsVersion: '2026-12-01' });
