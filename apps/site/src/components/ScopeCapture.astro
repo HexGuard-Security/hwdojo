@@ -1,0 +1,106 @@
+---
+/**
+ * The landing hero (spec #95): a real UART capture of "hw" (0x68, 0x77) at 115 200 baud, 8N1,
+ * drawn at build time like a scope screen: graticule, channel-1 trace, decoded frames, readouts.
+ * Static SVG and text: no JavaScript. Keeps its instrument colours in both appearances.
+ */
+import { t } from '@hwdojo/shared';
+import { capture } from '../lib/uart.ts';
+
+const { bits, frames } = capture('hw');
+const width = 600;
+const height = 160;
+const bit = width / bits.length;
+const high = 40;
+const low = 120;
+let trace = `M0 ${bits[0] ? high : low}`;
+bits.forEach((b, i) => {
+  trace += ` V${b ? high : low} H${((i + 1) * bit).toFixed(1)}`;
+});
+const decoded = frames.map((f) => ({
+  x: f.start * bit,
+  w: f.length * bit,
+  label: `0x${f.byte.toString(16)} '${f.char}'`,
+}));
+---
+
+<figure class="scope">
+  <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label={t('landing.capture.label')}>
+    {[...Array(11)].map((_, i) => <line x1={i * 60} y1="0" x2={i * 60} y2={height} class="grat" />)}
+    {[...Array(5)].map((_, i) => <line x1="0" y1={i * 40} x2={width} y2={i * 40} class="grat" />)}
+    {decoded.map((f) => <rect x={f.x} y="28" width={f.w} height="104" class="frame" />)}
+    <path d={trace} class="trace" />
+  </svg>
+  <div class="decode" aria-hidden="true">
+    {decoded.map((f) => <span style={`inset-inline-start:${((f.x / width) * 100).toFixed(2)}%;inline-size:${((f.w / width) * 100).toFixed(2)}%`}>{f.label}</span>)}
+  </div>
+  <dl class="readouts">
+    <div><dt>{t('landing.capture.channel')}</dt><dd>{t('landing.capture.channelValue')}</dd></div>
+    <div><dt>{t('landing.capture.decode')}</dt><dd>{t('landing.capture.decodeValue')}</dd></div>
+    <div><dt>{t('landing.capture.rate')}</dt><dd>{t('landing.capture.rateValue')}</dd></div>
+  </dl>
+</figure>
+
+<style>
+  .scope {
+    margin: 0;
+    padding: 1rem 1rem 0.75rem;
+    border-radius: 0.75rem;
+    background: var(--scope-bg);
+    color: var(--scope-fg);
+    box-shadow: inset 0 0 0 1px var(--scope-grid), var(--shadow-window);
+  }
+  svg {
+    display: block;
+    inline-size: 100%;
+    block-size: clamp(7rem, 18vw, 11rem);
+  }
+  .grat {
+    stroke: var(--scope-grid);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .frame {
+    fill: color-mix(in srgb, var(--scope-ch2) 8%, transparent);
+    stroke: color-mix(in srgb, var(--scope-ch2) 50%, transparent);
+    stroke-dasharray: 3 3;
+    vector-effect: non-scaling-stroke;
+  }
+  .trace {
+    fill: none;
+    stroke: var(--scope-ch1);
+    stroke-width: 2.5;
+    vector-effect: non-scaling-stroke;
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--scope-ch1) 60%, transparent));
+  }
+  .decode {
+    position: relative;
+    block-size: 1.5rem;
+    font: var(--text-xs) var(--font-mono);
+    color: var(--scope-ch2);
+  }
+  .decode span {
+    position: absolute;
+    text-align: center;
+  }
+  .readouts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 2rem;
+    margin: 0.5rem 0 0;
+    font: var(--text-s) var(--font-mono);
+  }
+  dt {
+    color: var(--scope-muted);
+  }
+  dd {
+    margin: 0;
+    color: var(--scope-ch1);
+  }
+  @media (forced-colors: active) {
+    .trace {
+      stroke: CanvasText;
+      filter: none;
+    }
+  }
+</style>

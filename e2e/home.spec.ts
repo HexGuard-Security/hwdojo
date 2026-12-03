@@ -11,6 +11,30 @@ test('the landing page is served by the server', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Sign In' })).toHaveAttribute('href', '/sign-in?next=%2F');
 });
 
+test.describe('the scope capture hero', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('renders without JavaScript, with a text alternative, decode and readouts', async ({ page }) => {
+    await page.goto('/');
+    const capture = page.getByRole('img', { name: /serial capture of the bytes 0x68 and 0x77/ });
+    await expect(capture).toBeVisible();
+    await expect(page.locator('.decode')).toContainText("0x68 'h'");
+    await expect(page.locator('.decode')).toContainText("0x77 'w'");
+    for (const text of ['Channel 1', 'TX, 3.3 V', 'UART 8N1', '115 200 baud']) await expect(page.getByText(text, { exact: true })).toBeVisible();
+  });
+
+  test('comes before the headline and actions; the old cards and browser window are gone', async ({ page }) => {
+    await page.goto('/');
+    const captureBox = await page.getByRole('img', { name: /serial capture/ }).boundingBox();
+    const h1Box = await page.getByRole('heading', { level: 1 }).boundingBox();
+    expect(captureBox!.y).toBeLessThan(h1Box!.y);
+    await expect(page.getByRole('link', { name: 'Try the First Lab' })).toHaveAttribute('href', '/labs');
+    await expect(page.getByRole('heading', { name: 'Practise' })).toHaveCount(0);
+    await expect(page.getByText('UART Console · Bench')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Paths by Level' })).toBeVisible();
+  });
+});
+
 test('unknown URLs get the 404 page', async ({ page }) => {
   const response = await page.goto('/no/such/page');
   expect(response?.status()).toBe(404);
