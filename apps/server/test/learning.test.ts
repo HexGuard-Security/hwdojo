@@ -13,6 +13,7 @@ const manifest: ServerManifest = {
   lessons: [
     { path: 'p', lesson: 'intro', status: 'published', hasCheckpoint: false },
     { path: 'p', lesson: 'uart', status: 'published', hasCheckpoint: true },
+    { path: 'q', lesson: 'start', status: 'published', hasCheckpoint: false },
   ],
   checkpoints: {
     'p/uart': {
@@ -129,5 +130,29 @@ describe('content edits', () => {
     const afterRelease = new Browser(app);
     afterRelease.cookies = b.cookies;
     expect(await progress(afterRelease)).toEqual([{ kind: 'lesson', slug: 'intro', state: 'complete' }]);
+  });
+});
+
+describe('Where a Learner left off', () => {
+  const recent = async (b: Browser) => ((await (await b.fetch('/api/learning/recent')).json()) as { path: string | null }).path;
+
+  it('is null for a new Learner, and needs a signed-in Learner', async () => {
+    const { app } = await authApp(database.current, { manifest });
+    expect((await new Browser(app).fetch('/api/learning/recent')).status).toBe(401);
+    expect(await recent(await learner())).toBeNull();
+  });
+
+  it('is the Path of the Lesson touched most recently', async () => {
+    const { app, clock } = await authApp(database.current, { manifest });
+    const b = new Browser(app, '203.0.113.240');
+    await b.signInWithCode(database.current, `recent-${Date.now()}@test.hwdojo.com`);
+    await post(b, '/lessons/p/intro/open');
+    expect(await recent(b)).toBe('p');
+    clock.advance(60_000);
+    await post(b, '/lessons/q/start/open');
+    expect(await recent(b)).toBe('q');
+    clock.advance(60_000);
+    await post(b, '/lessons/p/intro/done');
+    expect(await recent(b)).toBe('p');
   });
 });

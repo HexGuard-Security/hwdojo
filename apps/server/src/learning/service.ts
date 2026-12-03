@@ -1,6 +1,6 @@
 import type { Clock } from '@hwdojo/shared';
 import type { ServerManifest } from '@hwdojo/content';
-import { and, eq, or, sql } from 'drizzle-orm';
+import { and, desc, eq, or, sql } from 'drizzle-orm';
 import type { Db } from '../db.ts';
 import { checkpointAnswers, itemProgress } from '../schema.ts';
 import { type Answer, type Grade, grade } from './grading.ts';
@@ -58,6 +58,17 @@ export class Learning {
       slug: r.item,
       state: r.state === 'complete' ? ('complete' as const) : ('in-progress' as const),
     }));
+  }
+
+  /** The Path whose Lessons this Learner touched most recently, or null when they haven't started any. */
+  async recentPath(userId: string): Promise<string | null> {
+    const [row] = await this.db
+      .select({ path: itemProgress.path })
+      .from(itemProgress)
+      .where(and(eq(itemProgress.userId, userId), eq(itemProgress.kind, 'lesson')))
+      .orderBy(desc(itemProgress.updatedAt))
+      .limit(1);
+    return row?.path ?? null;
   }
 
   async isComplete(userId: string, path: string, lesson: string): Promise<boolean> {

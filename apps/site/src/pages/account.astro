@@ -2,23 +2,31 @@
 import { t } from '@hwdojo/shared';
 import { en } from '@hwdojo/shared/messages/en';
 import AppLayout from '../layouts/AppLayout.astro';
+import { content } from '../content.ts';
 
+// "Your learning": the first Path in the catalogue is where a new Learner starts (Getting started).
+const paths = content.paths.filter((p) => p.status === 'published').map((p) => ({ slug: p.slug, title: p.title, url: p.url }));
+const firstPath = content.catalogue.flatMap((l) => l.paths)[0];
 const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWith('account.')));
 ---
 
 <AppLayout title={`${t('account.title')} · hwdojo`} crumbs={[{ label: t('account.title') }]} noindex>
   <h1 class="large-title">{t('account.title')}</h1>
   <p class="card done" role="status" data-purchased hidden>✓ {t('pass.purchased')}</p>
-  <section class="card details" aria-labelledby="who" data-account hidden>
+  <section class="card details" aria-labelledby="who" data-account>
     <h2 id="who" class="muted label">{t('account.signedInAs')}</h2>
-    <p><strong data-name></strong></p>
-    <p class="muted" data-email></p>
+    <p><strong data-name><span class="ph" aria-hidden="true"></span></strong></p>
+    <p class="muted" data-email><span class="ph wide" aria-hidden="true"></span></p>
   </section>
-  <p class="muted" data-loading>{t('account.loading')}</p>
-  <section class="card pass" aria-labelledby="pass-heading" data-account hidden>
+  <section class="card learning" aria-labelledby="learning-h" data-account aria-busy="true" data-learning>
+    <h2 id="learning-h">{t('account.learning')}</h2>
+    <p data-learning-line><span class="ph wide" aria-hidden="true"></span></p>
+    <div data-learning-action><span class="ph button-ph" aria-hidden="true"></span></div>
+  </section>
+  <section class="card pass" aria-labelledby="pass-heading" data-account>
     <h2 id="pass-heading">{t('pass.title')}</h2>
-    <p data-pass-summary></p>
-    <a class="button" href="/pricing">{t('pass.seeOptions')}</a>
+    <p data-pass-summary><span class="ph wide" aria-hidden="true"></span></p>
+    <div><a class="button" href="/pricing" data-pass-options>{t('pass.seeOptions')}</a></div>
     <h3 class="muted label">{t('pass.history')}</h3>
     <ul data-pass-history></ul>
   </section>
@@ -34,7 +42,7 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
       ),
     )}
   />
-  <section class="card settings" aria-labelledby="settings-h" data-account hidden>
+  <section class="card settings" aria-labelledby="settings-h" data-account>
     <h2 id="settings-h">{t('account.settings')}</h2>
     {/* Fields and buttons start disabled: the script enables them once the saved settings are in, so nothing typed early is overwritten. */}
     <form class="row" data-name-form novalidate>
@@ -50,9 +58,9 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
     <p class="status" role="status" data-settings-status></p>
   </section>
 
-  <section class="card settings" aria-labelledby="email-h" data-account hidden>
+  <section class="card settings" aria-labelledby="email-h" data-account>
     <h2 id="email-h">{t('account.emailTitle')}</h2>
-    <p data-email-current></p>
+    <p data-email-current><span class="ph wide" aria-hidden="true"></span></p>
     <form class="row" data-email-form novalidate>
       <label for="new-email">{t('account.newEmail')}</label>
       <input id="new-email" type="email" autocomplete="email" inputmode="email" spellcheck="false" required disabled />
@@ -66,13 +74,13 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
     <p class="status" role="status" data-email-status></p>
   </section>
 
-  <section class="card settings" aria-labelledby="data-h" data-account hidden>
+  <section class="card settings" aria-labelledby="data-h" data-account>
     <h2 id="data-h">{t('account.data')}</h2>
     <p class="muted help">{t('account.dataHelp')}</p>
     <div><a class="button" href="/api/account/export" download>{t('account.download')}</a></div>
   </section>
 
-  <section class="card settings danger" id="delete" aria-labelledby="delete-h" data-account hidden>
+  <section class="card settings danger" id="delete" aria-labelledby="delete-h" data-account>
     <h2 id="delete-h">{t('account.delete')}</h2>
     <p class="muted help">{t('account.deleteHelp')}</p>
     <div><button class="button" type="button" data-delete-open disabled>{t('account.deleteButton')}</button></div>
@@ -93,8 +101,9 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
     </form>
   </dialog>
   <script type="application/json" id="account-messages" set:html={JSON.stringify(accountStrings)} />
+  <script type="application/json" id="account-paths" set:html={JSON.stringify({ paths, first: firstPath ? { title: firstPath.title, url: firstPath.url } : null })} />
 
-  <section class="actions" data-account hidden>
+  <section class="actions" data-account>
     <div><button class="button" type="button" data-sign-out>{t('account.signOut')}</button></div>
     <div class="everywhere">
       <button class="button" type="button" data-sign-out-everywhere>{t('account.signOutEverywhere')}</button>
@@ -105,27 +114,38 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
 
 <script>
   import { authClient } from '../scripts/auth-client.ts';
-  import { currentUser, fill, messages } from '../scripts/session.ts';
+  import { fill, messages, sessionState } from '../scripts/session.ts';
   import { formatDate, formatMoney } from '@hwdojo/shared/format';
 
+  /**
+   * Account (spec #95): the sections render at once with placeholder values that fill in here.
+   * Only a real "signed out" sends the Visitor to sign in; an unknown session keeps the page as is.
+   */
   interface PassView {
     endsAt: string | null;
     active: boolean;
     history: { kind: string; at: string; months: number; days: number; currency?: 'INR' | 'USD'; amountMinor?: number }[];
   }
+  const account = messages<string>('account-messages');
+  const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel);
+
   async function showPass() {
     const strings = messages<string>('pass-messages');
-    const res = await fetch('/api/account/pass', { credentials: 'same-origin' });
-    if (!res.ok) return;
+    const summary = $('[data-pass-summary]');
+    const res = await fetch('/api/account/pass', { credentials: 'same-origin' }).catch(() => null);
+    if (!res?.ok) {
+      if (summary) summary.textContent = account['account.passFailed'] ?? '';
+      return;
+    }
     const pass = (await res.json()) as PassView;
-    const summary = document.querySelector('[data-pass-summary]');
     if (summary) {
       summary.textContent = !pass.endsAt
         ? (strings['pass.none'] ?? '')
         : fill(strings[pass.active ? 'pass.until' : 'pass.ended'] ?? '', { date: formatDate(new Date(pass.endsAt)) });
     }
-    const list = document.querySelector('[data-pass-history]');
-    list?.replaceChildren(
+    // No Pass: See Pass Options is the one action that matters here.
+    if (!pass.endsAt) $('[data-pass-options]')?.classList.add('primary');
+    $('[data-pass-history]')?.replaceChildren(
       ...pass.history.map((h) => {
         const li = document.createElement('li');
         const what =
@@ -142,26 +162,50 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
     );
   }
 
-  const user = await currentUser();
-  if (!user) {
+  /** Where the Learner left off, or where a new Learner starts. */
+  async function showLearning() {
+    const data = JSON.parse($('#account-paths')?.textContent ?? '{}') as { paths: { slug: string; title: string; url: string }[]; first: { title: string; url: string } | null };
+    const section = $('[data-learning]');
+    const line = $('[data-learning-line]');
+    const action = $('[data-learning-action]');
+    const res = await fetch('/api/learning/recent', { credentials: 'same-origin' }).catch(() => null);
+    section?.setAttribute('aria-busy', 'false');
+    const link = (text: string, href: string) => Object.assign(document.createElement('a'), { className: 'button primary', href, textContent: text });
+    if (!res?.ok) {
+      if (line) line.textContent = account['account.learningFailed'] ?? '';
+      return;
+    }
+    const { path } = (await res.json()) as { path: string | null };
+    const recent = data.paths.find((p) => p.slug === path);
+    if (recent) {
+      if (line) line.textContent = account['account.pickUp'] ?? '';
+      action?.replaceChildren(link(fill(account['account.continuePath'] ?? '', { path: recent.title }), recent.url));
+    } else {
+      if (line) line.textContent = account['account.notStarted'] ?? '';
+      if (data.first) action?.replaceChildren(link(fill(account['account.startWith'] ?? '', { path: data.first.title }), data.first.url));
+    }
+  }
+
+  const session = await sessionState();
+  if (session.kind === 'signed-out') {
     location.replace(`/sign-in?next=${encodeURIComponent('/account')}`);
-  } else {
-    document.querySelector('[data-loading]')?.remove();
-    for (const el of document.querySelectorAll<HTMLElement>('[data-account]')) el.hidden = false;
-    const name = document.querySelector('[data-name]');
-    const email = document.querySelector('[data-email]');
+  } else if (session.kind === 'signed-in') {
+    const { user } = session;
+    const name = $('[data-name]');
+    const email = $('[data-email]');
     if (name) name.textContent = user.name;
     if (email) email.textContent = user.email;
     void showPass();
+    void showLearning();
     void import('../scripts/account-settings.ts').then((m) => m.start());
     if (new URLSearchParams(location.search).get('purchase') === 'complete') {
-      document.querySelector('[data-purchased]')?.removeAttribute('hidden');
+      $('[data-purchased]')?.removeAttribute('hidden');
     }
-    document.querySelector('[data-sign-out]')?.addEventListener('click', async () => {
+    $('[data-sign-out]')?.addEventListener('click', async () => {
       await authClient.signOut();
       location.assign('/');
     });
-    document.querySelector('[data-sign-out-everywhere]')?.addEventListener('click', async () => {
+    $('[data-sign-out-everywhere]')?.addEventListener('click', async () => {
       await authClient.revokeSessions();
       location.assign('/');
     });
@@ -171,6 +215,32 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
 <style>
   .large-title {
     font-size: var(--text-xl);
+  }
+  /* Placeholder values while the Account loads: quiet bars sized like the text they stand for. */
+  .ph {
+    display: inline-block;
+    inline-size: 8rem;
+    block-size: 0.875em;
+    border-radius: 0.375rem;
+    background: color-mix(in srgb, var(--muted) 18%, transparent);
+    vertical-align: middle;
+  }
+  .ph.button-ph {
+    inline-size: 12rem;
+    block-size: 2.75rem;
+    border-radius: var(--radius-m);
+  }
+  .ph.wide {
+    inline-size: 16rem;
+    max-inline-size: 100%;
+  }
+  .learning {
+    display: grid;
+    gap: 0.5rem;
+    max-inline-size: 32rem;
+  }
+  .learning h2 {
+    font-size: var(--text-l);
   }
   .details {
     display: grid;

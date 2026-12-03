@@ -54,6 +54,8 @@ const api = (path: string, init?: RequestInit) =>
 const gate = $<HTMLElement>('[data-gate]');
 const me = await api('/me');
 if (!me.ok) {
+  // Not allowed here: the admin sections (drawn at once, for Admins) give way to the explanation.
+  $<HTMLElement>('[data-admin]')!.hidden = true;
   const code = ((await me.json().catch(() => ({}))) as { code?: string }).code;
   if (gate) {
     gate.hidden = false;
@@ -67,11 +69,12 @@ if (!me.ok) {
     }
   }
 } else {
-  $<HTMLElement>('[data-admin]')!.hidden = false;
   const amount = (months = 0, days = 0) =>
     [months ? `${months} month${months === 1 ? '' : 's'}` : '', days ? `${days} day${days === 1 ? '' : 's'}` : ''].filter(Boolean).join(' ') || '0 days';
   const li = (text: string) => Object.assign(document.createElement('li'), { textContent: text });
-  const listOrNone = <T>(items: T[], render: (x: T) => HTMLElement) => (items.length ? items.map(render) : [li(t('admin.none'))]);
+  /** A list, or one plain line saying it's empty (spec #95: empty admin lists need no action). */
+  const listOrNone = <T>(items: T[], render: (x: T) => HTMLElement, none: Parameters<typeof t>[0] = 'admin.none') =>
+    items.length ? items.map(render) : [li(t(none))];
   const when = (iso: string) => formatDateTime(new Date(iso), tz);
   const sharingLine = (e: SharingEvent) => li(`${when(e.at)} · ${t('admin.sharingLine', { submitter: e.submitter, source: e.source, lab: e.lab })}`);
 
@@ -92,9 +95,11 @@ if (!me.ok) {
 
   const loadRecent = async () => {
     const { events } = (await (await api('/sharing')).json()) as { events: SharingEvent[] };
-    $('[data-sharing]')?.replaceChildren(...listOrNone(events, sharingLine));
+    $('[data-sharing]')?.replaceChildren(...listOrNone(events, sharingLine, 'admin.noSharing'));
+    $('[data-sharing]')?.setAttribute('aria-busy', 'false');
     const { actions } = (await (await api('/audit')).json()) as { actions: { action: string; details: Details; reason: string; at: string; actor: string; target: string }[] };
     const list = $('[data-recent]');
+    list?.setAttribute('aria-busy', 'false');
     list?.replaceChildren(
       ...(actions.length
         ? actions.map((a) => {
@@ -102,7 +107,7 @@ if (!me.ok) {
             li.textContent = `${formatDateTime(new Date(a.at), tz)} · ${a.actor} → ${a.target}: ${describe(a)}. “${a.reason}”`;
             return li;
           })
-        : [Object.assign(document.createElement('li'), { textContent: t('admin.none') })]),
+        : [Object.assign(document.createElement('li'), { textContent: t('admin.noActions') })]),
     );
   };
 
@@ -194,14 +199,14 @@ if (!me.ok) {
           row.append(Object.assign(document.createElement('span'), { className: 'note', textContent: t('admin.paidLabsBeforeRefund', { labs }) }));
         }
         return row;
-      }),
+      }, 'admin.noPassHistory'),
     );
-    $('[data-account-flags]')?.replaceChildren(...listOrNone(a.flags, (f) => li(`${when(f.at)} · ${f.lab} · ${t(`admin.outcome.${f.outcome}`)}`)));
-    $('[data-account-sharing]')?.replaceChildren(...listOrNone(a.sharing, sharingLine));
+    $('[data-account-flags]')?.replaceChildren(...listOrNone(a.flags, (f) => li(`${when(f.at)} · ${f.lab} · ${t(`admin.outcome.${f.outcome}`)}`), 'admin.noFlags'));
+    $('[data-account-sharing]')?.replaceChildren(...listOrNone(a.sharing, sharingLine, 'admin.noSharing'));
     $('[data-account-audit]')?.replaceChildren(
       ...(a.audit.length
         ? a.audit.map((e) => Object.assign(document.createElement('li'), { textContent: `${formatDateTime(new Date(e.at), tz)} · ${e.actor}: ${describe(e)}. “${e.reason}”` }))
-        : [Object.assign(document.createElement('li'), { textContent: t('admin.none') })]),
+        : [Object.assign(document.createElement('li'), { textContent: t('admin.noActions') })]),
     );
   };
 
