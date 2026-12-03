@@ -1,0 +1,10 @@
+[Unit]
+Description=Content Releases for hwdojo (@ENV@): check for a due one every 30 seconds
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=30s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

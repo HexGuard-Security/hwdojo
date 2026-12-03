@@ -404,6 +404,8 @@ export const contentItems = pgTable(
     /** A Path's place in the catalogue (within its Level); null when it isn't listed. */
     position: bigint('position', { mode: 'number' }),
     publishedRevisionId: bigint('published_revision_id', { mode: 'number' }).references((): AnyPgColumn => contentRevisions.id),
+    /** Why the last Publish failed (cleared by the next Publish); shown as "Publish failed". */
+    publishError: text('publish_error'),
     workingRevisionId: bigint('working_revision_id', { mode: 'number' }).references((): AnyPgColumn => contentRevisions.id),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -448,3 +450,55 @@ export const contentMedia = pgTable('content_media', {
   bytes: bytea('bytes').notNull(),
   createdAt: createdAt(),
 });
+
+/**
+ * Releases (ADR 0007, ADR 0009; ticket #143): code Releases (a tag or a staging deploy) and
+ * content Releases (started by Publish). One row per rebuild of this environment.
+ *   pending → building → live → replaced            (the next Release went live)
+ *                     ↘ failed                       (checks or smoke failed; rolled back)
+ *   live → rollback-requested → rolled-back          (an Admin rolled it back; the one before is live again)
+ */
+export const releases = pgTable(
+  'releases',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    kind: text('kind').notNull(),
+    status: text('status').notNull(),
+    /** The code it runs (the commit). */
+    revision: text('revision'),
+    /** Its folder on the server, once built. */
+    releaseDir: text('release_dir'),
+    requestedBy: text('requested_by').references(() => users.id, { onDelete: 'set null' }),
+    /** When the last Publish joined it: a content Release waits for a quiet moment. */
+    lastRequestAt: timestamp('last_request_at', { withTimezone: true }),
+    error: text('error'),
+    createdAt: createdAt(),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('releases_created_idx').on(t.createdAt),
+    check('releases_kind', sql`${t.kind} in ('code', 'content')`),
+    check('releases_status', sql`${t.status} in ('pending', 'building', 'live', 'replaced', 'failed', 'rollback-requested', 'rolled-back')`),
+  ],
+);
+
+/** What a content Release moves: each item from one Published Revision (or none) to the next. */
+export const releaseItems = pgTable(
+  'release_items',
+  {
+    releaseId: bigint('release_id', { mode: 'number' })
+      .notNull()
+      .references(() => releases.id, { onDelete: 'cascade' }),
+    itemId: bigint('item_id', { mode: 'number' })
+      .notNull()
+      .references(() => contentItems.id, { onDelete: 'cascade' }),
+    fromRevisionId: bigint('from_revision_id', { mode: 'number' }).references(() => contentRevisions.id),
+    toRevisionId: bigint('to_revision_id', { mode: 'number' })
+      .notNull()
+      .references(() => contentRevisions.id),
+    /** The item's state before (a first Publish moves it from Draft). */
+    fromState: text('from_state').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.releaseId, t.itemId] })],
+);

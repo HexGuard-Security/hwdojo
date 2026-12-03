@@ -37,7 +37,7 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { id: 'overview', label: 'admin.section.overview', href: '/admin', group: null, roles: ['admin', 'editor', 'reviewer'], ready: true },
   { id: 'content', label: 'admin.section.content', href: '/admin/content', group: 'content', roles: ['admin', 'editor', 'reviewer'], ready: true },
   { id: 'search', label: 'admin.section.search', href: '/admin/search', group: 'content', roles: ['admin', 'editor'], ready: false },
-  { id: 'releases', label: 'admin.section.releases', href: '/admin/releases', group: 'content', roles: ['admin', 'editor'], ready: false },
+  { id: 'releases', label: 'admin.section.releases', href: '/admin/releases', group: 'content', roles: ['admin', 'editor'], ready: true },
   { id: 'campaigns', label: 'admin.section.campaigns', href: '/admin/campaigns', group: 'people', roles: ['admin'], ready: false },
   { id: 'support', label: 'admin.section.support', href: '/admin/support', group: 'people', roles: ['admin'], ready: false },
   { id: 'accounts', label: 'admin.section.accounts', href: '/admin/accounts', group: 'people', roles: ['admin'], ready: true },
@@ -54,3 +54,6 @@ export const canUse = (roles: readonly Role[], section: string) =>
 
 /** The sections a viewer may use, in sidebar order. */
 export const sectionsFor = (roles: readonly Role[]) => ADMIN_SECTIONS.filter((s) => s.roles.some((r) => roles.includes(r))).map((s) => s.id);
+
+/** May write and publish content: Admins and Editors (Reviewers preview and comment only). */
+export const canEditContent = (roles: readonly Role[]) => roles.includes('admin') || roles.includes('editor');

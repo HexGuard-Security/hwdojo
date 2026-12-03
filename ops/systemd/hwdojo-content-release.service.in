@@ -1,0 +1,20 @@
+[Unit]
+Description=hwdojo (@ENV@): run a due content Release or a requested rollback
+After=postgresql@18-main.service
+# Nothing to release until the environment has a release.
+ConditionPathExists=/srv/hwdojo/@ENV@/current
+
+[Service]
+# Own journal, kept 30 days (/etc/systemd/journald@hwdojo.conf): journalctl --namespace=hwdojo -u <unit>
+LogNamespace=hwdojo
+Type=oneshot
+# The deploy user builds releases, flips `current` and restarts the service (its sudo rule),
+# exactly as ops/deploy.sh does, so no hardening that would block sudo here.
+User=hwdojo-deploy
+Group=hwdojo-deploy
+EnvironmentFile=/etc/hwdojo/@ENV@.deploy.env
+WorkingDirectory=/srv/hwdojo/@ENV@/current
+ExecStart=/opt/node-26/bin/node apps/server/src/content/release-worker.ts run --env @ENV@
+PrivateTmp=true
+# A content Release (build, smoke, maybe a rollback) can take a few minutes.
+TimeoutStartSec=30min

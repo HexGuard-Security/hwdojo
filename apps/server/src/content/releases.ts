@@ -1,0 +1,227 @@
+import type { Clock } from '@hwdojo/shared';
+import { and, desc, eq, inArray, lte, ne, or, sql } from 'drizzle-orm';
+import type { Db } from '../db.ts';
+import { adminActions, contentItems, contentRevisions, releaseItems, releases } from '../schema.ts';
+
+/**
+ * Content Releases (ADR 0009; spec #139, ticket #143). Publish promotes an item's working
+ * Revision and adds it to the pending content Release. A worker on the server runs the Release
+ * once Publishes have been quiet for a moment: it rebuilds production from the running code and
+ * the Published Revisions, checks it, smoke-tests it and rolls back if anything fails. Then each
+ * item it carried is put back as it was, with the reason, so the live site and the database agree.
+ */
+
+/** A content Release waits this long after the last Publish joined it… */
+export const QUIET_MS = 60_000;
+/** …but never longer than this after it was opened. */
+export const MAX_WAIT_MS = 5 * 60_000;
+
+export type Release = typeof releases.$inferSelect;
+export type PublishError = 'NOT_FOUND' | 'NOTHING_TO_PUBLISH' | 'BUILDING';
+export type RollbackError = 'NOT_FOUND' | 'NOT_LATEST' | 'NOTHING_BEFORE';
+
+/** What actually builds and swaps releases on the server; a stand-in in tests. */
+export interface Builder {
+  /** Rebuilds for this content Release; resolves to an error message when anything failed (it has already rolled back). */
+  build(release: Release): Promise<{ ok: true; releaseDir: string } | { ok: false; error: string }>;
+  /** Puts back the release before the current one (one step). */
+  rollback(release: Release): Promise<{ ok: true } | { ok: false; error: string }>;
+}
+
+export class Releases {
+  private readonly db: Db;
+  private readonly clock: Clock;
+  constructor(db: Db, clock: Clock) {
+    this.db = db;
+    this.clock = clock;
+  }
+
+  /** Publishes an item's working Revision into the pending content Release (opening one if needed). */
+  async publish(itemId: number, actorId: string | null, note?: string): Promise<{ releaseId: number } | PublishError> {
+    const now = this.clock.now();
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('hwdojo-content-release'))`);
+      const [item] = await tx.select().from(contentItems).where(eq(contentItems.id, itemId)).for('update');
+      if (!item) return 'NOT_FOUND';
+      if (!item.workingRevisionId) return 'NOTHING_TO_PUBLISH';
+      const [building] = await tx
+        .select({ id: releaseItems.releaseId })
+        .from(releaseItems)
+        .innerJoin(releases, eq(releases.id, releaseItems.releaseId))
+        .where(and(eq(releaseItems.itemId, itemId), eq(releases.status, 'building')));
+      if (building) return 'BUILDING';
+
+      let [pending] = await tx.select().from(releases).where(and(eq(releases.kind, 'content'), eq(releases.status, 'pending')));
+      if (!pending) {
+        [pending] = await tx.insert(releases).values({ kind: 'content', status: 'pending', requestedBy: actorId, lastRequestAt: now, createdAt: now }).returning();
+      } else {
+        await tx.update(releases).set({ lastRequestAt: now }).where(eq(releases.id, pending.id));
+      }
+      const releaseId = pending!.id;
+
+      // Already in this Release (published again before it ran): keep the original "from".
+      const [already] = await tx.select().from(releaseItems).where(and(eq(releaseItems.releaseId, releaseId), eq(releaseItems.itemId, itemId)));
+      if (already) {
+        await tx.update(releaseItems).set({ toRevisionId: item.workingRevisionId }).where(and(eq(releaseItems.releaseId, releaseId), eq(releaseItems.itemId, itemId)));
+      } else {
+        await tx.insert(releaseItems).values({ releaseId, itemId, fromRevisionId: item.publishedRevisionId, toRevisionId: item.workingRevisionId, fromState: item.state });
+      }
+      await tx
+        .update(contentRevisions)
+        .set({ status: 'published', publishedAt: now, authorId: actorId ?? undefined, ...(note ? { note } : {}), contentUpdatedAt: now })
+        .where(eq(contentRevisions.id, item.workingRevisionId));
+      await tx
+        .update(contentItems)
+        .set({ publishedRevisionId: item.workingRevisionId, workingRevisionId: null, state: item.state === 'draft' ? 'published' : item.state, publishError: null, updatedAt: now })
+        .where(eq(contentItems.id, itemId));
+      return { releaseId };
+    });
+  }
+
+  /** The pending content Release, if it's due: quiet since the last Publish, or waited long enough. */
+  async due(): Promise<Release | null> {
+    const now = this.clock.now().getTime();
+    const [r] = await this.db
+      .select()
+      .from(releases)
+      .where(
+        and(
+          eq(releases.kind, 'content'),
+          eq(releases.status, 'pending'),
+          or(lte(releases.lastRequestAt, new Date(now - QUIET_MS)), lte(releases.createdAt, new Date(now - MAX_WAIT_MS))),
+        ),
+      );
+    return r ?? null;
+  }
+
+  /** Runs whatever is due: a requested rollback first, then a due content Release. Returns what it did. */
+  async runDue(builder: Builder): Promise<'rolled-back' | 'rollback-failed' | 'live' | 'failed' | 'idle'> {
+    const [rollback] = await this.db.select().from(releases).where(eq(releases.status, 'rollback-requested'));
+    if (rollback) return this.runRollback(rollback, builder);
+
+    const due = await this.due();
+    if (!due) return 'idle';
+    // Claim it: only one worker builds a Release.
+    const [claimed] = await this.db
+      .update(releases)
+      .set({ status: 'building', startedAt: this.clock.now() })
+      .where(and(eq(releases.id, due.id), eq(releases.status, 'pending')))
+      .returning();
+    if (!claimed) return 'idle';
+
+    const result = await builder.build(claimed).catch((e: unknown) => ({ ok: false as const, error: String(e) }));
+    const now = this.clock.now();
+    if (result.ok) {
+      await this.db.transaction(async (tx) => {
+        await tx.update(releases).set({ status: 'replaced' }).where(and(eq(releases.status, 'live'), ne(releases.id, claimed.id)));
+        await tx.update(releases).set({ status: 'live', releaseDir: result.releaseDir, finishedAt: now }).where(eq(releases.id, claimed.id));
+      });
+      return 'live';
+    }
+    await this.db.transaction(async (tx) => {
+      await this.revertItems(tx, claimed.id, `Publish failed: ${result.error}`);
+      await tx.update(releases).set({ status: 'failed', error: result.error, finishedAt: now }).where(eq(releases.id, claimed.id));
+    });
+    return 'failed';
+  }
+
+  /**
+   * Puts each item a content Release carried back as it was before: the previous Published
+   * Revision (or Draft again), with the newer words kept as the working Revision.
+   */
+  private async revertItems(tx: Parameters<Parameters<Db['transaction']>[0]>[0], releaseId: number, reason: string | null) {
+    const items = await tx.select().from(releaseItems).where(eq(releaseItems.releaseId, releaseId));
+    for (const ri of items) {
+      await tx.update(contentRevisions).set({ status: 'working', publishedAt: null }).where(eq(contentRevisions.id, ri.toRevisionId));
+      await tx
+        .update(contentItems)
+        .set({ publishedRevisionId: ri.fromRevisionId, workingRevisionId: ri.toRevisionId, state: ri.fromState, publishError: reason, updatedAt: this.clock.now() })
+        .where(eq(contentItems.id, ri.itemId));
+    }
+  }
+
+  /** An Admin asks to roll back the latest live Release (one step), with a reason kept as an Admin action. */
+  async requestRollback(releaseId: number, actorId: string, reason: string): Promise<RollbackError | null> {
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('hwdojo-content-release'))`);
+      const [latest] = await tx.select().from(releases).where(eq(releases.status, 'live')).orderBy(desc(releases.finishedAt), desc(releases.id)).limit(1);
+      const [target] = await tx.select().from(releases).where(eq(releases.id, releaseId));
+      if (!target) return 'NOT_FOUND';
+      if (!latest || latest.id !== releaseId) return 'NOT_LATEST';
+      const [before] = await tx.select({ id: releases.id }).from(releases).where(eq(releases.status, 'replaced')).orderBy(desc(releases.finishedAt), desc(releases.id)).limit(1);
+      if (!before) return 'NOTHING_BEFORE';
+      await tx.update(releases).set({ status: 'rollback-requested' }).where(eq(releases.id, releaseId));
+      await tx.insert(adminActions).values({ actorId, targetId: null, action: 'release-rollback', details: { release: releaseId, kind: target.kind }, reason, createdAt: this.clock.now() });
+      return null;
+    });
+  }
+
+  private async runRollback(release: Release, builder: Builder): Promise<'rolled-back' | 'rollback-failed'> {
+    const result = await builder.rollback(release).catch((e: unknown) => ({ ok: false as const, error: String(e) }));
+    const now = this.clock.now();
+    if (!result.ok) {
+      await this.db.update(releases).set({ status: 'live', error: `Rollback failed: ${result.error}` }).where(eq(releases.id, release.id));
+      return 'rollback-failed';
+    }
+    await this.db.transaction(async (tx) => {
+      if (release.kind === 'content') await this.revertItems(tx, release.id, null);
+      await tx.update(releases).set({ status: 'rolled-back', finishedAt: now }).where(eq(releases.id, release.id));
+      const [before] = await tx.select({ id: releases.id }).from(releases).where(eq(releases.status, 'replaced')).orderBy(desc(releases.finishedAt), desc(releases.id)).limit(1);
+      if (before) await tx.update(releases).set({ status: 'live' }).where(eq(releases.id, before.id));
+    });
+    return 'rolled-back';
+  }
+
+  /** A code Release went live (deploy.sh records it after its health check). */
+  async recordCode(revision: string, releaseDir: string, actorId: string | null = null): Promise<number> {
+    const now = this.clock.now();
+    return this.db.transaction(async (tx) => {
+      await tx.update(releases).set({ status: 'replaced' }).where(eq(releases.status, 'live'));
+      const [row] = await tx.insert(releases).values({ kind: 'code', status: 'live', revision, releaseDir, requestedBy: actorId, createdAt: now, startedAt: now, finishedAt: now }).returning({ id: releases.id });
+      return row!.id;
+    });
+  }
+
+  /** Recent Releases with what each changed, newest first. */
+  async list(limit = 50) {
+    const rows = await this.db.select().from(releases).orderBy(desc(releases.createdAt), desc(releases.id)).limit(limit);
+    const ids = rows.filter((r) => r.kind === 'content').map((r) => r.id);
+    const carried = ids.length
+      ? await this.db
+          .select({ releaseId: releaseItems.releaseId, kind: contentItems.kind, pathSlug: contentItems.pathSlug, slug: contentItems.slug, fields: contentRevisions.fields })
+          .from(releaseItems)
+          .innerJoin(contentItems, eq(contentItems.id, releaseItems.itemId))
+          .innerJoin(contentRevisions, eq(contentRevisions.id, releaseItems.toRevisionId))
+          .where(inArray(releaseItems.releaseId, ids))
+      : [];
+    const latestLive = rows.find((r) => r.status === 'live');
+    return rows.map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      status: r.status,
+      revision: r.revision,
+      error: r.error,
+      createdAt: r.createdAt.toISOString(),
+      finishedAt: r.finishedAt?.toISOString() ?? null,
+      items: carried
+        .filter((c) => c.releaseId === r.id)
+        .map((c) => ({ kind: c.kind, url: c.kind === 'path' ? `/paths/${c.slug}` : `/paths/${c.pathSlug}/${c.slug}`, title: String((c.fields as { title?: unknown }).title ?? c.slug) })),
+      canRollBack: r.id === latestLive?.id && rows.some((o) => o.status === 'replaced'),
+    }));
+  }
+
+  /** Paths and Lessons with their state and last Publish problem (the Content list arrives in #144). */
+  async items() {
+    const rows = await this.db
+      .select({ id: contentItems.id, kind: contentItems.kind, pathSlug: contentItems.pathSlug, slug: contentItems.slug, state: contentItems.state, publishError: contentItems.publishError, working: contentItems.workingRevisionId, fixture: contentItems.fixture })
+      .from(contentItems)
+      .orderBy(contentItems.fixture, contentItems.pathSlug, contentItems.slug);
+    const pending = await this.db
+      .select({ itemId: releaseItems.itemId, status: releases.status })
+      .from(releaseItems)
+      .innerJoin(releases, eq(releases.id, releaseItems.releaseId))
+      .where(inArray(releases.status, ['pending', 'building']));
+    const publishing = new Map(pending.map((p) => [p.itemId, p.status]));
+    return rows.map((r) => ({ ...r, hasChanges: r.working !== null, publishing: publishing.get(r.id) ?? null }));
+  }
+}

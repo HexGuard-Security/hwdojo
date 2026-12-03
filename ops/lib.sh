@@ -29,3 +29,30 @@ db_of() { echo "hwdojo_$1"; }
 
 # Random secret, URL-safe.
 secret() { head -c 32 /dev/urandom | base64 | tr -d '/+=\n' | head -c 40; }
+
+# ---- Releases (shared by deploy.sh and content-release.sh; ADR 0007, ADR 0009) ----
+
+# One release at a time per environment: a deploy and a content Release never overlap.
+release_lock() { exec 9>"$SRV/$1/.release.lock"; flock -w "${2:-1200}" 9 || { echo "another release of $1 is still running" >&2; exit 1; }; }
+# Points `current` at a release folder, atomically.
+flip() { ln -sfn "$2" "$SRV/$1/current.tmp" && mv -T "$SRV/$1/current.tmp" "$SRV/$1/current"; }
+# Waits up to 30 s for the environment's /healthz to report the database.
+healthy() {
+  local port; port=$(port_now "$1")
+  for _ in $(seq 1 30); do
+    if curl -fsS "http://127.0.0.1:$port/healthz" 2>/dev/null | grep -q '"database":"ok"'; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+# Keeps the five newest releases, plus whatever `current` and `previous` point at.
+prune_releases() {
+  local current keep
+  current=$(readlink -f "$SRV/$1/current")
+  keep=$(readlink -f "$SRV/$1/previous" 2>/dev/null || true)
+  ls -1dt "$SRV/$1/releases"/*/ | sed 's#/$##' | tail -n +6 | while read -r old; do
+    [ "$old" = "$current" ] || [ "$old" = "$keep" ] || rm -rf "$old"
+  done
+}
+# The browser reports errors to the same Sentry project as the server.
+public_sentry_dsn() { sed -n 's/^SENTRY_DSN=//p' "$ETC/$1.env" | tail -1; }

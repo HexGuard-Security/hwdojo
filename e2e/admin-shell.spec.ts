@@ -33,16 +33,19 @@ test('each role sees only its sections in the sidebar, and pages outside them sa
 
   // The Admin: every built section, grouped, with Overview current on /admin.
   await adminPage.goto('/admin');
-  await expect(sidebar(adminPage).getByRole('link')).toHaveText(['Overview', 'Content', 'Accounts']);
+  await expect(sidebar(adminPage).getByRole('link')).toHaveText(['Overview', 'Content', 'Releases', 'Accounts']);
   await expect(sidebar(adminPage).getByText('People')).toBeVisible();
   await expect(sidebar(adminPage).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
   await expect(adminPage.getByRole('heading', { level: 1, name: 'Here’s what needs you' })).toBeVisible();
   await expect(adminPage.getByRole('heading', { name: 'This week' })).toBeVisible();
 
-  // The Editor and the Reviewer: Overview and Content only. No Accounts, no "This week".
-  for (const page of [editorPage, reviewerPage]) {
+  // The Editor (with Releases) and the Reviewer: no Accounts, no "This week".
+  for (const [page, links] of [
+    [editorPage, ['Overview', 'Content', 'Releases']],
+    [reviewerPage, ['Overview', 'Content']],
+  ] as const) {
     await page.goto('/admin');
-    await expect(sidebar(page).getByRole('link')).toHaveText(['Overview', 'Content']);
+    await expect(sidebar(page).getByRole('link')).toHaveText([...links]);
     await expect(sidebar(page).getByText('People')).toBeHidden();
     await expect(page.getByRole('heading', { name: 'This week' })).toBeHidden();
     await expect(page.getByText('Nothing needs you right now.')).toBeVisible();

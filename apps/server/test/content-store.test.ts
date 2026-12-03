@@ -56,11 +56,34 @@ describe("today's content, through Postgres", { timeout: 120_000 }, () => {
     const before = await counts();
     const second = await importContent(db, REPO_CONTENT, 'test', NOW);
     expect(first.imported).toBeGreaterThan(10);
-    expect(second).toEqual({ imported: 0, skipped: first.imported });
+    expect(second).toEqual({ imported: 0, skipped: first.imported, fixturesSynced: 0, differs: [] });
     expect(await counts()).toEqual(before);
     expect(Number((before as { media: string }).media)).toBeGreaterThan(0);
     const fixtures = await db.select().from(contentItems).where(eq(contentItems.fixture, true));
     expect(fixtures.length).toBeGreaterThan(0);
+  });
+
+  it('on later runs, syncs Fixture items from their files and lists real items whose files have drifted', async () => {
+    const { writeFileSync } = await import('node:fs');
+    const dir = tree(
+      validTree({
+        'fixtures/catalogue.yaml': 'CHH:\n  - fx\n',
+        'fixtures/paths/fx/path.md': pathMd({ title: 'Fixture Path', modules: oneModule('one') }),
+        'fixtures/paths/fx/lessons/one/index.md': lessonMd('Fixture words.', { title: 'Fixture Lesson' }),
+      }),
+    );
+    const db = database.current.db;
+    await importContent(db, dir, 'test', NOW);
+    writeFileSync(join(dir, 'fixtures/paths/fx/lessons/one/index.md'), lessonMd('Changed fixture words.', { title: 'Fixture Lesson' }));
+    writeFileSync(join(dir, 'paths/p/lessons/a/index.md'), lessonMd('Edited in git.', { title: 'Lesson A' }));
+    const report = await importContent(db, dir, 'test', NOW);
+    expect(report).toMatchObject({ imported: 0, fixturesSynced: 1, differs: ['/paths/p/a'] });
+
+    const built = await buildContent({ contentDir: dir, contentSet: 'test', media: { dir: mkdtempSync(join(tmpdir(), 'm-')), urlPrefix: '/media' }, source: await postgresSource(db, dir, 'test') });
+    const html = (slug: string) => built.content.lessons.find((l) => l.slug === slug)?.html ?? '';
+    expect(html('one')).toContain('Changed fixture words.');
+    expect(html('a')).toContain('First.'); // the git edit to a real item is not taken
+    expect(html('a')).not.toContain('Edited in git.');
   });
 
   it('never brings Fixture content into a production import', async () => {

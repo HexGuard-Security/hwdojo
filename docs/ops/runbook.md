@@ -48,13 +48,38 @@ Production changes only when a Release tag is pushed (ADR 0007). Tags are `v<yea
 
 Before launch day, production runs on `127.0.0.1:4175` and the smoke goes there; after the cutover it goes through `https://hwdojo.com`. A deploy never takes over a port something else holds. Before migrating production, `ops/deploy.sh` marks a named restore point (`release-<sha12>`) once backups are set up ([backups.md](backups.md)).
 
-## Content in Postgres (transition)
+## Content in Postgres and content Releases
 
-ADR 0009 moves authored content into Postgres. As of ticket #142, Paths and Lessons (with their Checkpoints and media) can live there as items with Revisions, but **deploys still build from the content files** until [Content Releases](https://github.com/seedon198/hwdojo-v2/issues/143) switches them. Until then, keep editing content in git.
+ADR 0009: Paths and Lessons (with their Checkpoints and media) live in Postgres as items with Revisions. Every deploy, and every content Release, builds the site from Postgres.
 
-- **One-time import:** `DATABASE_URL=… node apps/server/src/content/import-cli.ts --set production|staging|test`. Fixtures come along for staging and test only. Items already there are left alone, so it's safe to rerun.
-- **Build from Postgres:** `DATABASE_URL=… node apps/server/src/content/build-cli.ts --set …`. It writes the same outputs as `packages/content/src/cli.ts`. A production build is refused if any Draft item's address or title is in it.
-- **Media bytes** are stored in Postgres by content hash for now (covered by the database backups). The media library ticket (#153) moves originals to the disk store.
+**Deploys** (`ops/deploy.sh`) now run in this order:
+1. Migrate.
+2. Import new items from `content/` (and sync Fixtures from their files).
+3. Build content from Postgres, then the site.
+4. Check, switch, check health.
+5. Record the code Release.
+
+Edits to existing items in git are **not** taken. The import lists them as a warning in the deploy log, because content is edited in the admin now. Labs' text, redirects and pricing still come from the files until their tickets move them.
+
+**Content Releases:**
+- **What Publish does:** an Editor or Admin presses Publish (`POST /api/admin/content/items/:id/publish`). The item's working Revision becomes its Published one, and the item joins the pending content Release.
+- **The worker:** `hwdojo-<env>-content-release.timer` runs every 30 s as `hwdojo-deploy`. It starts a Release once Publishes have been quiet for 60 s, or 5 minutes after the first.
+- **The run:** `ops/content-release.sh` copies the running release and rebuilds content and the site from Postgres. It checks leaks and the release scan, switches over, checks health and runs the smoke tests.
+- **On any failure:** the environment goes back to the release before. Every item the Release carried is put back too, with its new words kept as a draft and "Publish failed: <reason>" shown on it.
+- **Overlap:** a lock means a deploy and a content Release never run at once.
+- **Logs:** `journalctl --namespace=hwdojo -u hwdojo-<env>-content-release`.
+
+**The Releases list** (`/admin/releases`):
+- **Who sees it:** Admins and Editors. It shows both kinds of Release.
+- **Rolling back:** only an Admin can roll back, with a reason kept as an Admin action, and only the newest live Release, one step. The worker runs `ops/rollback.sh` within a minute.
+- **What a content rollback does:** rolling back a content Release also puts its items back as they were.
+
+**Commands, if you need them by hand** (as `hwdojo-deploy`, with the env file's `MIGRATION_DATABASE_URL` as `DATABASE_URL`):
+- `node apps/server/src/content/import-cli.ts --set …`: the import. It is safe to rerun.
+- `node apps/server/src/content/build-cli.ts --set …`: the content build from Postgres. A production build is refused if any Draft's address or title is in it.
+- `node apps/server/src/content/release-worker.ts run --env …`: what the timer runs.
+
+**Media bytes** are stored in Postgres by content hash for now, so the database backups cover them. The media library ticket (#153) moves originals to the disk store.
 
 ## Email
 

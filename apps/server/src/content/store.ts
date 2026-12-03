@@ -18,6 +18,10 @@ type Item = typeof contentItems.$inferSelect;
 type Revision = typeof contentRevisions.$inferSelect;
 type Fields = Record<string, unknown>;
 
+/** JSON with object keys sorted, so values compare equal whatever order jsonb stored them in. */
+const stable = (v: unknown): string =>
+  JSON.stringify(v, (_k, x: unknown) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+
 /** The document the build reads: the Revision's fields as frontmatter, with the item's state as its status. */
 const documentOf = (state: string, rev: Revision) => `---\n${stringify({ ...(rev.fields as Fields), status: state })}---\n${rev.body}`;
 
@@ -106,6 +110,10 @@ export async function postgresSource(db: Db, contentDir: string, set: ContentSet
 export interface ImportReport {
   imported: number;
   skipped: number;
+  /** Fixture items brought back in line with their files (they stay files by design). */
+  fixturesSynced: number;
+  /** Items whose files differ from what's in Postgres: content is edited in the admin now, so git edits aren't taken. */
+  differs: string[];
 }
 
 /**
@@ -127,7 +135,7 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
     for (const level of LEVELS) for (const slug of parsed[level] ?? []) if (!order.has(slug)) order.set(slug, order.size);
   }
 
-  const report: ImportReport = { imported: 0, skipped: 0 };
+  const report: ImportReport = { imported: 0, skipped: 0, fixturesSynced: 0, differs: [] };
   await db.transaction(async (tx) => {
     const saveMedia = async (media: SourceMedia) => {
       const out: Record<string, string> = {};
@@ -140,17 +148,43 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
       return out;
     };
     const importItem = async (kind: 'path' | 'lesson', pathSlug: string, slug: string, docText: string, extra: { checkpoint: string | null; media: SourceMedia; updatedAt: string | null; fixture: boolean; position: number | null }) => {
+      const split = splitFrontmatter(docText);
+      if (!split) throw new Error(`${kind} ${pathSlug}/${slug} has no frontmatter`);
+      const { status, ...fields } = split.data as Fields & { status: string };
       const [existing] = await tx
-        .select({ id: contentItems.id })
+        .select()
         .from(contentItems)
         .where(and(eq(contentItems.kind, kind), eq(contentItems.pathSlug, pathSlug), eq(contentItems.slug, slug)));
       if (existing) {
         report.skipped += 1;
+        const currentId = existing.workingRevisionId ?? existing.publishedRevisionId;
+        const [current] = currentId ? await tx.select().from(contentRevisions).where(eq(contentRevisions.id, currentId)) : [];
+        const media = await saveMedia(extra.media);
+        const same =
+          current !== undefined &&
+          existing.state === status &&
+          stable(current.fields) === stable(fields) &&
+          current.body === split.body &&
+          current.checkpoint === extra.checkpoint &&
+          stable(current.media) === stable(media);
+        if (same) return;
+        if (!existing.fixture) {
+          report.differs.push(kind === 'path' ? `/paths/${slug}` : `/paths/${pathSlug}/${slug}`);
+          return;
+        }
+        // Fixtures follow their files: a new Published (or working, for a Draft) Revision.
+        const published = status !== 'draft';
+        const [rev] = await tx
+          .insert(contentRevisions)
+          .values({ itemId: existing.id, status: published ? 'published' : 'working', fields, body: split.body, checkpoint: extra.checkpoint, media, note: 'Synced from the fixture files', contentUpdatedAt: extra.updatedAt ? new Date(extra.updatedAt) : null, publishedAt: published ? now : null })
+          .returning({ id: contentRevisions.id });
+        await tx
+          .update(contentItems)
+          .set({ state: status, position: extra.position, ...(published ? { publishedRevisionId: rev!.id, workingRevisionId: null } : { workingRevisionId: rev!.id }), updatedAt: now })
+          .where(eq(contentItems.id, existing.id));
+        report.fixturesSynced += 1;
         return;
       }
-      const split = splitFrontmatter(docText);
-      if (!split) throw new Error(`${kind} ${pathSlug}/${slug} has no frontmatter`);
-      const { status, ...fields } = split.data as Fields & { status: string };
       const [item] = await tx.insert(contentItems).values({ kind, pathSlug, slug, state: status, fixture: extra.fixture, position: extra.position }).returning({ id: contentItems.id });
       const published = status !== 'draft';
       const [rev] = await tx

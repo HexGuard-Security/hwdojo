@@ -94,6 +94,16 @@ export function makeAdmin(email: string) {
   });
 }
 
+/** Records a code Release going live, as ops/deploy.sh does after its health check. */
+export function recordCodeRelease(sha: string) {
+  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
+  url.pathname = '/hwdojo_e2e';
+  execFileSync('node', ['apps/server/src/content/release-worker.ts', 'record-code', '--sha', sha, '--dir', `/srv/hwdojo/e2e/releases/${sha}`], {
+    env: { ...process.env, DATABASE_URL: url.toString() },
+    stdio: 'pipe',
+  });
+}
+
 /** As an Admin on /admin/accounts: find the Account by email and grant Pass time with a reason. */
 export async function grantThroughAdmin(admin: Page, learnerEmail: string, reason: string) {
   await admin.goto('/admin/accounts');
