@@ -376,7 +376,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
       file: sp.doc.name,
       ...loaded,
       lessons,
-      lessonSlugs: new Set(sp.lessons.map((l) => l.slug)),
+      lessonSlugs: new Set([...sp.lessons.map((l) => l.slug), ...(sp.otherLessons ?? [])]),
       media: sp.media,
       updatedAt: sp.updatedAt,
     });

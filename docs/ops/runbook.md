@@ -48,6 +48,14 @@ Production changes only when a Release tag is pushed (ADR 0007). Tags are `v<yea
 
 Before launch day, production runs on `127.0.0.1:4175` and the smoke goes there; after the cutover it goes through `https://hwdojo.com`. A deploy never takes over a port something else holds. Before migrating production, `ops/deploy.sh` marks a named restore point (`release-<sha12>`) once backups are set up ([backups.md](backups.md)).
 
+## Content in Postgres (transition)
+
+ADR 0009 moves authored content into Postgres. As of ticket #142, Paths and Lessons (with their Checkpoints and media) can live there as items with Revisions, but **deploys still build from the content files** until [Content Releases](https://github.com/seedon198/hwdojo-v2/issues/143) switches them. Until then, keep editing content in git.
+
+- **One-time import:** `DATABASE_URL=… node apps/server/src/content/import-cli.ts --set production|staging|test`. Fixtures come along for staging and test only. Items already there are left alone, so it's safe to rerun.
+- **Build from Postgres:** `DATABASE_URL=… node apps/server/src/content/build-cli.ts --set …`. It writes the same outputs as `packages/content/src/cli.ts`. A production build is refused if any Draft item's address or title is in it.
+- **Media bytes** are stored in Postgres by content hash for now (covered by the database backups). The media library ticket (#153) moves originals to the disk store.
+
 ## Email
 
 **Outbound** is Resend, from `hwdojo <no-reply@mail.hwdojo.com>`, with Reply-To `support@hwdojo.com`. Open and click tracking stay off.

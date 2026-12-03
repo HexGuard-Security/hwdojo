@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, date, index, jsonb, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, bigint, boolean, check, customType, date, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull().defaultNow();
@@ -381,3 +381,70 @@ export const passRemindersSent = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.endsAt, t.kind] })],
 );
+
+// ---- Content (ADR 0009; spec #139, ticket #142) ----
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+
+/**
+ * A Path or a Lesson. Its words live in Revisions: the current Published one (what live pages
+ * show) and at most one working one (being edited). Fixture items exist only in staging and
+ * test databases, never production.
+ */
+export const contentItems = pgTable(
+  'content_items',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    kind: text('kind').notNull(),
+    /** A Lesson's Path; empty for a Path. */
+    pathSlug: text('path_slug').notNull().default(''),
+    slug: text('slug').notNull(),
+    state: text('state').notNull(),
+    fixture: boolean('fixture').notNull().default(false),
+    /** A Path's place in the catalogue (within its Level); null when it isn't listed. */
+    position: bigint('position', { mode: 'number' }),
+    publishedRevisionId: bigint('published_revision_id', { mode: 'number' }).references((): AnyPgColumn => contentRevisions.id),
+    workingRevisionId: bigint('working_revision_id', { mode: 'number' }).references((): AnyPgColumn => contentRevisions.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('content_items_kind_path_slug_idx').on(t.kind, t.pathSlug, t.slug),
+    check('content_items_kind', sql`${t.kind} in ('path', 'lesson')`),
+    check('content_items_state', sql`${t.state} in ('draft', 'published', 'retired')`),
+  ],
+);
+
+/**
+ * One state of an item's content. `fields` are its frontmatter (title, summary, …, without the
+ * status, which is the item's state), `body` its Markdown, `checkpoint` a Lesson's Checkpoint
+ * (YAML, server-only answers included), `media` its files by name → content hash.
+ */
+export const contentRevisions = pgTable(
+  'content_revisions',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    itemId: bigint('item_id', { mode: 'number' })
+      .notNull()
+      .references(() => contentItems.id, { onDelete: 'cascade' }),
+    status: text('status').notNull(),
+    fields: jsonb('fields').notNull(),
+    body: text('body').notNull(),
+    checkpoint: text('checkpoint'),
+    media: jsonb('media').$type<Record<string, string>>().notNull().default({}),
+    authorId: text('author_id').references(() => users.id, { onDelete: 'set null' }),
+    note: text('note'),
+    /** The date live pages show as "updated". */
+    contentUpdatedAt: timestamp('content_updated_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+  },
+  (t) => [index('content_revisions_item_idx').on(t.itemId), check('content_revisions_status', sql`${t.status} in ('working', 'published', 'discarded')`)],
+);
+
+/** Media files by content hash (interim: the media library moves originals to the disk store, #153). */
+export const contentMedia = pgTable('content_media', {
+  sha256: text('sha256').primaryKey(),
+  bytes: bytea('bytes').notNull(),
+  createdAt: createdAt(),
+});

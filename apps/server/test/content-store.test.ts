@@ -1,0 +1,132 @@
+import { mkdtempSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { buildContent, type ContentSet, secretsOf } from '@hwdojo/content';
+import { eq, sql } from 'drizzle-orm';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { draftLeaks, importContent, postgresSource } from '../src/content/store.ts';
+import { contentItems, contentMedia, contentRevisions } from '../src/schema.ts';
+import { lessonMd, oneModule, pathMd, tree, validTree } from './content-tree.ts';
+import { useTestDatabase } from './test-database.ts';
+
+// Paths and Lessons live in Postgres (spec #139, ticket #142).
+const database = useTestDatabase();
+const NOW = new Date('2026-12-04T09:00:00Z');
+const REPO_CONTENT = resolve(import.meta.dirname, '../../../content');
+
+beforeEach(async () => {
+  await database.current.db.execute(sql`truncate content_items, content_revisions, content_media restart identity cascade`);
+});
+
+/** Builds `contentDir` for `set` from the files, and again from Postgres after importing it. */
+async function bothWays(contentDir: string, set: ContentSet) {
+  const mediaDir = () => mkdtempSync(join(tmpdir(), 'hwdojo-media-'));
+  const filesMedia = mediaDir();
+  const dbMedia = mediaDir();
+  const files = await buildContent({ contentDir, contentSet: set, media: { dir: filesMedia, urlPrefix: '/media' } });
+  await importContent(database.current.db, contentDir, set, NOW);
+  const fromDb = await buildContent({ contentDir, contentSet: set, media: { dir: dbMedia, urlPrefix: '/media' }, source: await postgresSource(database.current.db, contentDir, set) });
+  return { files, fromDb, media: [readdirSync(filesMedia).sort(), readdirSync(dbMedia).sort()] };
+}
+
+describe("today's content, through Postgres", { timeout: 120_000 }, () => {
+  for (const set of ['production', 'staging', 'test'] as const) {
+    it(`builds byte-identically to the content files (${set})`, async () => {
+      const { files, fromDb, media } = await bothWays(REPO_CONTENT, set);
+      expect(JSON.stringify(fromDb.content, null, 1)).toBe(JSON.stringify(files.content, null, 1));
+      expect(JSON.stringify(fromDb.manifest, null, 1)).toBe(JSON.stringify(files.manifest, null, 1));
+      expect(media[1]).toEqual(media[0]);
+      expect(fromDb.warnings).toEqual(files.warnings);
+    });
+  }
+
+  it('keeps Checkpoint answers server-only', async () => {
+    const { fromDb } = await bothWays(REPO_CONTENT, 'production');
+    expect(Object.keys(fromDb.manifest.checkpoints).length).toBeGreaterThan(0);
+    const publicModel = JSON.stringify(fromDb.content);
+    const secrets = secretsOf(fromDb.manifest).filter((s) => s.text.trim().length >= 12);
+    expect(secrets.length).toBeGreaterThan(0);
+    expect(secrets.filter((s) => publicModel.includes(s.text)).map((s) => s.label)).toEqual([]);
+  });
+
+  it('imports Paths, Lessons, Checkpoints and media once: running it again changes nothing', async () => {
+    const db = database.current.db;
+    const first = await importContent(db, REPO_CONTENT, 'test', NOW);
+    const counts = async () => (await db.execute(sql`select (select count(*) from content_items) items, (select count(*) from content_revisions) revisions, (select count(*) from content_media) media`)).rows[0];
+    const before = await counts();
+    const second = await importContent(db, REPO_CONTENT, 'test', NOW);
+    expect(first.imported).toBeGreaterThan(10);
+    expect(second).toEqual({ imported: 0, skipped: first.imported });
+    expect(await counts()).toEqual(before);
+    expect(Number((before as { media: string }).media)).toBeGreaterThan(0);
+    const fixtures = await db.select().from(contentItems).where(eq(contentItems.fixture, true));
+    expect(fixtures.length).toBeGreaterThan(0);
+  });
+
+  it('never brings Fixture content into a production import', async () => {
+    await importContent(database.current.db, REPO_CONTENT, 'production', NOW);
+    expect(await database.current.db.select().from(contentItems).where(eq(contentItems.fixture, true))).toEqual([]);
+  });
+});
+
+describe('Drafts and unpublished changes', { timeout: 60_000 }, () => {
+  const root = () =>
+    tree(
+      validTree({
+        'paths/p/path.md': pathMd({ modules: oneModule('a', 'b', 'secret') }),
+        'paths/p/lessons/secret/index.md': lessonMd('Unreleased material.', { title: 'Secret Lesson', status: 'draft' }),
+        'paths/d/path.md': pathMd({ title: 'Draft Path', status: 'draft', modules: oneModule('x') }),
+        'paths/d/lessons/x/index.md': lessonMd('Draft path lesson.', { title: 'Draft Path Lesson', status: 'draft' }),
+        'catalogue.yaml': 'CHH:\n  - p\n  - d\n',
+      }),
+    );
+
+  it('a production build never contains a Draft Path or Lesson, and staging does', async () => {
+    const dir = root();
+    const { files, fromDb } = await bothWays(dir, 'production');
+    expect(JSON.stringify(fromDb.content)).toBe(JSON.stringify(files.content));
+    expect(JSON.stringify(fromDb.content)).not.toContain('Secret Lesson');
+    expect(JSON.stringify(fromDb.content)).not.toContain('Unreleased material');
+    expect(fromDb.manifest.urls).toEqual(['/paths/p', '/paths/p/a', '/paths/p/b']);
+    expect(await draftLeaks(database.current.db, fromDb)).toEqual([]);
+
+    const staging = await buildContent({ contentDir: dir, contentSet: 'staging', media: { dir: mkdtempSync(join(tmpdir(), 'm-')), urlPrefix: '/media' }, source: await postgresSource(database.current.db, dir, 'staging') });
+    expect(staging.manifest.urls).toContain('/paths/p/secret');
+  });
+
+  it('the draft-leak check refuses a production build that contains Draft content', async () => {
+    const dir = root();
+    await importContent(database.current.db, dir, 'production', NOW);
+    // A staging build (which includes Drafts) passed off as production must be refused.
+    const staging = await buildContent({ contentDir: dir, contentSet: 'staging', media: { dir: mkdtempSync(join(tmpdir(), 'm-')), urlPrefix: '/media' }, source: await postgresSource(database.current.db, dir, 'staging') });
+    expect(await draftLeaks(database.current.db, staging)).toEqual(
+      expect.arrayContaining(['Draft lesson /paths/p/secret is in a production build', 'the Draft lesson title "Secret Lesson" is in a production build']),
+    );
+  });
+
+  it("a Published Lesson's unpublished working Revision is never built", async () => {
+    const dir = tree(validTree());
+    const db = database.current.db;
+    await importContent(db, dir, 'test', NOW);
+    const [lesson] = await db.select().from(contentItems).where(eq(contentItems.slug, 'a'));
+    const [working] = await db
+      .insert(contentRevisions)
+      .values({ itemId: lesson!.id, status: 'working', fields: { title: 'Rewritten title', summary: 'S', minutes: 5 }, body: 'Not yet published.\n' })
+      .returning({ id: contentRevisions.id });
+    await db.update(contentItems).set({ workingRevisionId: working!.id }).where(eq(contentItems.id, lesson!.id));
+    for (const set of ['production', 'staging', 'test'] as const) {
+      const built = await buildContent({ contentDir: dir, contentSet: set, media: { dir: mkdtempSync(join(tmpdir(), 'm-')), urlPrefix: '/media' }, source: await postgresSource(db, dir, set) });
+      expect(built.content.lessons.find((l) => l.slug === 'a')?.title).toBe('Lesson A');
+      expect(JSON.stringify(built.content)).not.toContain('Not yet published');
+    }
+  });
+
+  it('keeps media with the Revision that uses it, by content hash', async () => {
+    await importContent(database.current.db, REPO_CONTENT, 'production', NOW);
+    const revisions = await database.current.db.select({ media: contentRevisions.media }).from(contentRevisions);
+    const used = revisions.flatMap((r) => Object.values(r.media));
+    expect(used.length).toBeGreaterThan(0);
+    const stored = await database.current.db.select({ sha256: contentMedia.sha256 }).from(contentMedia);
+    expect(new Set(stored.map((m) => m.sha256))).toEqual(new Set(used));
+  });
+});

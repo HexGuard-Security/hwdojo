@@ -52,6 +52,11 @@ export interface SourcePath {
   slug: string;
   doc: SourceText;
   lessons: SourceLesson[];
+  /**
+   * Lessons the source holds for this Path but doesn't hand over (a Postgres source keeps Draft
+   * Lessons out of production builds entirely). They count as existing, so a Path may list them.
+   */
+  otherLessons?: string[];
   media: SourceMedia;
   updatedAt: string | null;
 }

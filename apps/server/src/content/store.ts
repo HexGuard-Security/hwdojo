@@ -1,0 +1,209 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+import { type ContentSet, type ContentSource, filesSource, LEVELS, Problems, type SourceLesson, type SourceMedia, type SourcePath, splitFrontmatter } from '@hwdojo/content';
+import { and, asc, eq, inArray } from 'drizzle-orm';
+import { parse, stringify } from 'yaml';
+import type { Db } from '../db.ts';
+import { contentItems, contentMedia, contentRevisions } from '../schema.ts';
+
+/**
+ * Paths and Lessons in Postgres (ADR 0009; spec #139, ticket #142). An item's words are in
+ * Revisions; the build reads the current Published Revision, and outside production also a
+ * Draft's working Revision. A Published item's unpublished changes are never built.
+ */
+
+type Item = typeof contentItems.$inferSelect;
+type Revision = typeof contentRevisions.$inferSelect;
+type Fields = Record<string, unknown>;
+
+/** The document the build reads: the Revision's fields as frontmatter, with the item's state as its status. */
+const documentOf = (state: string, rev: Revision) => `---\n${stringify({ ...(rev.fields as Fields), status: state })}---\n${rev.body}`;
+
+/** Which Revision a build of `set` reads for an item, or null when the item stays out of it. */
+function revisionFor(item: Item, revisions: Map<number, Revision>, set: ContentSet): Revision | null {
+  if (item.fixture && set === 'production') return null;
+  if (item.state === 'draft') return set === 'production' || !item.workingRevisionId ? null : (revisions.get(item.workingRevisionId) ?? null);
+  return item.publishedRevisionId ? (revisions.get(item.publishedRevisionId) ?? null) : null;
+}
+
+/**
+ * A ContentSource over Postgres for Paths, Lessons and the catalogue. Labs' text, redirects,
+ * pricing and Published URLs still come from the content files until their own tickets move them.
+ * Media is written to a fresh folder per build so relative image references resolve as before.
+ */
+export async function postgresSource(db: Db, contentDir: string, set: ContentSet): Promise<ContentSource> {
+  const files = filesSource(contentDir, set);
+  const items = await db.select().from(contentItems).orderBy(asc(contentItems.fixture), asc(contentItems.pathSlug), asc(contentItems.slug));
+  const ids = [...new Set(items.flatMap((i) => [i.publishedRevisionId, i.workingRevisionId]).filter((id): id is number => id !== null))];
+  const revisions = new Map((ids.length ? await db.select().from(contentRevisions).where(inArray(contentRevisions.id, ids)) : []).map((r) => [r.id, r]));
+  const hashes = [...new Set([...revisions.values()].flatMap((r) => Object.values(r.media)))];
+  const bytes = new Map((hashes.length ? await db.select().from(contentMedia).where(inArray(contentMedia.sha256, hashes)) : []).map((m) => [m.sha256, m.bytes]));
+
+  const mediaRoot = mkdtempSync(join(tmpdir(), 'hwdojo-content-media-'));
+  const mediaOf = (name: string, rev: Revision): SourceMedia => {
+    const dir = join(mediaRoot, name);
+    mkdirSync(dir, { recursive: true });
+    const out: string[] = [];
+    for (const [file, hash] of Object.entries(rev.media)) {
+      const data = bytes.get(hash);
+      if (!data) throw new Error(`content media ${hash} (${name}/${file}) is missing`);
+      writeFileSync(join(dir, file), data);
+      out.push(join(dir, file));
+    }
+    return { dir, files: out.sort() };
+  };
+
+  const paths: SourcePath[] = [];
+  for (const path of items.filter((i) => i.kind === 'path')) {
+    const rev = revisionFor(path, revisions, set);
+    if (!rev) continue;
+    const lessons: SourceLesson[] = [];
+    const otherLessons: string[] = [];
+    for (const lesson of items.filter((i) => i.kind === 'lesson' && i.pathSlug === path.slug)) {
+      const lrev = revisionFor(lesson, revisions, set);
+      if (!lrev) {
+        otherLessons.push(lesson.slug);
+        continue;
+      }
+      lessons.push({
+        slug: lesson.slug,
+        doc: { name: `lesson:${path.slug}/${lesson.slug}`, text: documentOf(lesson.state, lrev) },
+        checkpoint: lrev.checkpoint === null ? null : { name: `checkpoint:${path.slug}/${lesson.slug}`, text: lrev.checkpoint },
+        media: mediaOf(`${path.slug}/${lesson.slug}`, lrev),
+        updatedAt: lrev.contentUpdatedAt?.toISOString() ?? null,
+      });
+    }
+    paths.push({
+      slug: path.slug,
+      doc: { name: `path:${path.slug}`, text: documentOf(path.state, rev) },
+      lessons,
+      otherLessons,
+      media: mediaOf(path.slug, rev),
+      updatedAt: rev.contentUpdatedAt?.toISOString() ?? null,
+    });
+  }
+
+  // The catalogue: listed Paths by Level, in catalogue order.
+  const catalogue = Object.fromEntries(LEVELS.map((l) => [l, [] as string[]]));
+  for (const path of items.filter((i) => i.kind === 'path' && i.position !== null).sort((a, b) => (a.position ?? 0) - (b.position ?? 0))) {
+    const rev = revisionFor(path, revisions, set);
+    const level = rev ? (rev.fields as Fields).level : null;
+    if (typeof level === 'string' && level in catalogue) catalogue[level]!.push(path.slug);
+  }
+
+  return {
+    catalogues: () => [{ name: 'catalogue', text: stringify(catalogue) }],
+    paths: () => paths,
+    labs: (problems) => files.labs(problems),
+    pricing: () => files.pricing(),
+    redirects: () => files.redirects(),
+    publishedUrls: () => files.publishedUrls(),
+  };
+}
+
+export interface ImportReport {
+  imported: number;
+  skipped: number;
+}
+
+/**
+ * The one-time import (ticket #142): Paths, Lessons, their Checkpoints and media, and the
+ * catalogue order, from the content files into Postgres, unchanged. Items already in the
+ * database are left alone, so running it again changes nothing. Draft items get a working
+ * Revision; Published and Retired ones a Published Revision dated like their git history.
+ */
+export async function importContent(db: Db, contentDir: string, set: ContentSet, now: Date): Promise<ImportReport> {
+  const problems = new Problems();
+  const source = filesSource(contentDir, set);
+  const sourcePaths = source.paths(problems);
+  const catalogues = source.catalogues(problems);
+  if (problems.errors.length) throw new Error(`content files have problems:\n${problems.errors.map((p) => `${p.file}: ${p.message}`).join('\n')}`);
+
+  const order = new Map<string, number>();
+  for (const doc of catalogues) {
+    const parsed = (parse(doc.text) ?? {}) as Record<string, string[] | undefined>;
+    for (const level of LEVELS) for (const slug of parsed[level] ?? []) if (!order.has(slug)) order.set(slug, order.size);
+  }
+
+  const report: ImportReport = { imported: 0, skipped: 0 };
+  await db.transaction(async (tx) => {
+    const saveMedia = async (media: SourceMedia) => {
+      const out: Record<string, string> = {};
+      for (const file of media.files) {
+        const data = readFileSync(file);
+        const sha256 = createHash('sha256').update(data).digest('hex');
+        await tx.insert(contentMedia).values({ sha256, bytes: data }).onConflictDoNothing();
+        out[basename(file)] = sha256;
+      }
+      return out;
+    };
+    const importItem = async (kind: 'path' | 'lesson', pathSlug: string, slug: string, docText: string, extra: { checkpoint: string | null; media: SourceMedia; updatedAt: string | null; fixture: boolean; position: number | null }) => {
+      const [existing] = await tx
+        .select({ id: contentItems.id })
+        .from(contentItems)
+        .where(and(eq(contentItems.kind, kind), eq(contentItems.pathSlug, pathSlug), eq(contentItems.slug, slug)));
+      if (existing) {
+        report.skipped += 1;
+        return;
+      }
+      const split = splitFrontmatter(docText);
+      if (!split) throw new Error(`${kind} ${pathSlug}/${slug} has no frontmatter`);
+      const { status, ...fields } = split.data as Fields & { status: string };
+      const [item] = await tx.insert(contentItems).values({ kind, pathSlug, slug, state: status, fixture: extra.fixture, position: extra.position }).returning({ id: contentItems.id });
+      const published = status !== 'draft';
+      const [rev] = await tx
+        .insert(contentRevisions)
+        .values({
+          itemId: item!.id,
+          status: published ? 'published' : 'working',
+          fields,
+          body: split.body,
+          checkpoint: extra.checkpoint,
+          media: await saveMedia(extra.media),
+          note: 'Imported from the content files',
+          contentUpdatedAt: extra.updatedAt ? new Date(extra.updatedAt) : null,
+          publishedAt: published ? now : null,
+        })
+        .returning({ id: contentRevisions.id });
+      await tx
+        .update(contentItems)
+        .set(published ? { publishedRevisionId: rev!.id } : { workingRevisionId: rev!.id })
+        .where(eq(contentItems.id, item!.id));
+      report.imported += 1;
+    };
+
+    for (const path of sourcePaths) {
+      const fixture = path.doc.name.startsWith('fixtures/');
+      await importItem('path', '', path.slug, path.doc.text, { checkpoint: null, media: path.media, updatedAt: path.updatedAt, fixture, position: order.get(path.slug) ?? null });
+      for (const lesson of path.lessons) {
+        await importItem('lesson', path.slug, lesson.slug, lesson.doc.text, { checkpoint: lesson.checkpoint?.text ?? null, media: lesson.media, updatedAt: lesson.updatedAt, fixture, position: null });
+      }
+    }
+  });
+  return report;
+}
+
+/**
+ * The draft-leak check for a production build (ticket #142): no Draft item's address or title
+ * may appear in what the build produced. (Published items' unpublished changes are never read
+ * by a build at all: the source hands over Published Revisions only.) Returns problems found.
+ */
+export async function draftLeaks(db: Db, result: { content: { paths: { title: string }[]; lessons: { title: string }[] }; manifest: { urls: string[] } }): Promise<string[]> {
+  const drafts = await db
+    .select({ kind: contentItems.kind, pathSlug: contentItems.pathSlug, slug: contentItems.slug, fields: contentRevisions.fields })
+    .from(contentItems)
+    .leftJoin(contentRevisions, eq(contentRevisions.id, contentItems.workingRevisionId))
+    .where(eq(contentItems.state, 'draft'));
+  const built = new Set(result.manifest.urls);
+  const titles = new Set([...result.content.paths, ...result.content.lessons].map((p) => p.title));
+  const out: string[] = [];
+  for (const d of drafts) {
+    const url = d.kind === 'path' ? `/paths/${d.slug}` : `/paths/${d.pathSlug}/${d.slug}`;
+    if (built.has(url)) out.push(`Draft ${d.kind} ${url} is in a production build`);
+    const title = (d.fields as Fields | null)?.title;
+    if (typeof title === 'string' && titles.has(title)) out.push(`the Draft ${d.kind} title "${title}" is in a production build`);
+  }
+  return out;
+}
