@@ -353,11 +353,11 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
   }
   .waveform polyline {
     fill: none;
-    stroke: #46d37b;
+    stroke: var(--scope-ch1); /* the capture is channel 1, as on the landing scope */
     stroke-width: 1;
   }
   .waveform line {
-    stroke: #ffb347;
+    stroke: var(--scope-ch2);
     stroke-width: 1;
   }
   .measurements {

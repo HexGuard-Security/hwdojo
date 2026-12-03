@@ -31,7 +31,8 @@ const pairs: [string, string, number][] = [
   ['muted', 'bg', 4.5], ['muted', 'surface', 4.5], ['muted', 'side', 4.5],
   ['accent', 'bg', 4.5], ['accent', 'surface', 4.5], ['accent', 'tint', 4.5],
   ['accent-fg', 'accent', 4.5], ['ok', 'surface', 4.5],
-  ['scope-fg', 'scope-bg', 4.5], ['scope-muted', 'scope-bg', 4.5], ['scope-ch1', 'scope-bg', 4.5], ['scope-ch2', 'scope-bg', 4.5], ['console-fg', 'console-bg', 4.5],
+  ['scope-fg', 'scope-bg', 4.5], ['scope-muted', 'scope-bg', 4.5], ['scope-ch1', 'scope-bg', 4.5], ['scope-ch2', 'scope-bg', 4.5], ['console-fg', 'console-bg', 4.5], ['console-muted', 'console-bg', 4.5], ['console-input', 'console-field', 4.5], ['console-fg', 'console-field', 4.5],
+  ['wire', 'wire-edge', 3],
 ];
 
 describe.each([
@@ -41,11 +42,15 @@ describe.each([
   ['dark, more contrast', darkMore],
 ])('%s tokens', (_name, tokens) => {
   it.each(pairs)('%s on %s meets %s:1', (text, bg, min) => {
-    const t = tokens[text] ?? (text === 'console-bg' ? tokens['scope-bg'] : undefined);
-    const b = tokens[bg] ?? (bg === 'console-bg' ? tokens['scope-bg'] : undefined);
+    const t = tokens[text];
+    const b = tokens[bg];
     expect(t, `--${text}`).toBeDefined();
     expect(b, `--${bg}`).toBeDefined();
     expect(contrast(t!, b!)).toBeGreaterThanOrEqual(min);
+  });
+
+  it('the jumper leads stand out from the mat by their colour or their edge (3:1, non-text)', () => {
+    expect(Math.max(contrast(tokens.wire!, tokens.bg!), contrast(tokens['wire-edge']!, tokens.bg!))).toBeGreaterThanOrEqual(3);
   });
 
   it('keeps dark mode pitch black', () => {

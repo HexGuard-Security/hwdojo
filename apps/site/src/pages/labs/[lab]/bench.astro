@@ -223,7 +223,8 @@ const flagMessages = Object.fromEntries(
     min-block-size: 3.25rem;
     padding: 0.25rem 1rem;
     border-block-end: 1px solid var(--line);
-    background: var(--bg);
+    /* Solid, not glass: nothing scrolls beneath the Bench's bar, and its controls stay crisp. */
+    background: var(--surface);
   }
   .downloads {
     position: relative;
@@ -356,10 +357,27 @@ const flagMessages = Object.fromEntries(
     border-radius: 50%;
     font-size: var(--text-xs);
   }
+  /* A met Step lights its LED once (about 900 ms), then holds a soft glow. */
   .steps :global(.step[data-met='true'] .tick) {
     border-color: var(--ok);
     background: var(--ok);
-    color: #fff;
+    color: var(--accent-fg);
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent),
+      0 0 12px var(--ok);
+    animation: led-on 900ms ease-out 1;
+  }
+  @keyframes led-on {
+    from {
+      box-shadow:
+        0 0 0 0 var(--ok),
+        0 0 28px var(--ok);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .steps :global(.step[data-met='true'] .tick) {
+      animation: none;
+    }
   }
   .steps :global(.met-label) {
     margin-inline-start: auto;
@@ -406,7 +424,13 @@ const flagMessages = Object.fromEntries(
     display: grid;
     place-items: center;
     padding: 1.25rem;
-    background: var(--bg);
+    /* The board lies on the mat. */
+    background:
+      radial-gradient(circle, var(--mat-dot) 1.2px, transparent 1.6px) 0 0 / 22px 22px,
+      var(--bg);
+  }
+  .board-stack :global(svg[data-board]) {
+    filter: drop-shadow(0 14px 18px rgb(10 30 40 / 0.28));
   }
   .overlay {
     position: absolute;
@@ -433,10 +457,12 @@ const flagMessages = Object.fromEntries(
     pointer-events: none;
     overflow: visible;
   }
+  /* Yellow jumper leads, edged dark so they read on the pale mat as well as on black. */
   .wires :global(line) {
-    stroke: #7d96f7;
-    stroke-width: 2.5;
+    stroke: var(--wire);
+    stroke-width: 3.5;
     stroke-linecap: round;
+    filter: drop-shadow(0 0 0.75px var(--wire-edge)) drop-shadow(0 0 0.75px var(--wire-edge)) drop-shadow(0 2px 2px rgb(0 0 0 / 0.35));
   }
   .wires :global(line.dragging) {
     stroke-dasharray: 6 4;
@@ -453,23 +479,42 @@ const flagMessages = Object.fromEntries(
     display: flex;
     gap: 0.5rem;
     padding: 0.375rem 0.75rem;
-    border-block-start: 1px solid #2a2c31;
+    border-block-start: 1px solid var(--console-line);
   }
+  /* What you type: channel 2. */
   .terminal-input input {
     flex: 1;
     min-block-size: 2.25rem;
     padding: 0 0.5rem;
-    border: 1px solid #3a3d44;
+    border: 1px solid var(--console-edge);
     border-radius: var(--radius-s);
-    background: #16171a;
-    color: var(--console-fg);
+    background: var(--console-field);
+    color: var(--console-input);
+    caret-color: var(--console-input);
     font: var(--text-s) var(--font-mono);
   }
+  .terminal-input input::placeholder {
+    color: var(--console-muted);
+  }
+  /* Send belongs to the screen: the same in both modes. */
+  .terminal-input .button {
+    border-color: var(--console-edge);
+    background: var(--console-field);
+    color: var(--console-input);
+  }
+  /* A scope screen, dark in both modes: a faint graticule, device output on channel 1. */
   .console-area {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
-    background: var(--console-bg);
+    background:
+      linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px) 0 0 / 100% 2rem,
+      linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px) 0 0 / 3rem 100%,
+      var(--console-bg);
     color: var(--console-fg);
+    color-scheme: dark;
+  }
+  .console-area :focus-visible {
+    outline-color: var(--scope-ch1);
   }
   .console-bar {
     display: flex;
@@ -477,7 +522,8 @@ const flagMessages = Object.fromEntries(
     justify-content: space-between;
     gap: 1rem;
     padding: 0.25rem 0.75rem;
-    border-block-end: 1px solid #2a2c31;
+    border-block-end: 1px solid var(--console-line);
+    color: var(--console-muted);
     font-size: var(--text-s);
   }
   [role='tab'] {
@@ -490,7 +536,8 @@ const flagMessages = Object.fromEntries(
     font: inherit;
   }
   [role='tab'][aria-selected='true'] {
-    border-block-end-color: #7d96f7;
+    border-block-end-color: var(--scope-ch1);
+    color: var(--scope-ch1);
     font-weight: 600;
   }
   .read-aloud {
@@ -511,7 +558,7 @@ const flagMessages = Object.fromEntries(
     word-break: break-all;
   }
   .terminal:focus-visible {
-    outline: 2px solid #7d96f7;
+    outline: 2px solid var(--scope-ch1);
     outline-offset: -2px;
   }
   .inspector {

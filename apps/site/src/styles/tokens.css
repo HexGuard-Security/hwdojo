@@ -60,8 +60,17 @@
   --scope-ch2: #3fc8e4;
   --scope-fg: #e4ebf1;
   --scope-muted: #97a6b4;
-  --console-bg: var(--scope-bg);
-  --console-fg: #d6dde3;
+  /* The Bench console is a scope screen: device output on channel 1, what you type on channel 2. */
+  --console-bg: #090e13;
+  --console-fg: #f5c518;
+  --console-input: #3fc8e4;
+  --console-field: #0d141b;
+  --console-line: #1c2733;
+  --console-edge: #2a3846;
+  --console-muted: #97a6b4;
+  /* Jumper leads: yellow with a dark edge, so they read on the pale mat and on black. */
+  --wire: #e7c64a;
+  --wire-edge: #3d3000;
 
   --shadow-window: 0 1.25rem 3rem rgb(20 40 50 / 0.14);
   --shadow-part: 0 1px 0 var(--line), 0 0.5rem 1.5rem rgb(20 40 50 / 0.08);
