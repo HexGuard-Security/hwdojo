@@ -15,10 +15,14 @@ const { item } = Astro.props;
     <span class="icon-tile"><Icon name={item.kind === 'lab' ? 'labs' : 'read'} /></span>
     <span class="text">
       <span class="title">{item.title}</span>
-      <small>{t(item.kind === 'lab' ? 'item.lab' : 'item.lesson')} · {t('item.minutes', { minutes: item.minutes })}</small>
+      <small
+        >{t(item.kind === 'lab' ? 'item.lab' : 'item.lesson')} · {t('item.minutes', { minutes: item.minutes })}<span
+          class="state"
+          data-item-state={`${item.kind}:${item.slug}`}></span
+        ></small
+      >
     </span>
     <span class="trailing">
-      <span class="state" data-item-state={`${item.kind}:${item.slug}`} hidden></span>
       <StatusBadge status={item.status} />
       {item.kind === 'lab' && <span class="muted">{t(item.access === 'free' ? 'labs.free' : 'labs.paid')}</span>}
       {item.optional && <span class="muted">{t('item.optional')}</span>}
@@ -63,8 +67,22 @@ const { item } = Astro.props;
     color: var(--muted);
     font-size: var(--text-s);
   }
-  .state {
+  /* The Item's Progress joins its meta line ("Lesson · 6 min · ✓ Complete"), so it needs no reserved
+     width; a quiet bar stands in while loading (spec #95). */
+  .state[data-state='complete']::before,
+  .state[data-state='in-progress']::before {
+    content: ' · ';
     color: var(--muted);
+  }
+  .state[data-state='loading']::after {
+    content: '';
+    display: inline-block;
+    inline-size: 4.5rem;
+    block-size: 0.6875rem;
+    margin-inline-start: 0.5rem;
+    border-radius: 0.375rem;
+    background: color-mix(in srgb, var(--muted) 18%, transparent);
+    vertical-align: middle;
   }
   .state[data-state='complete'] {
     color: var(--ok);

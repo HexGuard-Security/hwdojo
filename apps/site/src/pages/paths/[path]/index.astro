@@ -16,6 +16,7 @@ export function getStaticPaths() {
 }
 
 const { path } = Astro.props;
+const firstItem = path.modules.flatMap((m) => m.items)[0]?.url;
 const course = {
   '@type': 'Course',
   name: path.title,
@@ -28,7 +29,7 @@ const course = {
   ...(path.updatedAt ? { dateModified: path.updatedAt } : {}),
 };
 const messages = Object.fromEntries(
-  (['progress.complete', 'progress.inProgress', 'progress.meter', 'progress.continue', 'progress.pathComplete'] as const).map((k) => [
+  (['progress.complete', 'progress.inProgress', 'progress.meter', 'progress.continue', 'progress.pathComplete', 'progress.review'] as const).map((k) => [
     k,
     t(k, { done: '{done}', total: '{total}' }),
   ]),
@@ -44,15 +45,24 @@ const messages = Object.fromEntries(
   ogImage={ogUrl(path.url)}
   structuredData={[course]}
 >
-  <a slot="actions" class="button primary" href={path.url} data-continue hidden>{t('progress.continue')}</a>
+  <a slot="actions" class="button primary" href={firstItem ?? path.url} data-continue>{t('progress.start')}</a>
   {path.status === 'retired' && <RetiredBanner kind="path" />}
   <header class="intro">
     <span class="level-badge">{t(`paths.level.${path.level}`)}</span>
     <h1 class="large-title">{path.title} <StatusBadge status={path.status} /></h1>
     <div class="prose muted" set:html={path.introHtml} />
-    <div class="meter" data-path-meter hidden>
-      <progress aria-labelledby="meter-label"></progress>
-      <p class="muted" id="meter-label" data-meter-label></p>
+    <!-- One reserved slot (spec #95): idle → loading (after 300 ms) → ready | visitor | failed. Nothing moves. -->
+    <div class="meter" data-path-meter data-state="idle" aria-busy="true">
+      <div class="when-ready">
+        <progress aria-labelledby="meter-label"></progress>
+        <p class="muted" id="meter-label" data-meter-label></p>
+      </div>
+      <div class="when-loading" aria-hidden="true"><span class="bar"></span><span class="line"></span></div>
+      <p class="when-loading visually-hidden">{t('progress.loading')}</p>
+      <p class="when-visitor muted"><a href={`/sign-in?next=${encodeURIComponent(path.url)}`}>{t('progress.signInPromptPlain')}</a></p>
+      <p class="when-failed" role="alert">
+        {t('progress.loadFailed')} <button class="button" type="button" data-progress-retry>{t('progress.tryAgain')}</button>
+      </p>
     </div>
   </header>
   <script type="application/json" id="path-data" set:html={JSON.stringify(path)} />
@@ -85,8 +95,40 @@ const messages = Object.fromEntries(
   }
   .meter {
     display: grid;
+    align-content: center;
     gap: 0.25rem;
-    max-inline-size: 20rem;
+    max-inline-size: 28rem;
+    min-block-size: 3rem;
+  }
+  .meter > * {
+    display: none;
+  }
+  .meter[data-state='ready'] > .when-ready,
+  .meter[data-state='visitor'] > .when-visitor,
+  .meter[data-state='failed'] > .when-failed {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .meter[data-state='loading'] > .when-loading {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .meter[data-state='failed'] > .when-failed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+  .when-loading .bar,
+  .when-loading .line {
+    display: block;
+    block-size: 0.375rem;
+    border-radius: 0.1875rem;
+    background: color-mix(in srgb, var(--muted) 18%, transparent);
+  }
+  .when-loading .line {
+    inline-size: 60%;
+    block-size: 0.75rem;
   }
   .meter p {
     font-size: var(--text-s);

@@ -1,6 +1,8 @@
 import { learningApi } from './learning-api.ts';
 import { currentUser, fill, messages } from './session.ts';
 
+const PLACEHOLDER_DELAY_MS = 300;
+
 type Key =
   | 'checkpoint.correct'
   | 'checkpoint.incorrect'
@@ -19,6 +21,24 @@ if (root) {
   const status = root.querySelector<HTMLElement>('[data-progress-status]');
   const form = root.querySelector<HTMLFormElement>('[data-checkpoint-form]');
   const markDone = root.querySelector<HTMLElement>('[data-mark-done]');
+  const loadSlot = root.querySelector<HTMLElement>('[data-progress-load]');
+  const setLoad = (state: 'idle' | 'loading' | 'failed') => {
+    if (loadSlot) loadSlot.dataset.state = state;
+  };
+  /** Loads saved Progress with a placeholder after 300 ms; null when it fails (shown with Try Again). */
+  const withPlaceholder = async <T,>(load: () => Promise<T>): Promise<T | null> => {
+    const pending = setTimeout(() => setLoad('loading'), PLACEHOLDER_DELAY_MS);
+    try {
+      const value = await load();
+      setLoad('idle');
+      return value;
+    } catch {
+      setLoad('failed');
+      return null;
+    } finally {
+      clearTimeout(pending);
+    }
+  };
   const say = (text: string, complete = false) => {
     if (!status) return;
     status.textContent = text;
@@ -34,8 +54,9 @@ if (root) {
     if (root.dataset.retired !== 'true') void learningApi.open(path, lesson).catch(() => {});
 
     if (form) {
-      const saved = await learningApi.checkpoint(path, lesson).catch(() => null);
-      if (saved) {
+      const restore = async () => {
+        const saved = await withPlaceholder(() => learningApi.checkpoint(path, lesson));
+        if (!saved) return;
         for (const [id, answer] of Object.entries(saved.answers)) {
           const values = Array.isArray(answer) ? answer : [answer];
           for (const input of form.querySelectorAll<HTMLInputElement>(`input[name="${CSS.escape(id)}"]`)) {
@@ -44,7 +65,13 @@ if (root) {
           }
         }
         if (saved.complete) say(t('checkpoint.passed'), true);
-      }
+      };
+      root.querySelector('[data-progress-retry]')?.addEventListener('click', () => void restore());
+      // The Checkpoint works whether or not saved answers load.
+      const submitButton = form.querySelector<HTMLButtonElement>('[data-checkpoint-submit]');
+      void restore().finally(() => {
+        if (submitButton) submitButton.disabled = false;
+      });
 
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -85,8 +112,6 @@ if (root) {
           if (button) button.disabled = false;
         }
       });
-      const submit = form.querySelector<HTMLButtonElement>('[data-checkpoint-submit]');
-      if (submit) submit.disabled = false;
     }
 
     if (markDone) {
@@ -96,8 +121,12 @@ if (root) {
         if (button) button.hidden = true;
         say(`✓ ${t('progress.done')}`, true);
       };
-      const { items } = await learningApi.progress(path).catch(() => ({ items: [] }));
-      if (items.some((i) => i.slug === lesson && i.state === 'complete')) showDone();
+      const restoreDone = async () => {
+        const result = await withPlaceholder(() => learningApi.progress(path));
+        if (result?.items.some((i) => i.slug === lesson && i.state === 'complete')) showDone();
+      };
+      root.querySelector('[data-progress-retry]')?.addEventListener('click', () => void restoreDone());
+      void restoreDone();
       button?.addEventListener('click', async () => {
         button.disabled = true;
         try {

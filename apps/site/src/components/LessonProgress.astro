@@ -17,6 +17,7 @@ const keys: MessageKey[] = [
   'progress.done',
   'progress.saveFailed',
 ];
+
 const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correct}', total: '{total}' })]));
 ---
 
@@ -81,6 +82,13 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
     )
   }
   <p class="status" role="status" aria-live="polite" data-progress-status></p>
+  <!-- Loading saved Progress (spec #95): a quiet bar only after 300 ms; a failure says so, and the Lesson stays usable. -->
+  <div class="load" data-progress-load data-state="idle">
+    <span class="load-bar" aria-hidden="true"></span>
+    <p class="load-failed" role="alert">
+      {t('progress.loadFailed')} <button class="button" type="button" data-progress-retry>{t('progress.tryAgain')}</button>
+    </p>
+  </div>
 </section>
 
 <script>
@@ -88,6 +96,22 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
 </script>
 
 <style>
+  .load > * {
+    display: none;
+  }
+  .load[data-state='loading'] > .load-bar {
+    display: block;
+    inline-size: 12rem;
+    block-size: 0.75rem;
+    border-radius: 0.375rem;
+    background: color-mix(in srgb, var(--muted) 18%, transparent);
+  }
+  .load[data-state='failed'] > .load-failed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
   .lesson-progress {
     display: grid;
     gap: 0.75rem;
