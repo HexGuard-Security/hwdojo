@@ -1,0 +1,186 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { isMediaFile } from './media.ts';
+import type { ContentSet } from './model.ts';
+import type { Problems } from './problems.ts';
+
+/**
+ * Where the content build gets authored content: Paths, Lessons, Labs' text, redirects,
+ * pricing and the last Release's Published URLs (spec #139, ticket #140). The build validates
+ * and renders what a source hands it; a source only finds and reads. Today the only source is
+ * the content files in git; content in Postgres (ADR 0009) becomes a second one.
+ *
+ * Lab packages (Board, firmware, Checks) and the legal pages stay in git and are read from
+ * the content directory directly, whatever the source.
+ */
+export interface ContentSource {
+  /** Catalogue documents, in order; the first is required. */
+  catalogues(problems: Problems): SourceText[];
+  /** Every Path with its Lessons, whatever their status (the build decides what's visible). */
+  paths(problems: Problems): SourcePath[];
+  /** Every Lab, whatever its status. */
+  labs(problems: Problems): SourceLab[];
+  pricing(): SourceText | null;
+  redirects(): SourceText | null;
+  /** The last Release's Published URLs, which a production build may not lose. */
+  publishedUrls(): string[];
+}
+
+/** A document's text and the name problems about it are reported under. */
+export interface SourceText {
+  name: string;
+  text: string;
+}
+
+/** Media next to an item: relative image references resolve against `dir`. */
+export interface SourceMedia {
+  dir: string;
+  /** Media files in `dir` (absolute paths), so unreferenced ones can be reported. */
+  files: string[];
+}
+
+export interface SourceLesson {
+  slug: string;
+  doc: SourceText;
+  checkpoint: SourceText | null;
+  media: SourceMedia;
+  updatedAt: string | null;
+}
+
+export interface SourcePath {
+  slug: string;
+  doc: SourceText;
+  lessons: SourceLesson[];
+  media: SourceMedia;
+  updatedAt: string | null;
+}
+
+export interface SourceLab {
+  slug: string;
+  /** The Lab's folder, for problems about the Lab as a whole. */
+  name: string;
+  /** The Lab package's folder in git: firmware, checks.ts, solution. */
+  dir: string;
+  doc: SourceText;
+  /** Step files in order, named NN-<slug>.md. */
+  steps: { fileName: string; doc: SourceText }[];
+  updatedAt: string | null;
+}
+
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+const listDirs = (dir: string) =>
+  existsSync(dir) ? readdirSync(dir).filter((name) => statSync(join(dir, name)).isDirectory()).sort() : [];
+
+/** Date of the last git commit touching a file or folder, or null (not in git, or uncommitted). */
+export function gitUpdated(path: string): string | null {
+  try {
+    const out = execFileSync('git', ['log', '-1', '--format=%cI', '--', path], { cwd: statSync(path).isDirectory() ? path : join(path, '..'), stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim();
+    return out ? new Date(out).toISOString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** content/published-urls.txt: the last Release's Published URLs (one per line). */
+export function readPublishedUrls(contentDir: string): string[] {
+  const file = join(contentDir, 'published-urls.txt');
+  if (!existsSync(file)) return [];
+  return readFileSync(file, 'utf8')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'));
+}
+
+/**
+ * The content files in git: `content/`, plus `content/fixtures/` for every set but production.
+ * Folder names, missing files and media listings are this source's business; it reports
+ * problems about them under paths relative to the content directory.
+ */
+export function filesSource(contentDir: string, contentSet: ContentSet): ContentSource {
+  const roots = contentSet === 'production' ? [contentDir] : [contentDir, join(contentDir, 'fixtures')];
+  const rel = (file: string) => relative(contentDir, file);
+  const text = (file: string): SourceText => ({ name: rel(file), text: readFileSync(file, 'utf8') });
+  const optional = (file: string) => (existsSync(file) ? text(file) : null);
+  const mediaIn = (dir: string): SourceMedia => ({
+    dir,
+    files: readdirSync(dir)
+      .map((name) => join(dir, name))
+      .filter((full) => statSync(full).isFile() && isMediaFile(full)),
+  });
+
+  return {
+    catalogues(problems) {
+      const out: SourceText[] = [];
+      for (const root of roots) {
+        const file = join(root, 'catalogue.yaml');
+        if (existsSync(file)) out.push(text(file));
+        else if (root === contentDir) problems.error('catalogue.yaml', 'missing');
+      }
+      return out;
+    },
+
+    paths(problems) {
+      const out: SourcePath[] = [];
+      for (const root of roots) {
+        for (const pathSlug of listDirs(join(root, 'paths'))) {
+          const dir = join(root, 'paths', pathSlug);
+          const file = join(dir, 'path.md');
+          if (!SLUG.test(pathSlug)) problems.error(rel(dir), 'folder name must be lowercase words joined by hyphens');
+          if (!existsSync(file)) {
+            problems.error(rel(dir), 'missing path.md');
+            continue;
+          }
+          const lessons: SourceLesson[] = [];
+          for (const lessonSlug of listDirs(join(dir, 'lessons'))) {
+            const ldir = join(dir, 'lessons', lessonSlug);
+            const lfile = join(ldir, 'index.md');
+            if (!SLUG.test(lessonSlug)) problems.error(rel(ldir), 'folder name must be lowercase words joined by hyphens');
+            if (!existsSync(lfile)) {
+              problems.error(rel(ldir), 'missing index.md');
+              continue;
+            }
+            lessons.push({
+              slug: lessonSlug,
+              doc: text(lfile),
+              checkpoint: optional(join(ldir, 'checkpoint.yaml')),
+              media: mediaIn(ldir),
+              updatedAt: gitUpdated(ldir),
+            });
+          }
+          out.push({ slug: pathSlug, doc: text(file), lessons, media: mediaIn(dir), updatedAt: gitUpdated(dir) });
+        }
+      }
+      return out;
+    },
+
+    labs(problems) {
+      const out: SourceLab[] = [];
+      for (const root of roots) {
+        for (const labSlug of listDirs(join(root, 'labs'))) {
+          const dir = join(root, 'labs', labSlug);
+          const file = join(dir, 'lab.md');
+          if (!SLUG.test(labSlug)) problems.error(rel(dir), 'folder name must be lowercase words joined by hyphens');
+          if (!existsSync(file)) {
+            problems.error(rel(dir), 'missing lab.md');
+            continue;
+          }
+          const stepDir = join(dir, 'steps');
+          const steps = (existsSync(stepDir) ? readdirSync(stepDir).filter((n) => n.endsWith('.md')).sort() : []).map((fileName) => ({
+            fileName,
+            doc: text(join(stepDir, fileName)),
+          }));
+          out.push({ slug: labSlug, name: rel(dir), dir, doc: text(file), steps, updatedAt: gitUpdated(dir) });
+        }
+      }
+      return out;
+    },
+
+    pricing: () => optional(join(contentDir, 'pricing.yaml')),
+    redirects: () => optional(join(contentDir, 'redirects.yaml')),
+    publishedUrls: () => readPublishedUrls(contentDir),
+  };
+}

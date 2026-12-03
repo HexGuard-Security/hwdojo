@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse } from 'yaml';
@@ -6,7 +5,7 @@ import { z as zod } from 'zod';
 import type { z } from 'zod';
 import { splitFrontmatter } from './frontmatter.ts';
 import { type LinkResolution, renderMarkdown } from './markdown.ts';
-import { isMediaFile, type MediaOutput } from './media.ts';
+import type { MediaOutput } from './media.ts';
 import {
   type ContentSet,
   type GradedQuestion,
@@ -48,12 +47,17 @@ import {
   type PathFrontmatter,
   pathFrontmatter,
 } from './schema.ts';
+import { type ContentSource, filesSource, type SourceMedia, type SourceText } from './source.ts';
+
+export { gitUpdated, readPublishedUrls } from './source.ts';
 
 export interface BuildOptions {
-  /** The `content/` directory. Fixtures live in its `fixtures/` subdirectory. */
+  /** The `content/` directory: Lab packages and the legal pages are always read from here. */
   contentDir: string;
   contentSet: ContentSet;
   media: MediaOutput;
+  /** Where authored content comes from; by default the content files (with fixtures outside production). */
+  source?: ContentSource;
 }
 
 export interface BuildResult {
@@ -64,40 +68,47 @@ export interface BuildResult {
 
 interface LoadedLesson {
   slug: string;
-  dir: string;
+  /** Name problems about the Lesson's document are reported under. */
   file: string;
   fm: LessonFrontmatter;
   body: string;
+  checkpoint: SourceText | null;
+  media: SourceMedia;
+  updatedAt: string | null;
 }
 
 interface LoadedLab {
   slug: string;
+  /** The Lab package's folder in git. */
   dir: string;
+  /** Name problems about the Lab as a whole are reported under. */
+  name: string;
   file: string;
   fm: LabFrontmatter;
   body: string;
   steps: { slug: string; file: string; title: string; hints: string[]; body: string }[];
+  updatedAt: string | null;
 }
 
 interface LoadedPath {
   slug: string;
-  dir: string;
   file: string;
   fm: PathFrontmatter;
   body: string;
   lessons: Map<string, LoadedLesson>;
+  /** Every Lesson the source has for this Path, valid or not. */
+  lessonSlugs: Set<string>;
+  media: SourceMedia;
+  updatedAt: string | null;
 }
 
-const listDirs = (dir: string) =>
-  existsSync(dir) ? readdirSync(dir).filter((name) => statSync(join(dir, name)).isDirectory()).sort() : [];
-
 function readValidated<S extends z.ZodType>(
-  file: string,
-  rel: string,
+  doc: SourceText,
   schema: S,
   problems: Problems,
 ): { fm: z.infer<S>; body: string } | null {
-  const split = splitFrontmatter(readFileSync(file, 'utf8'));
+  const rel = doc.name;
+  const split = splitFrontmatter(doc.text);
   if (!split) {
     problems.error(rel, 'missing --- frontmatter --- block');
     return null;
@@ -110,15 +121,11 @@ function readValidated<S extends z.ZodType>(
   return { fm: parsed.data, body: split.body };
 }
 
-/** Reads a Lesson's checkpoint.yaml (if any) and splits it into public questions and server-only grading data. */
-function loadCheckpoint(
-  dir: string,
-  rel: string,
-  problems: Problems,
-): { public: PublicCheckpoint; graded: GradedQuestion[] } | null {
-  const file = join(dir, 'checkpoint.yaml');
-  if (!existsSync(file)) return null;
-  const parsed = checkpointSchema.safeParse(parse(readFileSync(file, 'utf8')) ?? {});
+/** Reads a Lesson's Checkpoint (if any) and splits it into public questions and server-only grading data. */
+function loadCheckpoint(doc: SourceText | null, problems: Problems): { public: PublicCheckpoint; graded: GradedQuestion[] } | null {
+  if (!doc) return null;
+  const rel = doc.name;
+  const parsed = checkpointSchema.safeParse(parse(doc.text) ?? {});
   if (!parsed.success) {
     for (const issue of parsed.error.issues) problems.error(rel, `${issue.path.join('.') || 'checkpoint'}: ${issue.message}`);
     return null;
@@ -215,18 +222,6 @@ async function bundleChecks(lab: LoadedLab, rel: (f: string) => string, problems
   return code;
 }
 
-/** Date of the last git commit touching a file or folder, or null (not in git, or uncommitted). */
-export function gitUpdated(path: string): string | null {
-  try {
-    const out = execFileSync('git', ['log', '-1', '--format=%cI', '--', path], { cwd: statSync(path).isDirectory() ? path : join(path, '..'), stdio: ['ignore', 'pipe', 'ignore'] })
-      .toString()
-      .trim();
-    return out ? new Date(out).toISOString() : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Reading time at about 200 words a minute, from the rendered body. */
 export function readingMinutes(html: string): number {
   const words = html
@@ -245,10 +240,9 @@ const URL_SHAPE = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*\/?)*$/;
  * content/redirects.yaml: a list of { from, to } (renamed URLs, served as 301s).
  * Sources must be gone, targets must exist, and redirects never chain.
  */
-export function loadRedirects(contentDir: string, liveUrls: Set<string>, problems: Problems): { from: string; to: string }[] {
-  const file = join(contentDir, 'redirects.yaml');
-  if (!existsSync(file)) return [];
-  const raw = (parse(readFileSync(file, 'utf8')) ?? []) as unknown;
+export function loadRedirects(doc: SourceText | null, liveUrls: Set<string>, problems: Problems): { from: string; to: string }[] {
+  if (!doc) return [];
+  const raw = (parse(doc.text) ?? []) as unknown;
   if (!Array.isArray(raw)) {
     problems.error('redirects.yaml', 'must be a list of { from, to }');
     return [];
@@ -270,16 +264,6 @@ export function loadRedirects(contentDir: string, liveUrls: Set<string>, problem
   }
   for (const r of out) if (froms.has(r.to)) problems.error('redirects.yaml', `${r.from} → ${r.to} chains into another redirect: point it at the final URL`);
   return out;
-}
-
-/** content/published-urls.txt: the last Release's Published URLs (one per line). */
-export function readPublishedUrls(contentDir: string): string[] {
-  const file = join(contentDir, 'published-urls.txt');
-  if (!existsSync(file)) return [];
-  return readFileSync(file, 'utf8')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith('#'));
 }
 
 const legalFrontmatter = zod.object({ title: zod.string().min(1), description: zod.string().min(1) }).strict();
@@ -359,109 +343,89 @@ async function buildLegal(contentDir: string, problems: Problems, render: (body:
 }
 
 /** Builds the public content model and the server manifest, or throws ContentBuildError. */
-export async function buildContent({ contentDir, contentSet, media }: BuildOptions): Promise<BuildResult> {
+export async function buildContent({ contentDir, contentSet, media, source = filesSource(contentDir, contentSet) }: BuildOptions): Promise<BuildResult> {
   const problems = new Problems();
   const includeDrafts = contentSet !== 'production';
-  const roots = includeDrafts ? [contentDir, join(contentDir, 'fixtures')] : [contentDir];
   const rel = (file: string) => relative(contentDir, file);
 
   // ---- load ----
   const catalogue: Record<Level, string[]> = { CHH: [], CHHP: [], CHHE: [] };
   const paths = new Map<string, LoadedPath>();
 
-  for (const root of roots) {
-    const catalogueFile = join(root, 'catalogue.yaml');
-    if (existsSync(catalogueFile)) {
-      const parsed = catalogueSchema.safeParse(parse(readFileSync(catalogueFile, 'utf8')) ?? {});
-      if (parsed.success) for (const level of LEVELS) catalogue[level].push(...parsed.data[level]);
-      else for (const issue of parsed.error.issues) problems.error(rel(catalogueFile), `${issue.path.join('.')}: ${issue.message}`);
-    } else if (root === contentDir) {
-      problems.error('catalogue.yaml', 'missing');
-    }
+  for (const doc of source.catalogues(problems)) {
+    const parsed = catalogueSchema.safeParse(parse(doc.text) ?? {});
+    if (parsed.success) for (const level of LEVELS) catalogue[level].push(...parsed.data[level]);
+    else for (const issue of parsed.error.issues) problems.error(doc.name, `${issue.path.join('.')}: ${issue.message}`);
+  }
 
-    for (const pathSlug of listDirs(join(root, 'paths'))) {
-      const dir = join(root, 'paths', pathSlug);
-      const file = join(dir, 'path.md');
-      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pathSlug)) problems.error(rel(dir), 'folder name must be lowercase words joined by hyphens');
-      if (!existsSync(file)) {
-        problems.error(rel(dir), 'missing path.md');
-        continue;
-      }
-      if (paths.has(pathSlug)) {
-        problems.error(rel(file), `a Path named "${pathSlug}" already exists`);
-        continue;
-      }
-      const loaded = readValidated(file, rel(file), pathFrontmatter, problems);
-      if (!loaded) continue;
-      const lessons = new Map<string, LoadedLesson>();
-      for (const lessonSlug of listDirs(join(dir, 'lessons'))) {
-        const ldir = join(dir, 'lessons', lessonSlug);
-        const lfile = join(ldir, 'index.md');
-        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(lessonSlug)) problems.error(rel(ldir), 'folder name must be lowercase words joined by hyphens');
-        if (!existsSync(lfile)) {
-          problems.error(rel(ldir), 'missing index.md');
-          continue;
-        }
-        const lesson = readValidated(lfile, rel(lfile), lessonFrontmatter, problems);
-        if (lesson) lessons.set(lessonSlug, { slug: lessonSlug, dir: ldir, file: lfile, ...lesson });
-      }
-      paths.set(pathSlug, { slug: pathSlug, dir, file, ...loaded, lessons });
+  const sourcePaths = source.paths(problems);
+  for (const sp of sourcePaths) {
+    if (paths.has(sp.slug)) {
+      problems.error(sp.doc.name, `a Path named "${sp.slug}" already exists`);
+      continue;
     }
+    const loaded = readValidated(sp.doc, pathFrontmatter, problems);
+    if (!loaded) continue;
+    const lessons = new Map<string, LoadedLesson>();
+    for (const sl of sp.lessons) {
+      const lesson = readValidated(sl.doc, lessonFrontmatter, problems);
+      if (lesson) lessons.set(sl.slug, { slug: sl.slug, file: sl.doc.name, ...lesson, checkpoint: sl.checkpoint, media: sl.media, updatedAt: sl.updatedAt });
+    }
+    paths.set(sp.slug, {
+      slug: sp.slug,
+      file: sp.doc.name,
+      ...loaded,
+      lessons,
+      lessonSlugs: new Set(sp.lessons.map((l) => l.slug)),
+      media: sp.media,
+      updatedAt: sp.updatedAt,
+    });
   }
 
   // ---- Labs ----
   const labs = new Map<string, LoadedLab>();
-  for (const root of roots) {
-    for (const labSlug of listDirs(join(root, 'labs'))) {
-      const dir = join(root, 'labs', labSlug);
-      const file = join(dir, 'lab.md');
-      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(labSlug)) problems.error(rel(dir), 'folder name must be lowercase words joined by hyphens');
-      if (!existsSync(file)) {
-        problems.error(rel(dir), 'missing lab.md');
-        continue;
-      }
-      if (labs.has(labSlug)) {
-        problems.error(rel(file), `a Lab named "${labSlug}" already exists`);
-        continue;
-      }
-      const loaded = readValidated(file, rel(file), labFrontmatter, problems);
-      if (!loaded) continue;
-      const { fm } = loaded;
-      if (!includeDrafts && fm.status === 'draft') continue;
-
-      const board = BOARDS[fm.board];
-      if (!board) problems.error(rel(file), `board "${fm.board}" is not a known Board (${Object.keys(BOARDS).join(', ')})`);
-      for (const tool of fm.tools) {
-        if (!TOOLS[tool]) problems.error(rel(file), `tool "${tool}" is not a known Tool`);
-        else if (board && !board.tools.includes(tool)) problems.error(rel(file), `the ${board.name} can't attach the "${tool}" Tool`);
-      }
-      const firmware = join(dir, fm.firmware);
-      if (!firmware.startsWith(dir + '/') || !existsSync(firmware)) {
-        problems.error(rel(file), `firmware ${fm.firmware} does not exist in the Lab folder`);
-      } else {
-        checkFlagPlaceholder(fm, firmware, rel(file), problems);
-      }
-      checkNoRealFlags(dir, rel, problems);
-      if (!existsSync(join(dir, 'checks.ts'))) problems.error(rel(dir), 'missing checks.ts');
-
-      const steps: LoadedLab['steps'] = [];
-      const stepDir = join(dir, 'steps');
-      const stepFiles = existsSync(stepDir) ? readdirSync(stepDir).filter((n) => n.endsWith('.md')).sort() : [];
-      for (const name of stepFiles) {
-        const m = /^(\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/.exec(name);
-        const stepFile = join(stepDir, name);
-        if (!m) {
-          problems.error(rel(stepFile), 'Step files are named NN-<slug>.md');
-          continue;
-        }
-        const step = readValidated(stepFile, rel(stepFile), stepFrontmatter, problems);
-        if (!step) continue;
-        if (steps.some((s) => s.slug === m[2])) problems.error(rel(stepFile), `Step slug "${m[2]}" is used twice`);
-        steps.push({ slug: m[2] ?? '', file: stepFile, title: step.fm.title, hints: step.fm.hints, body: step.body });
-      }
-      if (steps.length === 0) problems.error(rel(dir), 'a Lab needs at least one Step in steps/');
-      labs.set(labSlug, { slug: labSlug, dir, file, ...loaded, steps });
+  const sourceLabs = source.labs(problems);
+  for (const sl of sourceLabs) {
+    const { dir } = sl;
+    const file = sl.doc.name;
+    if (labs.has(sl.slug)) {
+      problems.error(file, `a Lab named "${sl.slug}" already exists`);
+      continue;
     }
+    const loaded = readValidated(sl.doc, labFrontmatter, problems);
+    if (!loaded) continue;
+    const { fm } = loaded;
+    if (!includeDrafts && fm.status === 'draft') continue;
+
+    const board = BOARDS[fm.board];
+    if (!board) problems.error(file, `board "${fm.board}" is not a known Board (${Object.keys(BOARDS).join(', ')})`);
+    for (const tool of fm.tools) {
+      if (!TOOLS[tool]) problems.error(file, `tool "${tool}" is not a known Tool`);
+      else if (board && !board.tools.includes(tool)) problems.error(file, `the ${board.name} can't attach the "${tool}" Tool`);
+    }
+    const firmware = join(dir, fm.firmware);
+    if (!firmware.startsWith(dir + '/') || !existsSync(firmware)) {
+      problems.error(file, `firmware ${fm.firmware} does not exist in the Lab folder`);
+    } else {
+      checkFlagPlaceholder(fm, firmware, file, problems);
+    }
+    checkNoRealFlags(dir, rel, problems);
+    if (!existsSync(join(dir, 'checks.ts'))) problems.error(sl.name, 'missing checks.ts');
+
+    const steps: LoadedLab['steps'] = [];
+    for (const { fileName, doc } of sl.steps) {
+      const m = /^(\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/.exec(fileName);
+      if (!m) {
+        problems.error(doc.name, 'Step files are named NN-<slug>.md');
+        continue;
+      }
+      const step = readValidated(doc, stepFrontmatter, problems);
+      if (!step) continue;
+      if (steps.some((s) => s.slug === m[2])) problems.error(doc.name, `Step slug "${m[2]}" is used twice`);
+      steps.push({ slug: m[2] ?? '', file: doc.name, title: step.fm.title, hints: step.fm.hints, body: step.body });
+    }
+    if (steps.length === 0) problems.error(sl.name, 'a Lab needs at least one Step in steps/');
+    labs.set(sl.slug, { slug: sl.slug, dir, name: sl.name, file, ...loaded, steps, updatedAt: sl.updatedAt });
   }
 
   const visible = (status: string) => status !== 'draft' || includeDrafts;
@@ -475,7 +439,7 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
       seenInCatalogue.set(slug, level);
       if (!path) {
         // A Draft Path is not read in production, so its catalogue entry is simply skipped there.
-        if (!includeDrafts && existsSync(join(contentDir, 'paths', slug))) continue;
+        if (!includeDrafts && sourcePaths.some((sp) => sp.slug === slug)) continue;
         problems.error('catalogue.yaml', `Path "${slug}" does not exist`);
         continue;
       }
@@ -504,7 +468,7 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
         if ('lab' in item) {
           const lab = labs.get(item.lab);
           if (!lab) {
-            const exists = roots.some((r) => existsSync(join(r, 'labs', item.lab, 'lab.md')));
+            const exists = sourceLabs.some((sl) => sl.slug === item.lab);
             problems.error(f, exists ? `Lab "${item.lab}" is a Draft` : `Lab "${item.lab}" does not exist`);
             continue;
           }
@@ -516,7 +480,7 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
         const lesson = path.lessons.get(item.lesson);
         if (!lesson) {
           // Draft Lessons aren't read in production, but their folder still counts as existing.
-          const draftFolder = existsSync(join(path.dir, 'lessons', item.lesson, 'index.md'));
+          const draftFolder = path.lessonSlugs.has(item.lesson);
           if (!draftFolder) problems.error(f, `Lesson "${item.lesson}" does not exist in this Path`);
           continue;
         }
@@ -560,24 +524,19 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
   };
 
   // ---- render ----
-  const render = async (body: string, file: string, dir: string, status: string, referenced: Set<string>) =>
+  const render = async (body: string, name: string, dir: string, status: string, referenced: Set<string>) =>
     renderMarkdown(body, {
-      file: rel(file),
+      file: name,
       dir,
       media,
       resolveLink: resolverFor(status),
-      error: (m) => problems.error(rel(file), m),
-      warn: (m) => problems.warn(rel(file), m),
+      error: (m) => problems.error(name, m),
+      warn: (m) => problems.warn(name, m),
       referencedMedia: referenced,
     });
 
-  const checkUnreferencedMedia = (dir: string, referenced: Set<string>) => {
-    for (const name of readdirSync(dir)) {
-      const full = join(dir, name);
-      if (statSync(full).isFile() && isMediaFile(name) && !referenced.has(full)) {
-        problems.error(rel(full), 'media file is not referenced by any content');
-      }
-    }
+  const checkUnreferencedMedia = (media: SourceMedia, referenced: Set<string>) => {
+    for (const full of media.files) if (!referenced.has(full)) problems.error(rel(full), 'media file is not referenced by any content');
   };
 
   const pathPages: PathPage[] = [];
@@ -588,8 +547,8 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
   for (const path of paths.values()) {
     if (!visible(path.fm.status)) continue;
     const pathRefs = new Set<string>();
-    const introHtml = await render(path.body, path.file, path.dir, path.fm.status, pathRefs);
-    checkUnreferencedMedia(path.dir, pathRefs);
+    const introHtml = await render(path.body, path.file, path.media.dir, path.fm.status, pathRefs);
+    checkUnreferencedMedia(path.media, pathRefs);
 
     const modules: ModulePage[] = path.fm.modules.map((mod) => ({
       slug: mod.slug,
@@ -640,15 +599,15 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
       itemCount,
       introHtml,
       modules,
-      updatedAt: gitUpdated(path.dir),
+      updatedAt: path.updatedAt,
     });
 
     for (const lesson of path.lessons.values()) {
       if (!visible(lesson.fm.status)) continue;
       const refs = new Set<string>();
-      const html = await render(lesson.body, lesson.file, lesson.dir, lesson.fm.status, refs);
-      checkUnreferencedMedia(lesson.dir, refs);
-      const checkpoint = loadCheckpoint(lesson.dir, rel(join(lesson.dir, 'checkpoint.yaml')), problems);
+      const html = await render(lesson.body, lesson.file, lesson.media.dir, lesson.fm.status, refs);
+      checkUnreferencedMedia(lesson.media, refs);
+      const checkpoint = loadCheckpoint(lesson.checkpoint, problems);
       if (checkpoint) checkpoints[lessonKey(path.slug, lesson.slug)] = { questions: checkpoint.graded };
       manifestLessons.push({ path: path.slug, lesson: lesson.slug, status: lesson.fm.status, hasCheckpoint: checkpoint !== null });
       const position = ordered.findIndex((o) => o.item.kind === 'lesson' && o.item.slug === lesson.slug);
@@ -671,7 +630,7 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
         next: position >= 0 ? link(position + 1) : null,
         checkpoint: checkpoint?.public ?? null,
         level: path.fm.level,
-        updatedAt: gitUpdated(lesson.dir),
+        updatedAt: lesson.updatedAt,
         readingMinutes: readingMinutes(html),
       });
     }
@@ -697,7 +656,7 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
       learn: lab.fm.learn,
       introHtml,
       steps: lab.steps.map((s) => ({ slug: s.slug, title: s.title })),
-      updatedAt: gitUpdated(lab.dir),
+      updatedAt: lab.updatedAt,
     });
     const steps: ServerManifest['labs'][number]['steps'] = [];
     for (const step of lab.steps) {
@@ -719,9 +678,9 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
 
   // ---- pricing ----
   let pricing: Pricing = { placeholder: true, plans: [] };
-  const pricingFile = join(contentDir, 'pricing.yaml');
-  if (existsSync(pricingFile)) {
-    const parsed = pricingSchema.safeParse(parse(readFileSync(pricingFile, 'utf8')) ?? {});
+  const pricingDoc = source.pricing();
+  if (pricingDoc) {
+    const parsed = pricingSchema.safeParse(parse(pricingDoc.text) ?? {});
     if (!parsed.success) {
       for (const issue of parsed.error.issues) problems.error('pricing.yaml', `${issue.path.join('.')}: ${issue.message}`);
     } else {
@@ -747,10 +706,10 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
 
   // ---- URLs: redirects, and nothing from the last Release may disappear (ADR 0005) ----
   const urls = [...pathPages.map((p) => p.url), ...lessonPages.map((l) => l.url), ...labPages.map((l) => l.url)].sort();
-  const redirects = loadRedirects(contentDir, new Set(urls), problems);
+  const redirects = loadRedirects(source.redirects(), new Set(urls), problems);
   if (contentSet === 'production') {
     const live = new Set([...urls, ...redirects.map((r) => r.from)]);
-    for (const url of readPublishedUrls(contentDir)) {
+    for (const url of source.publishedUrls()) {
       if (!live.has(url)) {
         problems.error('published-urls.txt', `${url} was Published in the last Release but is gone: Retire it instead, or add a redirect to content/redirects.yaml`);
       }
