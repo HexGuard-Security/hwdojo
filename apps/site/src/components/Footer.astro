@@ -1,0 +1,46 @@
+---
+/** The one footer (spec #95): the company line, the legal links (only here) and the copyright. */
+import { t } from '@hwdojo/shared';
+import LegalLinks from './LegalLinks.astro';
+import { content } from '../content.ts';
+
+const year = String(new Date().getFullYear());
+const seller = content.seller;
+---
+
+<footer class="footer">
+  <div class="inner">
+    {seller && <span class="company">{t('footer.company', { tradingAs: seller.tradingAs, legalName: seller.legalName, city: seller.city })}</span>}
+    <LegalLinks label={t('legal.footer')} />
+    <span>{t('footer.copyright', { year })}</span>
+  </div>
+</footer>
+
+<style>
+  .footer {
+    margin-block-start: auto;
+    border-block-start: 1px solid var(--line);
+    color: var(--muted);
+    font-size: var(--text-s);
+  }
+  .inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem 1.5rem;
+    max-inline-size: 76rem;
+    margin-inline: auto;
+    padding-block: 1.5rem 2rem;
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+  }
+  .company {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  @media (max-width: 53.75rem) {
+    /* Room for the tab bar. */
+    .inner {
+      padding-block-end: calc(var(--tabbar-height) + 2rem + env(safe-area-inset-bottom));
+    }
+  }
+</style>

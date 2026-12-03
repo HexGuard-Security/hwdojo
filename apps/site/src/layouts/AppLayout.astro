@@ -1,16 +1,24 @@
 ---
+/**
+ * The one adaptive shell (spec #95): the top bar on every page; the Path outline as a sidebar on
+ * Lessons only; breadcrumbs above the title; one footer at the bottom of the window. On phones the
+ * tab bar carries the sections, the page's action sits under the breadcrumbs, and a Lesson's
+ * outline is a "Contents" disclosure.
+ */
+import { t } from '@hwdojo/shared';
+import Breadcrumbs, { type Crumb } from '../components/Breadcrumbs.astro';
+import Footer from '../components/Footer.astro';
 import Sidebar, { type Outline } from '../components/Sidebar.astro';
 import TabBar from '../components/TabBar.astro';
-import TopBar, { type Crumb } from '../components/TopBar.astro';
+import TopBar from '../components/TopBar.astro';
 import type { Section } from '../components/nav.ts';
 import { breadcrumbs, canonicalPath } from '../lib/seo.ts';
 import Base from './Base.astro';
-import LegalLinks from '../components/LegalLinks.astro';
-import { t } from '@hwdojo/shared';
 
 interface Props {
   title: string;
   description?: string;
+  /** Kept for callers; the current section now comes from the URL. */
   section?: Section;
   crumbs: Crumb[];
   outline?: Outline;
@@ -19,59 +27,123 @@ interface Props {
   ogType?: 'website' | 'article';
   structuredData?: object[];
 }
-const { title, description, section, crumbs, outline, noindex = false, ogImage, ogType, structuredData = [] } = Astro.props;
-// BreadcrumbList everywhere (ADR 0005), from the same crumbs the top bar shows.
+const { title, description, crumbs, outline, noindex = false, ogImage, ogType, structuredData = [] } = Astro.props;
+// BreadcrumbList everywhere (ADR 0005), from the same crumbs the page shows.
 const data = [breadcrumbs(crumbs, canonicalPath(Astro.url.pathname)), ...structuredData];
+// On phones the page's own action moves out of the bar, under the breadcrumbs.
+const phoneActions = Astro.slots.has('actions') ? await Astro.slots.render('actions') : '';
 ---
 
 <Base title={title} noindex={noindex} structuredData={data} {...description ? { description } : {}} {...ogImage ? { ogImage } : {}} {...ogType ? { ogType } : {}}>
-  <div class="app">
-    <Sidebar current={section} outline={outline} />
-    <div class="column">
-      <TopBar crumbs={crumbs}><slot name="actions" slot="actions" /></TopBar>
+  <div class="shell">
+    <TopBar><slot name="actions" slot="actions" /></TopBar>
+    <div class:list={['body', { 'with-outline': outline }]}>
+      {outline && <Sidebar outline={outline} />}
       <main id="main-content" tabindex="-1">
+        <Breadcrumbs crumbs={crumbs} />
+        {phoneActions && <div class="phone-actions" set:html={phoneActions} />}
+        {
+          outline && (
+            <details class="contents">
+              <summary>{t('nav.contents', { path: outline.back.label })}</summary>
+              {outline.modules.map((m) => (
+                <div class="contents-module">
+                  <p class="contents-group">{m.title}</p>
+                  <ul>
+                    {m.items.map((i) => (
+                      <li>
+                        <a href={i.url} aria-current={i.current ? 'page' : undefined}>
+                          {i.title}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </details>
+          )
+        }
         <slot />
       </main>
-      <footer class="app-footer"><LegalLinks label={t('legal.footer')} /></footer>
     </div>
-    <TabBar current={section} />
+    <Footer />
+    <TabBar />
   </div>
 </Base>
 
 <style>
-  .app {
-    display: grid;
-    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  .shell {
+    display: flex;
+    flex-direction: column;
     min-block-size: 100dvh;
   }
-  .column {
-    min-inline-size: 0;
+  .body {
+    inline-size: 100%;
+    max-inline-size: 76rem;
+    margin-inline: auto;
+  }
+  .body.with-outline {
+    display: grid;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    gap: 1.5rem;
   }
   main {
     display: grid;
+    align-content: start;
     gap: 1.75rem;
+    min-inline-size: 0;
     max-inline-size: 61.25rem;
-    padding: 1.75rem 1.5rem 4rem;
+    padding: 1.75rem max(1rem, env(safe-area-inset-left)) 3rem max(1rem, env(safe-area-inset-right));
   }
   main:focus {
     outline: none;
   }
-  .app-footer {
-    max-inline-size: 61.25rem;
-    padding: 1.25rem 1.5rem 2rem;
-    border-block-start: 1px solid var(--line);
+  .phone-actions,
+  .contents {
+    display: none;
   }
   @media (max-width: 53.75rem) {
-    .app {
-      grid-template-columns: minmax(0, 1fr);
+    .body.with-outline {
+      display: block;
     }
-    main {
-      padding-inline: max(1rem, env(safe-area-inset-left));
+    .phone-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
     }
-    /* The footer, not the content, makes room for the tab bar. */
-    .app-footer {
-      padding-inline: max(1rem, env(safe-area-inset-left));
-      padding-block-end: calc(var(--tabbar-height) + 2rem + env(safe-area-inset-bottom));
+    .contents {
+      display: block;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-l);
+      background: var(--surface);
+    }
+    .contents summary {
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .contents-module {
+      padding: 0 1rem 0.75rem;
+    }
+    .contents-group {
+      margin-block: 0.5rem 0.25rem;
+      color: var(--muted);
+      font-size: var(--text-s);
+      font-weight: 600;
+    }
+    .contents ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .contents a {
+      display: block;
+      padding: 0.5rem 0;
+      text-decoration: none;
+    }
+    .contents a[aria-current='page'] {
+      color: var(--accent);
+      font-weight: 600;
     }
   }
 </style>

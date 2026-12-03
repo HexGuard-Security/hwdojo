@@ -1,17 +1,15 @@
 ---
+/** The phone tab bar (spec #95): Home, Paths, Labs, Account, always visible, never hidden or disabled. */
 import { t } from '@hwdojo/shared';
 import Icon from './Icon.astro';
-import { type Section, sections } from './nav.ts';
+import { sectionOf, tabSections } from './nav.ts';
 
-interface Props {
-  current?: Section | undefined;
-}
-const { current } = Astro.props;
+const current = sectionOf(Astro.url.pathname);
 ---
 
-<nav class="tabbar" aria-label={t('nav.main')}>
+<nav class="tabbar glass" aria-label={t('nav.main')}>
   {
-    sections.map((s) => (
+    tabSections.map((s) => (
       <a href={s.href} aria-current={s.id === current ? 'page' : undefined}>
         <Icon name={s.icon} size={22} />
         <span>{t(s.label)}</span>
@@ -29,13 +27,11 @@ const { current } = Astro.props;
       position: fixed;
       inset-inline: 0;
       inset-block-end: 0;
-      z-index: 20;
+      z-index: 30;
       display: flex;
       justify-content: space-around;
-      padding: 0.25rem max(1rem, env(safe-area-inset-right)) calc(0.25rem + env(safe-area-inset-bottom))
-        max(1rem, env(safe-area-inset-left));
-      border-block-start: 1px solid var(--line);
-      background: var(--surface);
+      padding: 0.25rem max(1rem, env(safe-area-inset-right)) calc(0.25rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+      border-block-start: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
     }
   }
   a {

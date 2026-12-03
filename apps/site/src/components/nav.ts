@@ -1,11 +1,30 @@
 import type { MessageKey } from '@hwdojo/shared';
 import type { IconName } from './Icon.astro';
 
-export type Section = 'home' | 'paths' | 'labs';
+export type Section = 'home' | 'paths' | 'labs' | 'pricing' | 'account';
 
-/** Top-level sections, shared by the sidebar and the phone tab bar so they never drift apart. */
-export const sections: { id: Section; href: string; label: MessageKey; icon: IconName }[] = [
-  { id: 'home', href: '/', label: 'nav.home', icon: 'home' },
-  { id: 'paths', href: '/paths', label: 'nav.paths', icon: 'paths' },
-  { id: 'labs', href: '/labs', label: 'nav.labs', icon: 'labs' },
-];
+interface SectionLink {
+  id: Section;
+  href: string;
+  label: MessageKey;
+  icon: IconName;
+}
+
+const home: SectionLink = { id: 'home', href: '/', label: 'nav.home', icon: 'home' };
+const paths: SectionLink = { id: 'paths', href: '/paths', label: 'nav.paths', icon: 'paths' };
+const labs: SectionLink = { id: 'labs', href: '/labs', label: 'nav.labs', icon: 'labs' };
+const pricing: SectionLink = { id: 'pricing', href: '/pricing', label: 'nav.pricing', icon: 'read' };
+const account: SectionLink = { id: 'account', href: '/account', label: 'nav.account', icon: 'account' };
+
+/** The top bar's sections (the logo is Home). */
+export const barSections = [paths, labs, pricing];
+/** The phone tab bar: always these four, never hidden or disabled (Pricing is reached from Home and Account). */
+export const tabSections = [home, paths, labs, account];
+
+/** Which section a page belongs to, from its URL, so no page has to say so. */
+export function sectionOf(pathname: string): Section | undefined {
+  const p = pathname.replace(/\/+$/, '') || '/';
+  if (p === '/') return 'home';
+  for (const s of [paths, labs, pricing, account]) if (p === s.href || p.startsWith(`${s.href}/`)) return s.id;
+  return undefined;
+}

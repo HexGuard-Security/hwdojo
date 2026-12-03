@@ -298,7 +298,7 @@ export const PLACEHOLDER = /\[(?:Seller|City|State|Grievance|Confirm)[^\]]*\]/;
 async function buildLegal(contentDir: string, problems: Problems, render: (body: string, file: string, dir: string) => Promise<string>) {
   const dir = join(contentDir, 'legal');
   const legal: LegalPage[] = [];
-  if (!existsSync(dir)) return { legal, accessibility: null, placeholders: [] as string[] };
+  if (!existsSync(dir)) return { legal, accessibility: null, placeholders: [] as string[], seller: null };
   const sellerFile = join(dir, 'seller.yaml');
   const sellerParsed = sellerSchema.safeParse(existsSync(sellerFile) ? parse(readFileSync(sellerFile, 'utf8')) : {});
   if (!sellerParsed.success) problems.error('legal/seller.yaml', sellerParsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
@@ -354,7 +354,8 @@ async function buildLegal(contentDir: string, problems: Problems, render: (body:
     if (fm.success && split) accessibility = { ...fm.data, html: await render(fill(split.body, 'legal/accessibility.md'), a11yFile, dir) };
     else problems.error('legal/accessibility.md', (fm.error?.issues ?? []).map((i) => `${i.path.join('.') || 'frontmatter'}: ${i.message}`).join('; ') || 'missing frontmatter');
   }
-  return { legal, accessibility, placeholders };
+  const sellerLine = sellerParsed.success ? { legalName: sellerParsed.data.legalName, tradingAs: sellerParsed.data.tradingAs, city: sellerParsed.data.city } : null;
+  return { legal, accessibility, placeholders, seller: sellerLine };
 }
 
 /** Builds the public content model and the server manifest, or throws ContentBuildError. */
@@ -738,7 +739,7 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
   }
 
   // ---- legal pages ----
-  const { legal, accessibility, placeholders } = await buildLegal(contentDir, problems, (body, file, dir) =>
+  const { legal, accessibility, placeholders, seller } = await buildLegal(contentDir, problems, (body, file, dir) =>
     renderMarkdown(body, { file: rel(file), dir, media, resolveLink: resolverFor('published'), error: (m) => problems.error(rel(file), m), warn: (m) => problems.warn(rel(file), m), referencedMedia: new Set(), sitePaths: LEGAL_SITE_PATHS }),
   );
   // Placeholders must be filled before launch; the lawyer review (#21) checks them.
@@ -763,6 +764,7 @@ export async function buildContent({ contentDir, contentSet, media }: BuildOptio
     contentSet,
     legal,
     accessibility,
+    seller,
     catalogue: LEVELS.map((level) => ({
       level,
       paths: catalogue[level].flatMap((slug) => {

@@ -126,6 +126,8 @@ export interface SiteContent {
   contentSet: ContentSet;
   legal: LegalPage[];
   accessibility: { title: string; description: string; updated: string; html: string } | null;
+  /** Who sells hwdojo (content/legal/seller.yaml), for the footer's company line. */
+  seller: { legalName: string; tradingAs: string; city: string } | null;
   catalogue: { level: Level; paths: PathSummary[] }[];
   paths: PathPage[];
   lessons: LessonPage[];

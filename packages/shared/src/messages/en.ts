@@ -13,6 +13,10 @@ export const en = {
   'nav.labs': 'Labs',
   'nav.skipToContent': 'Skip to content',
   'nav.breadcrumbs': 'Breadcrumbs',
+  'nav.pricing': 'Pricing',
+  'nav.account': 'Account',
+  'nav.contents': 'Contents: {path}',
+  'footer.company': '{tradingAs} · {legalName}, {city}',
 
   'landing.title': "hwdojo: the Hardware Hacker's Workbench",
   'landing.description':

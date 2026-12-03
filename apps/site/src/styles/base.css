@@ -130,3 +130,19 @@ p {
     background: Canvas;
   }
 }
+
+/* Glass: only on the functional layer (top bar, phone tab bar, Lesson sidebar), never on content.
+   Content scrolls beneath it. Solid when people ask for reduced transparency. */
+.glass {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

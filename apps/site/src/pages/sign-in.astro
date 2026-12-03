@@ -1,6 +1,8 @@
 ---
 import { t } from '@hwdojo/shared';
-import BrandMark from '../components/BrandMark.astro';
+import Footer from '../components/Footer.astro';
+import TabBar from '../components/TabBar.astro';
+import TopBar from '../components/TopBar.astro';
 import Base from '../layouts/Base.astro';
 
 const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
@@ -23,8 +25,9 @@ const [agreeBefore, agreeMiddle, agreeAfter] = t('signIn.agree', { terms: '\u000
 ---
 
 <Base title={`${t('signIn.title')} · hwdojo`} noindex>
+  <div class="shell">
+  <TopBar />
   <main id="main-content" tabindex="-1" class="page">
-    <BrandMark />
     <div class="card panel">
       <h1>{t('signIn.title')}</h1>
       <p class="muted">{t('signIn.lede')}</p>
@@ -69,6 +72,9 @@ const [agreeBefore, agreeMiddle, agreeAfter] = t('signIn.agree', { terms: '\u000
       </p>
     </div>
   </main>
+  <Footer />
+  <TabBar />
+  </div>
   <script type="application/json" id="sign-in-messages" set:html={JSON.stringify(clientMessages)} />
   {siteKey && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
 </Base>
@@ -78,11 +84,15 @@ const [agreeBefore, agreeMiddle, agreeAfter] = t('signIn.agree', { terms: '\u000
 </script>
 
 <style>
+  .shell {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 100dvh;
+  }
   .page {
     display: grid;
     justify-items: center;
     gap: 1.5rem;
-    min-block-size: 100dvh;
     align-content: center;
     padding: 2rem max(1rem, env(safe-area-inset-left));
   }
