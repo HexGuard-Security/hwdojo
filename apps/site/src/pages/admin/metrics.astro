@@ -1,13 +1,11 @@
 ---
-import { en } from '@hwdojo/shared/messages/en';
 import { t } from '@hwdojo/shared';
-import AppLayout from '../../layouts/AppLayout.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
 
-const strings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWith('admin.')));
 const ranges = [7, 30, 90] as const;
 ---
 
-<AppLayout title={`${t('admin.metrics')} · ${t('admin.title')} · hwdojo`} crumbs={[{ label: t('admin.title'), href: '/admin' }, { label: t('admin.metrics') }]} noindex>
+<AdminLayout title={t('admin.metrics')} crumbs={[{ label: t('admin.title'), href: '/admin' }, { label: t('admin.metrics') }]} section="metrics">
   <h1 class="large-title">{t('admin.metrics')}</h1>
   <p class="card gate" role="status" data-gate hidden></p>
 
@@ -27,8 +25,7 @@ const ranges = [7, 30, 90] as const;
     <p class="muted small" role="status" data-status>{t('admin.loading')}</p>
     <div class="tables" data-tables></div>
   </div>
-  <script type="application/json" id="admin-messages" set:html={JSON.stringify(strings)} />
-</AppLayout>
+</AdminLayout>
 
 <script>
   import '../../scripts/admin-metrics.ts';

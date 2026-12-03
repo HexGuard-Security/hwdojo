@@ -7,7 +7,8 @@
     "./flags": "./src/flags.ts",
     "./messages/en": "./src/messages/en.ts",
     "./format": "./src/format.ts",
-    "./scrub": "./src/scrub.ts"
+    "./scrub": "./src/scrub.ts",
+    "./admin-access": "./src/admin-access.ts"
   },
   "dependencies": {
     "intl-messageformat": "12.2.1",

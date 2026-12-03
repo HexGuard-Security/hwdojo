@@ -2,6 +2,8 @@ import type { Clock } from '@hwdojo/shared';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { type MetricsReport, RANGES, type Range, toCsv } from '../metrics/report.ts';
+import { canUse, isStaff, sectionsFor, type SectionId } from '@hwdojo/shared/admin-access';
+import type { MiddlewareHandler } from 'hono';
 import { ROLES, parseRoles } from './roles.ts';
 import type { Admin, AdminError } from './service.ts';
 
@@ -14,8 +16,10 @@ const reason = z.string().trim().min(3, 'A reason is required').max(500);
 const errorStatus: Record<AdminError, 400 | 404 | 409> = { NOT_FOUND: 404, SELF_DISABLE: 409, SELF_DEMOTE: 409, LAST_ADMIN: 409, NO_CHANGE: 409, NOT_REVOCABLE: 409 };
 
 /**
- * /api/admin: behind Cloudflare Access (outside this server), a sign-in within
- * about 12 hours, and the Admin role, checked on every request.
+ * /api/admin: behind Cloudflare Access (outside this server), a sign-in within about 12 hours,
+ * and a role (Admin, Editor or Reviewer) on every request. Each route then checks that the
+ * viewer's roles may use its section (spec #139, ticket #141): Accounts, sharing, the audit log
+ * and metrics are Admin-only; content state is for every role.
  */
 export function adminRoutes(
   admin: Admin,
@@ -39,12 +43,30 @@ export function adminRoutes(
     if (opts.clock.now().getTime() - viewer.sessionCreatedAt.getTime() > RECENT_SIGN_IN_MS) {
       return c.json({ code: 'RECENT_SIGN_IN_REQUIRED' }, 401);
     }
-    if (!parseRoles(viewer.role).includes('admin')) return c.json({ code: 'ADMIN_REQUIRED' }, 403);
+    if (!isStaff(parseRoles(viewer.role))) return c.json({ code: 'ADMIN_REQUIRED' }, 403);
     c.set('viewer', viewer);
     await next();
   });
 
-  app.get('/me', (c) => c.json({ id: c.get('viewer').id }));
+  /** Refuses viewers whose roles may not use this section. */
+  const section =
+    (id: SectionId): MiddlewareHandler<Env> =>
+    async (c, next) => {
+      if (!canUse(parseRoles(c.get('viewer').role), id)) return c.json({ code: 'ADMIN_REQUIRED', section: id }, 403);
+      await next();
+    };
+  app.use('/accounts', section('accounts'));
+  app.use('/accounts/*', section('accounts'));
+  app.use('/sharing', section('accounts'));
+  app.use('/audit', section('accounts'));
+  app.use('/metrics', section('metrics'));
+  app.use('/metrics/*', section('metrics'));
+  app.use('/content', section('content'));
+
+  app.get('/me', (c) => {
+    const roles = parseRoles(c.get('viewer').role);
+    return c.json({ id: c.get('viewer').id, roles, sections: sectionsFor(roles) });
+  });
 
   app.get('/accounts', async (c) => {
     const q = (c.req.query('email') ?? '').trim();

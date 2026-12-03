@@ -37,7 +37,7 @@ describe('who may use /api/admin', () => {
     const forbidden = await learner.browser.fetch('/api/admin/me');
     expect(forbidden.status).toBe(403);
     expect(await forbidden.json()).toEqual({ code: 'ADMIN_REQUIRED' });
-    expect(await (await admin.browser.fetch('/api/admin/me')).json()).toEqual({ id: admin.id });
+    expect(await (await admin.browser.fetch('/api/admin/me')).json()).toEqual({ id: admin.id, roles: ['admin'], sections: ['overview', 'content', 'search', 'releases', 'campaigns', 'support', 'accounts', 'payments', 'settings', 'metrics'] });
   });
 
   it('an Admin whose sign-in is older than 12 hours must sign in again', async () => {
@@ -66,6 +66,83 @@ describe('who may use /api/admin', () => {
     }
     const [row] = await database.current.db.select().from(users).where(eq(users.id, learner.id));
     expect(row).toBeDefined();
+  });
+});
+
+describe('Editor and Reviewer roles (spec #139, ticket #141)', () => {
+  /** An Account given `role` by the Admin (with a reason), signed in again so the session carries it. */
+  async function withRole(ctx: Awaited<ReturnType<typeof setup>>, role: 'editor' | 'reviewer') {
+    const who = await person(ctx.app);
+    const res = await post(ctx.admin.browser, `/api/admin/accounts/${who.id}/roles`, { role, grant: true, reason: `Hired as ${role}` });
+    expect(res.status).toBe(200);
+    await who.browser.signInWithCode(database.current, who.email);
+    return who;
+  }
+
+  // Every /api/admin endpoint, and whether each role may use it.
+  const ENDPOINTS: { method: 'GET' | 'POST'; path: (learnerId: string) => string; body?: unknown; editor: boolean; reviewer: boolean }[] = [
+    { method: 'GET', path: () => '/api/admin/me', editor: true, reviewer: true },
+    { method: 'GET', path: () => '/api/admin/content', editor: true, reviewer: true },
+    { method: 'GET', path: () => '/api/admin/accounts?email=test', editor: false, reviewer: false },
+    { method: 'GET', path: (id) => `/api/admin/accounts/${id}`, editor: false, reviewer: false },
+    { method: 'POST', path: (id) => `/api/admin/accounts/${id}/disabled`, body: { disabled: true, reason: 'nope' }, editor: false, reviewer: false },
+    { method: 'POST', path: (id) => `/api/admin/accounts/${id}/roles`, body: { role: 'admin', grant: true, reason: 'nope' }, editor: false, reviewer: false },
+    { method: 'POST', path: (id) => `/api/admin/accounts/${id}/grants`, body: { months: 1, days: 0, reason: 'nope' }, editor: false, reviewer: false },
+    { method: 'POST', path: (id) => `/api/admin/accounts/${id}/grants/1/revoke`, body: { reason: 'nope' }, editor: false, reviewer: false },
+    { method: 'GET', path: () => '/api/admin/sharing', editor: false, reviewer: false },
+    { method: 'GET', path: () => '/api/admin/audit', editor: false, reviewer: false },
+    { method: 'GET', path: () => '/api/admin/metrics?days=30', editor: false, reviewer: false },
+    { method: 'GET', path: () => '/api/admin/metrics/accounts.csv?days=30', editor: false, reviewer: false },
+  ];
+
+  it('an Admin can give and remove Editor and Reviewer, each recorded with its reason', async () => {
+    const ctx = await setup();
+    for (const role of ['editor', 'reviewer'] as const) {
+      expect((await post(ctx.admin.browser, `/api/admin/accounts/${ctx.learner.id}/roles`, { role, grant: true, reason: `Make ${role}` })).status).toBe(200);
+    }
+    const account = (await (await ctx.admin.browser.fetch(`/api/admin/accounts/${ctx.learner.id}`)).json()) as { roles: string[] };
+    expect(account.roles.sort()).toEqual(['editor', 'reviewer']);
+    expect((await post(ctx.admin.browser, `/api/admin/accounts/${ctx.learner.id}/roles`, { role: 'editor', grant: false, reason: 'Left the team' })).status).toBe(200);
+    const actions = await database.current.db.select().from(adminActions).where(eq(adminActions.targetId, ctx.learner.id));
+    expect(actions.map((a) => [a.action, (a.details as { role: string }).role, a.reason])).toEqual([
+      ['role-add', 'editor', 'Make editor'],
+      ['role-add', 'reviewer', 'Make reviewer'],
+      ['role-remove', 'editor', 'Left the team'],
+    ]);
+  });
+
+  it('/me tells each role which sections it may use', async () => {
+    const ctx = await setup();
+    const editor = await withRole(ctx, 'editor');
+    const reviewer = await withRole(ctx, 'reviewer');
+    expect(await (await editor.browser.fetch('/api/admin/me')).json()).toMatchObject({ roles: ['editor'], sections: ['overview', 'content', 'search', 'releases'] });
+    expect(await (await reviewer.browser.fetch('/api/admin/me')).json()).toMatchObject({ roles: ['reviewer'], sections: ['overview', 'content'] });
+  });
+
+  it('every endpoint refuses the roles that may not use it, and signed-out and Learners get nothing', async () => {
+    const ctx = await setup();
+    const editor = await withRole(ctx, 'editor');
+    const reviewer = await withRole(ctx, 'reviewer');
+    // Writes aim at a separate Account, so the Admin's own (allowed) calls don't change the callers.
+    const target = await person(ctx.app);
+    const call = (b: Browser, e: (typeof ENDPOINTS)[number]) => (e.method === 'GET' ? b.fetch(e.path(target.id)) : post(b, e.path(target.id), e.body));
+    for (const e of ENDPOINTS) {
+      const where = `${e.method} ${e.path('<id>')}`;
+      expect((await call(new Browser(ctx.app), e)).status, `signed-out ${where}`).toBe(401);
+      expect((await call(ctx.learner.browser, e)).status, `Learner ${where}`).toBe(403);
+      expect((await call(ctx.admin.browser, e)).status, `Admin ${where}`).not.toBe(403);
+      for (const [name, who, allowed] of [['Editor', editor, e.editor], ['Reviewer', reviewer, e.reviewer]] as const) {
+        const res = await call(who.browser, e);
+        if (allowed) expect(res.status, `${name} ${where}`).not.toBe(403);
+        else {
+          expect(res.status, `${name} ${where}`).toBe(403);
+          expect(((await res.json()) as { code: string }).code).toBe('ADMIN_REQUIRED');
+        }
+      }
+    }
+    // Refused writes changed nothing: the only role-add on the target is the Admin's.
+    const actions = await database.current.db.select().from(adminActions).where(eq(adminActions.targetId, target.id));
+    expect(actions.every((a) => a.actorId === ctx.admin.id)).toBe(true);
   });
 });
 

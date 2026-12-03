@@ -1,0 +1,53 @@
+---
+/**
+ * The admin Overview (spec #139, ticket #141): "Here's what needs you". Each section adds its
+ * cards here as it's built (failed Publishes, review requests, messages…); a card shows only to
+ * roles that may use its section. Until any card has something, it says so plainly.
+ */
+import { t } from '@hwdojo/shared';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout title={t('admin.section.overview')} crumbs={[{ label: t('admin.title') }]} section="overview">
+  <h1 class="large-title">{t('admin.overview.heading')}</h1>
+  <p class="card gate" role="status" data-gate hidden></p>
+
+  <div class="cards" data-admin hidden>
+    <p class="muted nothing" data-overview-nothing>{t('admin.overview.nothing')}</p>
+    <section class="card overview-card" data-overview-card="metrics" aria-labelledby="week-h" hidden>
+      <h2 id="week-h">{t('admin.overview.week')}</h2>
+      <p class="muted">{t('admin.overview.weekBody')}</p>
+      <p><a class="button" href="/admin/metrics">{t('admin.overview.seeMetrics')}</a></p>
+    </section>
+  </div>
+</AdminLayout>
+
+<script>
+  import '../../scripts/admin-overview.ts';
+</script>
+
+<style>
+  .large-title {
+    font-size: var(--text-xl);
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: 1rem;
+    align-items: start;
+  }
+  .nothing {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .overview-card {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .overview-card h2 {
+    font-size: var(--text-l);
+  }
+  .overview-card p {
+    margin: 0;
+  }
+</style>

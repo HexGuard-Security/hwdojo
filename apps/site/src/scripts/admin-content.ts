@@ -17,7 +17,7 @@ const row = (...cells: (string | number)[]) => {
 };
 const state = (status: string) => s[`status.${status}`] ?? status;
 
-if (await adminGate(s, '/admin/content')) {
+if (await adminGate(s, '/admin/content', 'content')) {
   document.querySelector<HTMLElement>('[data-admin]')!.hidden = false;
   const res = await fetch('/api/admin/content', { credentials: 'same-origin' });
   if (res.ok) {

@@ -1,7 +1,8 @@
 import { type Currency, formatDate, formatDateTime, formatMoney } from '@hwdojo/shared/format';
 import { fill, messages } from './session.ts';
+import { adminGate } from './admin-gate.ts';
 
-/** /admin: rendered entirely from /api/admin. Every change asks for a reason. */
+/** /admin/accounts: rendered entirely from /api/admin. Every change asks for a reason. */
 const s = messages<string>('admin-messages');
 const t = (k: string, v: Record<string, string> = {}) => fill(s[k] ?? k, v);
 const $ = <T extends Element>(sel: string) => document.querySelector<T>(sel);
@@ -14,7 +15,7 @@ interface AccountView {
   createdAt: string;
   lastSeenAt: string | null;
   signInMethods: string[];
-  roles: ('admin' | 'reviewer')[];
+  roles: ('admin' | 'editor' | 'reviewer')[];
   disabled: boolean;
   emailUndeliverable: boolean;
   progress: { lessonsComplete: number; lessonsInProgress: number; labsComplete: number };
@@ -51,23 +52,10 @@ interface SharingEvent {
 const api = (path: string, init?: RequestInit) =>
   fetch(`/api/admin${path}`, { credentials: 'same-origin', ...init, headers: { 'content-type': 'application/json', ...init?.headers } });
 
-const gate = $<HTMLElement>('[data-gate]');
-const me = await api('/me');
-if (!me.ok) {
-  // Not allowed here: the admin sections (drawn at once, for Admins) give way to the explanation.
+// Not allowed here: the admin sections (drawn at once, for Admins) give way to the explanation.
+const viewer = await adminGate(s, '/admin/accounts', 'accounts');
+if (!viewer) {
   $<HTMLElement>('[data-admin]')!.hidden = true;
-  const code = ((await me.json().catch(() => ({}))) as { code?: string }).code;
-  if (gate) {
-    gate.hidden = false;
-    gate.textContent = code === 'ADMIN_REQUIRED' ? t('admin.forbidden') : code === 'RECENT_SIGN_IN_REQUIRED' ? t('admin.signInAgain') : t('admin.signIn');
-    if (code !== 'ADMIN_REQUIRED') {
-      const a = document.createElement('a');
-      a.className = 'button primary';
-      a.href = `/sign-in?next=${encodeURIComponent('/admin')}`;
-      a.textContent = 'Sign In';
-      gate.append(' ', a);
-    }
-  }
 } else {
   const amount = (months = 0, days = 0) =>
     [months ? `${months} month${months === 1 ? '' : 's'}` : '', days ? `${days} day${days === 1 ? '' : 's'}` : ''].filter(Boolean).join(' ') || '0 days';
@@ -174,7 +162,7 @@ if (!me.ok) {
       button(a.disabled ? t('admin.enable') : t('admin.disable'), () =>
         void act(a.id, a.disabled ? t('admin.enable') : t('admin.disable'), '/disabled', { disabled: !a.disabled }),
       ),
-      ...(['reviewer', 'admin'] as const).map((role) => {
+      ...(['editor', 'reviewer', 'admin'] as const).map((role) => {
         const has = a.roles.includes(role);
         const label = t(has ? 'admin.removeRole' : 'admin.addRole', { role: t(`admin.role.${role}`) });
         return button(label, () => void act(a.id, label, '/roles', { role, grant: !has }));

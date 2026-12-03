@@ -1,21 +1,13 @@
 ---
-import { en } from '@hwdojo/shared/messages/en';
 import { t } from '@hwdojo/shared';
-import AppLayout from '../layouts/AppLayout.astro';
-
-// Admin is rendered in the browser from /api/admin (never built with data). Raw strings for the script.
-const strings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWith('admin.')));
+import AdminLayout from '../../layouts/AdminLayout.astro';
 ---
 
-<AppLayout title={`${t('admin.title')} · hwdojo`} crumbs={[{ label: t('admin.title') }]} noindex>
-  <h1 class="large-title">{t('admin.title')}</h1>
+<AdminLayout title={t('admin.section.accounts')} crumbs={[{ label: t('admin.title'), href: '/admin' }, { label: t('admin.section.accounts') }]} section="accounts">
+  <h1 class="large-title">{t('admin.section.accounts')}</h1>
   <p class="card gate" role="status" data-gate hidden></p>
 
   <div class="admin" data-admin>
-    <nav class="admin-nav" aria-label={t('admin.nav')}>
-      <a class="button" href="/admin/metrics">{t('admin.metrics')}</a>
-      <a class="button" href="/admin/content">{t('admin.content')}</a>
-    </nav>
     <section aria-labelledby="search-h" class="card">
       <h2 id="search-h">{t('admin.search')}</h2>
       <form class="search" data-search>
@@ -76,11 +68,10 @@ const strings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWi
       </div>
     </form>
   </dialog>
-  <script type="application/json" id="admin-messages" set:html={JSON.stringify(strings)} />
-</AppLayout>
+</AdminLayout>
 
 <script>
-  import '../scripts/admin.ts';
+  import '../../scripts/admin.ts';
 </script>
 
 <style>
@@ -98,11 +89,6 @@ const strings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWi
   }
   .large-title {
     font-size: var(--text-xl);
-  }
-  .admin-nav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
   }
   .admin {
     display: grid;

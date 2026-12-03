@@ -53,7 +53,7 @@ async function load(days: number) {
   if (status) status.textContent = t('admin.generated', { date: formatDateTime(new Date(data.generatedAt), tz) });
 }
 
-if (await adminGate(s, '/admin/metrics')) {
+if (await adminGate(s, '/admin/metrics', 'metrics')) {
   document.querySelector<HTMLElement>('[data-admin]')!.hidden = false;
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="range"]')) {
     radio.addEventListener('change', () => void load(Number(radio.value)));

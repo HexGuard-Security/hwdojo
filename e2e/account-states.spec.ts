@@ -57,7 +57,7 @@ test('an unknown session keeps Account in place instead of sending the Learner t
   await expect(page.getByRole('heading', { level: 2, name: 'Your Pass' })).toBeVisible();
 });
 
-test('/admin draws its sections at once, and empty lists say so plainly', async ({ browser }) => {
+test('/admin/accounts draws its sections at once, and empty lists say so plainly', async ({ browser }) => {
   const learnerPage = await (await browser.newContext()).newPage();
   const learnerEmail = await signIn(learnerPage, '/');
 
@@ -72,7 +72,7 @@ test('/admin draws its sections at once, and empty lists say so plainly', async 
     await held;
     await route.continue();
   });
-  await page.goto('/admin');
+  await page.goto('/admin/accounts');
   await expect(page.getByRole('heading', { name: 'Find an Account' })).toBeVisible();
   await expect(page.locator('[data-sharing] .ph-row').first()).toBeAttached();
   release();

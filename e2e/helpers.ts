@@ -94,9 +94,9 @@ export function makeAdmin(email: string) {
   });
 }
 
-/** As an Admin on /admin: find the Account by email and grant Pass time with a reason. */
+/** As an Admin on /admin/accounts: find the Account by email and grant Pass time with a reason. */
 export async function grantThroughAdmin(admin: Page, learnerEmail: string, reason: string) {
-  await admin.goto('/admin');
+  await admin.goto('/admin/accounts');
   await admin.getByLabel('Email contains').fill(learnerEmail);
   await admin.getByRole('button', { name: 'Search' }).click();
   await admin.getByRole('link', { name: learnerEmail }).click();

@@ -3,9 +3,11 @@ import { expectPageViewCounted, grantThroughAdmin, makeAdmin, needsDatabase, sig
 
 test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
 
-test('a Learner without the Admin role is told so', async ({ page }) => {
+test('a Learner without an admin role is told so', async ({ page }) => {
   await signIn(page, '/admin');
-  await expect(page.getByText('You need the Admin role to use this page.')).toBeVisible();
+  await expect(page.getByText('The admin is for hwdojo’s Admins, Editors and Reviewers.')).toBeVisible();
+  await page.goto('/admin/accounts');
+  await expect(page.getByText('The admin is for hwdojo’s Admins, Editors and Reviewers.')).toBeVisible();
 });
 
 test('an Admin finds a Learner, disables them with a reason (ending their session), and makes them a Reviewer', async ({ browser }) => {
@@ -18,7 +20,7 @@ test('an Admin finds a Learner, disables them with a reason (ending their sessio
   const adminEmail = await signIn(admin, '/');
   makeAdmin(adminEmail);
   await signIn(admin, '/admin', adminEmail); // roles come with a fresh session
-  await admin.goto('/admin');
+  await admin.goto('/admin/accounts');
 
   await admin.getByLabel('Email contains').fill(learnerEmail);
   await admin.getByRole('button', { name: 'Search' }).click();
@@ -87,7 +89,7 @@ test('an Admin reads the metrics tables, switches range, downloads a CSV, and se
   makeAdmin(adminEmail);
   await signIn(admin, '/admin', adminEmail);
   await admin.goto('/admin');
-  await admin.getByRole('navigation', { name: 'Admin pages' }).getByRole('link', { name: 'Metrics' }).click();
+  await admin.getByRole('link', { name: 'See Metrics' }).click();
   await expect(admin.getByRole('heading', { level: 1, name: 'Metrics' })).toBeVisible();
   for (const title of ['Sign-ups', 'Path drop-off', 'Lab health', 'Lab Steps', 'Pass sales', 'Pages read', 'Referring sites']) {
     await expect(admin.getByRole('heading', { level: 2, name: title })).toBeVisible();
