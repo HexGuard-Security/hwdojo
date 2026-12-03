@@ -10,13 +10,17 @@ const current = sectionOf(Astro.url.pathname);
 <nav class="tabbar glass" aria-label={t('nav.main')}>
   {
     tabSections.map((s) => (
-      <a href={s.href} aria-current={s.id === current ? 'page' : undefined}>
+      <a href={s.href} aria-current={s.id === current ? 'page' : undefined} data-account-tab={s.id === 'account' ? '' : undefined}>
         <Icon name={s.icon} size={22} />
         <span>{t(s.label)}</span>
       </a>
     ))
   }
 </nav>
+
+<script>
+  import '../scripts/account-badge.ts';
+</script>
 
 <style>
   .tabbar {

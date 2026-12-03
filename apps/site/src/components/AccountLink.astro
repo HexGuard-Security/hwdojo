@@ -1,27 +1,49 @@
 ---
+/**
+ * The Account control (spec #95). The static page can't know who is signed in, so it renders a
+ * neutral placeholder in a fixed-width slot (nothing beside it moves); the script makes it the
+ * avatar once the server says signed in, or Sign In once the server says signed out. An unknown
+ * answer (offline, server error) keeps the placeholder: a signed-in Learner never sees Sign In.
+ */
 import { t } from '@hwdojo/shared';
 ---
 
-<a class="button account-link" href="/sign-in" data-account-link data-label={t('account.label', { name: '{name}' })}>{t('account.signIn')}</a>
+<span class="account-slot" data-account-slot data-label={t('account.label', { name: '{name}' })} data-sign-in={t('account.signIn')}>
+  <span class="placeholder" aria-hidden="true"></span>
+  <noscript><a class="button" href="/sign-in">{t('account.signIn')}</a></noscript>
+</span>
 
 <script>
   import '../scripts/account-badge.ts';
 </script>
 
 <style>
-  .account-link.avatar {
+  .account-slot {
+    display: inline-flex;
+    justify-content: flex-end;
+    align-items: center;
+    min-inline-size: 6rem;
+    min-block-size: 2.75rem;
+  }
+  .placeholder {
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--muted) 14%, transparent);
+  }
+  .account-slot :global(.avatar) {
     display: grid;
     place-items: center;
     inline-size: 2.75rem;
     block-size: 2.75rem;
-    min-block-size: 0;
-    padding: 0;
-    border: 0;
     border-radius: 50%;
     background: var(--tint);
     color: var(--accent);
     font-size: var(--text-s);
     font-weight: 600;
     text-decoration: none;
+  }
+  .account-slot :global(.button) {
+    white-space: nowrap;
   }
 </style>
