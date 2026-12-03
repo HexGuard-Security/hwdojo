@@ -1,3 +1,5 @@
+import { HttpError } from './failure.ts';
+
 /** Small client for /api/learning (same origin, cookie session). */
 export interface ItemProgressDto {
   kind: 'lesson';
@@ -11,7 +13,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: { accept: 'application/json', ...(init?.body ? { 'content-type': 'application/json' } : {}), ...init?.headers },
   });
-  if (!res.ok) throw new Error(`${res.status}`);
+  if (!res.ok) throw new HttpError(res.status);
   return (await res.json()) as T;
 }
 

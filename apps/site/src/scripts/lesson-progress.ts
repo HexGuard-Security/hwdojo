@@ -1,3 +1,4 @@
+import { failureOf, showFailure } from './failure.ts';
 import { learningApi } from './learning-api.ts';
 import { currentUser, fill, messages } from './session.ts';
 
@@ -9,8 +10,7 @@ type Key =
   | 'checkpoint.passed'
   | 'checkpoint.notYet'
   | 'checkpoint.checking'
-  | 'progress.done'
-  | 'progress.saveFailed';
+  | 'progress.done';
 
 const root = document.querySelector<HTMLElement>('[data-lesson-progress]');
 if (root) {
@@ -43,6 +43,11 @@ if (root) {
     if (!status) return;
     status.textContent = text;
     status.dataset.complete = String(complete);
+    delete status.dataset.failure;
+  };
+  const fail = (problem: unknown) => {
+    if (status) status.dataset.complete = 'false';
+    showFailure(status, failureOf(problem));
   };
 
   const user = await currentUser();
@@ -106,8 +111,8 @@ if (root) {
             result.passed ? t('checkpoint.passed') : t('checkpoint.notYet', { correct: String(correct), total: String(result.results.length) }),
             result.passed,
           );
-        } catch {
-          say(t('progress.saveFailed'));
+        } catch (problem) {
+          fail(problem); // the answers stay as the Learner left them
         } finally {
           if (button) button.disabled = false;
         }
@@ -132,9 +137,9 @@ if (root) {
         try {
           await learningApi.done(path, lesson);
           showDone();
-        } catch {
+        } catch (problem) {
           button.disabled = false;
-          say(t('progress.saveFailed'));
+          fail(problem);
         }
       });
     }

@@ -146,6 +146,32 @@ describe('unhandled errors', () => {
     expect(logged.join()).not.toContain('example.com');
   });
 
+  it('answer a page request with the static error page, whose Try Again link is the same URL', async () => {
+    const original = console.error;
+    console.error = () => {};
+    try {
+      const app = createApp({ database: database.current, staticDir });
+      app.get('/paths/boom', () => {
+        throw new Error('kaboom');
+      });
+      app.get('//other.site/x', () => {
+        throw new Error('kaboom');
+      });
+      const res = await app.request('/paths/boom?step=2&x="y"');
+      expect(res.status).toBe(500);
+      expect(res.headers.get('content-type')).toContain('text/html');
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      const html = await res.text();
+      expect(html).toContain('<h1>Something went wrong</h1>');
+      expect(html).toContain('href="/paths/boom?step=2&amp;x=%22y%22"');
+      expect(html).not.toContain('__hwdojo_retry__');
+      const sneaky = await (await app.request('http://localhost//other.site/x')).text();
+      expect(sneaky).toContain('href="/other.site/x"');
+    } finally {
+      console.error = original;
+    }
+  });
+
   it('let the browser send error reports to Sentry, and nowhere else', async () => {
     const plain = await createApp({ database: database.current, staticDir }).request('/healthz');
     expect(plain.headers.get('content-security-policy')).toContain("connect-src 'self';");

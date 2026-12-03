@@ -70,7 +70,6 @@ export const en = {
   'progress.signInPromptPlain': 'Sign in to track your Progress.',
   'progress.markDone': 'Mark as Done',
   'progress.done': 'Done',
-  'progress.saveFailed': 'Couldn’t save your Progress. Check your connection and try again.',
 
   'checkpoint.title': 'Checkpoint',
   'checkpoint.intro': 'Answer every question correctly to complete this Lesson. Try as often as you like.',
@@ -146,7 +145,6 @@ export const en = {
   'flag.correct': 'Correct. This Lab is complete.',
   'flag.wrong': 'That isn’t your Flag. Check it and try again.',
   'flag.limited': 'Too many attempts. Try again in {seconds} seconds.',
-  'flag.failed': 'Couldn’t check your Flag. Check your connection and try again.',
   'flag.complete': 'You’ve completed this Lab.',
   'tools.segments': 'Tool panels',
   'tools.uart': 'UART',
@@ -354,7 +352,21 @@ export const en = {
 
   'notFound.title': 'Page not found',
   'notFound.body': 'There’s nothing at this address. It may have moved, or the link may be mistyped.',
-  'notFound.home': 'Go to the Home Page',
+  'notFound.home': 'Home',
+  'notFound.paths': 'Browse Paths',
+  'notFound.labs': 'Browse Labs',
+  'notFound.report': 'Tell us about a broken link',
+  'contact.brokenLink': 'A link led to a missing page: {url}',
+
+  'serverError.title': 'Something went wrong',
+  'serverError.body': 'Something went wrong on our side. Try again in a moment.',
+  'serverError.retry': 'Try Again',
+  'serverError.home': 'Home',
+
+  'failure.offline': 'You’re offline. Your answers are kept; submit again when you’re back.',
+  'failure.session': 'Your session ended.',
+  'failure.signIn': 'Sign in again',
+  'failure.other': 'That didn’t go through. Try again.',
 
   'account.signIn': 'Sign In',
   'account.label': 'Account: {name}',

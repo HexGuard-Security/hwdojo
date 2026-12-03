@@ -4,8 +4,8 @@ import AppLayout from '../layouts/AppLayout.astro';
 
 const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
 const clientMessages = Object.fromEntries(
-  (['contact.sending', 'contact.sent', 'contact.error.fields', 'contact.error.turnstile', 'contact.error.tooMany', 'contact.error.generic'] as const).map(
-    (k) => [k, t(k, { email: '{email}' })],
+  (['contact.sending', 'contact.sent', 'contact.error.fields', 'contact.error.turnstile', 'contact.error.tooMany', 'contact.error.generic', 'contact.brokenLink'] as const).map(
+    (k) => [k, t(k, { email: '{email}', url: '{url}' })],
   ),
 );
 ---

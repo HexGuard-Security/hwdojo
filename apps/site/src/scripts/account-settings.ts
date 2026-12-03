@@ -1,3 +1,4 @@
+import { failureOf, showFailure } from './failure.ts';
 import { fill, messages } from './session.ts';
 
 /** /account: display name, Pass reminders, email change, data download and deletion. */
@@ -5,12 +6,28 @@ const s = messages<string>('account-messages');
 const t = (k: string, v: Record<string, string> = {}) => fill(s[k] ?? k, v);
 const $ = <T extends Element>(sel: string) => document.querySelector<T>(sel);
 
-const post = (path: string, body: unknown) =>
-  fetch(`/api/account${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 const codeOf = async (res: Response) => ((await res.json().catch(() => ({}))) as { code?: string }).code ?? '';
+/**
+ * Posts an Account change. Resolves to the response when the form explains the answer itself:
+ * success, a 4xx such as a wrong code, or deletion's recent sign-in check. Otherwise (offline,
+ * session ended, anything else) the failure is shown in `statusSel`, next to the control, and it
+ * resolves to null. Typed values are never cleared on failure.
+ */
+const post = async (path: string, body: unknown, statusSel: string): Promise<Response | null> => {
+  try {
+    const res = await fetch(`/api/account${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (res.status < 500 && (res.status !== 401 || (await codeOf(res.clone())) === 'RECENT_SIGN_IN_REQUIRED')) return res;
+    showFailure($<HTMLElement>(statusSel), failureOf(res));
+  } catch (problem) {
+    showFailure($<HTMLElement>(statusSel), failureOf(problem));
+  }
+  return null;
+};
 const say = (sel: string, text: string) => {
   const el = $<HTMLElement>(sel);
-  if (el) el.textContent = text;
+  if (!el) return;
+  el.textContent = text;
+  delete el.dataset.failure;
 };
 
 export async function start() {
@@ -24,7 +41,8 @@ export async function start() {
   if (nameInput) nameInput.value = settings.name;
   nameForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const r = await post('/settings', { name: nameInput?.value ?? '' });
+    const r = await post('/settings', { name: nameInput?.value ?? '' }, '[data-settings-status]');
+    if (!r) return;
     if (r.ok) {
       const updated = (await r.json()) as { name: string };
       say('[data-name]', updated.name);
@@ -41,8 +59,8 @@ export async function start() {
     reminders.checked = settings.passReminders;
     reminders.disabled = false;
     reminders.addEventListener('change', async () => {
-      const r = await post('/settings', { passReminders: reminders.checked });
-      if (r.ok) say('[data-settings-status]', t(reminders.checked ? 'account.remindersOn' : 'account.remindersOff'));
+      const r = await post('/settings', { passReminders: reminders.checked }, '[data-settings-status]');
+      if (r?.ok) say('[data-settings-status]', t(reminders.checked ? 'account.remindersOn' : 'account.remindersOff'));
       else reminders.checked = !reminders.checked;
     });
   }
@@ -56,7 +74,8 @@ export async function start() {
   emailForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const email = $<HTMLInputElement>('#new-email')?.value.trim() ?? '';
-    const r = await post('/email', { email });
+    const r = await post('/email', { email }, '[data-email-status]');
+    if (!r) return;
     if (r.ok) {
       if (codeForm) codeForm.hidden = false;
       say('[data-email-status]', t('account.emailCodeSent', { email: email.toLowerCase() }));
@@ -67,7 +86,8 @@ export async function start() {
   });
   codeForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const r = await post('/email/confirm', { code: $<HTMLInputElement>('#email-code')?.value ?? '' });
+    const r = await post('/email/confirm', { code: $<HTMLInputElement>('#email-code')?.value ?? '' }, '[data-email-status]');
+    if (!r) return;
     if (r.ok) {
       const { email } = (await r.json()) as { email: string };
       codeForm.hidden = true;
@@ -98,7 +118,8 @@ export async function start() {
   if (openDelete) openDelete.disabled = false;
   dialog?.addEventListener('close', async () => {
     if (dialog.returnValue !== 'confirm') return;
-    const r = await post('/delete', { confirm: 'DELETE' });
+    const r = await post('/delete', { confirm: 'DELETE' }, '[data-delete-status]');
+    if (!r) return;
     if (r.ok) {
       location.assign('/account-deleted');
       return;

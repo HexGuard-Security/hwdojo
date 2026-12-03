@@ -60,7 +60,7 @@ const boardLed = board.id === 'arduino-uno' ? 'L' : board.engine === 'rp2040js' 
 const toolMessages = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWith('tools.')));
 const toolNames = Object.fromEntries(Object.values(TOOLS).map((tool) => [tool.id, tool.name]));
 const flagMessages = Object.fromEntries(
-  (['flag.checking', 'flag.correct', 'flag.wrong', 'flag.limited', 'flag.failed'] as const).map((k) => [k, t(k, { seconds: '{seconds}' })]),
+  (['flag.checking', 'flag.correct', 'flag.wrong', 'flag.limited'] as const).map((k) => [k, t(k, { seconds: '{seconds}' })]),
 );
 ---
 

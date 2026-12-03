@@ -4,20 +4,33 @@ import AppLayout from '../layouts/AppLayout.astro';
 ---
 
 <AppLayout title={`${t('notFound.title')} · hwdojo`} crumbs={[{ label: t('notFound.title') }]} noindex>
-  <div class="card notfound">
+  <div class="card problem">
     <h1>{t('notFound.title')}</h1>
     <p class="muted">{t('notFound.body')}</p>
-    <p><a class="button primary" href="/">{t('notFound.home')}</a></p>
+    <p class="actions">
+      <a class="button primary" href="/paths">{t('notFound.paths')}</a>
+      <a class="button" href="/labs">{t('notFound.labs')}</a>
+      <a class="button" href="/">{t('notFound.home')}</a>
+    </p>
+    <p class="small"><a href="/contact?topic=other&about=broken-link">{t('notFound.report')}</a></p>
   </div>
 </AppLayout>
 
 <style>
-  .notfound {
+  .problem {
     display: grid;
     gap: 0.75rem;
     max-inline-size: 36rem;
   }
   h1 {
     font-size: 1.5rem;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .small {
+    font-size: var(--text-s);
   }
 </style>

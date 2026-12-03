@@ -15,7 +15,6 @@ const keys: MessageKey[] = [
   'checkpoint.notYet',
   'checkpoint.checking',
   'progress.done',
-  'progress.saveFailed',
 ];
 
 const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correct}', total: '{total}' })]));

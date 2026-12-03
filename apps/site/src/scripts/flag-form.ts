@@ -1,6 +1,7 @@
+import { failureOf, showFailure } from './failure.ts';
 import { fill, messages } from './session.ts';
 
-type Key = 'flag.checking' | 'flag.correct' | 'flag.wrong' | 'flag.limited' | 'flag.failed';
+type Key = 'flag.checking' | 'flag.correct' | 'flag.wrong' | 'flag.limited';
 
 /** Wires every Submit Flag form on the page. Emits `hwdojo:flag-accepted` on a correct Flag. */
 export function setUpFlagForms(complete: boolean): void {
@@ -16,7 +17,12 @@ export function setUpFlagForms(complete: boolean): void {
     const say = (text: string, correct = false) => {
       if (!result) return;
       result.dataset.correct = String(correct);
+      delete result.dataset.failure;
       result.textContent = text;
+    };
+    const fail = (problem: unknown) => {
+      if (result) result.dataset.correct = 'false';
+      showFailure(result ?? null, failureOf(problem)); // the typed Flag stays in the field
     };
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -38,7 +44,7 @@ export function setUpFlagForms(complete: boolean): void {
           const body = (await res.json()) as { retryAfterSeconds?: number };
           say(t('flag.limited', { seconds: String(body.retryAfterSeconds ?? 60) }));
         } else if (!res.ok) {
-          say(t('flag.failed'));
+          fail(res);
         } else if (((await res.json()) as { correct: boolean }).correct) {
           say(t('flag.correct'), true);
           for (const d of document.querySelectorAll<HTMLElement>('[data-flag-complete]')) d.hidden = false;
@@ -48,8 +54,8 @@ export function setUpFlagForms(complete: boolean): void {
           input?.focus(); // focus stays in the field after a wrong Flag
           input?.select();
         }
-      } catch {
-        say(t('flag.failed'));
+      } catch (problem) {
+        fail(problem);
       } finally {
         if (button) button.disabled = false;
       }

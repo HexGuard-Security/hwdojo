@@ -21,6 +21,8 @@ interface Props {
 }
 const { title, description, noindex = false, ogImage = ogUrl('/'), ogType = 'website', structuredData = [] } = Astro.props;
 const canonical = absolute(canonicalPath(Astro.url.pathname));
+// Failed submissions say the same thing on every page (scripts/failure.ts).
+const failureMessages = Object.fromEntries((['failure.offline', 'failure.session', 'failure.signIn', 'failure.other'] as const).map((k) => [k, t(k)]));
 ---
 
 <!doctype html>
@@ -54,6 +56,7 @@ const canonical = absolute(canonicalPath(Astro.url.pathname));
   <body>
     <a class="skip-link" href="#main-content">{t('nav.skipToContent')}</a>
     <slot />
+    <script type="application/json" id="failure-messages" set:html={JSON.stringify(failureMessages)} />
     <script>
       import '../scripts/error-reporting.ts';
     </script>

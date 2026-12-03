@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { type Clock, type HealthResponse, systemClock } from '@hwdojo/shared';
+import { type Clock, type HealthResponse, RETRY_HREF_PLACEHOLDER, systemClock } from '@hwdojo/shared';
 import { Hono, type MiddlewareHandler } from 'hono';
 import type { BlankSchema } from 'hono/types';
 import { HTTPException } from 'hono/http-exception';
@@ -84,6 +84,7 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
     ? { ...baseContentSecurityPolicy, connectSrc: [...baseContentSecurityPolicy.connectSrc, errorReportingOrigin] }
     : baseContentSecurityPolicy;
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
+  const errorPage = readFileSync(join(staticDir, '500.html'), 'utf8');
   const app = new Hono<AppEnv>();
 
   // strict-origin-when-cross-origin (the browser default): other sites get only our origin, never full URLs;
@@ -196,15 +197,23 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
     return c.html(notFoundPage, 404);
   });
 
-  // Anything a route didn't handle: one JSON log line for journald, a report to Sentry, and a plain 500.
+  // Anything a route didn't handle: one JSON log line for journald, a report to Sentry, and a 500:
+  // plain text for the API, the static error page for a page.
   // The log carries the route but never the query string, body or who was signed in.
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
     console.error(JSON.stringify({ msg: 'unhandled error', method: c.req.method, path: c.req.path, error: String(error), stack: error.stack }));
     reportError?.(error, { method: c.req.method, path: c.req.path });
     c.header('Cache-Control', 'no-store');
-    return c.text('Something went wrong on our side. Please try again in a moment.', 500);
+    // API routes keep their plain error; a page request gets the static error page in the shell.
+    if (c.req.path === '/api' || c.req.path.startsWith('/api/')) return c.text('Something went wrong on our side. Please try again in a moment.', 500);
+    const url = new URL(c.req.url);
+    // One leading slash, so "//other.site" can never become a link to another site.
+    const retry = `/${url.pathname.replace(/^\/+/, '')}${url.search}`;
+    return c.html(errorPage.replaceAll(RETRY_HREF_PLACEHOLDER, escapeAttribute(retry)), 500);
   });
 
   return app;
 }
+
+const escapeAttribute = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
