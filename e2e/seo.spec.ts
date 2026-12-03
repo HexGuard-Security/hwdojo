@@ -36,3 +36,18 @@ test('trailing slashes and capitals redirect to the one URL', async ({ request }
   expect(res.status()).toBe(301);
   expect(res.headers().location).toBe('/paths/fixture-firmware');
 });
+
+for (const [page_, image] of [
+  ['/', '/og/site.png'],
+  ['/paths/fixture-firmware', '/og/paths/fixture-firmware.png'],
+  ['/labs/blink-serial', '/og/labs/blink-serial.png'],
+] as const) {
+  test(`${page_} points its Open Graph and Twitter tags at its own 1200×630 Mat card`, async ({ page, request }) => {
+    await page.goto(page_);
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', `https://hwdojo.com${image}`);
+    await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', `https://hwdojo.com${image}`);
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
+    const png = await (await request.get(image)).body();
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+  });
+}
