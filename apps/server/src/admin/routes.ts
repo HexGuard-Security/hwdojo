@@ -18,6 +18,7 @@ import type { RedirectsAdmin } from '../content/redirects.ts';
 import type { LinkChecker } from '../content/link-check.ts';
 import { STATES, type Support } from '../support/service.ts';
 import type { EmailProblems } from '../support/email-problems.ts';
+import type { PaymentsReport } from '../payments/report.ts';
 import type { SearchConsole } from '../search-console/service.ts';
 import type { PricingSettingsAdmin } from '../settings/pricing.ts';
 import type { SiteNoticeAdmin } from '../settings/notice.ts';
@@ -75,6 +76,8 @@ export function adminRoutes(
     settings?: { pricing: PricingSettingsAdmin; notice: SiteNoticeAdmin; server: () => { name: string; value: string; source: string }[] };
     /** The Support inbox (#163): Admin-only. */
     support?: Support;
+    /** Payments: the list, totals, export and stuck Purchases (#167). */
+    payments?: PaymentsReport;
     /** Email problems under Support (#166). */
     emailProblems?: EmailProblems;
     /** Ask for review and comments (#151). */
@@ -113,6 +116,8 @@ export function adminRoutes(
   app.use('/content', section('content'));
   app.use('/content/*', section('content'));
   app.use('/releases', section('releases'));
+  app.use('/payments', section('payments'));
+  app.use('/payments/*', section('payments'));
   app.use('/support', section('support'));
   app.use('/support/*', section('support'));
   app.use('/settings', section('settings'));
@@ -619,6 +624,31 @@ export function adminRoutes(
       const parsed = z.object({ ids: z.array(z.number().int().positive()).min(1).max(200), reason }).safeParse(await c.req.json().catch(() => null));
       if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
       return c.json({ deleted: await support.remove(parsed.data.ids, c.get('viewer').id, parsed.data.reason) });
+    });
+  }
+
+  // ---- Payments (#167): Admin-only ----
+  const payments = opts.payments;
+  if (payments) {
+    const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+    const filters = z.object({
+      currency: z.enum(['INR', 'USD']).optional(),
+      status: z.enum(['pending', 'paid', 'refunded', 'active', 'revoked']).optional(),
+      source: z.enum(['purchase', 'grant']).optional(),
+      from: date.optional(),
+      to: date.optional(),
+    });
+    app.get('/payments', async (c) => {
+      const parsed = filters.safeParse(Object.fromEntries(Object.entries(c.req.query()).filter(([, v]) => v !== '')));
+      if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+      return c.json({ rows: await payments.list(parsed.data), totals: await payments.totals({ from: parsed.data.from, to: parsed.data.to }) });
+    });
+    app.get('/payments/stuck', async (c) => c.json({ purchases: await payments.stuck() }));
+    app.post('/payments/export', async (c) => {
+      const parsed = z.object({ from: date, to: date, emails: z.boolean(), reason }).safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success || parsed.data.from > parsed.data.to) return c.json({ code: 'BAD_REQUEST', message: parsed.success ? 'The range must start before it ends' : parsed.error.issues[0]?.message }, 400);
+      const csv = await payments.exportCsv({ ...parsed.data, actorId: c.get('viewer').id });
+      return c.body(csv, 200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="hwdojo-payments-${parsed.data.from}-to-${parsed.data.to}.csv"` });
     });
   }
 

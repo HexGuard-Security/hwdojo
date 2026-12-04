@@ -92,6 +92,25 @@ if (viewer && (viewer.roles.includes('admin') || viewer.roles.includes('editor')
   });
 }
 
+/** "Payments still pending" (#167): Purchases pending for over an hour, for Admins. */
+if (viewer?.sections.includes('payments')) {
+  const res = await fetch('/api/admin/payments/stuck', { credentials: 'same-origin' }).catch(() => null);
+  const stuck = res?.ok ? ((await res.json()) as { purchases: { id: string; createdAt: string; email: string | null }[] }).purchases : [];
+  if (stuck.length) {
+    const card = document.querySelector<HTMLElement>('[data-stuck-card]')!;
+    card.hidden = false;
+    card.querySelector('[data-count]')!.textContent = String(stuck.length);
+    card.querySelector('[data-list]')!.replaceChildren(
+      ...stuck.slice(0, 5).map((p) => {
+        const li = document.createElement('li');
+        li.append(Object.assign(document.createElement('a'), { href: '/admin/payments?status=pending', textContent: p.email ?? p.id }), Object.assign(document.createElement('span'), { className: 'why', textContent: fillIn(s['admin.overview.stuckWhy'] ?? '', { when: formatDateTime(new Date(p.createdAt), Intl.DateTimeFormat().resolvedOptions().timeZone) }) }));
+        return li;
+      }),
+    );
+    document.querySelector<HTMLElement>('[data-overview-nothing]')!.hidden = true;
+  }
+}
+
 /** "New messages" (#163): Support, for Admins; the sidebar badge counts them too. */
 if (viewer?.sections.includes('support')) {
   const res = await fetch('/api/admin/support?state=new', { credentials: 'same-origin' }).catch(() => null);

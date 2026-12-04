@@ -1,0 +1,162 @@
+---
+/** Payments (spec #139, ticket #167): Purchases and Grants, per-currency totals, and the CSV export. Admins only. */
+import { t } from '@hwdojo/shared';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout title={t('admin.section.payments')} crumbs={[{ label: t('admin.title'), href: '/admin' }, { label: t('admin.section.payments') }]} section="payments">
+  <h1 class="large-title">{t('admin.section.payments')}</h1>
+  <p class="card gate" role="status" data-gate hidden></p>
+  <div class="stack" data-admin hidden>
+    <form class="card filters" data-filters aria-labelledby="filters-h">
+      <h2 id="filters-h" class="visually-hidden">{t('admin.pay.filters')}</h2>
+      <label>{t('admin.pay.currency')}
+        <select name="currency"><option value="">{t('admin.pay.any')}</option><option>INR</option><option>USD</option></select>
+      </label>
+      <label>{t('admin.pay.status')}
+        <select name="status">
+          <option value="">{t('admin.pay.any')}</option>
+          <option value="pending">{t('admin.pay.st.pending')}</option>
+          <option value="paid">{t('admin.pay.st.paid')}</option>
+          <option value="refunded">{t('admin.pay.st.refunded')}</option>
+          <option value="active">{t('admin.pay.st.active')}</option>
+          <option value="revoked">{t('admin.pay.st.revoked')}</option>
+        </select>
+      </label>
+      <label>{t('admin.pay.source')}
+        <select name="source"><option value="">{t('admin.pay.any')}</option><option value="purchase">{t('admin.pay.src.purchase')}</option><option value="grant">{t('admin.pay.src.grant')}</option></select>
+      </label>
+      <label>{t('admin.pay.from')} <input type="date" name="from" /></label>
+      <label>{t('admin.pay.to')} <input type="date" name="to" /></label>
+      <button class="button" type="submit">{t('admin.pay.apply')}</button>
+    </form>
+
+    <section aria-labelledby="totals-h">
+      <h2 id="totals-h">{t('admin.pay.totals')}</h2>
+      <p class="hint">{t('admin.pay.totalsLede')}</p>
+      <div class="totals" data-totals></div>
+    </section>
+
+    <section class="card" aria-labelledby="list-h">
+      <h2 id="list-h">{t('admin.pay.list')}</h2>
+      <div class="scroll" tabindex="0" role="region" aria-labelledby="list-h">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{t('admin.pay.col.when')}</th>
+              <th scope="col">{t('admin.pay.col.account')}</th>
+              <th scope="col">{t('admin.pay.col.source')}</th>
+              <th scope="col">{t('admin.pay.col.what')}</th>
+              <th scope="col" class="num">{t('admin.pay.col.amount')}</th>
+              <th scope="col">{t('admin.pay.col.status')}</th>
+            </tr>
+          </thead>
+          <tbody data-rows aria-busy="true"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <form class="card export" data-export aria-labelledby="export-h">
+      <h2 id="export-h">{t('admin.pay.export')}</h2>
+      <p class="hint">{t('admin.pay.exportLede')}</p>
+      <div class="row">
+        <label>{t('admin.pay.from')} <input type="date" name="from" required /></label>
+        <label>{t('admin.pay.to')} <input type="date" name="to" required /></label>
+      </div>
+      <div class="check"><input type="checkbox" id="export-emails" name="emails" /> <label for="export-emails">{t('admin.pay.emails')}</label></div>
+      <label for="export-reason">{t('admin.reason')}</label>
+      <input id="export-reason" name="reason" maxlength="500" aria-describedby="export-error" />
+      <p class="error" id="export-error" role="alert" data-export-error></p>
+      <div><button class="button primary" type="submit">{t('admin.pay.exportGo')}</button></div>
+      <p class="hint" role="status" data-export-status></p>
+    </form>
+  </div>
+</AdminLayout>
+
+<script>
+  import '../../scripts/admin-payments.ts';
+</script>
+
+<style>
+  .stack {
+    display: grid;
+    gap: 1rem;
+  }
+  h2 {
+    margin: 0 0 0.375rem;
+    font-size: var(--text-m);
+  }
+  .filters,
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: end;
+  }
+  label {
+    display: grid;
+    gap: 0.25rem;
+    font-size: var(--text-s);
+  }
+  select,
+  input:not([type='checkbox']) {
+    min-block-size: 2.5rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+  }
+  .export {
+    display: grid;
+    gap: 0.5rem;
+    max-inline-size: 36rem;
+  }
+  .check {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .check label {
+    display: inline;
+    font-size: inherit;
+  }
+  .totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: 0.75rem;
+  }
+  .totals :global(dl) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem 1rem;
+    margin: 0;
+  }
+  .totals :global(dd) {
+    margin: 0;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  .totals :global(h3) {
+    margin: 0 0 0.375rem;
+    font-size: var(--text-s);
+  }
+  .hint {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--text-s);
+  }
+  .error {
+    margin: 0;
+    color: #9b1c15;
+  }
+  .error:empty {
+    display: none;
+  }
+  .num,
+  tbody :global(.num) {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

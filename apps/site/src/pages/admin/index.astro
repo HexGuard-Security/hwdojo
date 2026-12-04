@@ -34,6 +34,11 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       <h2 id="scheduled-h">{t('admin.overview.scheduled')} <span class="count" data-count></span></h2>
       <ul data-list></ul>
     </section>
+    <section class="card overview-card" aria-labelledby="stuck-h" data-stuck-card hidden>
+      <h2 id="stuck-h">{t('admin.overview.stuck')} <span class="count" data-count></span></h2>
+      <ul data-list></ul>
+      <p><a class="button" href="/admin/payments?status=pending">{t('admin.overview.seePayments')}</a></p>
+    </section>
     <section class="card overview-card" aria-labelledby="support-h" data-support-card hidden>
       <h2 id="support-h">{t('admin.overview.support')} <span class="count" data-count></span></h2>
       <ul data-list></ul>

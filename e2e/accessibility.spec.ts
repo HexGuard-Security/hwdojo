@@ -36,6 +36,7 @@ const templates = [
   '/admin/releases',
   '/admin/search',
   '/admin/support',
+  '/admin/payments',
   '/admin/settings',
   '/contact',
   '/legal/terms',

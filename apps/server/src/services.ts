@@ -22,6 +22,7 @@ import { noticeActive } from '@hwdojo/content';
 import { adminRoutes } from './admin/routes.ts';
 import { Support } from './support/service.ts';
 import { EmailProblems } from './support/email-problems.ts';
+import { PaymentsReport } from './payments/report.ts';
 import { PricingSettingsAdmin } from './settings/pricing.ts';
 import { SiteNoticeAdmin } from './settings/notice.ts';
 import { authoringRoutes } from './authoring/routes.ts';
@@ -131,6 +132,7 @@ export async function createServices(
       // The Support inbox (#163).
       support: new Support(database.db, clock, mailer, adminService),
       emailProblems: new EmailProblems(database.db, clock),
+      payments: new PaymentsReport(database.db, clock),
       clock,
       origin: config.baseUrl,
       report: new MetricsReport(database.db, manifest, clock),
