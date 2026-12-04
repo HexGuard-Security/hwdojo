@@ -319,7 +319,7 @@ describe('the build fails on', () => {
       'Lesson "p/d" is a Draft',
     ],
     ['an article: link to an Article that does not exist yet', validTree({ 'paths/p/lessons/a/index.md': lessonMd('[x](article:soon)') }), 'Link article:soon: Article "soon" does not exist'],
-    ['a relative link', validTree({ 'paths/p/lessons/a/index.md': lessonMd('[x](../b)') }), 'use lesson:, path:, lab: or article: references'],
+    ['a relative link', validTree({ 'paths/p/lessons/a/index.md': lessonMd('[x](../b)') }), 'use lesson:, path:, lab:, article: or term: references'],
     ['a figure without alt text', validTree({ 'paths/p/lessons/a/index.md': lessonMd('::figure[Cap]{src="./i.svg"}'), 'paths/p/lessons/a/i.svg': svg }), 'figure ./i.svg needs a non-empty alt attribute'],
     ['a Markdown image without alt text', validTree({ 'paths/p/lessons/a/index.md': lessonMd('![](./i.svg)'), 'paths/p/lessons/a/i.svg': svg }), 'Image ./i.svg needs alt text'],
     ['an image that does not exist', validTree({ 'paths/p/lessons/a/index.md': lessonMd('![A pin](./gone.png)') }), 'Image ./gone.png does not exist'],

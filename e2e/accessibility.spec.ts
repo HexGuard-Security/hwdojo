@@ -25,6 +25,8 @@ const templates = [
   '/labs/swd-patch/bench',
   '/articles',
   '/articles/reading-uart-banners',
+  '/glossary',
+  '/glossary/uart',
   '/sign-in',
   '/pricing',
   '/admin',

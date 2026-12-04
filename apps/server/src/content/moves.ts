@@ -11,7 +11,7 @@ import { contentItems, contentMoves, publishedUrls } from '../schema.ts';
  */
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
-export const urlOf = (i: { kind: string; slug: string; pathSlug: string }) => (i.kind === 'path' ? `/paths/${i.slug}` : i.kind === 'article' ? `/articles/${i.slug}` : `/paths/${i.pathSlug}/${i.slug}`);
+export const urlOf = (i: { kind: string; slug: string; pathSlug: string }) => (i.kind === 'path' ? `/paths/${i.slug}` : i.kind === 'article' ? `/articles/${i.slug}` : i.kind === 'term' ? `/glossary/${i.slug}` : `/paths/${i.pathSlug}/${i.slug}`);
 
 export async function onContentLive(tx: Tx, now: Date) {
   // Fixtures are never in production, so their addresses are never owed.
@@ -25,7 +25,7 @@ export async function onContentLive(tx: Tx, now: Date) {
   for (const m of moves) {
     if (m.kind === 'lesson') await moveLesson(tx, m.fromPath, m.fromSlug, m.toPath, m.toSlug);
     else if (m.kind === 'path') await movePath(tx, m.fromSlug, m.toSlug);
-    // Articles have no Progress to move.
+    // Articles and Glossary terms have no Progress to move.
     await tx.update(contentMoves).set({ appliedAt: now }).where(eq(contentMoves.id, m.id));
   }
 }

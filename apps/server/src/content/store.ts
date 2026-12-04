@@ -143,6 +143,22 @@ export async function postgresSource(db: Db, contentDir: string, set: ContentSet
     });
   }
 
+  // Glossary terms (#156): as Articles, without byline or date.
+  const terms: SourceArticle[] = [];
+  for (const term of items.filter((i) => i.kind === 'term')) {
+    const rev = revisionFor(term, revisions, set);
+    if (!rev) {
+      terms.push({ slug: term.slug, withheld: true, doc: { name: `term:${term.slug}`, text: '' }, media: { dir: mediaRoot, files: [] }, updatedAt: null });
+      continue;
+    }
+    terms.push({
+      slug: term.slug,
+      doc: { name: `term:${term.slug}`, text: documentOf(term.state, rev) },
+      media: mediaOf(`glossary/${term.slug}`, rev),
+      updatedAt: rev.contentUpdatedAt?.toISOString() ?? null,
+    });
+  }
+
   // The catalogue: listed Paths by Level, in catalogue order.
   const catalogue = Object.fromEntries(LEVELS.map((l) => [l, [] as string[]]));
   // Retired Paths leave the catalogue (retiring in the admin can't edit it, #144).
@@ -160,6 +176,7 @@ export async function postgresSource(db: Db, contentDir: string, set: ContentSet
     catalogues: () => [{ name: 'catalogue', text: stringify(catalogue) }],
     paths: () => paths,
     articles: () => articles,
+    terms: () => terms,
     labs: (problems) => files.labs(problems),
     pricing: () => files.pricing(),
     // Redirects live in Postgres (#158); every address that has been live must stay live or redirect.
@@ -191,6 +208,7 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
   const source = filesSource(contentDir, set);
   const sourcePaths = source.paths(problems);
   const sourceArticles = source.articles?.(problems) ?? [];
+  const sourceTerms = source.terms?.(problems) ?? [];
   const catalogues = source.catalogues(problems);
   if (problems.errors.length) throw new Error(`content files have problems:\n${problems.errors.map((p) => `${p.file}: ${p.message}`).join('\n')}`);
 
@@ -215,7 +233,7 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
       }
       return out;
     };
-    const importItem = async (kind: 'path' | 'lesson' | 'article', pathSlug: string, slug: string, docText: string, extra: { checkpoint: string | null; media: SourceMedia; updatedAt: string | null; fixture: boolean; position: number | null }) => {
+    const importItem = async (kind: 'path' | 'lesson' | 'article' | 'term', pathSlug: string, slug: string, docText: string, extra: { checkpoint: string | null; media: SourceMedia; updatedAt: string | null; fixture: boolean; position: number | null }) => {
       const split = splitFrontmatter(docText);
       if (!split) throw new Error(`${kind} ${pathSlug}/${slug} has no frontmatter`);
       const { status, ...fields } = split.data as Fields & { status: string };
@@ -283,8 +301,11 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
         await importItem('lesson', path.slug, lesson.slug, lesson.doc.text, { checkpoint: lesson.checkpoint?.text ?? null, media: lesson.media, updatedAt: lesson.updatedAt, fixture, position: null });
       }
     }
-    for (const article of sourceArticles) {
-      await importItem('article', '', article.slug, article.doc.text, { checkpoint: null, media: article.media, updatedAt: article.updatedAt, fixture: article.doc.name.startsWith('fixtures/'), position: null });
+    for (const [kind, docs] of [
+      ['article', sourceArticles],
+      ['term', sourceTerms],
+    ] as const) {
+      for (const d of docs) await importItem(kind, '', d.slug, d.doc.text, { checkpoint: null, media: d.media, updatedAt: d.updatedAt, fixture: d.doc.name.startsWith('fixtures/'), position: null });
     }
     // Redirects and the addresses that have been live move to Postgres too; the files' are taken once.
     for (const r of fileRedirects) {
@@ -305,14 +326,14 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
  * may appear in what the build produced. (Published items' unpublished changes are never read
  * by a build at all: the source hands over Published Revisions only.) Returns problems found.
  */
-export async function draftLeaks(db: Db, result: { content: { paths: { title: string }[]; lessons: { title: string }[]; articles?: { title: string }[] }; manifest: { urls: string[] } }, mediaOut?: string): Promise<string[]> {
+export async function draftLeaks(db: Db, result: { content: { paths: { title: string }[]; lessons: { title: string }[]; articles?: { title: string }[]; terms?: { title: string }[] }; manifest: { urls: string[] } }, mediaOut?: string): Promise<string[]> {
   const drafts = await db
     .select({ kind: contentItems.kind, pathSlug: contentItems.pathSlug, slug: contentItems.slug, fields: contentRevisions.fields })
     .from(contentItems)
     .leftJoin(contentRevisions, eq(contentRevisions.id, contentItems.workingRevisionId))
     .where(eq(contentItems.state, 'draft'));
   const built = new Set(result.manifest.urls);
-  const titles = new Set([...result.content.paths, ...result.content.lessons, ...(result.content.articles ?? [])].map((p) => p.title));
+  const titles = new Set([...result.content.paths, ...result.content.lessons, ...(result.content.articles ?? []), ...(result.content.terms ?? [])].map((p) => p.title));
   const out: string[] = [];
   for (const d of drafts) {
     const url = urlOf(d);

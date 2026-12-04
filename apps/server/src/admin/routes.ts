@@ -222,7 +222,7 @@ export function adminRoutes(
   if (releases && content) {
     app.get('/content/items', async (c) => c.json({ items: await content.list(c.get('viewer').id) }));
 
-    const createBody = z.object({ kind: z.enum(['path', 'lesson', 'article']), title: z.string(), pathSlug: z.string().optional(), slug: z.string().optional() });
+    const createBody = z.object({ kind: z.enum(['path', 'lesson', 'article', 'term']), title: z.string(), pathSlug: z.string().optional(), slug: z.string().optional() });
     app.post('/content/items', async (c) => {
       if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
       const parsed = createBody.safeParse(await c.req.json().catch(() => null));
@@ -294,7 +294,10 @@ export function adminRoutes(
           // Articles (#155): a cover image next to it, its alt text, and up to 8 related pages.
           cover: z.string().regex(/^\.\/[^/]+$/).max(200).nullable(),
           coverAlt: z.string().trim().max(300).nullable(),
-          related: z.array(z.string().regex(/^(lesson:[a-z0-9-]+\/[a-z0-9-]+|path:[a-z0-9-]+|lab:[a-z0-9-]+|article:[a-z0-9-]+)$/)).max(8),
+          related: z.array(z.string().regex(/^(lesson:[a-z0-9-]+\/[a-z0-9-]+|path:[a-z0-9-]+|lab:[a-z0-9-]+|article:[a-z0-9-]+|term:[a-z0-9-]+)$/)).max(8),
+          // Glossary terms (#156): other names and a one- or two-sentence definition.
+          aka: z.array(z.string().trim().min(1).max(80)).max(8),
+          definition: z.string().trim().max(320),
         })
         .partial()
         .optional(),

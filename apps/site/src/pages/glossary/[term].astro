@@ -1,0 +1,12 @@
+---
+import TermView from '../../components/TermView.astro';
+import { content } from '../../content.ts';
+
+export function getStaticPaths() {
+  return content.terms.map((term) => ({ params: { term: term.slug }, props: { term } }));
+}
+
+const { term } = Astro.props;
+---
+
+<TermView term={term} />

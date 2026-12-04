@@ -1,12 +1,12 @@
 ---
 import { t } from '@hwdojo/shared';
 interface Props {
-  kind: 'path' | 'lesson' | 'article';
+  kind: 'path' | 'lesson' | 'article' | 'term';
 }
 const { kind } = Astro.props;
 ---
 
-<p class="banner" role="note">{t(kind === 'path' ? 'retired.path' : kind === 'article' ? 'retired.article' : 'retired.lesson')}</p>
+<p class="banner" role="note">{t(kind === 'path' ? 'retired.path' : kind === 'article' ? 'retired.article' : kind === 'term' ? 'retired.term' : 'retired.lesson')}</p>
 
 <style>
   .banner {

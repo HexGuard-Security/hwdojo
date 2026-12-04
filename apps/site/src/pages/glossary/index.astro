@@ -1,0 +1,119 @@
+---
+/** /glossary (spec #139, ticket #156): Published terms A to Z, grouped by first letter. */
+import { t } from '@hwdojo/shared';
+import { listedTerms } from '../../content.ts';
+import AppLayout from '../../layouts/AppLayout.astro';
+import { siteSearch } from '../../lib/site-search.ts';
+import { ORIGIN } from '../../lib/seo.ts';
+import '../../styles/lists.css';
+
+const terms = listedTerms();
+const search = siteSearch('glossary');
+const letterOf = (title: string) => {
+  const c = title.normalize('NFD').charAt(0).toUpperCase();
+  return /[A-Z]/.test(c) ? c : '#';
+};
+const groups = [...Map.groupBy(terms, (term) => letterOf(term.title))].map(([letter, items]) => ({ letter, id: letter === '#' ? 'other' : letter.toLowerCase(), items }));
+const set = {
+  '@type': 'DefinedTermSet',
+  '@id': `${ORIGIN}/glossary#set`,
+  name: 'hwdojo Glossary',
+  url: `${ORIGIN}/glossary`,
+  hasDefinedTerm: terms.map((term) => ({ '@type': 'DefinedTerm', name: term.title, description: term.definition, url: `${ORIGIN}${term.url}` })),
+};
+---
+
+<AppLayout title={search.title} description={search.description} crumbs={[{ label: t('glossary.title') }]} noindex={terms.length === 0} structuredData={terms.length ? [set] : []}>
+  <h1 class="large-title">{t('glossary.title')}</h1>
+  {
+    terms.length === 0 ? (
+      <p class="card muted">{t('glossary.none')}</p>
+    ) : (
+      <>
+        <nav class="letters" aria-label={t('glossary.letters')}>
+          <ul>
+            {groups.map((g) => (
+              <li>
+                <a href={`#${g.id}`}>{g.letter}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        {groups.map((g) => (
+          <section class="group" aria-labelledby={g.id}>
+            <h2 id={g.id} class="group-heading letter">
+              {g.letter}
+            </h2>
+            <ul class="grouped">
+              {g.items.map((term) => (
+                <li>
+                  <a class="term-row" href={term.url}>
+                    <span class="text">
+                      <span class="name">{term.title}</span>
+                      <small class="muted">{term.definition}</small>
+                    </span>
+                    <span aria-hidden="true">›</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </>
+    )
+  }
+</AppLayout>
+
+<style>
+  .letters ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+  }
+  .letters a {
+    display: grid;
+    place-items: center;
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+    border-radius: var(--radius-s);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .letters a:hover {
+    background: var(--tint);
+  }
+  .group + .group {
+    margin-block-start: 1.25rem;
+  }
+  .letter {
+    scroll-margin-block-start: 1rem;
+  }
+  .term-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0.875rem;
+    text-decoration: none;
+  }
+  li + li .term-row {
+    border-block-start: 1px solid var(--line);
+  }
+  .term-row:hover {
+    background: rgb(127 127 127 / 0.06);
+  }
+  .text {
+    display: grid;
+    gap: 0.125rem;
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .name {
+    font-weight: 600;
+  }
+  .text small {
+    font-size: var(--text-s);
+  }
+</style>

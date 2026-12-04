@@ -1,0 +1,12 @@
+---
+title: UART
+aka:
+  - serial console
+  - TTL serial
+definition: A two-wire asynchronous serial link, TX and RX plus ground, that most boards use for their debug console.
+status: published
+related:
+  - lesson:fixture-firmware/where-firmware-lives
+  - term:spi-flash
+---
+Fixture term. Both ends must agree on the baud rate, usually 115200.

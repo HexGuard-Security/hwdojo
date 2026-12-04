@@ -169,6 +169,13 @@
       "when": 1796404267443,
       "tag": "0023_articles",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796406854700,
+      "tag": "0024_glossary",
+      "breakpoints": true
     }
   ]
 }

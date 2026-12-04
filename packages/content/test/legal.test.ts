@@ -62,6 +62,6 @@ describe('legal pages', () => {
 
   it('only legal texts may link to site pages by path', async () => {
     const { errors } = await problemsOf({ ...legal(), 'paths/p/lessons/a/index.md': '---\ntitle: Lesson A\nsummary: A.\nminutes: 5\nstatus: published\n---\n\nSee [pricing](/pricing).\n' });
-    expect(errors).toContainEqual(expect.stringContaining('Link /pricing: use lesson:, path:, lab: or article: references'));
+    expect(errors).toContainEqual(expect.stringContaining('Link /pricing: use lesson:, path:, lab:, article: or term: references'));
   });
 });

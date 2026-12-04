@@ -15,8 +15,8 @@ import { unified } from 'unified';
 import { SKIP, visit } from 'unist-util-visit';
 import { type MediaOutput, renderImage, sourceTooLarge } from './media.ts';
 
-/** The internal link references: `lesson:<path>/<lesson>`, `path:<path>`, `lab:<lab>`, `article:<article>`. */
-export type LinkScheme = 'lesson' | 'lab' | 'path' | 'article';
+/** The internal link references: `lesson:<path>/<lesson>`, `path:<path>`, `lab:<lab>`, `article:<article>`, `term:<term>`. */
+export type LinkScheme = 'lesson' | 'lab' | 'path' | 'article' | 'term';
 
 /** Result of resolving a `lesson:`, `lab:`, `path:` or `article:` reference. */
 export type LinkResolution = { url: string } | { error: string };
@@ -98,7 +98,7 @@ function rehypeHwdojoLinksAndMedia(ctx: RenderContext) {
     visit(tree, 'element', (node, index, parent) => {
       if (node.tagName === 'a') {
         const href = String(node.properties.href ?? '');
-        const ref = /^(lesson|lab|path|article):(.+)$/.exec(href);
+        const ref = /^(lesson|lab|path|article|term):(.+)$/.exec(href);
         if (ref) {
           const result = ctx.resolveLink(ref[1] as LinkScheme, ref[2] ?? '');
           if ('error' in result) ctx.error(`Link ${href}: ${result.error}`);
@@ -108,7 +108,7 @@ function rehypeHwdojoLinksAndMedia(ctx: RenderContext) {
         } else if (href.startsWith('http://')) {
           ctx.warn(`Insecure link ${href}: use https:// if the site supports it`);
         } else if (!/^(https:\/\/|mailto:|#)/.test(href)) {
-          ctx.error(`Link ${href}: use lesson:, path:, lab: or article: references for internal links, or a full https:// URL`);
+          ctx.error(`Link ${href}: use lesson:, path:, lab:, article: or term: references for internal links, or a full https:// URL`);
         }
       }
       if (node.tagName === 'img' && parent && typeof index === 'number') {

@@ -51,7 +51,7 @@ export const lessonFrontmatter = z
   .strict();
 
 /** A reference to another page, as links store them (`lesson:p/l`, `path:p`, `lab:l`, `article:a`). */
-const reference = z.string().regex(/^(lesson:[a-z0-9-]+\/[a-z0-9-]+|path:[a-z0-9-]+|lab:[a-z0-9-]+|article:[a-z0-9-]+)$/, 'must be lesson:<path>/<lesson>, path:<path>, lab:<lab> or article:<article>');
+const reference = z.string().regex(/^(lesson:[a-z0-9-]+\/[a-z0-9-]+|path:[a-z0-9-]+|lab:[a-z0-9-]+|article:[a-z0-9-]+|term:[a-z0-9-]+)$/, 'must be lesson:<path>/<lesson>, path:<path>, lab:<lab>, article:<article> or term:<term>');
 
 /**
  * Articles (spec #139, ticket #155). `author` and `published` are filled in by the source (from the
@@ -73,10 +73,23 @@ export const articleFrontmatter = z
   .refine((a) => !a.cover || a.coverAlt, { message: 'a cover needs coverAlt (what the image shows)', path: ['coverAlt'] });
 export type ArticleFrontmatter = z.infer<typeof articleFrontmatter>;
 
+/** Glossary terms (#156): the term, its other names, a one- or two-sentence definition, an optional body. */
+export const termFrontmatter = z
+  .object({
+    ...searchFields,
+    title: z.string().min(1).max(80),
+    aka: z.array(z.string().trim().min(1).max(80)).max(8).default([]),
+    definition: z.string().trim().min(1).max(320),
+    status,
+    related: z.array(reference).max(8).default([]),
+  })
+  .strict();
+export type TermFrontmatter = z.infer<typeof termFrontmatter>;
+
 /** The site's own pages' search fields (content/site-pages.yaml, or Postgres). */
 export const sitePagesSchema = z
   .partialRecord(
-    z.enum(['home', 'paths', 'labs', 'articles', 'pricing']),
+    z.enum(['home', 'paths', 'labs', 'articles', 'glossary', 'pricing']),
     z.object({ title: z.string().trim().min(1).max(200).optional(), description: z.string().trim().min(1).max(500).optional() }).strict(),
   )
   .default({});

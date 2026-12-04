@@ -1,4 +1,4 @@
-import type { ArticlePage, LabPage, LessonPage, Level, PathPage, SiteContent, Status } from '@hwdojo/content';
+import type { ArticlePage, LabPage, TermPage, LessonPage, Level, PathPage, SiteContent, Status } from '@hwdojo/content';
 import data from './generated/content.json' with { type: 'json' };
 
 /** The content model written by the content build just before `astro build`. */
@@ -15,4 +15,6 @@ export const lessonsOf = (path: string): LessonPage[] => content.lessons.filter(
 export const showStatus = (status: Status) => status !== 'published';
 /** Articles a Visitor is offered (#155): Published only, newest first. */
 export const listedArticles = (): ArticlePage[] => content.articles.filter((a) => a.status === 'published');
+/** Glossary terms a Visitor is offered (#156): Published only, A to Z. */
+export const listedTerms = (): TermPage[] => content.terms.filter((t) => t.status === 'published');
 export const labBySlug = (slug: string): LabPage | undefined => content.labs.find((l) => l.slug === slug);

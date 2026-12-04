@@ -14,7 +14,7 @@ import { fill, messages } from './session.ts';
  */
 interface Item {
   id: number;
-  kind: 'path' | 'lesson' | 'article';
+  kind: 'path' | 'lesson' | 'article' | 'term';
   url: string;
   state: 'draft' | 'published' | 'retired';
   hasChanges: boolean;
@@ -35,6 +35,9 @@ interface Item {
     cover?: string | null;
     coverAlt?: string | null;
     related?: string[];
+    /** Glossary terms (#156). */
+    aka?: string[];
+    definition?: string | null;
   };
   /** A Lesson's Path title, for its default search title. */
   pathTitle: string | null;
@@ -179,7 +182,7 @@ async function open(first: Item) {
   const searchToggle = $<HTMLButtonElement>('[data-search-toggle]');
   const searchDefaults = () => ({
     title: defaultSearchTitle(field('title').value.trim() || item.fields.title || '', item.kind === 'lesson' ? (item.pathTitle ?? undefined) : undefined),
-    description: field('summary').value.trim(),
+    description: item.kind === 'term' ? $<HTMLTextAreaElement>('[data-definition]').value.trim() : field('summary').value.trim(),
   });
   const drawShare = () => {
     const v = search?.value();
@@ -291,7 +294,23 @@ async function open(first: Item) {
   let related: string[] = [...(item.fields.related ?? [])];
   const coverAlt = $<HTMLInputElement>('[data-cover-alt]');
   const relatedTitles = new Map<string, { title: string; kind: string }>();
-  if (item.kind === 'article') {
+  // Glossary terms (#156): a definition and other names instead of a summary; Related as Articles have it.
+  const definition = $<HTMLTextAreaElement>('[data-definition]');
+  const aka = $<HTMLInputElement>('[data-aka]');
+  if (item.kind === 'term') {
+    $<HTMLElement>('[data-summary-row]').hidden = true;
+    $<HTMLElement>('[data-term-fields]').hidden = false;
+    $<HTMLElement>('[data-cover-field]').hidden = true;
+    definition.value = item.fields.definition ?? '';
+    aka.value = (item.fields.aka ?? []).join(', ');
+    for (const f of [definition, aka])
+      f.addEventListener('input', () => {
+        search?.refresh();
+        drawShare();
+        changed();
+      });
+  }
+  if (item.kind === 'article' || item.kind === 'term') {
     $<HTMLElement>('[data-article-fields]').hidden = false;
     coverAlt.value = item.fields.coverAlt ?? '';
     const li = (...children: (Node | string)[]) => {
@@ -310,6 +329,8 @@ async function open(first: Item) {
       $<HTMLButtonElement>('[data-cover-choose]').disabled = !editable();
       $<HTMLButtonElement>('[data-cover-remove]').hidden = !cover || !editable();
       coverAlt.readOnly = !editable();
+      definition.readOnly = !editable();
+      aka.readOnly = !editable();
       coverAlt.required = Boolean(cover);
     };
     const drawRelated = () => {
@@ -349,7 +370,7 @@ async function open(first: Item) {
       searchTimer = setTimeout(async () => {
         const q = search.value.trim();
         if (!q) return results.replaceChildren();
-        const self = `article:${item.slug}`;
+        const self = `${item.kind}:${item.slug}`;
         const links = (await findLinks(q)).filter((l) => l.ref !== self && !related.includes(l.ref)).slice(0, 8);
         results.replaceChildren(
           ...links.map((l) => {
@@ -415,6 +436,10 @@ async function open(first: Item) {
     const minutes = Number(field('minutes').value);
     if (item.kind === 'lesson' && Number.isInteger(minutes) && minutes > 0) out.minutes = minutes;
     if (item.kind === 'article') Object.assign(out, { cover, coverAlt: coverAlt.value.trim() || null, related });
+    if (item.kind === 'term') {
+      delete out.summary;
+      Object.assign(out, { definition: definition.value.trim(), aka: aka.value.split(',').map((a) => a.trim()).filter(Boolean).slice(0, 8), related });
+    }
     const overrides = search?.value();
     if (overrides) Object.assign(out, { searchTitle: overrides.title, searchDescription: overrides.description, hideFromSearch: hide.checked });
     return out;
@@ -687,7 +712,7 @@ async function open(first: Item) {
     $('[data-address-prefix]').textContent = item.url.slice(0, item.url.length - item.slug.length);
     const warning = $<HTMLElement>('[data-address-warning]');
     warning.hidden = !item.everPublished;
-    warning.textContent = t(item.kind === 'path' ? 'admin.address.warningPath' : item.kind === 'article' ? 'admin.address.warningArticle' : 'admin.address.warning', { url: item.url });
+    warning.textContent = t(item.kind === 'path' ? 'admin.address.warningPath' : item.kind === 'article' ? 'admin.address.warningArticle' : item.kind === 'term' ? 'admin.address.warningTerm' : 'admin.address.warning', { url: item.url });
     addressDialog.returnValue = '';
     addressDialog.showModal();
     newSlug.select();

@@ -9,6 +9,9 @@ import type { MediaOutput } from './media.ts';
 import {
   type ArticlePage,
   articleUrl,
+  type RelatedLink,
+  type TermPage,
+  termUrl,
   type ContentSet,
   type GradedQuestion,
   type ItemSummary,
@@ -43,6 +46,8 @@ import { build as esbuild } from 'esbuild';
 import {
   type ArticleFrontmatter,
   articleFrontmatter,
+  type TermFrontmatter,
+  termFrontmatter,
   catalogueSchema,
   checkpointSchema,
   pricingSchema,
@@ -241,7 +246,7 @@ export function readingMinutes(html: string): number {
 }
 
 /** Pages outside the content files that a redirect may point at. */
-export const STATIC_URLS = ['/', '/paths', '/labs', '/articles', '/pricing', '/contact'];
+export const STATIC_URLS = ['/', '/paths', '/labs', '/articles', '/glossary', '/pricing', '/contact'];
 const URL_SHAPE = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*\/?)*$/;
 
 /**
@@ -452,6 +457,22 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
     articles.set(sa.slug, { slug: sa.slug, file: sa.doc.name, ...loaded, media: sa.media, updatedAt: sa.updatedAt });
   }
 
+  // ---- Glossary terms (#156) ----
+  const terms = new Map<string, { slug: string; file: string; fm: TermFrontmatter; body: string; media: SourceMedia; updatedAt: string | null }>();
+  const sourceTerms = source.terms?.(problems) ?? [];
+  for (const st of sourceTerms) {
+    if (st.withheld) continue;
+    if (terms.has(st.slug)) {
+      problems.error(st.doc.name, `a Glossary term named "${st.slug}" already exists`);
+      continue;
+    }
+    const loaded = readValidated(st.doc, termFrontmatter, problems);
+    if (!loaded || !visible(loaded.fm.status)) continue;
+    terms.set(st.slug, { slug: st.slug, file: st.doc.name, ...loaded, media: st.media, updatedAt: st.updatedAt });
+  }
+  /** term slug → the Published Lessons and Articles linking to it, by URL. */
+  const usedIn = new Map<string, Map<string, RelatedLink>>();
+
   // ---- catalogue rules ----
   const seenInCatalogue = new Map<string, Level>();
   for (const level of LEVELS) {
@@ -525,7 +546,15 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
 
   // ---- links ----
   const isDraft = (status: string) => status === 'draft';
-  const resolverFor = (sourceStatus: string) => (scheme: LinkScheme, target: string): LinkResolution => {
+  const resolverFor = (sourceStatus: string, from?: RelatedLink) => (scheme: LinkScheme, target: string): LinkResolution => {
+    if (scheme === 'term') {
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(target)) return { error: 'use term:<term>' };
+      const term = terms.get(target);
+      if (!term) return { error: sourceTerms.some((t) => t.slug === target) ? `Glossary term "${target}" is a Draft` : `Glossary term "${target}" does not exist` };
+      if (isDraft(term.fm.status) && !isDraft(sourceStatus)) return { error: `Glossary term "${target}" is a Draft` };
+      if (from) usedIn.set(target, (usedIn.get(target) ?? new Map()).set(from.url, from));
+      return { url: termUrl(target) };
+    }
     if (scheme === 'article') {
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(target)) return { error: 'use article:<article>' };
       const article = articles.get(target);
@@ -558,12 +587,13 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
   };
 
   // ---- render ----
-  const render = async (body: string, name: string, dir: string, status: string, referenced: Set<string>) =>
+  /** `from`: a Published Lesson or Article, so the terms it links to list it under Used in (#156). */
+  const render = async (body: string, name: string, dir: string, status: string, referenced: Set<string>, from?: RelatedLink) =>
     renderMarkdown(body, {
       file: name,
       dir,
       media,
-      resolveLink: resolverFor(status),
+      resolveLink: resolverFor(status, from),
       error: (m) => problems.error(name, m),
       warn: (m) => problems.warn(name, m),
       referencedMedia: referenced,
@@ -640,7 +670,8 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
     for (const lesson of path.lessons.values()) {
       if (!visible(lesson.fm.status)) continue;
       const refs = new Set<string>();
-      const html = await render(lesson.body, lesson.file, lesson.media.dir, lesson.fm.status, refs);
+      const usedBy = lesson.fm.status === 'published' && path.fm.status === 'published' ? { kind: 'lesson' as const, title: lesson.fm.title, url: lessonUrl(path.slug, lesson.slug) } : undefined;
+      const html = await render(lesson.body, lesson.file, lesson.media.dir, lesson.fm.status, refs, usedBy);
       checkUnreferencedMedia(lesson.media, refs);
       const checkpoint = loadCheckpoint(lesson.checkpoint, problems);
       if (checkpoint) checkpoints[lessonKey(path.slug, lesson.slug)] = { questions: checkpoint.graded };
@@ -715,6 +746,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
   // ---- Articles ----
   const titleOf = (scheme: string, target: string): string | null => {
     if (scheme === 'article') return articles.get(target)?.fm.title ?? null;
+    if (scheme === 'term') return terms.get(target)?.fm.title ?? null;
     if (scheme === 'path') return paths.get(target)?.fm.title ?? null;
     if (scheme === 'lab') return labs.get(target)?.fm.title ?? null;
     const [p, l] = target.split('/');
@@ -723,7 +755,8 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
   const articlePages: ArticlePage[] = [];
   for (const article of articles.values()) {
     const refs = new Set<string>();
-    const html = await render(article.body, article.file, article.media.dir, article.fm.status, refs);
+    const usedBy = article.fm.status === 'published' ? { kind: 'article' as const, title: article.fm.title, url: articleUrl(article.slug) } : undefined;
+    const html = await render(article.body, article.file, article.media.dir, article.fm.status, refs, usedBy);
     const { cover, coverAlt } = article.fm;
     const coverHtml = cover && coverAlt ? (await render(`![${coverAlt.replace(/([[\]\\])/g, '\\$1')}](${cover})`, article.file, article.media.dir, article.fm.status, refs)).replace(/^<p>([\s\S]*)<\/p>\s*$/, '$1') : null;
     checkUnreferencedMedia(article.media, refs);
@@ -754,6 +787,40 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
   }
   articlePages.sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '') || a.title.localeCompare(b.title));
 
+  // ---- Glossary terms: after Lessons and Articles, so Used in is complete ----
+  const relatedOf = (refs: string[], file: string, status: string, self: string): RelatedLink[] => {
+    const out: RelatedLink[] = [];
+    for (const ref of refs) {
+      const scheme = ref.slice(0, ref.indexOf(':')) as LinkScheme;
+      const target = ref.slice(ref.indexOf(':') + 1);
+      const resolved = resolverFor(status)(scheme, target);
+      if ('error' in resolved) problems.error(file, `related: ${resolved.error}`);
+      else if (ref === self) problems.error(file, 'related: a page can’t be related to itself');
+      else out.push({ kind: scheme, title: titleOf(scheme, target) ?? target, url: resolved.url });
+    }
+    return out;
+  };
+  const termPages: TermPage[] = [];
+  for (const term of terms.values()) {
+    const refs = new Set<string>();
+    const html = term.body.trim() ? await render(term.body, term.file, term.media.dir, term.fm.status, refs) : '';
+    checkUnreferencedMedia(term.media, refs);
+    termPages.push({
+      slug: term.slug,
+      title: term.fm.title,
+      aka: term.fm.aka,
+      definition: term.fm.definition,
+      status: term.fm.status,
+      url: termUrl(term.slug),
+      html,
+      related: relatedOf(term.fm.related, term.file, term.fm.status, `term:${term.slug}`),
+      usedIn: [...(usedIn.get(term.slug)?.values() ?? [])].sort((a, b) => a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title)),
+      updatedAt: term.updatedAt,
+      search: { title: term.fm.searchTitle ?? defaultSearchTitle(term.fm.title), description: term.fm.searchDescription ?? term.fm.definition, hidden: term.fm.hideFromSearch ?? false },
+    });
+  }
+  termPages.sort((a, b) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }));
+
   // ---- pricing ----
   let pricing: Pricing = { placeholder: true, plans: [] };
   const pricingDoc = source.pricing();
@@ -783,7 +850,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
   for (const p of placeholders) problems.warn(p.split(':')[0] ?? 'legal', `still has a placeholder to fill in before launch: ${p.split(': ').slice(1).join(': ')}`);
 
   // ---- URLs: redirects, and nothing from the last Release may disappear (ADR 0005) ----
-  const urls = [...pathPages.map((p) => p.url), ...lessonPages.map((l) => l.url), ...labPages.map((l) => l.url), ...articlePages.map((a) => a.url)].sort();
+  const urls = [...pathPages.map((p) => p.url), ...lessonPages.map((l) => l.url), ...labPages.map((l) => l.url), ...articlePages.map((a) => a.url), ...termPages.map((t) => t.url)].sort();
   const redirects = loadRedirects(source.redirects(), new Set(urls), problems);
   if (contentSet === 'production') {
     const live = new Set([...urls, ...redirects.map((r) => r.from)]);
@@ -815,6 +882,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
     lessons: lessonPages,
     labs: labPages,
     articles: articlePages,
+    terms: termPages,
     pricing,
     sitePages,
   };

@@ -48,7 +48,7 @@ export const defaultSearchTitle = (title: string, pathTitle?: string) => (pathTi
 export const SEARCH_LIMITS = { title: 60, description: 160, thinDescription: 50 } as const;
 
 /** The site's own pages with search fields in the admin's Search & links section. */
-export const SITE_PAGES = ['home', 'paths', 'labs', 'articles', 'pricing'] as const;
+export const SITE_PAGES = ['home', 'paths', 'labs', 'articles', 'glossary', 'pricing'] as const;
 export type SitePageId = (typeof SITE_PAGES)[number];
 export type SitePages = Partial<Record<SitePageId, { title?: string | undefined; description?: string | undefined }>>;
 
@@ -123,6 +123,31 @@ export interface LabPage {
   updatedAt: string | null;
 }
 
+/** A page an Article or term points readers to. */
+export interface RelatedLink {
+  kind: 'path' | 'lesson' | 'lab' | 'article' | 'term';
+  title: string;
+  url: string;
+}
+
+/** A Glossary term (#156) at /glossary/<slug>. */
+export interface TermPage {
+  slug: string;
+  title: string;
+  /** Also known as. */
+  aka: string[];
+  definition: string;
+  status: Status;
+  url: string;
+  /** The optional longer explanation, rendered; empty when there is none. */
+  html: string;
+  related: RelatedLink[];
+  /** Published Lessons and Articles that link to this term, computed at build. */
+  usedIn: RelatedLink[];
+  updatedAt: string | null;
+  search: SearchFields;
+}
+
 /** An Article (spec #139, ticket #155): a standalone guide at /articles/<slug>. */
 export interface ArticlePage {
   slug: string;
@@ -133,7 +158,7 @@ export interface ArticlePage {
   html: string;
   /** The cover image's rendered <picture> (or <img> for SVG), or null. */
   coverHtml: string | null;
-  related: { kind: 'path' | 'lesson' | 'lab' | 'article'; title: string; url: string }[];
+  related: RelatedLink[];
   /** The author's public name: never an email address. */
   author: string;
   /** First Published (ISO), or null for a Draft. */
@@ -176,6 +201,8 @@ export interface SiteContent {
   labs: LabPage[];
   /** Articles, newest first by publish date. */
   articles: ArticlePage[];
+  /** Glossary terms, A to Z. */
+  terms: TermPage[];
   pricing: Pricing;
   /** Search overrides for the landing page, /paths, /labs and Pricing; each page has its own defaults. */
   sitePages: SitePages;
@@ -220,4 +247,5 @@ export const pathUrl = (path: string) => `/paths/${path}`;
 export const lessonUrl = (path: string, lesson: string) => `/paths/${path}/${lesson}`;
 export const labUrl = (lab: string) => `/labs/${lab}`;
 export const articleUrl = (article: string) => `/articles/${article}`;
+export const termUrl = (term: string) => `/glossary/${term}`;
 export const benchUrl = (lab: string) => `/labs/${lab}/bench`;

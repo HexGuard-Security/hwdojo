@@ -10,7 +10,7 @@ import { fill, messages } from './session.ts';
  */
 interface Item {
   id: number;
-  kind: 'path' | 'lesson' | 'lab' | 'article';
+  kind: 'path' | 'lesson' | 'lab' | 'article' | 'term';
   slug: string;
   url: string;
   title: string;

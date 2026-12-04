@@ -5,7 +5,7 @@ import Footer from '../components/Footer.astro';
 import TabBar from '../components/TabBar.astro';
 import TopBar from '../components/TopBar.astro';
 import ScopeCapture from '../components/ScopeCapture.astro';
-import { content, listedArticles } from '../content.ts';
+import { content, listedArticles, listedTerms } from '../content.ts';
 import { siteSearch } from '../lib/site-search.ts';
 import { ORIGIN, organization } from '../lib/seo.ts';
 import '../styles/lists.css';
@@ -13,6 +13,7 @@ import '../styles/lists.css';
 const search = siteSearch('home');
 const catalogue = content.catalogue.filter((l) => l.paths.length > 0);
 const latest = listedArticles().slice(0, 3);
+const hasGlossary = listedTerms().length > 0;
 ---
 
 <Base
@@ -82,7 +83,10 @@ const latest = listedArticles().slice(0, 3);
               </li>
             ))}
           </ul>
-          <p class="more"><a href="/articles">{t('landing.allArticles')}</a></p>
+          <p class="more">
+            <a href="/articles">{t('landing.allArticles')}</a>
+            {hasGlossary && <a href="/glossary">{t('landing.glossary')}</a>}
+          </p>
         </section>
       )
     }
@@ -150,6 +154,9 @@ const latest = listedArticles().slice(0, 3);
     min-inline-size: 0;
   }
   .more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
     margin-block-start: 0.5rem;
     padding-inline-start: 0.875rem;
   }

@@ -23,6 +23,8 @@ export interface ContentSource {
   labs(problems: Problems): SourceLab[];
   /** Every Article, whatever its status (#155); none if the source has no Articles yet. */
   articles?(problems: Problems): SourceArticle[];
+  /** Every Glossary term, whatever its status (#156). Same shape as an Article. */
+  terms?(problems: Problems): SourceArticle[];
   pricing(): SourceText | null;
   redirects(): SourceText | null;
   /** The site's own pages' search fields (#157); none means every page uses its defaults. */
@@ -130,6 +132,24 @@ export function filesSource(contentDir: string, contentSet: ContentSet): Content
       .filter((full) => statSync(full).isFile() && isMediaFile(full)),
   });
 
+  /** Articles and Glossary terms: one folder each, with index.md and its media. */
+  const documents = (folder: string, problems: Problems): SourceArticle[] => {
+    const out: SourceArticle[] = [];
+    for (const root of roots) {
+      for (const docSlug of listDirs(join(root, folder))) {
+        const dir = join(root, folder, docSlug);
+        const file = join(dir, 'index.md');
+        if (!SLUG.test(docSlug)) problems.error(rel(dir), 'folder name must be lowercase words joined by hyphens');
+        if (!existsSync(file)) {
+          problems.error(rel(dir), 'missing index.md');
+          continue;
+        }
+        out.push({ slug: docSlug, doc: text(file), media: mediaIn(dir), updatedAt: gitUpdated(dir) });
+      }
+    }
+    return out;
+  };
+
   return {
     catalogues(problems) {
       const out: SourceText[] = [];
@@ -175,22 +195,8 @@ export function filesSource(contentDir: string, contentSet: ContentSet): Content
       return out;
     },
 
-    articles(problems) {
-      const out: SourceArticle[] = [];
-      for (const root of roots) {
-        for (const articleSlug of listDirs(join(root, 'articles'))) {
-          const dir = join(root, 'articles', articleSlug);
-          const file = join(dir, 'index.md');
-          if (!SLUG.test(articleSlug)) problems.error(rel(dir), 'folder name must be lowercase words joined by hyphens');
-          if (!existsSync(file)) {
-            problems.error(rel(dir), 'missing index.md');
-            continue;
-          }
-          out.push({ slug: articleSlug, doc: text(file), media: mediaIn(dir), updatedAt: gitUpdated(dir) });
-        }
-      }
-      return out;
-    },
+    articles: (problems) => documents('articles', problems),
+    terms: (problems) => documents('glossary', problems),
 
     labs(problems) {
       const out: SourceLab[] = [];

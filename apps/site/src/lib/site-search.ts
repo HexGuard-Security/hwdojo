@@ -11,6 +11,7 @@ export const siteSearchDefaults: Record<SitePageId, { title: string; description
   paths: { title: `${t('paths.title')} · hwdojo`, description: t('paths.description') },
   labs: { title: `${t('labs.title')} · hwdojo`, description: t('labs.description') },
   articles: { title: `${t('articles.title')} · hwdojo`, description: t('articles.description') },
+  glossary: { title: `${t('glossary.title')} · hwdojo`, description: t('glossary.description') },
   pricing: { title: `${t('pricing.title')} · hwdojo`, description: t('pricing.description') },
 };
 

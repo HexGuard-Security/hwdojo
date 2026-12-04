@@ -80,11 +80,21 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
       <label for="f-title">{t('admin.editor.fieldTitle')}</label>
       <input id="f-title" maxlength="120" required data-field="title" />
       <p class="address-row"><span class="address-label">{t('admin.address.label')}</span> <span class="address" data-address></span> <button class="button small" type="button" data-change-address hidden>{t('admin.address.change')}</button></p>
-      <label for="f-summary">{t('admin.editor.fieldSummary')}</label>
-      <textarea id="f-summary" rows="2" maxlength="400" aria-describedby="f-summary-hint" data-field="summary"></textarea>
-      <p class="hint" id="f-summary-hint"><span>{t('admin.editor.summaryHint')}</span> <span data-summary-count></span></p>
+      <div class="field-group" data-summary-row>
+        <label for="f-summary">{t('admin.editor.fieldSummary')}</label>
+        <textarea id="f-summary" rows="2" maxlength="400" aria-describedby="f-summary-hint" data-field="summary"></textarea>
+        <p class="hint" id="f-summary-hint"><span>{t('admin.editor.summaryHint')}</span> <span data-summary-count></span></p>
+      </div>
+      <div class="field-group" data-term-fields hidden>
+        <label for="f-definition">{t('admin.term.definition')}</label>
+        <textarea id="f-definition" rows="3" maxlength="320" aria-describedby="f-definition-hint" data-definition></textarea>
+        <p class="hint" id="f-definition-hint">{t('admin.term.definitionHint')}</p>
+        <label for="f-aka">{t('admin.term.aka')}</label>
+        <input id="f-aka" maxlength="400" aria-describedby="f-aka-hint" data-aka />
+        <p class="hint" id="f-aka-hint">{t('admin.term.akaHint')}</p>
+      </div>
       <div class="article-fields" data-article-fields hidden>
-        <fieldset class="cover-field">
+        <fieldset class="cover-field" data-cover-field>
           <legend>{t('admin.article.cover')}</legend>
           <div class="cover-preview" data-cover-preview></div>
           <div class="row">
@@ -270,6 +280,14 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
       max-block-size: calc(100vh - 2rem);
       overflow-y: auto;
     }
+  }
+  .field-group {
+    display: grid;
+    gap: 0.375rem;
+  }
+  .field-group[hidden],
+  .cover-field[hidden] {
+    display: none;
   }
   .article-fields {
     display: grid;

@@ -4,7 +4,7 @@ summary: Fixture Lesson that uses every Markdown directive.
 minutes: 8
 status: published
 ---
-Firmware usually sits in an external SPI flash chip or inside the microcontroller itself.
+Firmware usually sits in an external [SPI flash](term:spi-flash) chip or inside the microcontroller itself.
 
 :::note
 Always identify the chip before you connect anything to it.

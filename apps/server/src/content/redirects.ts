@@ -161,7 +161,7 @@ export class RedirectsAdmin {
       for (const r of under) await tx.update(redirects).set({ to: newUrl + r.to.slice(oldUrl.length), updatedAt: now }).where(eq(redirects.from, r.from));
       await tx.delete(redirects).where(sql`${redirects.from} = ${redirects.to}`);
 
-      if (item.publishedRevisionId !== null && item.kind !== 'article') {
+      if (item.publishedRevisionId !== null && (item.kind === 'path' || item.kind === 'lesson')) {
         await tx.insert(contentMoves).values({ kind: item.kind, fromPath: item.pathSlug, fromSlug: item.slug, toPath: item.pathSlug, toSlug: slug, createdAt: now });
       }
       return { url: newUrl, redirects: moves.length, live: item.publishedRevisionId !== null };
@@ -215,10 +215,10 @@ async function rewriteReferences(tx: Tx, item: typeof contentItems.$inferSelect,
           [new RegExp(`\\bpath:${esc(item.slug)}${end}`, 'g'), `path:${slug}`],
           [new RegExp(`\\blesson:${esc(item.slug)}/`, 'g'), `lesson:${slug}/`],
         ]
-      : item.kind === 'article'
-        ? [[new RegExp(`\\barticle:${esc(item.slug)}${end}`, 'g'), `article:${slug}`]]
+      : item.kind === 'article' || item.kind === 'term'
+        ? [[new RegExp(`\\b${item.kind}:${esc(item.slug)}${end}`, 'g'), `${item.kind}:${slug}`]]
         : [[new RegExp(`\\blesson:${esc(item.pathSlug)}/${esc(item.slug)}${end}`, 'g'), `lesson:${item.pathSlug}/${slug}`]];
-  const needle = item.kind === 'path' ? `%:${item.slug}%` : item.kind === 'article' ? `%article:${item.slug}%` : `%lesson:${item.pathSlug}/${item.slug}%`;
+  const needle = item.kind === 'path' ? `%:${item.slug}%` : item.kind === 'article' || item.kind === 'term' ? `%${item.kind}:${item.slug}%` : `%lesson:${item.pathSlug}/${item.slug}%`;
   const rewrite = (text: string) => rules.reduce((b, [re, to]) => b.replace(re, to), text);
   const revs = await tx.select({ id: contentRevisions.id, body: contentRevisions.body }).from(contentRevisions).where(like(contentRevisions.body, needle));
   for (const r of revs) {

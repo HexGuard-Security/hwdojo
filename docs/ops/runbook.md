@@ -150,6 +150,11 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **The byline** is the public author name of whoever started the Article, set on the admin Overview ("Your author name"). It can't be an email address; with none set, the byline is "hwdojo". The date is the first Publish.
 - **Files:** fixture Articles live in `content/fixtures/articles/<slug>/index.md` (with `author` and `published` written by hand).
 
+**Glossary terms** (#156):
+- **Where they are:** content items of kind `term` at `/glossary/<slug>`, listed A to Z at `/glossary` (Published only). Each has the term, other names ("also known as"), a definition (the listing line, the search description and the page's lead), an optional body and Related pages.
+- **Linking:** pages link to a term as `term:<slug>`. **Used in** on a term's page is computed by the build: the Published Lessons and Articles that link to it.
+- **Files:** fixture terms live in `content/fixtures/glossary/<slug>/index.md`.
+
 **The media library** (#153):
 - **Where originals are:** `/srv/hwdojo/<env>/media/<xx>/<sha256>` (`MEDIA_DIR`), made by `ops/provision.sh` (owner and group `hwdojo-<env>`, mode 2770). Their details (file name, size, uploader, default alt text, Unused since) are in the `media` table. Revisions name the images they use by hash.
 - **Uploads:** PNG, JPEG, WebP, AVIF, GIF and SVG up to 10 MB. They are scaled to at most 2,400 px wide and stripped of EXIF (GPS included). SVGs lose scripts, event handlers, `foreignObject`, styles and links. Anything else is refused with a message.

@@ -2,7 +2,7 @@
 /** The one footer (spec #95): the company line, the legal links (only here) and the copyright. */
 import { t } from '@hwdojo/shared';
 import LegalLinks from './LegalLinks.astro';
-import { content, listedArticles } from '../content.ts';
+import { content, listedArticles, listedTerms } from '../content.ts';
 
 const year = String(new Date().getFullYear());
 const seller = content.seller;
@@ -12,6 +12,7 @@ const seller = content.seller;
   <div class="inner">
     {seller && <span class="company">{t('footer.company', { tradingAs: seller.tradingAs, legalName: seller.legalName, city: seller.city })}</span>}
     {listedArticles().length > 0 && <a class="articles" href="/articles">{t('footer.articles')}</a>}
+    {listedTerms().length > 0 && <a class="glossary" href="/glossary">{t('footer.glossary')}</a>}
     <LegalLinks label={t('legal.footer')} />
     <span>{t('footer.copyright', { year })}</span>
   </div>

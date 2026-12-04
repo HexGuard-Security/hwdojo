@@ -7,6 +7,7 @@
 import { t } from '@hwdojo/shared';
 import ArticleView from '../../../../components/ArticleView.astro';
 import LessonView from '../../../../components/LessonView.astro';
+import TermView from '../../../../components/TermView.astro';
 import PathView from '../../../../components/PathView.astro';
 import AppLayout from '../../../../layouts/AppLayout.astro';
 import { previewOf } from '../../../../lib/preview.ts';
@@ -19,6 +20,7 @@ if (!preview) return new Response(null, { status: 404 });
 {preview.kind === 'lesson' && <LessonView lesson={preview.lesson} path={preview.path} preview />}
 {preview.kind === 'path' && <PathView path={preview.path} preview />}
 {preview.kind === 'article' && <ArticleView article={preview.article} preview />}
+{preview.kind === 'term' && <TermView term={preview.term} preview />}
 {
   preview.kind === 'problems' && (
     <AppLayout title={`${preview.title} · hwdojo`} crumbs={[]} noindex>
