@@ -635,6 +635,21 @@ export const contentComments = pgTable(
 );
 
 /**
+ * Agent authoring (spec #139, ticket #154): bearer tokens for the authoring API, stored as a
+ * SHA-256 hash. They act as the one "Agent" Account, with an Editor's content permissions only.
+ */
+export const agentTokens = pgTable('agent_tokens', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  /** Which agent or job it's for, e.g. "content-bot". */
+  name: text('name').notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  reason: text('reason').notNull(),
+  createdAt: createdAt(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+});
+
+/**
  * Soft locks (spec #139, ticket #148): one writer edits an item at a time. The editor checks in
  * (seen_at) while it's open; saves mark activity (active_at). A lock nobody has checked in on for
  * a while lapses; one whose holder has gone quiet can be taken over. Their last save is kept.

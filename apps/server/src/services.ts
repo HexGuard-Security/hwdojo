@@ -18,6 +18,8 @@ import { ingestOrigin, sentryReporter } from './monitoring.ts';
 import { accountRoutes } from './account/routes.ts';
 import { AccountService } from './account/service.ts';
 import { adminRoutes } from './admin/routes.ts';
+import { authoringRoutes } from './authoring/routes.ts';
+import { AgentTokens } from './authoring/tokens.ts';
 import { ContentAdmin } from './content/admin.ts';
 import { Schedules } from './content/schedules.ts';
 import { SitePagesAdmin } from './content/site-pages.ts';
@@ -142,6 +144,13 @@ export async function createServices(
         if (!session) return null;
         return { id: session.user.id, role: (session.user as { role?: string | null }).role ?? null, sessionCreatedAt: new Date(session.session.createdAt) };
       },
+    }),
+    // Agents author through bearer tokens (#154), as the Agent Account with an Editor's content permissions.
+    authoring: authoringRoutes({
+      tokens: new AgentTokens(database.db, clock),
+      content: new ContentAdmin(database.db, clock, config.contentDir, manifest),
+      releases: new Releases(database.db, clock),
+      locks: new ContentLocks(database.db, clock, { quietMs: config.lockQuietMs }),
     }),
     account: accountRoutes(new AccountService(database.db, mailer, clock), {
       clock,

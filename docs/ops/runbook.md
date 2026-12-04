@@ -145,6 +145,15 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - `node apps/server/src/content/build-cli.ts --set …`: the content build from Postgres. A production build is refused if any Draft's address or title is in it.
 - `node apps/server/src/content/release-worker.ts run --env …`: what the timer runs.
 
+**Agent authoring** (#154):
+- **What agents can do:** through `/api/authoring` with a bearer token, an agent creates and edits Drafts, attaches images, runs the Publish check and requests Publish. These are the same validations as an Editor's, and it waits on an Editor's soft lock. Its work is recorded as the **Agent** Account, so history says "Agent". The token opens nothing else: no admin, no Account, no Retire, free/paid or redirects.
+- **Tokens:**
+  - Make one on the box with `sudo -u hwdojo-<env> env $(cat /etc/hwdojo/<env>.env | xargs) node apps/server/src/authoring/token-cli.ts create --name <bot> --reason "<why>"`.
+  - It's printed once, and only its hash is kept.
+  - `list` shows each token's last use; `revoke --id <n> --reason "<why>"` stops it at once.
+  - Making and revoking a token are in the audit log.
+- **The CLI** (only Node needed): `HWDOJO_URL=https://hwdojo.com HWDOJO_AGENT_TOKEN=hwa_… node apps/server/src/authoring/author-cli.ts push lesson.md --item <id> [--media fig.png] [--publish --note "…"]`, or `--new <path|lesson|article|term> [--path <path>]`. The file's frontmatter sets the fields; `list` shows items and ids.
+
 **Labs in the admin** (#152):
 - **Two halves:** a Lab's **Lab package** stays in git (Board, tools, firmware, Flag settings, Checks, solution, and which Steps exist, in order), while its text is a content item of kind `lab` (title, summary, minutes, what you'll learn, introduction, each Step's title, body and hints). The build puts them back together; with today's text the pages and Bench are byte-identical.
 - **A new Lab** is imported as a Draft when its package ships in a code Release. Publish is refused for a Lab whose package isn't in the running code.

@@ -183,6 +183,13 @@
       "when": 1796407595474,
       "tag": "0025_labs_in_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796410047146,
+      "tag": "0026_agent_tokens",
+      "breakpoints": true
     }
   ]
 }

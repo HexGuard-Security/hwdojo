@@ -29,6 +29,9 @@ export interface AppDeps {
   /** /api/admin: Admin-only, recent sign-in. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   admin?: Hono<any, BlankSchema, '/'>;
+  /** The authoring API for agents (#154), bearer-token only. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
+  authoring?: Hono<any, BlankSchema, '/'>;
   /** /api/payments, /api/account/pass, /api/webhooks/:provider. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   payments?: Hono<any, BlankSchema, '/'>;
@@ -64,7 +67,7 @@ export interface AppDeps {
 
 export type AppEnv = { Variables: { clock: Clock } };
 
-export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, account, contact, resendWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
+export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, authoring, account, contact, resendWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
   const contentSecurityPolicy = sitePolicy(errorReportingOrigin);
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const errorPage = readFileSync(join(staticDir, '500.html'), 'utf8');
@@ -123,6 +126,7 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
   if (learning) app.route('/api/learning', learning);
   if (labs) app.route('/api/labs', labs);
   if (admin) app.route('/api/admin', admin);
+  if (authoring) app.route('/api/authoring', authoring);
   if (contact) app.route('/api/contact', contact);
   // Before the payments sub-app, which also serves /api/account/pass.
   if (account) app.route('/api/account', account);
