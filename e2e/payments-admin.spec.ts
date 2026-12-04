@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { makeAdmin, needsDatabase, signIn } from './helpers.ts';
@@ -28,4 +29,29 @@ test('an Admin sees Purchases and Grants with per-currency totals and exports a 
   expect(csv.split('\n')[0]).toBe('when,account,source,plan,months,days,currency,amount,status,provider,provider_ref,id');
   expect(csv).not.toContain('@');
   await expect(exportForm.getByRole('status')).toContainText('Downloaded hwdojo-payments-2020-01-01-to-2030-12-31.csv');
+});
+
+test('Refund… on a paid Purchase shows the window and, with no provider connected, refunds nothing', async ({ page }) => {
+  // A paid INR Purchase through the fake provider (which has no refunds, as Razorpay and Paddle don't yet).
+  const buyer = `buyer-${Date.now()}@test.hwdojo.com`;
+  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
+  url.pathname = '/hwdojo_e2e';
+  const id = `pur_e2e${Date.now()}`;
+  execFileSync('psql', [url.toString(), '-qc', `insert into users (id, name, email, email_verified, created_at, updated_at) values ('${id}_u', 'Buyer', '${buyer}', true, now(), now()); insert into purchases (id, user_id, plan, months, currency, amount_minor, provider, provider_ref, status, created_at, paid_at) values ('${id}', '${id}_u', '3m', 3, 'INR', 149900, 'fake', 'fake_ref', 'paid', now(), now())`], { stdio: 'pipe' });
+
+  const email = await signIn(page, '/');
+  makeAdmin(email);
+  await signIn(page, '/admin/payments', email);
+  const row = page.locator('[data-rows] tr').filter({ hasText: buyer });
+  await row.getByRole('button', { name: /^Refund…/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Refund' });
+  await expect(dialog.getByText('Full refund of ₹1,499 for a 3-month Pass.')).toBeVisible();
+  await expect(dialog.getByText(/Within the 14-day refund window/)).toBeVisible();
+  await expect(dialog.getByText('Receipt: None yet.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Refund' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Give a reason of at least 3 characters.');
+  await dialog.getByLabel('Reason (kept in the audit log)').fill('Bought by mistake');
+  await dialog.getByRole('button', { name: 'Refund' }).click();
+  await expect(page.locator('[data-refund-status]')).toHaveText('Payment provider not connected yet. Nothing was refunded.');
+  await expect(page.locator('[data-rows] tr').filter({ hasText: buyer })).toContainText('Paid');
 });

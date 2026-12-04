@@ -49,6 +49,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
               <th scope="col">{t('admin.pay.col.what')}</th>
               <th scope="col" class="num">{t('admin.pay.col.amount')}</th>
               <th scope="col">{t('admin.pay.col.status')}</th>
+              <th scope="col"><span class="visually-hidden">{t('admin.pay.col.actions')}</span></th>
             </tr>
           </thead>
           <tbody data-rows aria-busy="true"></tbody>
@@ -56,6 +57,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       </div>
     </section>
 
+    <p class="status" role="status" data-refund-status></p>
     <form class="card export" data-export aria-labelledby="export-h">
       <h2 id="export-h">{t('admin.pay.export')}</h2>
       <p class="hint">{t('admin.pay.exportLede')}</p>
@@ -71,6 +73,23 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       <p class="hint" role="status" data-export-status></p>
     </form>
   </div>
+  <dialog class="card" data-refund-dialog aria-labelledby="refund-h">
+    <form method="dialog" class="refund-form">
+      <h2 id="refund-h">{t('admin.refund.title')}</h2>
+      <p data-refund-amount></p>
+      <p class="hint" data-refund-window></p>
+      <p class="hint">{t('admin.refund.effect')}</p>
+      <p class="hint" data-receipt></p>
+      <div data-receipt-actions></div>
+      <label for="refund-reason">{t('admin.reason')}</label>
+      <input id="refund-reason" maxlength="500" aria-describedby="refund-error" data-refund-reason />
+      <p class="error" id="refund-error" role="alert" data-refund-error></p>
+      <div class="dialog-actions">
+        <button class="button" value="cancel" formnovalidate>{t('admin.cancel')}</button>
+        <button class="button primary" value="confirm" data-refund-go>{t('admin.refund.go')}</button>
+      </div>
+    </form>
+  </dialog>
 </AdminLayout>
 
 <script>
@@ -107,6 +126,20 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     background: var(--surface);
     color: var(--fg);
     font: inherit;
+  }
+  .refund-form {
+    display: grid;
+    gap: 0.5rem;
+    min-inline-size: min(28rem, 86vw);
+  }
+  .refund-form h2,
+  .refund-form p {
+    margin: 0;
+  }
+  .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
   }
   .export {
     display: grid;

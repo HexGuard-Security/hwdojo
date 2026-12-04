@@ -24,4 +24,22 @@ export interface PaymentProvider {
   createCheckout(request: CheckoutRequest): Promise<{ redirectUrl: string }>;
   /** Verifies a webhook and turns it into events; null when the signature is wrong. */
   parseWebhook(request: Request): Promise<PaymentEvent[] | null>;
+  /**
+   * A full refund (#168), asked for by an Admin. The provider's webhook then confirms it with a
+   * 'refund' event, which ends the Pass time. Razorpay (#47) and Paddle (#48) implement it; until
+   * then it's absent and the admin says so.
+   */
+  refund?(request: RefundRequest): Promise<void>;
+  /** The Receipt (INR) or invoice (USD) for a paid Purchase, once the provider has one (#168). */
+  receipt?(purchase: { purchaseId: string; providerRef: string }): Promise<{ viewUrl: string; canResend: boolean } | null>;
+  /** Sends the Receipt to the buyer again (INR, #168). */
+  resendReceipt?(purchase: { purchaseId: string; providerRef: string }): Promise<void>;
+}
+
+export interface RefundRequest {
+  purchaseId: string;
+  providerRef: string;
+  amountMinor: number;
+  currency: Currency;
+  reason: string;
 }

@@ -19,6 +19,7 @@ import type { LinkChecker } from '../content/link-check.ts';
 import { STATES, type Support } from '../support/service.ts';
 import type { EmailProblems } from '../support/email-problems.ts';
 import type { PaymentsReport } from '../payments/report.ts';
+import type { Refunds } from '../payments/refunds.ts';
 import type { SearchConsole } from '../search-console/service.ts';
 import type { PricingSettingsAdmin } from '../settings/pricing.ts';
 import type { SiteNoticeAdmin } from '../settings/notice.ts';
@@ -78,6 +79,8 @@ export function adminRoutes(
     support?: Support;
     /** Payments: the list, totals, export and stuck Purchases (#167). */
     payments?: PaymentsReport;
+    /** Refund… and Receipts (#168). */
+    refunds?: Refunds;
     /** Email problems under Support (#166). */
     emailProblems?: EmailProblems;
     /** Ask for review and comments (#151). */
@@ -649,6 +652,25 @@ export function adminRoutes(
       if (!parsed.success || parsed.data.from > parsed.data.to) return c.json({ code: 'BAD_REQUEST', message: parsed.success ? 'The range must start before it ends' : parsed.error.issues[0]?.message }, 400);
       const csv = await payments.exportCsv({ ...parsed.data, actorId: c.get('viewer').id });
       return c.body(csv, 200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="hwdojo-payments-${parsed.data.from}-to-${parsed.data.to}.csv"` });
+    });
+  }
+
+  // ---- Refunds and Receipts (#168) ----
+  const refunds = opts.refunds;
+  if (refunds) {
+    app.get('/payments/:id{pur_[A-Za-z0-9]+}', async (c) => {
+      const d = await refunds.details(c.req.param('id'));
+      return d ? c.json(d) : c.json({ code: 'NOT_FOUND' }, 404);
+    });
+    app.post('/payments/:id{pur_[A-Za-z0-9]+}/refund', async (c) => {
+      const parsed = z.object({ reason }).safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+      const result = await refunds.refund(c.req.param('id'), c.get('viewer').id, parsed.data.reason);
+      return result === 'REQUESTED' ? c.json({ ok: true }, 202) : c.json({ code: result }, result === 'NOT_FOUND' ? 404 : 409);
+    });
+    app.post('/payments/:id{pur_[A-Za-z0-9]+}/receipt/resend', async (c) => {
+      const error = await refunds.resendReceipt(c.req.param('id'));
+      return error ? c.json({ code: error }, error === 'NOT_FOUND' ? 404 : 409) : c.json({ ok: true });
     });
   }
 

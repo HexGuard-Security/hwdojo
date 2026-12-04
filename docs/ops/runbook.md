@@ -198,6 +198,11 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **Export CSV:** for a date range. Email addresses are included only when ticked, and values that a spreadsheet would run as a formula are defused. Each export is an Admin action with a reason (`payments-export`, with the range, whether emails were included and the row count).
 - **Payments still pending:** Purchases pending for over an hour show on the Overview, linking to Payments filtered to Pending.
 
+**Refunds and Receipts** (#168):
+- **Refund…** on a paid Purchase (Payments): full refunds only, with a reason required. It shows the 14-day window (from when it was paid) and what a refund does. It asks the payment provider through `PaymentProvider.refund`, and the provider's webhook then confirms it, which ends the Pass time.
+- **Until Razorpay (#47) and Paddle (#48) implement `refund`**, it answers "Payment provider not connected yet. Nothing was refunded." and changes nothing.
+- **Receipts:** INR Purchases show Receipt View and Resend once the provider implements `receipt` and `resendReceipt`, and "None yet" until then. USD Purchases link to the provider's invoice once there is one.
+
 **The email record** (#166):
 - **What's recorded:** every transactional email in `email_log`. That's the recipient Account (when the address has one), kind, subject with any code blanked out, time and result. Results are sent, delivered, bounced, complained, suppressed, dropped (staging) or failed. Never the body. Resend's webhook (`email.delivered` / `email.bounced` / `email.complained`) updates the result, and a bounce or complaint is never overwritten by a later "delivered". The daily retention job deletes records older than 90 days.
 - **Where it shows:** on each Account (Emails, last 90 days), and as **Email problems** under Support: Accounts whose mail bounced or was reported as spam, or that are marked undeliverable.

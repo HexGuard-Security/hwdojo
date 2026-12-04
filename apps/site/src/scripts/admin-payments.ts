@@ -41,13 +41,62 @@ if (viewer) {
     const field = form.elements.namedItem(k);
     if (field instanceof HTMLSelectElement || field instanceof HTMLInputElement) field.value = v;
   }
+  // ---- Refund… and Receipts (#168) ----
+  const dialog = $<HTMLDialogElement>('[data-refund-dialog]');
+  let refunding: string | null = null;
+  const refundButton = (r: Row) => {
+    const b = el('button', { type: 'button', className: 'button', textContent: r.status === 'paid' ? t('admin.refund.open') : t('admin.refund.details') });
+    b.setAttribute('aria-label', `${b.textContent}: ${r.email ?? r.id}, ${formatDateTime(new Date(r.at), tz)}`);
+    b.addEventListener('click', async () => {
+      const res = await fetch(`/api/admin/payments/${r.id}`, { credentials: 'same-origin' }).catch(() => null);
+      if (!res?.ok) return;
+      const d = (await res.json()) as { status: string; currency: Currency; amountMinor: number; months: number; paidAt: string | null; windowEnds: string | null; withinWindow: boolean; receipt: { viewUrl: string; canResend: boolean } | null };
+      refunding = d.status === 'paid' ? r.id : null;
+      $('[data-refund-amount]').textContent = t('admin.refund.amount', { amount: formatMoney(d.amountMinor, d.currency), months: String(d.months) });
+      $('[data-refund-window]').textContent = d.paidAt && d.windowEnds ? t(d.withinWindow ? 'admin.refund.within' : 'admin.refund.outside', { paid: formatDateTime(new Date(d.paidAt), tz), ends: formatDateTime(new Date(d.windowEnds), tz) }) : '';
+      // INR Receipts: View and Resend once they exist, else "None yet". USD: the provider's invoice, once there is one.
+      const actions = $<HTMLElement>('[data-receipt-actions]');
+      actions.replaceChildren();
+      $('[data-receipt]').textContent = d.currency === 'INR' ? (d.receipt ? t('admin.refund.receipt') : t('admin.refund.receiptNone')) : '';
+      if (d.receipt) {
+        actions.append(el('a', { className: 'button', href: d.receipt.viewUrl, rel: 'noopener', target: '_blank', textContent: t(d.currency === 'INR' ? 'admin.refund.view' : 'admin.refund.invoice') }));
+        if (d.receipt.canResend) {
+          const resend = el('button', { type: 'button', className: 'button', textContent: t('admin.refund.resend') });
+          resend.addEventListener('click', async () => {
+            const ok = (await fetch(`/api/admin/payments/${r.id}/receipt/resend`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => null))?.ok;
+            $('[data-refund-error]').textContent = ok ? '' : t('admin.error.generic');
+          });
+          actions.append(resend);
+        }
+      }
+      $<HTMLButtonElement>('[data-refund-go]').hidden = d.status !== 'paid';
+      $<HTMLInputElement>('[data-refund-reason]').hidden = d.status !== 'paid';
+      $('label[for="refund-reason"]').toggleAttribute('hidden', d.status !== 'paid');
+      $<HTMLInputElement>('[data-refund-reason]').value = '';
+      $('[data-refund-error]').textContent = '';
+      dialog.showModal();
+    });
+    return b;
+  };
+  $<HTMLButtonElement>('[data-refund-go]').addEventListener('click', async (e) => {
+    e.preventDefault();
+    const reason = $<HTMLInputElement>('[data-refund-reason]').value.trim();
+    if (reason.length < 3) return void ($('[data-refund-error]').textContent = t('admin.reasonRequired'));
+    if (!refunding) return;
+    const res = await fetch(`/api/admin/payments/${refunding}/refund`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reason }) }).catch(() => null);
+    const code = res && !res.ok ? (((await res.json().catch(() => ({}))) as { code?: string }).code ?? '') : '';
+    dialog.close();
+    $('[data-refund-status]').textContent = res?.ok ? t('admin.refund.requested') : (s[`admin.refund.error.${code}`] ?? t('admin.error.generic'));
+    await load();
+  });
+
   const load = async () => {
     const q = new URLSearchParams([...new FormData(form)].map(([k, v]) => [k, String(v)]).filter(([, v]) => v));
     const body = $<HTMLElement>('[data-rows]');
     const res = await fetch(`/api/admin/payments?${q}`, { credentials: 'same-origin' }).catch(() => null);
     body.setAttribute('aria-busy', 'false');
     const data = res?.ok ? ((await res.json()) as { rows: Row[]; totals: Totals }) : null;
-    if (!data) return void body.replaceChildren(el('tr', {}, el('td', { colSpan: 6, className: 'muted', textContent: t('admin.search.loadFailed') })));
+    if (!data) return void body.replaceChildren(el('tr', {}, el('td', { colSpan: 7, className: 'muted', textContent: t('admin.search.loadFailed') })));
     $<HTMLElement>('[data-totals]').replaceChildren(
       ...(['INR', 'USD'] as const).map((c) =>
         el(
@@ -67,7 +116,7 @@ if (viewer) {
         ),
       ),
     );
-    if (!data.rows.length) return void body.replaceChildren(el('tr', {}, el('td', { colSpan: 6, className: 'muted', textContent: t('admin.pay.none') })));
+    if (!data.rows.length) return void body.replaceChildren(el('tr', {}, el('td', { colSpan: 7, className: 'muted', textContent: t('admin.pay.none') })));
     body.replaceChildren(
       ...data.rows.map((r) =>
         el(
@@ -79,6 +128,7 @@ if (viewer) {
           el('td', { textContent: r.source === 'purchase' ? t('admin.pay.plan', { months: String(r.months) }) : length(r) }),
           el('td', { className: 'num', textContent: r.amountMinor !== null && r.currency ? formatMoney(r.amountMinor, r.currency) : '' }),
           el('td', { textContent: t(`admin.pay.st.${r.status}`) }),
+          el('td', {}, ...(r.source === 'purchase' && r.status !== 'pending' ? [refundButton(r)] : [])),
         ),
       ),
     );
