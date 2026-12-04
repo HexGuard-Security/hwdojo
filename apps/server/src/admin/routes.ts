@@ -18,6 +18,7 @@ import type { RedirectsAdmin } from '../content/redirects.ts';
 import type { LinkChecker } from '../content/link-check.ts';
 import type { SearchConsole } from '../search-console/service.ts';
 import type { PricingSettingsAdmin } from '../settings/pricing.ts';
+import type { SiteNoticeAdmin } from '../settings/notice.ts';
 import { type ContentReviews, MAX_COMMENT } from '../content/reviews.ts';
 import { SITE_PAGES } from '@hwdojo/content/model';
 import type { MiddlewareHandler } from 'hono';
@@ -69,7 +70,7 @@ export function adminRoutes(
     /** Search & links: the Search Console report and URL inspection (#160). */
     searchConsole?: SearchConsole;
     /** Settings (#164): Pass prices and checkout, and the server's settings shown read-only. */
-    settings?: { pricing: PricingSettingsAdmin; server: () => { name: string; value: string; source: string }[] };
+    settings?: { pricing: PricingSettingsAdmin; notice: SiteNoticeAdmin; server: () => { name: string; value: string; source: string }[] };
     /** Ask for review and comments (#151). */
     reviews?: ContentReviews;
   },
@@ -580,7 +581,14 @@ export function adminRoutes(
   // ---- Settings (#164): Admin-only ----
   const settings = opts.settings;
   if (settings) {
-    app.get('/settings', async (c) => c.json({ pricing: await settings.pricing.get(), server: settings.server() }));
+    app.get('/settings', async (c) => c.json({ pricing: await settings.pricing.get(), notice: await settings.notice.get(), server: settings.server() }));
+    app.post('/settings/notice', async (c) => {
+      const parsed = z.object({ text: z.string().max(400), startsAt: z.iso.datetime().nullable(), endsAt: z.iso.datetime().nullable(), reason }).safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+      const { reason: why, ...notice } = parsed.data;
+      const result = await settings.notice.set(notice, { actorId: c.get('viewer').id, reason: why });
+      return typeof result === 'string' ? c.json({ code: result }, result === 'PUBLISHING' || result === 'NO_CHANGE' ? 409 : 400) : c.json(result, 202);
+    });
     const money = z.number().int().positive().max(100_000_000);
     const pricingBody = z.object({
       placeholder: z.boolean(),

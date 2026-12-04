@@ -9,7 +9,13 @@ interface Pricing {
   checkoutOpen: boolean;
   plans: { id: string; months: number; prices: Record<Currency, number> }[];
 }
+interface Notice {
+  text: string;
+  startsAt: string | null;
+  endsAt: string | null;
+}
 interface Settings {
+  notice: { notice: Notice; publishing: boolean };
   pricing: { live: Pricing; pending: Pricing | null; scheduledAt: string | null; publishing: boolean } | 'NOT_SET_UP';
   server: { name: string; value: string; source: string }[];
 }
@@ -46,6 +52,21 @@ if (viewer) {
         })(),
       ]),
     );
+    // ---- the Site notice (#165) ----
+    const { notice, publishing: noticePublishing } = settings.notice;
+    const when = (iso: string | null) => (iso ? formatDateTime(new Date(iso), tz) : '');
+    $('[data-notice-live]').textContent = noticePublishing
+      ? t('admin.notice.publishing')
+      : notice.text
+        ? t('admin.notice.current', { text: notice.text, from: notice.startsAt ? when(notice.startsAt) : t('admin.notice.now'), until: notice.endsAt ? when(notice.endsAt) : t('admin.notice.cleared') })
+        : t('admin.notice.none');
+    $<HTMLTextAreaElement>('[data-notice-text]').value = notice.text;
+    const local = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() - new Date(iso).getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : '');
+    $<HTMLInputElement>('[data-notice-start]').value = local(notice.startsAt);
+    $<HTMLInputElement>('[data-notice-end]').value = local(notice.endsAt);
+    $<HTMLButtonElement>('[data-notice-save]').disabled = noticePublishing;
+    $<HTMLButtonElement>('[data-notice-clear]').disabled = noticePublishing || !notice.text;
+
     if (settings.pricing === 'NOT_SET_UP') {
       $('[data-live]').textContent = t('admin.settings.notSetUp');
       $<HTMLFormElement>('[data-prices-form]').hidden = true;
@@ -79,6 +100,38 @@ if (viewer) {
     $<HTMLInputElement>('[data-placeholder]').checked = shown.placeholder;
     $<HTMLButtonElement>('[data-prices-save]').disabled = publishing;
   };
+
+  const saveNotice = async (clear: boolean) => {
+    const error = $<HTMLElement>('[data-notice-error]');
+    error.textContent = '';
+    const reason = $<HTMLInputElement>('[data-notice-reason]').value.trim();
+    if (reason.length < 3) {
+      error.textContent = t('admin.reasonRequired');
+      return;
+    }
+    const iso = (sel: string) => {
+      const v = $<HTMLInputElement>(sel).value;
+      return v && !clear ? new Date(v).toISOString() : null;
+    };
+    const res = await fetch('/api/admin/settings/notice', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: clear ? '' : $<HTMLTextAreaElement>('[data-notice-text]').value, startsAt: iso('[data-notice-start]'), endsAt: iso('[data-notice-end]'), reason }),
+    }).catch(() => null);
+    const body = res ? ((await res.json().catch(() => ({}))) as { code?: string }) : {};
+    if (!res?.ok) {
+      error.textContent = s[`admin.notice.error.${body.code ?? ''}`] ?? t('admin.error.generic');
+      return;
+    }
+    $<HTMLInputElement>('[data-notice-reason]').value = '';
+    await load();
+  };
+  $<HTMLFormElement>('[data-notice-form]').addEventListener('submit', (e) => {
+    e.preventDefault();
+    void saveNotice(false);
+  });
+  $<HTMLButtonElement>('[data-notice-clear]').addEventListener('click', () => void saveNotice(true));
 
   const at = $<HTMLInputElement>('[data-at]');
   for (const r of document.querySelectorAll<HTMLInputElement>('[data-when]')) r.addEventListener('change', () => (at.disabled = r.value !== 'at' || !r.checked));

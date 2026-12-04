@@ -146,3 +146,18 @@ p {
     backdrop-filter: none;
   }
 }
+
+/* The Site notice (#165): filled in by the server while a notice is showing, so it is there from
+   the first paint and never shifts the page. A status region, read out once. */
+.site-notice {
+  padding: 0.625rem max(1rem, env(safe-area-inset-left));
+  background: var(--tint);
+  color: var(--fg);
+  font-size: var(--text-s);
+  text-align: center;
+  border-block-end: 1px solid var(--line);
+}
+.site-notice p {
+  max-inline-size: 76rem;
+  margin: 0 auto;
+}

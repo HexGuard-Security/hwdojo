@@ -29,6 +29,11 @@ export interface AppDeps {
   /** /api/admin: Admin-only, recent sign-in. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   admin?: Hono<any, BlankSchema, '/'>;
+  /**
+   * The Site notice (#165), when one is set: the text showing right now, or null. Pages get it
+   * filled in as they're sent, so it starts and stops at its times without another Release.
+   */
+  siteNotice?: () => string | null;
   /** The authoring API for agents (#154), bearer-token only. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   authoring?: Hono<any, BlankSchema, '/'>;
@@ -67,7 +72,19 @@ export interface AppDeps {
 
 export type AppEnv = { Variables: { clock: Clock } };
 
-export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, authoring, account, contact, resendWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
+const NOTICE_SLOT = '<div id="site-notice" hidden></div>';
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+
+/** A page with the Site notice in its slot (#165), and no validators: what it shows depends on the time. */
+async function withNotice(res: Response, text: string | null): Promise<Response> {
+  const html = await res.text();
+  const filled = text ? html.replace(NOTICE_SLOT, `<div id="site-notice" class="site-notice" role="status"><p>${escapeHtml(text)}</p></div>`) : html;
+  const headers = new Headers(res.headers);
+  for (const h of ['etag', 'last-modified', 'content-length']) headers.delete(h);
+  return new Response(filled, { status: res.status, headers });
+}
+
+export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, authoring, account, siteNotice, contact, resendWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
   const contentSecurityPolicy = sitePolicy(errorReportingOrigin);
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const errorPage = readFileSync(join(staticDir, '500.html'), 'utf8');
@@ -170,8 +187,9 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
       await next();
     });
     if (!found) return;
-    const res = result instanceof Response ? result : c.res;
+    let res = result instanceof Response ? result : c.res;
     res.headers.set('Cache-Control', cacheControlFor(c.req.path));
+    if (siteNotice && res.status === 200 && res.headers.get('content-type')?.startsWith('text/html')) res = await withNotice(res, siteNotice());
     if (counting && res.status === 200 && res.headers.get('content-type')?.startsWith('text/html')) {
       // Counting never breaks a page: a failure is logged and the page is served anyway.
       await counting.pageView(c.req.raw, c.req.path).catch((e: unknown) => console.error(JSON.stringify({ msg: 'page view not counted', error: String(e) })));

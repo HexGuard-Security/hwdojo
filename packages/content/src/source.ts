@@ -29,6 +29,8 @@ export interface ContentSource {
   redirects(): SourceText | null;
   /** The site's own pages' search fields (#157); none means every page uses its defaults. */
   sitePages?(): SourceText | null;
+  /** The Site notice (#165), set in the admin; none in the content files. */
+  siteNotice?(): SourceText | null;
   /** The last Release's Published URLs, which a production build may not lose. */
   publishedUrls(): string[];
 }

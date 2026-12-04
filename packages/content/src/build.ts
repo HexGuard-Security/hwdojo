@@ -59,6 +59,7 @@ import {
   type PathFrontmatter,
   pathFrontmatter,
   sitePagesSchema,
+  siteNoticeSchema,
 } from './schema.ts';
 import { type ContentSource, filesSource, type SourceMedia, type SourceText } from './source.ts';
 
@@ -863,6 +864,13 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
   }
 
   const sitePages = loadSitePages(source.sitePages?.() ?? null, problems);
+  let siteNotice: ServerManifest['siteNotice'] = null;
+  const noticeDoc = source.siteNotice?.() ?? null;
+  if (noticeDoc) {
+    const parsed = siteNoticeSchema.safeParse(parse(noticeDoc.text) ?? {});
+    if (!parsed.success) for (const issue of parsed.error.issues) problems.error(noticeDoc.name, `${issue.path.join('.') || '(top)'}: ${issue.message}`);
+    else if (parsed.data.text) siteNotice = { text: parsed.data.text, startsAt: parsed.data.startsAt ?? null, endsAt: parsed.data.endsAt ?? null };
+  }
 
   if (problems.errors.length > 0) throw new ContentBuildError(problems.list);
 
@@ -889,6 +897,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
   };
   const manifest: ServerManifest = {
     contentSet,
+    ...(siteNotice ? { siteNotice } : {}),
     urls,
     termsVersion: legal.find((l) => l.id === 'terms')?.versions[0]?.effective ?? null,
     redirects,

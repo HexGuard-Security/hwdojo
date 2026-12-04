@@ -86,6 +86,16 @@ export const termFrontmatter = z
   .strict();
 export type TermFrontmatter = z.infer<typeof termFrontmatter>;
 
+/** The Site notice (#165): a short plain-text message, shown at the top of every page between its times. */
+export const siteNoticeSchema = z
+  .object({
+    text: z.string().trim().max(280),
+    startsAt: z.iso.datetime().nullable().optional(),
+    endsAt: z.iso.datetime().nullable().optional(),
+  })
+  .strict()
+  .refine((n) => !n.startsAt || !n.endsAt || n.startsAt < n.endsAt, { message: 'the notice must start before it ends', path: ['endsAt'] });
+
 /** The site's own pages' search fields (content/site-pages.yaml, or Postgres). */
 export const sitePagesSchema = z
   .partialRecord(

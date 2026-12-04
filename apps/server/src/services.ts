@@ -17,8 +17,10 @@ import { MetricsReport } from './metrics/report.ts';
 import { ingestOrigin, sentryReporter } from './monitoring.ts';
 import { accountRoutes } from './account/routes.ts';
 import { AccountService } from './account/service.ts';
+import { noticeActive } from '@hwdojo/content';
 import { adminRoutes } from './admin/routes.ts';
 import { PricingSettingsAdmin } from './settings/pricing.ts';
+import { SiteNoticeAdmin } from './settings/notice.ts';
 import { authoringRoutes } from './authoring/routes.ts';
 import { AgentTokens } from './authoring/tokens.ts';
 import { ContentAdmin } from './content/admin.ts';
@@ -134,6 +136,7 @@ export async function createServices(
       missingPages: (days) => counting.missingPages(days),
       searchConsole: new SearchConsole(database.db, clock, config.searchConsole ?? null),
       settings: {
+        notice: new SiteNoticeAdmin(database.db, clock, new Releases(database.db, clock)),
         pricing: new PricingSettingsAdmin(database.db, clock, { releases: new Releases(database.db, clock), schedules: new Schedules(database.db, clock), contentDir: config.contentDir, set: config.appEnv === 'production' ? 'production' : config.appEnv === 'staging' ? 'staging' : 'test' }),
         // Shown read-only in Settings, each with where it's changed (#164). Never secrets' values.
         server: () => [
@@ -163,6 +166,8 @@ export async function createServices(
       },
     }),
     // Agents author through bearer tokens (#154), as the Agent Account with an Editor's content permissions.
+    // The Site notice (#165), only when the build has one: filled into pages while it's showing.
+    ...(manifest.siteNotice ? { siteNotice: () => (noticeActive(manifest.siteNotice, clock.now()) ? manifest.siteNotice!.text : null) } : {}),
     authoring: authoringRoutes({
       tokens: new AgentTokens(database.db, clock),
       content: new ContentAdmin(database.db, clock, config.contentDir, manifest),

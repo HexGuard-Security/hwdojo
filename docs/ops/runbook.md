@@ -189,6 +189,10 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **Checkout closed** hides the Buy buttons, and the server answers `UNAVAILABLE` whatever the page shows. Production starts closed (`checkoutOpen: false`) until launch.
 - **Read-only there:** the seller details (`content/legal/seller.yaml`, changed through a code Release) and the server's settings (the environment's file in `/etc/hwdojo`, changed with a restart). Secrets are never shown.
 
+**The Site notice** (#165):
+- **Where:** `/admin/settings`, Admins only. Plain text up to 280 characters, with optional start and end times. Setting or clearing it is an Admin action with a reason (`settings-site-notice` / `settings-site-notice-clear`) and goes live through a content Release.
+- **How it shows:** the build puts it in the server manifest. The server fills the empty `#site-notice` slot at the top of every page while it's between its times, as a `role="status"` region. So it starts and stops on time with no new Publish and no layout shift. While a notice is set, pages are sent without ETag or Last-Modified, so no browser keeps a stale copy.
+
 **Articles** (#155):
 - **Where they are:** Articles are content items of kind `article` at `/articles/<slug>`, listed at `/articles` (Published only, newest first). Editors start them with New… → Article; Drafts are never listed, in the sitemap or in a production build.
 - **The byline** is the public author name of whoever started the Article, set on the admin Overview ("Your author name"). It can't be an email address; with none set, the byline is "hwdojo". The date is the first Publish.

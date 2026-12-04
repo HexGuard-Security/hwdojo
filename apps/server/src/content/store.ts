@@ -177,6 +177,12 @@ export async function postgresSource(db: Db, contentDir: string, set: ContentSet
     catalogues: () => [{ name: 'catalogue', text: stringify(catalogue) }],
     paths: () => paths,
     articles: () => articles,
+    // The Site notice (#165): the setting's Published Revision, if one was ever set.
+    siteNotice: () => {
+      const item = items.find((i) => i.kind === 'setting' && i.slug === 'site-notice');
+      const rev = item?.publishedRevisionId ? revisions.get(item.publishedRevisionId) : undefined;
+      return rev ? { name: 'settings:site-notice', text: stringify(rev.fields) } : null;
+    },
     terms: () => terms,
     // Labs (#152): the package from git, the text from Postgres.
     labs: (problems) =>

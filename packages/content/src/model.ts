@@ -169,6 +169,16 @@ export interface ArticlePage {
   search: SearchFields;
 }
 
+export interface SiteNotice {
+  text: string;
+  startsAt: string | null;
+  endsAt: string | null;
+}
+
+/** Is the notice showing at `now`? */
+export const noticeActive = (n: SiteNotice | null | undefined, now: Date): n is SiteNotice =>
+  Boolean(n?.text) && (!n!.startsAt || new Date(n!.startsAt) <= now) && (!n!.endsAt || now < new Date(n!.endsAt));
+
 export type Currency = 'INR' | 'USD';
 
 /** Pass prices (ADR 0004). Amounts in minor units (paise, cents). */
@@ -239,6 +249,8 @@ export interface ServerManifest {
   }[];
   /** The same prices the pricing page shows; the server charges exactly these. */
   pricing: Pricing;
+  /** The Site notice (#165): the server shows it at the top of every page between its times; null when there is none. */
+  siteNotice?: SiteNotice | null;
   /** Checkpoint answers and explanations, keyed by "<path>/<lesson>". Server-only. */
   checkpoints: Record<string, { questions: GradedQuestion[] }>;
 }
