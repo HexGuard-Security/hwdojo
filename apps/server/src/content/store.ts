@@ -6,7 +6,7 @@ import { type ContentSet, type ContentSource, filesSource, LEVELS, Problems, typ
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { parse, stringify } from 'yaml';
 import type { Db } from '../db.ts';
-import { contentItems, contentMedia, contentRevisions } from '../schema.ts';
+import { contentItems, contentMedia, contentRevisions, publishedUrls, redirects } from '../schema.ts';
 import { sitePagesYaml } from './site-pages.ts';
 
 /**
@@ -114,15 +114,18 @@ export async function postgresSource(db: Db, contentDir: string, set: ContentSet
   }
 
   const sitePagesText = await sitePagesYaml(db);
+  const redirectRows = await db.select({ from: redirects.from, to: redirects.to }).from(redirects).orderBy(asc(redirects.from));
+  const liveRows = await db.select({ url: publishedUrls.url }).from(publishedUrls);
 
   return {
     catalogues: () => [{ name: 'catalogue', text: stringify(catalogue) }],
     paths: () => paths,
     labs: (problems) => files.labs(problems),
     pricing: () => files.pricing(),
-    redirects: () => files.redirects(),
+    // Redirects live in Postgres (#158); every address that has been live must stay live or redirect.
+    redirects: () => ({ name: 'redirects', text: stringify(redirectRows.map((r) => ({ from: r.from, to: r.to }))) }),
     sitePages: () => ({ name: 'site-pages', text: sitePagesText }),
-    publishedUrls: () => files.publishedUrls(),
+    publishedUrls: () => [...new Set([...files.publishedUrls(), ...liveRows.map((r) => r.url)])].sort(),
   };
 }
 
@@ -133,6 +136,8 @@ export interface ImportReport {
   fixturesSynced: number;
   /** Items whose files differ from what's in Postgres: content is edited in the admin now, so git edits aren't taken. */
   differs: string[];
+  /** Redirects from content/redirects.yaml not yet in Postgres (#158); those already there are left alone. */
+  redirects: number;
 }
 
 /**
@@ -154,7 +159,10 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
     for (const level of LEVELS) for (const slug of parsed[level] ?? []) if (!order.has(slug)) order.set(slug, order.size);
   }
 
-  const report: ImportReport = { imported: 0, skipped: 0, fixturesSynced: 0, differs: [] };
+  const report: ImportReport = { imported: 0, skipped: 0, fixturesSynced: 0, differs: [], redirects: 0 };
+  const redirectDoc = source.redirects();
+  const fileRedirects = redirectDoc ? ((parse(redirectDoc.text) ?? []) as { from?: unknown; to?: unknown }[]).filter((r) => typeof r?.from === 'string' && typeof r?.to === 'string') : [];
+  const fileUrls = source.publishedUrls();
   await db.transaction(async (tx) => {
     const saveMedia = async (media: SourceMedia) => {
       const out: Record<string, string> = {};
@@ -234,6 +242,16 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
         await importItem('lesson', path.slug, lesson.slug, lesson.doc.text, { checkpoint: lesson.checkpoint?.text ?? null, media: lesson.media, updatedAt: lesson.updatedAt, fixture, position: null });
       }
     }
+    // Redirects and the addresses that have been live move to Postgres too; the files' are taken once.
+    for (const r of fileRedirects) {
+      const added = await tx
+        .insert(redirects)
+        .values({ from: r.from as string, to: r.to as string, kind: 'imported', reason: 'Imported from content/redirects.yaml', createdAt: now, updatedAt: now })
+        .onConflictDoNothing()
+        .returning({ from: redirects.from });
+      report.redirects += added.length;
+    }
+    if (fileUrls.length) await tx.insert(publishedUrls).values(fileUrls.map((url) => ({ url, firstLiveAt: now }))).onConflictDoNothing();
   });
   return report;
 }

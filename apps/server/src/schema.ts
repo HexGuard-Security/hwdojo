@@ -471,6 +471,47 @@ export const sitePages = pgTable(
   (t) => [check('site_pages_page', sql`${t.page} in ('home', 'paths', 'labs', 'pricing')`)],
 );
 
+/**
+ * Redirects (spec #139, ticket #158): renamed addresses, answered with 301s. Imported once from
+ * content/redirects.yaml, made by slug changes, or added by an Admin with a reason. Each points
+ * straight at its final, live address (chains are collapsed as they're made).
+ */
+export const redirects = pgTable(
+  'redirects',
+  {
+    from: text('from_path').primaryKey(),
+    to: text('to_path').notNull(),
+    kind: text('kind').notNull(),
+    reason: text('reason'),
+    createdBy: text('created_by').references((): AnyPgColumn => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('redirects_to_idx').on(t.to), check('redirects_kind', sql`${t.kind} in ('imported', 'slug', 'manual')`)],
+);
+
+/** Every content address that has been live: none may disappear without a redirect (ADR 0005). */
+export const publishedUrls = pgTable('published_urls', {
+  url: text('url').primaryKey(),
+  firstLiveAt: timestamp('first_live_at', { withTimezone: true }).notNull(),
+});
+
+/**
+ * Slug changes waiting for the content Release that puts them live (#158). When it does, the
+ * Learners' Progress and Checkpoint answers move from the old address to the new one.
+ */
+export const contentMoves = pgTable('content_moves', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  /** 'lesson' moves one Lesson; 'path' moves a Path and every Lesson in it. */
+  kind: text('kind').notNull(),
+  fromPath: text('from_path').notNull(),
+  fromSlug: text('from_slug').notNull(),
+  toPath: text('to_path').notNull(),
+  toSlug: text('to_slug').notNull(),
+  createdAt: createdAt(),
+  appliedAt: timestamp('applied_at', { withTimezone: true }),
+});
+
 /** Media files by content hash (interim: the media library moves originals to the disk store, #153). */
 export const contentMedia = pgTable('content_media', {
   sha256: text('sha256').primaryKey(),

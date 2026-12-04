@@ -15,7 +15,7 @@ const NOW = new Date('2026-12-04T09:00:00Z');
 const REPO_CONTENT = resolve(import.meta.dirname, '../../../content');
 
 beforeEach(async () => {
-  await database.current.db.execute(sql`truncate content_items, content_revisions, content_media restart identity cascade`);
+  await database.current.db.execute(sql`truncate content_items, content_revisions, content_media, redirects, published_urls, content_moves restart identity cascade`);
 });
 
 /** Builds `contentDir` for `set` from the files, and again from Postgres after importing it. */
@@ -56,7 +56,7 @@ describe("today's content, through Postgres", { timeout: 120_000 }, () => {
     const before = await counts();
     const second = await importContent(db, REPO_CONTENT, 'test', NOW);
     expect(first.imported).toBeGreaterThan(10);
-    expect(second).toEqual({ imported: 0, skipped: first.imported, fixturesSynced: 0, differs: [] });
+    expect(second).toEqual({ imported: 0, skipped: first.imported, fixturesSynced: 0, differs: [], redirects: 0 });
     expect(await counts()).toEqual(before);
     expect(Number((before as { media: string }).media)).toBeGreaterThan(0);
     const fixtures = await db.select().from(contentItems).where(eq(contentItems.fixture, true));

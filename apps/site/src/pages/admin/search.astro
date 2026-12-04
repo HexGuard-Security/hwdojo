@@ -1,5 +1,5 @@
 ---
-/** Search & links (spec #139, ticket #157): the site's own pages in search results. Redirects, broken links and the search report join it with their tickets. */
+/** Search & links (spec #139): the site's own pages in search results (#157) and redirects (#158). Broken links and the search report join it with their tickets. */
 import { SITE_PAGES } from '@hwdojo/content/model';
 import { t } from '@hwdojo/shared';
 import AdminLayout from '../../layouts/AdminLayout.astro';
@@ -34,7 +34,48 @@ const urls = { home: '/', paths: '/paths', labs: '/labs', pricing: '/pricing' } 
         ))
       }
     </div>
+
+    <section class="card redirects" aria-labelledby="redirects-h">
+      <div class="page-head">
+        <h2 id="redirects-h">{t('admin.redirects.heading')}</h2>
+        <button class="button" type="button" data-add-redirect hidden>{t('admin.redirects.add')}</button>
+      </div>
+      <p class="muted lede">{t('admin.redirects.lede')}</p>
+      <p class="status" role="status" data-redirects-status></p>
+      <div class="scroll" tabindex="0" role="region" aria-labelledby="redirects-h">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{t('admin.redirects.col.from')}</th>
+              <th scope="col">{t('admin.redirects.col.to')}</th>
+              <th scope="col">{t('admin.redirects.col.why')}</th>
+              <th scope="col">{t('admin.redirects.col.who')}</th>
+              <th scope="col"><span class="visually-hidden">{t('admin.redirects.remove')}</span></th>
+            </tr>
+          </thead>
+          <tbody data-redirects aria-busy="true"></tbody>
+        </table>
+      </div>
+    </section>
   </div>
+
+  <dialog class="card" data-redirect-dialog aria-labelledby="redirect-h">
+    <form method="dialog" class="dialog-form">
+      <h2 id="redirect-h">{t('admin.redirects.addTitle')}</h2>
+      <label for="redirect-from">{t('admin.redirects.from')}</label>
+      <input id="redirect-from" maxlength="300" autocomplete="off" spellcheck="false" placeholder="/paths/old-name" data-redirect-from />
+      <label for="redirect-to">{t('admin.redirects.to')}</label>
+      <input id="redirect-to" maxlength="300" autocomplete="off" spellcheck="false" aria-describedby="redirect-to-hint" placeholder="/paths/getting-started" data-redirect-to />
+      <p class="hint" id="redirect-to-hint">{t('admin.redirects.toHint')}</p>
+      <label for="redirect-why">{t('admin.redirects.why')}</label>
+      <input id="redirect-why" maxlength="500" data-redirect-why />
+      <p class="error" role="alert" data-redirect-error></p>
+      <div class="dialog-actions">
+        <button class="button" value="cancel" formnovalidate>{t('admin.cancel')}</button>
+        <button class="button primary" value="confirm" data-redirect-save>{t('admin.redirects.save')}</button>
+      </div>
+    </form>
+  </dialog>
 </AdminLayout>
 
 <script>
@@ -78,6 +119,67 @@ const urls = { home: '/', paths: '/paths', labs: '/labs', pricing: '/pricing' } 
   h3 {
     margin: 0;
     font-size: var(--text-m);
+  }
+  .redirects {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .scroll {
+    overflow-x: auto;
+  }
+  table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-s);
+  }
+  th,
+  td {
+    padding: 0.5rem;
+    border-block-end: 1px solid var(--line);
+    text-align: start;
+    vertical-align: top;
+  }
+  td :global(.path) {
+    overflow-wrap: anywhere;
+    font-family: var(--font-mono);
+  }
+  td :global(.sub) {
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  [data-redirect-dialog] {
+    max-inline-size: min(32rem, calc(100vw - 2rem));
+  }
+  .dialog-form {
+    display: grid;
+    gap: 0.375rem;
+    min-inline-size: min(26rem, 86vw);
+  }
+  .dialog-form h2 {
+    margin: 0 0 0.25rem;
+  }
+  .dialog-form input {
+    min-block-size: 2.5rem;
+    padding: 0.375rem 0.625rem;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+  }
+  .dialog-form .error {
+    margin: 0;
+    color: #9b1c15;
+  }
+  .dialog-form .error:empty {
+    display: none;
+  }
+  .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-block-start: 0.25rem;
   }
   .hint {
     margin: 0;

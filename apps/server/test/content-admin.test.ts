@@ -15,7 +15,7 @@ const NO_LABS = { contentSet: 'test', urls: [], paths: [], redirects: [], termsV
 
 beforeEach(async () => {
   const db = database.current.db;
-  await db.execute(sql`truncate content_items, content_revisions, content_media, releases, release_items restart identity cascade`);
+  await db.execute(sql`truncate content_items, content_revisions, content_media, redirects, published_urls, content_moves, releases, release_items restart identity cascade`);
   await db.execute(sql`delete from users where id in ('ed-1', 'ed-2', 'admin-1')`);
   await db.insert(users).values([
     { id: 'ed-1', name: 'Priya', email: 'ed1@test.hwdojo.com' },

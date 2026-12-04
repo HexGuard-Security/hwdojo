@@ -101,6 +101,13 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **Site pages** (landing, `/paths`, `/labs`, Pricing): the `site_pages` table, edited in Search & links. Saving joins the pending content Release. If that Release fails, the saved values stay and go out with the next one.
 - **Publish warnings** use what the page will actually show: a search title over 60 characters, a description over 160 or under 50, and a search title another page already has.
 
+**Redirects** (`redirects`, Search & links):
+- **Source of truth:** Postgres. The deploy's import copies any new `content/redirects.yaml` entries once (kind `imported`); builds read the table, and the server answers them with 301s after the next Release.
+- **Rules:** a redirect points straight at a live page on this site (a chain collapses onto its final address), never to itself, never outside. Admins add them with a reason and can remove only those whose old address was never live.
+- **Live addresses** (`published_urls`): every content address a Release has put live. A production build refuses one that is neither live nor redirected.
+- **Changing an address** (editor, "Change address…"): a Draft that was never Published just moves. Otherwise the old address (and, for a Path, each Lesson's) redirects to the new one, earlier redirects follow, `lesson:`/`path:` links in every Revision and the Path's Module list are rewritten, and a content Release is requested. Fixtures get no redirects.
+- **Progress moves** (`content_moves`) when that Release goes live: Learners' Progress and Checkpoint answers move to the new address, merged with anything already there. If the Release fails, the move waits for the next one.
+
 **Publish at…** (scheduled Publishes):
 - **Where it's kept:** on the item's working Revision (`publish_at`, `scheduled_by`, `scheduled_note`, `scheduled_with`). Editing goes on meanwhile, and the words as they are at that time go live.
 - **Running it:** each worker run first publishes every schedule whose time has passed, including late ones after downtime, with the same checks as the Publish button. It then joins the pending content Release as the person who scheduled it.

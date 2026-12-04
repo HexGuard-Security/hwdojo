@@ -18,6 +18,9 @@ interface Item {
   state: 'draft' | 'published' | 'retired';
   hasChanges: boolean;
   publishing: string | null;
+  slug: string;
+  /** Has been live: a new address redirects the old one (#158). */
+  everPublished: boolean;
   /** Publish at… (#150): when the unpublished changes publish by themselves. */
   scheduledAt: string | null;
   fields: { title: string | null; summary: string | null; minutes?: number | null; searchTitle: string | null; searchDescription: string | null; hideFromSearch: boolean | null };
@@ -144,6 +147,8 @@ async function open(first: Item) {
     scheduled.hidden = !item.scheduledAt || Boolean(item.publishing);
     scheduled.textContent = item.scheduledAt ? t('admin.content.chip.scheduled', { when: formatDateTime(new Date(item.scheduledAt), Intl.DateTimeFormat().resolvedOptions().timeZone) }) : '';
     $<HTMLButtonElement>('[data-cancel-schedule]').hidden = scheduled.hidden || !item.canEdit;
+    $('[data-address]').textContent = item.url;
+    $<HTMLButtonElement>('[data-change-address]').hidden = !editable();
     notice.hidden = editable() || (item.canEdit && !lock.held);
     notice.textContent = !item.canEdit ? t('admin.editor.readOnly') : item.state === 'retired' ? t('admin.editor.retired') : t('admin.editor.publishingLock');
     for (const f of fieldEls) f.readOnly = !editable();
@@ -430,6 +435,38 @@ async function open(first: Item) {
     e.preventDefault();
     await saveNow();
     location.href = previewLink.href;
+  });
+
+  // ---- Change address… (#158): a live item's old address redirects to the new one ----
+  const addressDialog = $<HTMLDialogElement>('[data-address-dialog]');
+  const newSlug = $<HTMLInputElement>('[data-new-slug]');
+  const addressError = $<HTMLElement>('[data-address-error]');
+  $<HTMLButtonElement>('[data-change-address]').addEventListener('click', () => {
+    newSlug.value = item.slug;
+    addressError.textContent = '';
+    $('[data-address-prefix]').textContent = item.url.slice(0, item.url.length - item.slug.length);
+    const warning = $<HTMLElement>('[data-address-warning]');
+    warning.hidden = !item.everPublished;
+    warning.textContent = t(item.kind === 'path' ? 'admin.address.warningPath' : 'admin.address.warning', { url: item.url });
+    addressDialog.returnValue = '';
+    addressDialog.showModal();
+    newSlug.select();
+  });
+  newSlug.addEventListener('input', () => (addressError.textContent = ''));
+  $<HTMLButtonElement>('[data-address-go]').addEventListener('click', async (e) => {
+    e.preventDefault();
+    const slug = newSlug.value.trim().toLowerCase();
+    const res = await postJson(`/items/${item.id}/slug`, { slug }).catch(() => null);
+    if (!res?.ok) {
+      const code = res ? (((await res.json().catch(() => ({}))) as { code?: string }).code ?? '') : '';
+      addressError.textContent = s[`admin.address.error.${code}`] ?? t('admin.error.generic');
+      newSlug.focus();
+      return;
+    }
+    const done = (await res.json()) as { url: string; redirects: number };
+    addressDialog.close();
+    await reload();
+    status.textContent = t(done.redirects ? 'admin.address.changedRedirect' : 'admin.address.changed', { url: done.url });
   });
 
   // ---- Publish… ----

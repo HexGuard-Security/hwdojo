@@ -63,6 +63,7 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
     <section class="card fields" aria-label={t('admin.editor.details')}>
       <label for="f-title">{t('admin.editor.fieldTitle')}</label>
       <input id="f-title" maxlength="120" required data-field="title" />
+      <p class="address-row"><span class="address-label">{t('admin.address.label')}</span> <span class="address" data-address></span> <button class="button small" type="button" data-change-address hidden>{t('admin.address.change')}</button></p>
       <label for="f-summary">{t('admin.editor.fieldSummary')}</label>
       <textarea id="f-summary" rows="2" maxlength="400" aria-describedby="f-summary-hint" data-field="summary"></textarea>
       <p class="hint" id="f-summary-hint"><span>{t('admin.editor.summaryHint')}</span> <span data-summary-count></span></p>
@@ -88,6 +89,20 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
   </div>
 
   <PublishDialog />
+  <dialog class="card" data-address-dialog aria-labelledby="address-h">
+    <form method="dialog" class="dialog-form">
+      <h2 id="address-h">{t('admin.address.title')}</h2>
+      <label for="new-slug">{t('admin.address.slug')}</label>
+      <div class="slug-row"><span class="muted" data-address-prefix></span><input id="new-slug" maxlength="60" autocomplete="off" spellcheck="false" aria-describedby="new-slug-hint address-warning address-error" data-new-slug /></div>
+      <p class="hint" id="new-slug-hint">{t('admin.address.hint')}</p>
+      <p class="notice" id="address-warning" data-address-warning hidden></p>
+      <p class="error" id="address-error" role="alert" data-address-error></p>
+      <div class="dialog-actions">
+        <button class="button" value="cancel" formnovalidate>{t('admin.cancel')}</button>
+        <button class="button primary" value="confirm" data-address-go>{t('admin.address.go')}</button>
+      </div>
+    </form>
+  </dialog>
   <div class="toast" role="status" aria-live="polite" data-toast hidden><span data-toast-text></span> <button class="button" type="button" data-toast-action></button></div>
   <p class="visually-hidden" aria-live="polite" data-announce></p>
 </AdminLayout>
@@ -113,6 +128,65 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
    */
   .page {
     container-type: inline-size;
+  }
+  .address-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem 0.5rem;
+    align-items: center;
+    margin: 0;
+  }
+  .address-label {
+    font-weight: 600;
+  }
+  .address {
+    overflow-wrap: anywhere;
+    font-family: var(--font-mono);
+    font-size: var(--text-s);
+  }
+  [data-address-dialog] {
+    max-inline-size: min(34rem, calc(100vw - 2rem));
+  }
+  .dialog-form {
+    display: grid;
+    gap: 0.5rem;
+    min-inline-size: min(28rem, 86vw);
+  }
+  .dialog-form h2 {
+    margin: 0;
+    font-size: var(--text-m);
+  }
+  .slug-row {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-wrap: wrap;
+  }
+  .slug-row span {
+    font-family: var(--font-mono);
+    font-size: var(--text-s);
+  }
+  .slug-row input {
+    flex: 1 1 12rem;
+    min-block-size: 2.5rem;
+    padding: 0.375rem 0.625rem;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    color: var(--fg);
+    font-family: var(--font-mono);
+  }
+  .dialog-form .error {
+    margin: 0;
+    color: #9b1c15;
+  }
+  .dialog-form .error:empty {
+    display: none;
+  }
+  .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
   }
   @container (min-width: 60rem) {
     .work.with-panel {

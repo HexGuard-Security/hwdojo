@@ -134,6 +134,13 @@
       "when": 1796381678494,
       "tag": "0018_site_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796387262530,
+      "tag": "0019_redirects",
+      "breakpoints": true
     }
   ]
 }

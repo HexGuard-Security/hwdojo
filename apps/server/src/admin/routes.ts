@@ -12,6 +12,7 @@ import type { PreviewRenderer } from '../content/preview.ts';
 import type { Releases } from '../content/releases.ts';
 import type { Schedules } from '../content/schedules.ts';
 import type { SitePagesAdmin } from '../content/site-pages.ts';
+import type { RedirectsAdmin } from '../content/redirects.ts';
 import { SITE_PAGES } from '@hwdojo/content/model';
 import type { MiddlewareHandler } from 'hono';
 import { ROLES, parseRoles } from './roles.ts';
@@ -54,6 +55,8 @@ export function adminRoutes(
     schedules?: Schedules;
     /** Search & links: the site pages' search fields (#157). */
     sitePages?: SitePagesAdmin;
+    /** Search & links: redirects, and slug changes (#158). */
+    redirects?: RedirectsAdmin;
   },
 ) {
   const app = new Hono<Env>();
@@ -409,6 +412,36 @@ export function adminRoutes(
         const parsed = pageBody.safeParse(await c.req.json().catch(() => null));
         if (!page || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
         return c.json(await sitePagesAdmin.save(page, parsed.data, c.get('viewer').id), 202);
+      });
+    }
+
+    // ---- Redirects (#158): Editors see them; Admins add and remove them. Slug changes are content edits. ----
+    const redirectsAdmin = opts.redirects;
+    if (redirectsAdmin) {
+      if (!sitePagesAdmin) app.use('/search/*', section('search'));
+      const status = (code: string) => (code === 'NOT_FOUND' ? 404 : code === 'REQUIRED' || code === 'SLUG_TAKEN' || code === 'PUBLISHING' || code === 'NO_CHANGE' ? 409 : 400);
+      app.get('/search/redirects', async (c) => c.json({ redirects: await redirectsAdmin.list() }));
+      app.post('/search/redirects', async (c) => {
+        if (!isAdmin(c)) return c.json({ code: 'ADMIN_REQUIRED' }, 403);
+        const parsed = z.object({ from: z.string().max(300), to: z.string().max(300), reason }).safeParse(await c.req.json().catch(() => null));
+        if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+        const result = await redirectsAdmin.add(parsed.data, c.get('viewer').id);
+        return typeof result === 'string' ? c.json({ code: result }, status(result)) : c.json(result, 201);
+      });
+      app.post('/search/redirects/remove', async (c) => {
+        if (!isAdmin(c)) return c.json({ code: 'ADMIN_REQUIRED' }, 403);
+        const parsed = z.object({ from: z.string().max(300) }).safeParse(await c.req.json().catch(() => null));
+        if (!parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+        const error = await redirectsAdmin.remove(parsed.data.from, c.get('viewer').id);
+        return error ? c.json({ code: error }, status(error)) : c.json({ ok: true });
+      });
+      app.post('/content/items/:id/slug', async (c) => {
+        if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
+        const id = idOf(c.req.param('id'));
+        const parsed = z.object({ slug: z.string().trim().max(60) }).safeParse(await c.req.json().catch(() => null));
+        if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+        const result = await redirectsAdmin.changeSlug(id, parsed.data.slug, c.get('viewer').id);
+        return typeof result === 'string' ? c.json({ code: result }, status(result)) : c.json(result);
       });
     }
 

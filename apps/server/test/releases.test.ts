@@ -13,7 +13,7 @@ import { useTestDatabase } from './test-database.ts';
 const database = useTestDatabase();
 
 beforeEach(async () => {
-  await database.current.db.execute(sql`truncate content_items, content_revisions, content_media, releases, release_items restart identity cascade`);
+  await database.current.db.execute(sql`truncate content_items, content_revisions, content_media, redirects, published_urls, content_moves, releases, release_items restart identity cascade`);
 });
 
 /** Records what it was asked to do and answers as told. */

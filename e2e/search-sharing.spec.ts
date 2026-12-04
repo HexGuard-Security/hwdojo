@@ -98,3 +98,83 @@ test('Search & links edits the site pages’ results; Save goes out in a content
   await expect(page.locator('[data-search-status]')).toContainText('Saved.');
   releaseContent();
 });
+
+// Redirects (spec #139, ticket #158).
+test('Admins add redirects by hand: outside and dead targets refused, chains collapsed', async ({ page }) => {
+  const email = await signIn(page, '/');
+  makeAdmin(email);
+  await signIn(page, '/admin/search', email);
+  const section = page.getByRole('region', { name: 'Redirects' }).first();
+  await expect(page.locator('[data-redirects]')).toHaveAttribute('aria-busy', 'false');
+  const add = async (from: string, to: string, why: string) => {
+    await page.getByRole('button', { name: 'Add redirect…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add a redirect' });
+    await dialog.getByLabel('Old address').fill(from);
+    await dialog.getByLabel('Goes to').fill(to);
+    await dialog.getByLabel('Why').fill(why);
+    await dialog.getByRole('button', { name: 'Add redirect' }).click();
+    return dialog;
+  };
+  const stamp = Date.now().toString(36);
+
+  const outside = await add(`/paths/e2e-${stamp}`, 'https://example.com/', 'Testing');
+  await expect(outside.getByRole('alert')).toHaveText('Redirects go to pages on this site only.');
+  await outside.getByLabel('Goes to').fill('/paths/nowhere-at-all');
+  await outside.getByRole('button', { name: 'Add redirect' }).click();
+  await expect(outside.getByRole('alert')).toHaveText('That page isn’t live. Redirects go to Published pages only.');
+  await outside.getByLabel('Goes to').fill('/paths');
+  await outside.getByRole('button', { name: 'Add redirect' }).click();
+  await expect(outside).toBeHidden();
+  await expect(page.locator('[data-redirects-status]')).toHaveText(`Redirect added: /paths/e2e-${stamp} goes to /paths once the next content Release is live.`);
+
+  // Pointing at that old address lands on its final one.
+  await add(`/paths/e2e-${stamp}-older`, `/paths/e2e-${stamp}`, 'Older still');
+  await expect(page.locator('[data-redirects-status]')).toHaveText(`Redirect added: /paths/e2e-${stamp}-older goes to /paths once the next content Release is live.`);
+  const row = section.getByRole('row').filter({ hasText: `/paths/e2e-${stamp}-older` });
+  await expect(row).toContainText('Older still');
+
+  // Never live, so it can go.
+  await row.getByRole('button', { name: `Remove the redirect from /paths/e2e-${stamp}-older` }).click();
+  await expect(page.locator('[data-redirects-status]')).toHaveText(`Redirect from /paths/e2e-${stamp}-older removed.`);
+  await expect(row).toHaveCount(0);
+  releaseContent();
+});
+
+test('a Draft’s address changes in the editor; a page that has been live warns that its old address will redirect', async ({ page }) => {
+  const email = await signIn(page, '/');
+  makeAdmin(email);
+  await signIn(page, '/admin/content', email);
+  await expect(page.locator('[data-items]')).toHaveAttribute('aria-busy', 'false');
+  const ids = await page.evaluate(async () => {
+    const items = ((await (await fetch('/api/admin/content/items')).json()) as { items: { id: number; slug: string; kind: string }[] }).items;
+    return { draft: items.find((i) => i.slug === 'draft-lesson')!.id, live: items.find((i) => i.kind === 'path' && i.slug === 'fixture-glitching')!.id };
+  });
+
+  await page.goto(`/admin/content/edit?id=${ids.live}`);
+  await expect(page.locator('[data-address]')).toHaveText('/paths/fixture-glitching');
+  await page.getByRole('button', { name: 'Change address…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Change address' });
+  await expect(dialog.locator('[data-address-warning]')).toContainText('This Path has been live at /paths/fixture-glitching. That address and each of its Lessons’ will redirect');
+  await dialog.getByLabel('New address').fill('Not OK');
+  await dialog.getByRole('button', { name: 'Change address' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Use lowercase letters and numbers, with hyphens between words.');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  await page.goto(`/admin/content/edit?id=${ids.draft}`);
+  await expect(page.locator('[data-address]')).toHaveText(/\/draft-lesson$/);
+  const before = (await page.locator('[data-address]').textContent())!;
+  await page.getByRole('button', { name: 'Change address…' }).click();
+  await expect(dialog.locator('[data-address-warning]')).toBeHidden();
+  const renamed = `draft-lesson-${Date.now().toString(36)}`;
+  await dialog.getByLabel('New address').fill(renamed);
+  await dialog.getByRole('button', { name: 'Change address' }).click();
+  await expect(dialog).toBeHidden();
+  const url = before.replace(/draft-lesson$/, renamed);
+  await expect(page.locator('[data-address]')).toHaveText(url);
+  await expect(page.locator('[data-save-status]')).toHaveText(`Address changed to ${url}.`);
+  // And back, so other runs find it.
+  await page.getByRole('button', { name: 'Change address…' }).click();
+  await dialog.getByLabel('New address').fill('draft-lesson');
+  await dialog.getByRole('button', { name: 'Change address' }).click();
+  await expect(page.locator('[data-address]')).toHaveText(before);
+});

@@ -218,6 +218,8 @@ export class ContentAdmin {
       url: urlOf(item),
       state: item.state,
       hasChanges: item.state !== 'draft' && item.workingRevisionId !== null,
+      /** Has been live: changing its address redirects the old one (#158). */
+      everPublished: item.publishedRevisionId !== null,
       publishing: await this.publishing(id),
       scheduledAt: (item.workingRevisionId ? rev?.publishAt?.toISOString() : null) ?? null,
       fields: Object.fromEntries(EDITABLE[item.kind as 'path' | 'lesson'].map((k) => [k, fields[k] ?? null])),

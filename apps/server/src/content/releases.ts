@@ -1,6 +1,7 @@
 import type { Clock } from '@hwdojo/shared';
 import { and, desc, eq, inArray, lte, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../db.ts';
+import { onContentLive } from './moves.ts';
 import { adminActions, contentItems, contentRevisions, releaseItems, releases } from '../schema.ts';
 
 /**
@@ -176,6 +177,8 @@ export class Releases {
       await this.db.transaction(async (tx) => {
         await tx.update(releases).set({ status: 'replaced' }).where(and(eq(releases.status, 'live'), ne(releases.id, claimed.id)));
         await tx.update(releases).set({ status: 'live', releaseDir: result.releaseDir, finishedAt: now }).where(eq(releases.id, claimed.id));
+        // Live addresses are remembered; slug changes move Learners' Progress (#158).
+        await onContentLive(tx, now);
       });
       return 'live';
     }
