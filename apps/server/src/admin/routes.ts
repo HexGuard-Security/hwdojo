@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { type MetricsReport, RANGES, type Range, toCsv } from '../metrics/report.ts';
 import { canEditContent, canUse, isStaff, sectionsFor, type SectionId } from '@hwdojo/shared/admin-access';
 import { type ContentAdmin, imageType, MAX_IMAGE_BYTES, MEDIA_TYPES } from '../content/admin.ts';
+import type { ContentHistory } from '../content/history.ts';
 import type { ContentLocks } from '../content/locks.ts';
 import type { PreviewRenderer } from '../content/preview.ts';
 import type { Releases } from '../content/releases.ts';
@@ -44,6 +45,8 @@ export function adminRoutes(
     preview?: PreviewRenderer;
     /** Soft locks on items being edited (#148). */
     locks?: ContentLocks;
+    /** History, compare and restore (#149). */
+    history?: ContentHistory;
   },
 ) {
   const app = new Hono<Env>();
@@ -298,6 +301,37 @@ export function adminRoutes(
       const ext = extname(file).slice(1).toLowerCase();
       return c.body(readFileSync(file), 200, { 'content-type': MEDIA_TYPES[ext] ?? 'application/octet-stream', 'cache-control': 'private, no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" });
     });
+
+    // ---- History, compare and restore (#149) ----
+    const history = opts.history;
+    if (history) {
+      app.get('/content/items/:id/history', async (c) => {
+        const id = idOf(c.req.param('id'));
+        const entries = id ? await history.list(id) : null;
+        return entries ? c.json({ entries }) : c.json({ code: 'NOT_FOUND' }, 404);
+      });
+      const version = (raw: string | undefined) => (raw === 'live' ? 'live' : idOf(raw ?? ''));
+      app.get('/content/items/:id/compare', async (c) => {
+        const id = idOf(c.req.param('id'));
+        const before = version(c.req.query('before'));
+        const after = version(c.req.query('after'));
+        if (!id || !before || !after) return c.json({ code: 'BAD_REQUEST' }, 400);
+        const comparison = await history.compare(id, before, after);
+        return comparison ? c.json(comparison) : c.json({ code: 'NOT_FOUND' }, 404);
+      });
+      app.post('/content/items/:id/restore', async (c) => {
+        if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
+        const id = idOf(c.req.param('id'));
+        const parsed = z.object({ revision: z.number().int().positive() }).safeParse(await c.req.json().catch(() => null));
+        if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+        // Restoring writes the working Revision, so it needs the item's lock like any save.
+        const lock = await holding(id, c.get('viewer').id);
+        if (!lock.held) return c.json({ code: 'LOCKED', lock }, 409);
+        const result = await history.restore(id, parsed.data.revision, c.get('viewer').id);
+        if (typeof result === 'string') return c.json({ code: result }, result === 'NOT_FOUND' ? 404 : 409);
+        return c.json(result, 201);
+      });
+    }
 
     app.get('/content/links', async (c) => c.json({ links: await content.links(c.req.query('q') ?? '') }));
 

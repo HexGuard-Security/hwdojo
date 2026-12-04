@@ -90,6 +90,11 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **Leaving the editor** lets go at once.
 - **Clearing a stuck lock** is safe: `delete from content_locks where item_id = …`.
 
+**History** (`/admin/content/history?id=…`):
+- **What's kept:** every Published Revision, forever.
+- **Restore** copies an old version into a new working Revision. Unpublished changes it replaces become a Discarded draft (`status = 'discarded'`, `discarded_at`), which the daily retention job deletes after 90 days. A discarded draft a Release still refers to is kept.
+- **Authors:** a deleted author shows as "Deleted Account".
+
 **Content Releases:**
 - **What Publish does:** an Editor or Admin presses Publish (`POST /api/admin/content/items/:id/publish`). The item's working Revision becomes its Published one, and the item joins the pending content Release.
 - **The worker:** `hwdojo-<env>-content-release.timer` runs every 30 s as `hwdojo-deploy`. It starts a Release once Publishes have been quiet for 60 s, or 5 minutes after the first.

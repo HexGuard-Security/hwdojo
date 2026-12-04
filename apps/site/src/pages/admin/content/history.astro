@@ -1,0 +1,246 @@
+---
+import { t } from '@hwdojo/shared';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+
+/** /admin/content/history?id=… — versions, compare and restore (spec #139, ticket #149). */
+---
+
+<AdminLayout
+  title={t('admin.history.page')}
+  crumbs={[{ label: t('admin.title'), href: '/admin' }, { label: t('admin.content'), href: '/admin/content' }, { label: t('admin.history.page') }]}
+  section="content"
+>
+  <p class="card gate" role="status" data-gate hidden></p>
+  <div class="page" data-history-page hidden>
+    <header class="head">
+      <div>
+        <h1 class="large-title" data-heading>{t('admin.history.page')}</h1>
+        <p class="muted lede">{t('admin.history.lede')}</p>
+      </div>
+      <div class="actions">
+        <a class="button" data-edit>{t('admin.preview.edit')}</a>
+        <a class="button" data-preview>{t('admin.preview.open')}</a>
+      </div>
+    </header>
+    <p class="status" role="status" data-status></p>
+
+    <div class="columns">
+      <section class="card" aria-labelledby="versions-h">
+        <h2 id="versions-h">{t('admin.history.versions')}</h2>
+        <ol class="versions" data-versions></ol>
+      </section>
+
+      <section class="card compare" aria-labelledby="compare-h" aria-live="polite">
+        <h2 id="compare-h" data-compare-title>{t('admin.history.chooseTwo')}</h2>
+        <div data-compare hidden>
+          <h3>{t('admin.history.fields')}</h3>
+          <p class="muted" data-no-fields hidden>{t('admin.history.noFieldChanges')}</p>
+          <div class="scroll" tabindex="0" role="region" aria-label={t('admin.history.fields')}>
+            <table class="fields" data-fields-table>
+              <thead><tr><th scope="col">{t('admin.history.field')}</th><th scope="col">{t('admin.history.before')}</th><th scope="col">{t('admin.history.after')}</th></tr></thead>
+              <tbody data-fields></tbody>
+            </table>
+          </div>
+          <h3>{t('admin.history.text')}</h3>
+          <p class="muted" data-no-text hidden>{t('admin.history.noTextChanges')}</p>
+          <div class="diff" data-blocks></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <dialog class="card" data-restore-dialog aria-labelledby="restore-h">
+    <form method="dialog" class="dialog-form">
+      <h2 id="restore-h" data-restore-title></h2>
+      <p>{t('admin.history.restoreBody')}</p>
+      <p data-restore-discards hidden>{t('admin.history.restoreDiscards')}</p>
+      <div class="dialog-actions">
+        <button class="button" value="cancel" formnovalidate>{t('admin.cancel')}</button>
+        <button class="button primary" value="confirm">{t('admin.history.restore').replace('…', '')}</button>
+      </div>
+    </form>
+  </dialog>
+</AdminLayout>
+
+<script>
+  import '../../../scripts/admin-history.ts';
+</script>
+
+<style>
+  .page {
+    display: grid;
+    gap: 0.75rem;
+    min-inline-size: 0;
+  }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+  .large-title {
+    margin: 0;
+    font-size: var(--text-xl);
+  }
+  .lede {
+    margin: 0.25rem 0 0;
+  }
+  .actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .status {
+    margin: 0;
+    font-size: var(--text-s);
+  }
+  h2 {
+    margin: 0 0 0.5rem;
+    font-size: var(--text-l);
+  }
+  h3 {
+    margin: 1rem 0 0.375rem;
+    font-size: var(--text-m);
+  }
+  /* Versions above, the comparison below at full width: side-by-side text needs the room. */
+  .columns {
+    display: grid;
+    gap: 1rem;
+    min-inline-size: 0;
+  }
+  .versions {
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  }
+  .versions {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .versions :global(li) {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    font-size: var(--text-s);
+  }
+  .versions :global(li.selected) {
+    border-color: var(--accent);
+    background: var(--tint);
+  }
+  .versions :global(.top) {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .versions :global(.badge) {
+    padding: 0.0625rem 0.5rem;
+    border-radius: 999px;
+    background: var(--side);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+  .versions :global(.badge.live) {
+    background: var(--tint);
+    color: var(--accent);
+  }
+  .versions :global(.badge.working) {
+    background: #e3ecfb;
+    color: #1d4ed8;
+  }
+  .versions :global(.badge.discarded) {
+    background: #fdf0d5;
+    color: #6b4000;
+  }
+  .versions :global(.note) {
+    margin: 0;
+    font-style: italic;
+  }
+  .versions :global(.row-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    align-items: center;
+  }
+  .versions :global(.row-actions .button) {
+    min-block-size: 2.25rem;
+    padding: 0.25rem 0.625rem;
+    font-size: var(--text-s);
+  }
+  .versions :global(label) {
+    display: flex;
+    gap: 0.375rem;
+    align-items: center;
+  }
+  .fields {
+    inline-size: 100%;
+    font-size: var(--text-s);
+  }
+  .fields :global(td) {
+    vertical-align: top;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .diff {
+    display: grid;
+    gap: 0.375rem;
+  }
+  .diff :global(.row) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+  .diff :global(.cell) {
+    padding: 0.375rem 0.5rem;
+    border-radius: 0.375rem;
+    font-size: var(--text-s);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .diff :global(.cell.empty) {
+    background: repeating-linear-gradient(45deg, transparent 0 6px, var(--side) 6px 12px);
+  }
+  .diff :global(.row.changed .cell),
+  .diff :global(.row.added .cell),
+  .diff :global(.row.removed .cell) {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .diff :global(.kind) {
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .diff :global(del) {
+    background: #fde2e1;
+    color: #8a1c15;
+    text-decoration: line-through;
+  }
+  .diff :global(ins) {
+    background: #d9f2e1;
+    color: #0e5130;
+    text-decoration: underline;
+  }
+  .diff :global(details) {
+    color: var(--muted);
+    font-size: var(--text-s);
+  }
+  .dialog-form {
+    display: grid;
+    gap: 0.5rem;
+    max-inline-size: 30rem;
+  }
+  .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+  @media (max-width: 40rem) {
+    .diff :global(.row) {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

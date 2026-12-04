@@ -6,3 +6,4 @@ export { deriveProgress, type ItemProgress, type ItemState, type PathProgress } 
 export { filesSource, type ContentSource, type SourceLesson, type SourceMedia, type SourcePath, type SourceText } from './source.ts';
 export { splitFrontmatter } from './frontmatter.ts';
 export { runContentBuild } from './run.ts';
+export { type TextBlock, textBlocks } from './blocks.ts';

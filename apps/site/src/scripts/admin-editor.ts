@@ -48,7 +48,6 @@ if (viewer) {
 async function open(first: Item) {
   let item = first;
   const page = $<HTMLElement>('[data-editor-page]');
-  page.hidden = false;
   const status = $<HTMLElement>('[data-save-status]');
   const notice = $<HTMLElement>('[data-notice]');
   const altWarning = $<HTMLElement>('[data-alt-warning]');
@@ -100,6 +99,8 @@ async function open(first: Item) {
   count();
   drawHead();
   drawLock();
+  // Shown only now, with its fields filled and the lock settled, so nothing typed is overwritten.
+  page.hidden = false;
 
   // ---- saving ----
   let dirty = false;
@@ -345,6 +346,8 @@ async function open(first: Item) {
   // ---- Preview (saves first, so it shows what was just typed) ----
   const previewLink = $<HTMLAnchorElement>('[data-preview]');
   previewLink.href = `/admin/content/preview?id=${item.id}`;
+  $<HTMLAnchorElement>('[data-history]').href = `/admin/content/history?id=${item.id}`;
+  if (new URLSearchParams(location.search).has('restored')) status.textContent = t('admin.history.restored');
   previewLink.addEventListener('click', async (e) => {
     if (!dirty && !saving) return;
     e.preventDefault();

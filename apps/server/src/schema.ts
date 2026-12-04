@@ -442,6 +442,8 @@ export const contentRevisions = pgTable(
     contentUpdatedAt: timestamp('content_updated_at', { withTimezone: true }),
     createdAt: createdAt(),
     publishedAt: timestamp('published_at', { withTimezone: true }),
+    /** When a Restore replaced these unpublished changes (#149): kept 90 days as "Discarded draft". */
+    discardedAt: timestamp('discarded_at', { withTimezone: true }),
   },
   (t) => [index('content_revisions_item_idx').on(t.itemId), check('content_revisions_status', sql`${t.status} in ('working', 'published', 'discarded')`)],
 );
