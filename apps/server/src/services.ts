@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import type { ServerManifest } from '@hwdojo/content';
 import { type Clock, systemClock } from '@hwdojo/shared';
 import type { AppDeps } from './app.ts';
@@ -19,7 +19,9 @@ import { accountRoutes } from './account/routes.ts';
 import { AccountService } from './account/service.ts';
 import { adminRoutes } from './admin/routes.ts';
 import { ContentAdmin } from './content/admin.ts';
+import { previewRenderer } from './content/preview.ts';
 import { Releases } from './content/releases.ts';
+import { policyHeader, sitePolicy } from './csp.ts';
 import { Admin } from './admin/service.ts';
 import { Flags } from './flags/service.ts';
 import { Passes } from './passes/service.ts';
@@ -114,6 +116,11 @@ export async function createServices(
       release: currentRelease(),
       releases: new Releases(database.db, clock),
       content: new ContentAdmin(database.db, clock, config.contentDir, manifest),
+      // Exact preview (#146): the site's server bundle, built next to the static pages; framed by the admin only.
+      preview: previewRenderer(
+        resolve(config.staticDir, '../dist-server/entry.mjs'),
+        policyHeader({ ...sitePolicy(config.sentryDsn ? ingestOrigin(config.sentryDsn) : undefined), frameAncestors: ["'self'"] }),
+      ),
       async viewerOf(request) {
         const session = await auth.api.getSession({ headers: request.headers });
         if (!session) return null;

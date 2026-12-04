@@ -1,12 +1,13 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildContent, ContentBuildError, secretsOf, type ServerManifest } from '@hwdojo/content';
 import type { Clock } from '@hwdojo/shared';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db.ts';
 import { contentItems, contentMedia, contentRevisions, releaseItems, releases, users } from '../schema.ts';
+import type { Preview } from './preview.ts';
 import { type Overlay, postgresSource } from './store.ts';
 
 /**
@@ -51,7 +52,17 @@ export interface PublishCheck {
   companions: { id: number; title: string; url: string }[];
 }
 
+/** Preview builds kept at once; each holds its images in a temporary folder. */
+const PREVIEW_CACHE = 6;
+interface PreviewBuild {
+  /** Names the build's image folder in its addresses. */
+  key: string;
+  preview: Preview;
+  mediaDir: string;
+}
+
 export class ContentAdmin {
+  private readonly previews = new Map<string, Promise<PreviewBuild | null>>();
   private readonly db: Db;
   private readonly clock: Clock;
   private readonly contentDir: string;
@@ -246,6 +257,63 @@ export class ContentAdmin {
         path: i.path,
         state: i.state,
       }));
+  }
+
+  /**
+   * Exact preview (#146): the item built exactly as Publish would build it now (its working
+   * Revision over everything else as it is), or the problems that would stop the Publish.
+   * Builds are cached until any content changes.
+   */
+  async preview(id: number): Promise<PreviewBuild | null> {
+    const [[item], stamp] = await Promise.all([
+      this.db.select().from(contentItems).where(eq(contentItems.id, id)),
+      this.db.execute(sql`select coalesce(max(updated_at)::text, '') || ':' || count(*) as stamp from content_items`),
+    ]);
+    if (!item) return null;
+    const cacheKey = `${id}:${String((stamp.rows[0] as { stamp: string }).stamp)}`;
+    let build = this.previews.get(cacheKey);
+    if (!build) {
+      build = this.buildPreview(item).catch((e: unknown) => {
+        this.previews.delete(cacheKey);
+        throw e;
+      });
+      this.previews.set(cacheKey, build);
+      while (this.previews.size > PREVIEW_CACHE) {
+        const [oldest, old] = this.previews.entries().next().value!;
+        this.previews.delete(oldest);
+        void old.then((b) => b && rmSync(b.mediaDir, { recursive: true, force: true })).catch(() => undefined);
+      }
+    }
+    return build;
+  }
+
+  /** The folder holding a preview build's images, by its key. */
+  async previewMedia(key: string): Promise<string | null> {
+    for (const build of this.previews.values()) {
+      const b = await build.catch(() => null);
+      if (b?.key === key) return b.mediaDir;
+    }
+    return null;
+  }
+
+  private async buildPreview(item: typeof contentItems.$inferSelect): Promise<PreviewBuild> {
+    const overlay: Overlay = new Map();
+    if (item.workingRevisionId) overlay.set(item.id, { revisionId: item.workingRevisionId, state: item.state === 'draft' ? 'published' : item.state });
+    const set = item.fixture ? 'staging' : 'production';
+    const key = randomBytes(12).toString('hex');
+    const mediaDir = mkdtempSync(join(tmpdir(), 'hwdojo-preview-'));
+    const title = String(((await this.get(item.id))?.fields.title as string | null) ?? item.slug);
+    try {
+      const built = await buildContent({ contentDir: this.contentDir, contentSet: set, media: { dir: mediaDir, urlPrefix: `/api/admin/content/preview-media/${key}` }, source: await postgresSource(this.db, this.contentDir, set, overlay) });
+      const path = built.content.paths.find((p) => p.slug === (item.kind === 'path' ? item.slug : item.pathSlug));
+      if (item.kind === 'path' && path) return { key, mediaDir, preview: { kind: 'path', path } };
+      const lesson = built.content.lessons.find((l) => l.pathSlug === item.pathSlug && l.slug === item.slug);
+      if (item.kind === 'lesson' && lesson) return { key, mediaDir, preview: { kind: 'lesson', lesson, path } };
+      return { key, mediaDir, preview: { kind: 'problems', title, problems: ['This page isn’t part of the site build: its Path may be a Draft or Retired.'] } };
+    } catch (e) {
+      if (!(e instanceof ContentBuildError)) throw e;
+      return { key, mediaDir, preview: { kind: 'problems', title, problems: [...new Set(e.problems.filter((p) => p.severity === 'error').map((p) => p.message))] } };
+    }
   }
 
   /** Starts a Draft Path or Lesson; its words come with the editor (#145). */

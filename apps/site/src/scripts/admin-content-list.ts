@@ -88,6 +88,7 @@ if ('viewer' in lookup && lookup.viewer.sections.includes('content')) {
           bar.append(b);
         };
         if (!i.readOnly) bar.append(el('a', { className: 'button', href: editHref, textContent: t(canEdit && i.state !== 'retired' ? 'admin.content.edit' : 'admin.content.read') }));
+        if (!i.readOnly) bar.append(el('a', { className: 'button', href: `/admin/content/preview?id=${i.id}`, textContent: t('admin.preview.open') }));
         if (i.state !== 'draft') bar.append(el('a', { className: 'button', href: i.url, textContent: t('admin.content.view') }));
         if (!i.readOnly && canEdit) {
           if ((i.state === 'draft' || i.hasChanges) && !i.publishing) button(t('admin.content.publish'), () => void publish(i));

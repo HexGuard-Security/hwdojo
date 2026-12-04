@@ -4,12 +4,13 @@
  * the current one marked, the page's own action, and Account. Phones keep only the logo and
  * Account; the sections move to the tab bar and the action under the breadcrumbs.
  */
+import { pagePath } from '../lib/preview.ts';
 import { t } from '@hwdojo/shared';
 import AccountLink from './AccountLink.astro';
 import BrandMark from './BrandMark.astro';
 import { barSections, sectionOf } from './nav.ts';
 
-const current = sectionOf(Astro.url.pathname);
+const current = sectionOf(pagePath(Astro.locals, Astro.url));
 ---
 
 <header class="topbar glass">

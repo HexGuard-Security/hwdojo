@@ -5,6 +5,7 @@
  * tab bar carries the sections, the page's action sits under the breadcrumbs, and a Lesson's
  * outline is a "Contents" disclosure.
  */
+import { pagePath } from '../lib/preview.ts';
 import { t } from '@hwdojo/shared';
 import Breadcrumbs, { type Crumb } from '../components/Breadcrumbs.astro';
 import Footer from '../components/Footer.astro';
@@ -29,7 +30,7 @@ interface Props {
 }
 const { title, description, crumbs, outline, noindex = false, ogImage, ogType, structuredData = [] } = Astro.props;
 // BreadcrumbList everywhere (ADR 0005), from the same crumbs the page shows.
-const data = [breadcrumbs(crumbs, canonicalPath(Astro.url.pathname)), ...structuredData];
+const data = [breadcrumbs(crumbs, canonicalPath(pagePath(Astro.locals, Astro.url))), ...structuredData];
 // On phones the page's own action moves out of the bar, under the breadcrumbs.
 const phoneActions = Astro.slots.has('actions') ? await Astro.slots.render('actions') : '';
 ---

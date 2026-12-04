@@ -58,7 +58,7 @@ test('an Editor sees every item with its state, starts a Draft, and deletes it; 
 
   // The Reviewer reads only.
   await expect(reviewer.locator('[data-items]')).toHaveAttribute('aria-busy', 'false');
-  await expect(row(reviewer, 'Reading a datasheet').getByRole('link', { name: 'View' })).toBeVisible();
+  await expect(row(reviewer, 'Reading a datasheet').getByRole('link', { name: 'View', exact: true })).toBeVisible();
   await expect(reviewer.getByRole('button', { name: /Publish…|Delete…|Retire…|New…/ })).toHaveCount(0);
 });
 

@@ -1,0 +1,117 @@
+---
+/** A Lesson's page: the built route and the admin's Exact preview render the same component. */
+import { t } from '@hwdojo/shared';
+import LessonProgress from './LessonProgress.astro';
+import RetiredBanner from './RetiredBanner.astro';
+import StatusBadge from './StatusBadge.astro';
+import type { LessonPage, PathPage } from '@hwdojo/content';
+import AppLayout from '../layouts/AppLayout.astro';
+import { ogUrl } from '../lib/og.ts';
+import { absolute, organization } from '../lib/seo.ts';
+import { levelNames } from '../content.ts';
+import { formatDate } from '@hwdojo/shared/format';
+import '../styles/prose.css';
+
+interface Props {
+  lesson: LessonPage;
+  path: PathPage | undefined;
+  /** The admin's Exact preview (#146): never indexed. */
+  preview?: boolean;
+}
+const { lesson, path, preview = false } = Astro.props;
+const learningResource = {
+  '@type': 'LearningResource',
+  name: lesson.title,
+  description: lesson.summary,
+  url: absolute(lesson.url),
+  learningResourceType: 'Lesson',
+  educationalLevel: levelNames[lesson.level],
+  isAccessibleForFree: true,
+  inLanguage: 'en',
+  timeRequired: `PT${lesson.readingMinutes}M`,
+  provider: organization,
+  isPartOf: { '@type': 'Course', name: lesson.pathTitle, url: absolute(`/paths/${lesson.pathSlug}`) },
+  ...(lesson.updatedAt ? { dateModified: lesson.updatedAt } : {}),
+};
+const outline = path && {
+  label: path.title,
+  back: { href: path.url, label: path.title },
+  modules: path.modules.map((m) => ({
+    title: m.title,
+    items: m.items.map((i) => ({ title: i.title, url: i.url, status: i.status, current: i.slug === lesson.slug })),
+  })),
+};
+---
+
+<AppLayout
+  title={`${lesson.title} · ${lesson.pathTitle} · hwdojo`}
+  description={lesson.summary}
+  section="paths"
+  outline={outline}
+  crumbs={[
+    { label: t('paths.title'), href: '/paths' },
+    { label: lesson.pathTitle, href: `/paths/${lesson.pathSlug}` },
+    { label: lesson.title },
+  ]}
+  noindex={preview || lesson.status === 'retired'}
+  ogImage={ogUrl(lesson.url)}
+  ogType="article"
+  structuredData={[learningResource]}
+>
+  <article class="lesson">
+    {lesson.status === 'retired' && <RetiredBanner kind="lesson" />}
+    <header>
+      <p class="muted meta">
+        {t('lesson.reading', { minutes: lesson.readingMinutes })}{lesson.updatedAt && <> · {t('content.updated', { date: formatDate(new Date(lesson.updatedAt)) })}</>}
+      </p>
+      <h1 class="title">{lesson.title} <StatusBadge status={lesson.status} /></h1>
+    </header>
+    <div class="prose reading" set:html={lesson.html} />
+    <LessonProgress lesson={lesson} />
+    {
+      (lesson.previous || lesson.next) && (
+        <nav class="pager" aria-label={t('lesson.pager')}>
+          {lesson.previous ? (
+            <a class="button" href={lesson.previous.url} rel="prev">
+              <span class="visually-hidden">{t('lesson.previous')}: </span>‹ {lesson.previous.title}
+            </a>
+          ) : (
+            <span />
+          )}
+          {lesson.next && (
+            <a class="button" href={lesson.next.url} rel="next">
+              <span class="visually-hidden">{t('lesson.next')}: </span>
+              {lesson.next.title} ›
+            </a>
+          )}
+        </nav>
+      )
+    }
+  </article>
+</AppLayout>
+
+<style>
+  .lesson {
+    display: grid;
+    gap: 1rem;
+    max-inline-size: 42.5rem;
+  }
+  .meta {
+    font-size: var(--text-s);
+  }
+  .title {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    font-size: var(--text-xl);
+    letter-spacing: -0.01em;
+  }
+  .pager {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.625rem;
+    margin-block-start: 1rem;
+  }
+</style>

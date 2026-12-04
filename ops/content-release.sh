@@ -27,7 +27,7 @@ log "Content Release $id: copying $(basename "$current")"
 # A full copy (not hard links): the build rewrites files, and the running release must not change.
 cp -a "$current" "$release"
 cd "$release"
-rm -rf apps/site/dist apps/site/.astro apps/site/src/generated/content.json apps/site/public/media build/server-manifest.json
+rm -rf apps/site/dist apps/site/dist-server apps/site/.astro apps/site/src/generated/content.json apps/site/public/media build/server-manifest.json
 
 log "Building content from Postgres ($content_set) and the site"
 DATABASE_URL=$MIGRATION_DATABASE_URL node apps/server/src/content/build-cli.ts --set "$content_set" || fail "the content build failed (see the worker's log)"

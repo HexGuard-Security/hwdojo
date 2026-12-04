@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
+import { sitePolicy } from './csp.ts';
 import { type Clock, type HealthResponse, RETRY_HREF_PLACEHOLDER, systemClock } from '@hwdojo/shared';
 import { Hono, type MiddlewareHandler } from 'hono';
 import type { BlankSchema } from 'hono/types';
@@ -63,26 +64,8 @@ export interface AppDeps {
 
 export type AppEnv = { Variables: { clock: Clock } };
 
-const TURNSTILE = 'https://challenges.cloudflare.com';
-
-const baseContentSecurityPolicy = {
-  defaultSrc: ["'self'"],
-  scriptSrc: ["'self'", TURNSTILE],
-  styleSrc: ["'self'", "'unsafe-inline'"],
-  imgSrc: ["'self'", 'data:'],
-  fontSrc: ["'self'"],
-  connectSrc: ["'self'"],
-  frameSrc: [TURNSTILE],
-  objectSrc: ["'none'"],
-  baseUri: ["'self'"],
-  formAction: ["'self'"],
-  frameAncestors: ["'none'"],
-};
-
 export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, account, contact, resendWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
-  const contentSecurityPolicy = errorReportingOrigin
-    ? { ...baseContentSecurityPolicy, connectSrc: [...baseContentSecurityPolicy.connectSrc, errorReportingOrigin] }
-    : baseContentSecurityPolicy;
+  const contentSecurityPolicy = sitePolicy(errorReportingOrigin);
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const errorPage = readFileSync(join(staticDir, '500.html'), 'utf8');
   const app = new Hono<AppEnv>();

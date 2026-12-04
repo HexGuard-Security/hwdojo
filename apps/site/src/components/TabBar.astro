@@ -1,10 +1,11 @@
 ---
 /** The phone tab bar (spec #95): Home, Paths, Labs, Account, always visible, never hidden or disabled. */
+import { pagePath } from '../lib/preview.ts';
 import { t } from '@hwdojo/shared';
 import Icon from './Icon.astro';
 import { sectionOf, tabSections } from './nav.ts';
 
-const current = sectionOf(Astro.url.pathname);
+const current = sectionOf(pagePath(Astro.locals, Astro.url));
 ---
 
 <nav class="tabbar glass" aria-label={t('nav.main')}>

@@ -234,6 +234,16 @@ async function open(first: Item) {
     (markdownMode ? markdownBox : editor).focus();
   });
 
+  // ---- Preview (saves first, so it shows what was just typed) ----
+  const previewLink = $<HTMLAnchorElement>('[data-preview]');
+  previewLink.href = `/admin/content/preview?id=${item.id}`;
+  previewLink.addEventListener('click', async (e) => {
+    if (!dirty && !saving) return;
+    e.preventDefault();
+    await saveNow();
+    location.href = previewLink.href;
+  });
+
   // ---- Publish… ----
   const publish = publishDialog({
     known: () => undefined,

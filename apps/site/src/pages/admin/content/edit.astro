@@ -21,6 +21,7 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
         <p class="meta"><span data-chip class="chip"></span> <a data-live hidden></a></p>
       </div>
       <div class="head-actions">
+        <a class="button" data-preview>{t('admin.preview.open')}</a>
         <button class="button" type="button" aria-pressed="false" data-markdown-toggle>{t('admin.editor.viewMarkdown')}</button>
         <button class="button primary" type="button" data-publish hidden>{t('admin.content.publish')}</button>
       </div>
@@ -29,7 +30,7 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
     <p class="notice" role="status" data-notice hidden></p>
     <p class="notice problem" data-alt-warning hidden></p>
 
-    <section class="card fields" aria-label={t('admin.editor.fieldTitle')}>
+    <section class="card fields" aria-label={t('admin.editor.details')}>
       <label for="f-title">{t('admin.editor.fieldTitle')}</label>
       <input id="f-title" maxlength="120" required data-field="title" />
       <label for="f-summary">{t('admin.editor.fieldSummary')}</label>

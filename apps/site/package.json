@@ -8,6 +8,7 @@
     "content": "node ../../packages/content/src/cli.ts"
   },
   "dependencies": {
+    "@astrojs/node": "11.1.14",
     "@hwdojo/bench": "workspace:*",
     "@hwdojo/content": "workspace:*",
     "@hwdojo/editor": "workspace:*",

@@ -219,3 +219,39 @@ describe('the editor’s server side (#145)', { timeout: 60_000 }, () => {
     expect((await content.check([one])).errors.join('\n')).toMatch(/needs a non-empty alt attribute/);
   });
 });
+
+describe('Exact preview builds (#146)', { timeout: 60_000 }, () => {
+  it('builds the item with its working Revision, as Publish would, and reuses the build until content changes', async () => {
+    const { content, clock } = await setup();
+    const a = await idOf('a');
+    await content.save(a, { body: 'Words only the preview shows.\n' }, 'ed-1');
+    const first = await content.preview(a);
+    expect(first?.preview.kind).toBe('lesson');
+    const lesson = (first!.preview as { lesson: { html: string; url: string } }).lesson;
+    expect(lesson.html).toContain('Words only the preview shows.');
+    expect(lesson.url).toBe('/paths/p/a');
+    expect(await content.preview(a)).toBe(first);
+    expect(await content.previewMedia(first!.key)).toBe(first!.mediaDir);
+
+    clock.advance(1000); // autosaves are at least 800 ms apart
+    await content.save(a, { body: 'Changed again.\n' }, 'ed-1');
+    const second = await content.preview(a);
+    expect(second).not.toBe(first);
+    expect((second!.preview as { lesson: { html: string } }).lesson.html).toContain('Changed again.');
+  });
+
+  it('a new Draft Path previews as its page; a change Publish would refuse previews as its problems', async () => {
+    const { content } = await setup();
+    const path = (await content.createDraft({ kind: 'path', title: 'Radio basics' }, 'ed-1')) as { id: number };
+    await content.save(path.id, { fields: { summary: 'Radios, antennas and the signals between them.' }, body: 'Intro.\n' }, 'ed-1');
+    const built = await content.preview(path.id);
+    expect(built?.preview).toMatchObject({ kind: 'problems' });
+
+    const a = await idOf('a');
+    await content.save(a, { body: '![](./nothing.png)\n' }, 'ed-1');
+    const refused = await content.preview(a);
+    expect(refused?.preview.kind).toBe('problems');
+    expect((refused!.preview as { problems: string[] }).problems.join('\n')).toMatch(/needs alt text/);
+    expect(await content.preview(999_999)).toBeNull();
+  });
+});

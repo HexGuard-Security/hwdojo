@@ -72,6 +72,12 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **Round trip:** a test opens every Lesson and Path page in the editor and saves it without edits. Any byte change fails CI. Anything the editor can't represent (an unknown directive, a figure with `#id` or `.class`) shows as a read-only raw block and is saved exactly as written.
 - **Images:** until the Media library arrives, images are uploaded as PNG, JPEG or WebP up to 2 MB and stored in `content_media`. The admin serves them only to staff, at `/api/admin/content/images/<sha256>`.
 
+**Exact preview** (`/admin/content/preview?id=…`):
+- **How it renders:** the site build also writes a small server bundle, `apps/site/dist-server` (Astro's Node adapter in middleware mode), next to the static `dist`. It is never served as files.
+- **What it shows:** the admin API checks the viewer is staff, builds the item with its working Revision exactly as Publish would, and renders it with the site's own Lesson and Path components. Builds are cached until any content changes.
+- **Headers:** responses are `no-store` and `noindex`, and only the admin may frame them.
+- **If the bundle is missing,** for example in a build made without it, preview answers 503 `PREVIEW_UNAVAILABLE`. The rest of the site is unaffected.
+
 **Content Releases:**
 - **What Publish does:** an Editor or Admin presses Publish (`POST /api/admin/content/items/:id/publish`). The item's working Revision becomes its Published one, and the item joins the pending content Release.
 - **The worker:** `hwdojo-<env>-content-release.timer` runs every 30 s as `hwdojo-deploy`. It starts a Release once Publishes have been quiet for 60 s, or 5 minutes after the first.

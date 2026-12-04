@@ -1,0 +1,31 @@
+---
+/**
+ * The admin's Exact preview (spec #139, ticket #146): a Draft or unpublished change rendered with
+ * the real page components, on request. Only the server reaches this route (through the admin API,
+ * which checks the viewer first); it is never built as a file.
+ */
+import { t } from '@hwdojo/shared';
+import LessonView from '../../../../components/LessonView.astro';
+import PathView from '../../../../components/PathView.astro';
+import AppLayout from '../../../../layouts/AppLayout.astro';
+import { previewOf } from '../../../../lib/preview.ts';
+
+export const prerender = false;
+const preview = previewOf(Astro.locals);
+if (!preview) return new Response(null, { status: 404 });
+---
+
+{preview.kind === 'lesson' && <LessonView lesson={preview.lesson} path={preview.path} preview />}
+{preview.kind === 'path' && <PathView path={preview.path} preview />}
+{
+  preview.kind === 'problems' && (
+    <AppLayout title={`${preview.title} · hwdojo`} crumbs={[]} noindex>
+      <h1>{t('admin.preview.cannot')}</h1>
+      <ul data-preview-problems>
+        {preview.problems.map((p) => (
+          <li>{p}</li>
+        ))}
+      </ul>
+    </AppLayout>
+  )
+}

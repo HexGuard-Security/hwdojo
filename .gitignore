@@ -19,3 +19,4 @@ content/labs/*/firmware/*.o
 content/labs/*/firmware/*.elf
 content/labs/*/firmware/*.raw
 content/labs/*/firmware/*.padded
+dist-server/

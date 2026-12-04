@@ -1,9 +1,12 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { extname, join } from 'node:path';
 import type { Clock } from '@hwdojo/shared';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { type MetricsReport, RANGES, type Range, toCsv } from '../metrics/report.ts';
 import { canEditContent, canUse, isStaff, sectionsFor, type SectionId } from '@hwdojo/shared/admin-access';
 import { type ContentAdmin, imageType, MAX_IMAGE_BYTES, MEDIA_TYPES } from '../content/admin.ts';
+import type { PreviewRenderer } from '../content/preview.ts';
 import type { Releases } from '../content/releases.ts';
 import type { MiddlewareHandler } from 'hono';
 import { ROLES, parseRoles } from './roles.ts';
@@ -36,6 +39,8 @@ export function adminRoutes(
     releases?: Releases;
     /** The Content list, Drafts and Publish checks (#144). */
     content?: ContentAdmin;
+    /** Exact preview's renderer (#146). */
+    preview?: PreviewRenderer;
   },
 ) {
   const app = new Hono<Env>();
@@ -228,6 +233,29 @@ export function adminRoutes(
         'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
         ...(type ? {} : { 'content-disposition': 'attachment' }),
       });
+    });
+
+    // ---- Exact preview (#146): staff only (this router's gate), never indexed or cached ----
+    const renderer = opts.preview;
+    if (renderer) {
+      for (const [route, astro] of [
+        ['/content/items/:id/preview', ''],
+        ['/content/items/:id/preview/og.png', '/og.png'],
+      ] as const) {
+        app.get(route, async (c) => {
+          const id = idOf(c.req.param('id'));
+          const build = id ? await content.preview(id) : null;
+          if (!build || (astro && build.preview.kind === 'problems')) return c.json({ code: 'NOT_FOUND' }, 404);
+          return renderer(c, `/admin/preview/${id}${astro}`, build.preview);
+        });
+      }
+    }
+    app.get('/content/preview-media/:key{[0-9a-f]{24}}/:file{[A-Za-z0-9._-]+}', async (c) => {
+      const dir = await content.previewMedia(c.req.param('key'));
+      const file = dir && join(dir, c.req.param('file'));
+      if (!file || !existsSync(file)) return c.json({ code: 'NOT_FOUND' }, 404);
+      const ext = extname(file).slice(1).toLowerCase();
+      return c.body(readFileSync(file), 200, { 'content-type': MEDIA_TYPES[ext] ?? 'application/octet-stream', 'cache-control': 'private, no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" });
     });
 
     app.get('/content/links', async (c) => c.json({ links: await content.links(c.req.query('q') ?? '') }));
