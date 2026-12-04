@@ -104,6 +104,14 @@ export class Releases {
     });
   }
 
+  /** Asks for a content Release with no item of its own (the site pages' search fields, #157). */
+  async request(actorId: string | null): Promise<number> {
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('hwdojo-content-release'))`);
+      return this.pendingRelease(tx, actorId, this.clock.now());
+    });
+  }
+
   private async building(tx: Tx, itemId: number) {
     const [row] = await tx
       .select({ id: releaseItems.releaseId })

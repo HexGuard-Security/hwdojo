@@ -6,16 +6,18 @@ import TabBar from '../components/TabBar.astro';
 import TopBar from '../components/TopBar.astro';
 import ScopeCapture from '../components/ScopeCapture.astro';
 import { content } from '../content.ts';
+import { siteSearch } from '../lib/site-search.ts';
 import { ORIGIN, organization } from '../lib/seo.ts';
 import '../styles/lists.css';
 
+const search = siteSearch('home');
 const catalogue = content.catalogue.filter((l) => l.paths.length > 0);
 ---
 
 <Base
   preloadFonts
-  title={t('landing.title')}
-  description={t('landing.description')}
+  title={search.title}
+  description={search.description}
   structuredData={[organization, { '@type': 'WebSite', name: 'hwdojo', url: `${ORIGIN}/`, inLanguage: 'en' }]}
 >
   <div class="shell">

@@ -20,6 +20,7 @@ import { AccountService } from './account/service.ts';
 import { adminRoutes } from './admin/routes.ts';
 import { ContentAdmin } from './content/admin.ts';
 import { Schedules } from './content/schedules.ts';
+import { SitePagesAdmin } from './content/site-pages.ts';
 import { ContentHistory } from './content/history.ts';
 import { ContentLocks } from './content/locks.ts';
 import { previewRenderer } from './content/preview.ts';
@@ -121,6 +122,7 @@ export async function createServices(
       content: new ContentAdmin(database.db, clock, config.contentDir, manifest),
       history: new ContentHistory(database.db, clock),
       schedules: new Schedules(database.db, clock),
+      sitePages: new SitePagesAdmin(database.db, clock, new Releases(database.db, clock)),
       locks: new ContentLocks(database.db, clock, { quietMs: config.lockQuietMs }),
       // Exact preview (#146): the site's server bundle, built next to the static pages; framed by the admin only.
       preview: previewRenderer(

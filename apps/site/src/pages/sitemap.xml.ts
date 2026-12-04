@@ -3,7 +3,7 @@ import { content } from '../content.ts';
 
 /**
  * The sitemap: indexable pages only (ADR 0005). Published content, never Drafts or
- * Retired pages; lastmod is the content folder's last git commit.
+ * Retired pages, nor pages hidden from search (#157); lastmod is the content folder's last git commit.
  */
 const ORIGIN = 'https://hwdojo.com';
 const PAGES = ['/', '/paths', '/labs', '/pricing', '/contact'];
@@ -13,8 +13,8 @@ export const GET: APIRoute = () => {
     ...PAGES.map((p) => ({ loc: p, lastmod: null })),
     ...content.legal.map((l) => ({ loc: l.url, lastmod: l.versions[0]?.effective ?? null })),
     ...(content.accessibility ? [{ loc: '/accessibility', lastmod: content.accessibility.updated }] : []),
-    ...content.paths.filter((p) => p.status === 'published').map((p) => ({ loc: p.url, lastmod: p.updatedAt })),
-    ...content.lessons.filter((l) => l.status === 'published').map((l) => ({ loc: l.url, lastmod: l.updatedAt })),
+    ...content.paths.filter((p) => p.status === 'published' && !p.search.hidden).map((p) => ({ loc: p.url, lastmod: p.updatedAt })),
+    ...content.lessons.filter((l) => l.status === 'published' && !l.search.hidden).map((l) => ({ loc: l.url, lastmod: l.updatedAt })),
     ...content.labs.filter((l) => l.status === 'published').map((l) => ({ loc: l.url, lastmod: l.updatedAt })),
   ];
   const xml = [

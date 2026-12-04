@@ -23,6 +23,8 @@ export interface ContentSource {
   labs(problems: Problems): SourceLab[];
   pricing(): SourceText | null;
   redirects(): SourceText | null;
+  /** The site's own pages' search fields (#157); none means every page uses its defaults. */
+  sitePages?(): SourceText | null;
   /** The last Release's Published URLs, which a production build may not lose. */
   publishedUrls(): string[];
 }
@@ -186,6 +188,7 @@ export function filesSource(contentDir: string, contentSet: ContentSet): Content
 
     pricing: () => optional(join(contentDir, 'pricing.yaml')),
     redirects: () => optional(join(contentDir, 'redirects.yaml')),
+    sitePages: () => optional(join(contentDir, 'site-pages.yaml')),
     publishedUrls: () => readPublishedUrls(contentDir),
   };
 }

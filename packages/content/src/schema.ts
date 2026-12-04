@@ -20,8 +20,16 @@ const itemSchema = z.union([
   z.object({ lab: slug, optional: z.boolean().default(false) }).strict(),
 ]);
 
+/** Search & sharing (spec #139, ticket #157): overrides; left out, the page uses its defaults. */
+const searchFields = {
+  searchTitle: z.string().trim().min(1).max(200).optional(),
+  searchDescription: z.string().trim().min(1).max(500).optional(),
+  hideFromSearch: z.boolean().optional(),
+};
+
 export const pathFrontmatter = z
   .object({
+    ...searchFields,
     title: z.string().min(1),
     level: z.enum(['CHH', 'CHHP', 'CHHE']),
     summary: z.string().min(1),
@@ -34,12 +42,21 @@ export const pathFrontmatter = z
 
 export const lessonFrontmatter = z
   .object({
+    ...searchFields,
     title: z.string().min(1),
     summary: z.string().min(1),
     minutes: z.number().int().positive(),
     status,
   })
   .strict();
+
+/** The site's own pages' search fields (content/site-pages.yaml, or Postgres). */
+export const sitePagesSchema = z
+  .partialRecord(
+    z.enum(['home', 'paths', 'labs', 'pricing']),
+    z.object({ title: z.string().trim().min(1).max(200).optional(), description: z.string().trim().min(1).max(500).optional() }).strict(),
+  )
+  .default({});
 
 export type PathFrontmatter = z.infer<typeof pathFrontmatter>;
 export type LessonFrontmatter = z.infer<typeof lessonFrontmatter>;

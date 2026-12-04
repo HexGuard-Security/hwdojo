@@ -22,9 +22,12 @@ import {
   type PathPage,
   type PathSummary,
   type Pricing,
+  type SearchFields,
   type ServerManifest,
   type SiteContent,
+  type SitePages,
   benchUrl,
+  defaultSearchTitle,
   labUrl,
   lessonKey,
   lessonUrl,
@@ -46,6 +49,7 @@ import {
   lessonFrontmatter,
   type PathFrontmatter,
   pathFrontmatter,
+  sitePagesSchema,
 } from './schema.ts';
 import { type ContentSource, filesSource, type SourceMedia, type SourceText } from './source.ts';
 
@@ -606,6 +610,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
       introHtml,
       modules,
       updatedAt: path.updatedAt,
+      search: searchOf(path.fm, defaultSearchTitle(path.fm.title)),
     });
 
     for (const lesson of path.lessons.values()) {
@@ -638,6 +643,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
         level: path.fm.level,
         updatedAt: lesson.updatedAt,
         readingMinutes: readingMinutes(html),
+        search: searchOf(lesson.fm, defaultSearchTitle(lesson.fm.title, path.fm.title)),
       });
     }
   }
@@ -722,6 +728,8 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
     }
   }
 
+  const sitePages = loadSitePages(source.sitePages?.() ?? null, problems);
+
   if (problems.errors.length > 0) throw new ContentBuildError(problems.list);
 
   const summaries = new Map(pathPages.map((p): [string, PathSummary] => [p.slug, summaryOf(p)]));
@@ -741,6 +749,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
     lessons: lessonPages,
     labs: labPages,
     pricing,
+    sitePages,
   };
   const manifest: ServerManifest = {
     contentSet,
@@ -759,6 +768,19 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
     checkpoints,
   };
   return { content, manifest, warnings: problems.warnings };
+}
+
+/** A page's search fields: its overrides, else the title it has always had and its summary. */
+function searchOf(fm: { summary: string; searchTitle?: string | undefined; searchDescription?: string | undefined; hideFromSearch?: boolean | undefined }, defaultTitle: string): SearchFields {
+  return { title: fm.searchTitle ?? defaultTitle, description: fm.searchDescription ?? fm.summary, hidden: fm.hideFromSearch ?? false };
+}
+
+function loadSitePages(doc: SourceText | null, problems: Problems): SitePages {
+  if (!doc) return {};
+  const parsed = sitePagesSchema.safeParse(parse(doc.text) ?? {});
+  if (parsed.success) return parsed.data;
+  for (const issue of parsed.error.issues) problems.error(doc.name, `${issue.path.join('.') || '(top)'}: ${issue.message}`);
+  return {};
 }
 
 function summaryOf(p: PathPage): PathSummary {

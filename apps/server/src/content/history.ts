@@ -90,7 +90,7 @@ function checkpointChanges(before: string | null, after: string | null): FieldCh
   return out;
 }
 
-const FIELD_NAMES: Record<string, string> = { title: 'Title', summary: 'Summary', minutes: 'Minutes to read', level: 'Level', modules: 'Modules' };
+const FIELD_NAMES: Record<string, string> = { title: 'Title', summary: 'Summary', minutes: 'Minutes to read', level: 'Level', modules: 'Modules', searchTitle: 'Search title', searchDescription: 'Search description', hideFromSearch: 'Hidden from search engines' };
 
 /** Field changes (title, summary, search fields, anything else in the frontmatter, the Checkpoint) and the rendered text, block by block. */
 export function compareVersions(before: Version, after: Version): Comparison {

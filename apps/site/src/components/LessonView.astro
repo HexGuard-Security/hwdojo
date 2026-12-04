@@ -44,8 +44,8 @@ const outline = path && {
 ---
 
 <AppLayout
-  title={`${lesson.title} · ${lesson.pathTitle} · hwdojo`}
-  description={lesson.summary}
+  title={lesson.search.title}
+  description={lesson.search.description}
   section="paths"
   outline={outline}
   crumbs={[
@@ -53,7 +53,7 @@ const outline = path && {
     { label: lesson.pathTitle, href: `/paths/${lesson.pathSlug}` },
     { label: lesson.title },
   ]}
-  noindex={preview || lesson.status === 'retired'}
+  noindex={preview || lesson.status === 'retired' || lesson.search.hidden}
   ogImage={ogUrl(lesson.url)}
   ogType="article"
   structuredData={[learningResource]}

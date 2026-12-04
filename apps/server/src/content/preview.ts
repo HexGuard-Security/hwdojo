@@ -50,6 +50,11 @@ export function previewRenderer(entry: string, contentSecurityPolicy: string) {
         { preview },
       );
     });
+    // The response is complete. Middleware that set headers makes Hono rebuild the marker below
+    // as an ordinary Response, which node-server would then try to write a second time
+    // (ERR_HTTP_HEADERS_SENT, and a torn-down keep-alive connection), so later writes are dropped.
+    outgoing.writeHead = (() => outgoing) as unknown as typeof outgoing.writeHead;
+    outgoing.end = (() => outgoing) as unknown as typeof outgoing.end;
     return RESPONSE_ALREADY_SENT;
   };
 }

@@ -26,8 +26,10 @@ test('Preview shows unpublished changes with the real page, a phone, the search 
   await page.keyboard.press('Control+Home');
   await page.keyboard.type('Previewed words. ');
   await page.getByRole('link', { name: 'Preview' }).click();
-  await expect(page).toHaveURL(`/admin/content/preview?id=${id}`);
-  await expect(page.locator('[data-status]')).toBeHidden({ timeout: 60_000 });
+  // Preview saves first, then opens; its first build of the site takes a few seconds.
+  await expect(page).toHaveURL(`/admin/content/preview?id=${id}`, { timeout: 30_000 });
+  await expect(page.locator('[data-heading]')).toHaveText(`Preview: ${LONG}`, { timeout: 60_000 });
+  await expect(page.locator('[data-status]')).toBeHidden();
 
   // The page, with the site's own layout and components, and the change in it.
   const frame = page.frameLocator('[data-frame="page"]');

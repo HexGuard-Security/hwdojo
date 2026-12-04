@@ -39,11 +39,11 @@ const messages = Object.fromEntries(
 ---
 
 <AppLayout
-  title={`${path.title} · hwdojo`}
-  description={path.summary}
+  title={path.search.title}
+  description={path.search.description}
   section="paths"
   crumbs={[{ label: t('paths.title'), href: '/paths' }, { label: path.title }]}
-  noindex={preview || path.status === 'retired'}
+  noindex={preview || path.status === 'retired' || path.search.hidden}
   ogImage={ogUrl(path.url)}
   structuredData={[course]}
 >

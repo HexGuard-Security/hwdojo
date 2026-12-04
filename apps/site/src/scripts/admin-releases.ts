@@ -57,7 +57,9 @@ if (viewer) {
         const changed =
           r.kind === 'code'
             ? el('span', { textContent: t('admin.releases.codeChanged', { revision: (r.revision ?? '').slice(0, 12) }) })
-            : el('ul', {}, ...r.items.map((i) => el('li', {}, el('a', { href: i.url, textContent: i.title }))));
+            : r.items.length === 0
+              ? el('span', { textContent: t('admin.releases.noItems') })
+              : el('ul', {}, ...r.items.map((i) => el('li', {}, el('a', { href: i.url, textContent: i.title }))));
         const state = el('td', {}, el('span', { className: `chip ${r.status}`, textContent: t(`admin.releases.state.${r.status}`) }));
         if (r.error) state.append(el('span', { className: 'error', textContent: r.error }));
         const actions = el('td');

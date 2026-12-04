@@ -127,6 +127,13 @@
       "when": 1796378654770,
       "tag": "0017_publish_at",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796381678494,
+      "tag": "0018_site_pages",
+      "breakpoints": true
     }
   ]
 }

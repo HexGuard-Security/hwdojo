@@ -73,14 +73,14 @@ describe('compare', () => {
   it('highlights added and removed words in the rendered text, and lists field and Checkpoint changes', () => {
     const before = { fields: { title: 'UART', summary: 'Old summary', minutes: 5 }, body: '## Pins\n\nFind **ground** first.\n\nA paragraph that goes.\n', checkpoint: 'questions:\n  - id: q1\n    kind: short\n    prompt: Baud?\n    accepted: [9600]\n    explanation: E\n' };
     const after = {
-      fields: { title: 'UART consoles', summary: 'Old summary', minutes: 5, seoTitle: 'Find a UART console' },
+      fields: { title: 'UART consoles', summary: 'Old summary', minutes: 5, searchTitle: 'Find a UART console' },
       body: '## Pins\n\nFind ground and TX first.\n\nA new closing line.\n',
       checkpoint: 'questions:\n  - id: q1\n    kind: short\n    prompt: Baud?\n    accepted: [115200]\n    explanation: E\n  - id: q2\n    kind: short\n    prompt: GND?\n    accepted: [ground]\n    explanation: E\n',
     };
     const c = compareVersions(before, after);
     expect(c.fields).toEqual([
       { field: 'Title', before: 'UART', after: 'UART consoles' },
-      { field: 'seoTitle', before: '', after: 'Find a UART console' },
+      { field: 'Search title', before: '', after: 'Find a UART console' },
       { field: 'Checkpoint question 1, accepted answers', before: '[9600]', after: '[115200]' },
       { field: 'Checkpoint question 2 (new)', before: '', after: 'GND?' },
     ]);

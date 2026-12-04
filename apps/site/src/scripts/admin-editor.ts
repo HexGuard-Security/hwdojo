@@ -1,8 +1,10 @@
 import { type HwdojoEditor, mountEditor } from '@hwdojo/editor';
+import { defaultSearchTitle } from '@hwdojo/content/model';
 import { formatDateTime } from '@hwdojo/shared/format';
 import { type Checkpoint, mountCheckpoint } from './admin-checkpoint.ts';
 import { adminGate } from './admin-gate.ts';
 import { publishDialog } from './admin-publish.ts';
+import { searchResultEditor } from './admin-search-result.ts';
 import { fill, messages } from './session.ts';
 
 /**
@@ -18,7 +20,9 @@ interface Item {
   publishing: string | null;
   /** Publish at… (#150): when the unpublished changes publish by themselves. */
   scheduledAt: string | null;
-  fields: { title: string | null; summary: string | null; minutes?: number | null };
+  fields: { title: string | null; summary: string | null; minutes?: number | null; searchTitle: string | null; searchDescription: string | null; hideFromSearch: boolean | null };
+  /** A Lesson's Path title, for its default search title. */
+  pathTitle: string | null;
   body: string;
   checkpoint: Checkpoint;
   /** A Checkpoint file the editor couldn't read: shown, not editable here. */
@@ -59,6 +63,54 @@ async function open(first: Item) {
   const field = (name: string) => fieldEls.find((f) => f.dataset.field === name)!;
   let media = new Map(item.media.map((m) => [m.file, m.sha256]));
 
+  // ---- Search & sharing (#157): a side panel beside the page, never over Preview and Publish ----
+  let search: ReturnType<typeof searchResultEditor> | undefined;
+  const hide = $<HTMLInputElement>('[data-hide-from-search]');
+  const panel = $<HTMLElement>('[data-search-panel]');
+  const searchToggle = $<HTMLButtonElement>('[data-search-toggle]');
+  const searchDefaults = () => ({
+    title: defaultSearchTitle(field('title').value.trim() || item.fields.title || '', item.kind === 'lesson' ? (item.pathTitle ?? undefined) : undefined),
+    description: field('summary').value.trim(),
+  });
+  const drawShare = () => {
+    const v = search?.value();
+    const d = searchDefaults();
+    $('[data-share-title]').textContent = v?.title ?? d.title;
+    $('[data-share-desc]').textContent = v?.description ?? d.description;
+  };
+  const mountSearch = () => {
+    search = searchResultEditor({
+      root: $<HTMLElement>('[data-search-result]'),
+      id: 'search',
+      url: item.url,
+      title: item.fields.searchTitle,
+      description: item.fields.searchDescription,
+      defaults: searchDefaults,
+      t,
+      onInput: () => {
+        drawShare();
+        changed();
+      },
+    });
+    hide.checked = Boolean(item.fields.hideFromSearch);
+    search.setReadOnly(!editable());
+    drawShare();
+  };
+  const showPanel = (open: boolean) => {
+    panel.hidden = !open;
+    searchToggle.setAttribute('aria-expanded', String(open));
+    $<HTMLElement>('[data-work]').classList.toggle('with-panel', open);
+    // The live card (built with the site), not a preview build: opening the panel stays instant.
+    // A Draft has none yet, so it shows the site's card until it's Published.
+    if (open) $<HTMLImageElement>('[data-share-image]').src = item.state === 'draft' ? '/og/site.png' : `/og${item.url}.png`;
+    try {
+      localStorage.setItem('hwdojo.admin.searchPanel', open ? '1' : '');
+    } catch {
+      // Remembering is a convenience only.
+    }
+  };
+  searchToggle.addEventListener('click', () => showPanel(searchToggle.getAttribute('aria-expanded') !== 'true'));
+
   // ---- the soft lock (#148): one writer at a time ----
   let lock: LockState = item.lock;
   const postLock = async (path: 'lock' | 'lock/take-over'): Promise<LockState | null> => {
@@ -95,6 +147,8 @@ async function open(first: Item) {
     notice.hidden = editable() || (item.canEdit && !lock.held);
     notice.textContent = !item.canEdit ? t('admin.editor.readOnly') : item.state === 'retired' ? t('admin.editor.retired') : t('admin.editor.publishingLock');
     for (const f of fieldEls) f.readOnly = !editable();
+    search?.setReadOnly(!editable());
+    hide.disabled = !editable();
     $<HTMLElement>('[data-keys-hint]').hidden = !editable();
   };
 
@@ -106,6 +160,14 @@ async function open(first: Item) {
   count();
   drawHead();
   drawLock();
+  mountSearch();
+  let remembered = false;
+  try {
+    remembered = localStorage.getItem('hwdojo.admin.searchPanel') === '1';
+  } catch {
+    // Private windows may refuse storage.
+  }
+  showPanel(remembered);
   // Shown only now, with its fields filled and the lock settled, so nothing typed is overwritten.
   page.hidden = false;
 
@@ -125,6 +187,8 @@ async function open(first: Item) {
     if (title) out.title = title;
     const minutes = Number(field('minutes').value);
     if (item.kind === 'lesson' && Number.isInteger(minutes) && minutes > 0) out.minutes = minutes;
+    const overrides = search?.value();
+    if (overrides) Object.assign(out, { searchTitle: overrides.title, searchDescription: overrides.description, hideFromSearch: hide.checked });
     return out;
   };
   const saveNow = async (): Promise<void> => {
@@ -180,8 +244,13 @@ async function open(first: Item) {
     f.addEventListener('input', () => {
       if (f.dataset.field === 'summary') count();
       if (f.dataset.field === 'title') drawHead();
+      if (f.dataset.field === 'title' || f.dataset.field === 'summary') {
+        search?.refresh();
+        drawShare();
+      }
       changed();
     });
+  hide.addEventListener('change', changed);
   markdownBox.addEventListener('input', changed);
   window.addEventListener('beforeunload', (e) => {
     if (dirty || saving) e.preventDefault();
@@ -276,6 +345,7 @@ async function open(first: Item) {
       field('summary').value = item.fields.summary ?? '';
       if (item.kind === 'lesson') field('minutes').value = String(item.fields.minutes ?? '');
       count();
+      mountSearch();
     }
     drawHead();
     drawLock();

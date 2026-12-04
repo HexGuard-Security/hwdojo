@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./progress": "./src/progress.ts"
+    "./progress": "./src/progress.ts",
+    "./model": "./src/model.ts"
   },
   "dependencies": {
     "@hwdojo/bench": "workspace:*",

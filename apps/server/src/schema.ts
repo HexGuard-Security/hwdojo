@@ -455,6 +455,22 @@ export const contentRevisions = pgTable(
   (t) => [index('content_revisions_item_idx').on(t.itemId), check('content_revisions_status', sql`${t.status} in ('working', 'published', 'discarded')`)],
 );
 
+/**
+ * The site's own pages' search fields (spec #139, ticket #157): the landing page, /paths, /labs and
+ * Pricing. Edited in the admin's Search & links section; a content Release puts them live.
+ */
+export const sitePages = pgTable(
+  'site_pages',
+  {
+    page: text('page').primaryKey(),
+    searchTitle: text('search_title'),
+    searchDescription: text('search_description'),
+    updatedBy: text('updated_by').references((): AnyPgColumn => users.id, { onDelete: 'set null' }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check('site_pages_page', sql`${t.page} in ('home', 'paths', 'labs', 'pricing')`)],
+);
+
 /** Media files by content hash (interim: the media library moves originals to the disk store, #153). */
 export const contentMedia = pgTable('content_media', {
   sha256: text('sha256').primaryKey(),

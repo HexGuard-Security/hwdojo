@@ -11,6 +11,8 @@ import type { ContentLocks } from '../content/locks.ts';
 import type { PreviewRenderer } from '../content/preview.ts';
 import type { Releases } from '../content/releases.ts';
 import type { Schedules } from '../content/schedules.ts';
+import type { SitePagesAdmin } from '../content/site-pages.ts';
+import { SITE_PAGES } from '@hwdojo/content/model';
 import type { MiddlewareHandler } from 'hono';
 import { ROLES, parseRoles } from './roles.ts';
 import type { Admin, AdminError } from './service.ts';
@@ -50,6 +52,8 @@ export function adminRoutes(
     history?: ContentHistory;
     /** Publish at… (#150). */
     schedules?: Schedules;
+    /** Search & links: the site pages' search fields (#157). */
+    sitePages?: SitePagesAdmin;
   },
 ) {
   const app = new Hono<Env>();
@@ -239,7 +243,15 @@ export function adminRoutes(
       checkpoint: z.object({ questions: z.array(editableQuestion).max(40) }).nullable().optional(),
       body: z.string().max(400_000).optional(),
       fields: z
-        .object({ title: z.string().trim().min(1).max(120), summary: z.string().max(400), minutes: z.number().int().min(1).max(600) })
+        .object({
+          title: z.string().trim().min(1).max(120),
+          summary: z.string().max(400),
+          minutes: z.number().int().min(1).max(600),
+          // Search & sharing (#157): empty or null goes back to the default.
+          searchTitle: z.string().trim().max(200).nullable(),
+          searchDescription: z.string().trim().max(500).nullable(),
+          hideFromSearch: z.boolean(),
+        })
         .partial()
         .optional(),
     });
@@ -383,6 +395,20 @@ export function adminRoutes(
         if (!id) return c.json({ code: 'BAD_REQUEST' }, 400);
         const error = await schedules.cancel(id);
         return error ? c.json({ code: error }, error === 'NOT_FOUND' ? 404 : 409) : c.json({ ok: true });
+      });
+    }
+
+    // ---- Search & links (#157): the site's own pages in search results ----
+    const sitePagesAdmin = opts.sitePages;
+    if (sitePagesAdmin) {
+      app.use('/search/*', section('search'));
+      app.get('/search/pages', async (c) => c.json({ pages: await sitePagesAdmin.list() }));
+      const pageBody = z.object({ title: z.string().trim().max(200).nullable(), description: z.string().trim().max(500).nullable() });
+      app.post('/search/pages/:page', async (c) => {
+        const page = SITE_PAGES.find((p) => p === c.req.param('page'));
+        const parsed = pageBody.safeParse(await c.req.json().catch(() => null));
+        if (!page || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+        return c.json(await sitePagesAdmin.save(page, parsed.data, c.get('viewer').id), 202);
       });
     }
 

@@ -23,6 +23,7 @@ const path: PathPage = {
   itemCount: 4,
   introHtml: '',
   updatedAt: null,
+  search: { title: 'P · hwdojo', description: '', hidden: false },
   modules: [
     { slug: 'one', title: 'One', items: [item('a'), item('b')] },
     { slug: 'two', title: 'Two', items: [item('c'), item('extra', true)] },

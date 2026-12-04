@@ -1,4 +1,5 @@
 ---
+import { siteSearch } from '../../lib/site-search.ts';
 import { t } from '@hwdojo/shared';
 import Icon from '../../components/Icon.astro';
 import StatusBadge from '../../components/StatusBadge.astro';
@@ -8,9 +9,10 @@ import '../../styles/lists.css';
 
 const levels = content.catalogue;
 const hasPaths = levels.some((l) => l.paths.length > 0);
+const search = siteSearch('paths');
 ---
 
-<AppLayout title={`${t('paths.title')} · hwdojo`} description={t('paths.description')} section="paths" crumbs={[{ label: t('paths.title') }]}>
+<AppLayout title={search.title} description={search.description} section="paths" crumbs={[{ label: t('paths.title') }]}>
   <h1 class="large-title">{t('paths.title')}</h1>
   {
     !hasPaths ? (

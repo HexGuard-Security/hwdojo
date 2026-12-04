@@ -88,3 +88,20 @@ describe('dates and reading time', () => {
     expect(content.lessons[0]).toMatchObject({ level: 'CHH', readingMinutes: 1, updatedAt: null });
   });
 });
+
+describe('search and sharing fields (#157)', () => {
+  it('a page uses its overrides, else its title and summary; hidden pages are noindex material', async () => {
+    const lesson = '---\ntitle: Lesson A\nsummary: A lesson summary.\nminutes: 5\nstatus: published\nsearchTitle: Find the console\nsearchDescription: Ground, TX and RX, found in five minutes.\nhideFromSearch: true\n---\nFirst.\n';
+    const { content } = await build(tree(validTree({ 'paths/p/lessons/a/index.md': lesson })));
+    expect(content.lessons.find((l) => l.slug === 'a')!.search).toEqual({ title: 'Find the console', description: 'Ground, TX and RX, found in five minutes.', hidden: true });
+    expect(content.lessons.find((l) => l.slug === 'b')!.search).toEqual({ title: 'Lesson B · A Path · hwdojo', description: 'A lesson summary.', hidden: false });
+    expect(content.paths[0]!.search).toEqual({ title: 'A Path · hwdojo', description: 'A summary.', hidden: false });
+  });
+
+  it('reads the site pages’ overrides from site-pages.yaml, and refuses unknown pages', async () => {
+    const { content } = await build(tree(validTree({ 'site-pages.yaml': 'paths:\n  title: Hardware hacking Paths · hwdojo\n' })));
+    expect(content.sitePages).toEqual({ paths: { title: 'Hardware hacking Paths · hwdojo' } });
+    expect((await build(tree(validTree()))).content.sitePages).toEqual({});
+    expect(await errorsOf(validTree({ 'site-pages.yaml': 'blog:\n  title: Blog\n' }), 'test')).toEqual([expect.stringContaining('site-pages.yaml')]);
+  });
+});

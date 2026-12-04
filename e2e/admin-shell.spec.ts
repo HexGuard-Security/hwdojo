@@ -33,7 +33,7 @@ test('each role sees only its sections in the sidebar, and pages outside them sa
 
   // The Admin: every built section, grouped, with Overview current on /admin.
   await adminPage.goto('/admin');
-  await expect(sidebar(adminPage).getByRole('link')).toHaveText(['Overview', 'Content', 'Releases', 'Accounts']);
+  await expect(sidebar(adminPage).getByRole('link')).toHaveText(['Overview', 'Content', 'Search & links', 'Releases', 'Accounts']);
   await expect(sidebar(adminPage).getByText('People')).toBeVisible();
   await expect(sidebar(adminPage).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
   await expect(adminPage.getByRole('heading', { level: 1, name: 'Here’s what needs you' })).toBeVisible();
@@ -41,7 +41,7 @@ test('each role sees only its sections in the sidebar, and pages outside them sa
 
   // The Editor (with Releases) and the Reviewer: no Accounts, no "This week".
   for (const [page, links] of [
-    [editorPage, ['Overview', 'Content', 'Releases']],
+    [editorPage, ['Overview', 'Content', 'Search & links', 'Releases']],
     [reviewerPage, ['Overview', 'Content']],
   ] as const) {
     await page.goto('/admin');

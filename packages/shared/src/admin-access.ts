@@ -36,7 +36,7 @@ export interface AdminSection {
 export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { id: 'overview', label: 'admin.section.overview', href: '/admin', group: null, roles: ['admin', 'editor', 'reviewer'], ready: true },
   { id: 'content', label: 'admin.section.content', href: '/admin/content', group: 'content', roles: ['admin', 'editor', 'reviewer'], ready: true },
-  { id: 'search', label: 'admin.section.search', href: '/admin/search', group: 'content', roles: ['admin', 'editor'], ready: false },
+  { id: 'search', label: 'admin.section.search', href: '/admin/search', group: 'content', roles: ['admin', 'editor'], ready: true },
   { id: 'releases', label: 'admin.section.releases', href: '/admin/releases', group: 'content', roles: ['admin', 'editor'], ready: true },
   { id: 'campaigns', label: 'admin.section.campaigns', href: '/admin/campaigns', group: 'people', roles: ['admin'], ready: false },
   { id: 'support', label: 'admin.section.support', href: '/admin/support', group: 'people', roles: ['admin'], ready: false },

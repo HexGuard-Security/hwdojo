@@ -33,8 +33,28 @@ export interface PathSummary {
   itemCount: number;
 }
 
+/** How a page appears in search results and shared links (#157): overrides, else the defaults. */
+export interface SearchFields {
+  title: string;
+  description: string;
+  /** Kept out of search engines (noindex, and out of the sitemap). */
+  hidden: boolean;
+}
+
+/** The default search title of a Path or Lesson, as its page has always shown it. */
+export const defaultSearchTitle = (title: string, pathTitle?: string) => (pathTitle ? `${title} · ${pathTitle} · hwdojo` : `${title} · hwdojo`);
+
+/** Google cuts titles and descriptions longer than these (Publish warns, never blocks). */
+export const SEARCH_LIMITS = { title: 60, description: 160, thinDescription: 50 } as const;
+
+/** The site's own pages with search fields in the admin's Search & links section. */
+export const SITE_PAGES = ['home', 'paths', 'labs', 'pricing'] as const;
+export type SitePageId = (typeof SITE_PAGES)[number];
+export type SitePages = Partial<Record<SitePageId, { title?: string | undefined; description?: string | undefined }>>;
+
 export interface PathPage extends PathSummary {
   introHtml: string;
+  search: SearchFields;
   modules: ModulePage[];
   /** Last git commit touching the Path's folder (ISO date), or null outside git. */
   updatedAt: string | null;
@@ -81,6 +101,7 @@ export interface LessonPage {
   updatedAt: string | null;
   /** Estimated reading time of the body, in minutes (at least 1). */
   readingMinutes: number;
+  search: SearchFields;
 }
 
 export interface LabPage {
@@ -133,6 +154,8 @@ export interface SiteContent {
   lessons: LessonPage[];
   labs: LabPage[];
   pricing: Pricing;
+  /** Search overrides for the landing page, /paths, /labs and Pricing; each page has its own defaults. */
+  sitePages: SitePages;
 }
 
 /** Server-only output of the content build. Never part of the static site. */

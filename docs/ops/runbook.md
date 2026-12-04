@@ -95,6 +95,12 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **Restore** copies an old version into a new working Revision. Unpublished changes it replaces become a Discarded draft (`status = 'discarded'`, `discarded_at`), which the daily retention job deletes after 90 days. A discarded draft a Release still refers to is kept.
 - **Authors:** a deleted author shows as "Deleted Account".
 
+**Search & sharing fields:**
+- **Paths and Lessons:** `searchTitle`, `searchDescription` and `hideFromSearch` are optional fields of the Revision (frontmatter in the content files). Left out, a page uses its defaults: "<title> · hwdojo" for a Path, "<title> · <Path> · hwdojo" for a Lesson, and the summary.
+- **Hide from search engines** adds `noindex` and leaves the page out of the sitemap. The page itself stays open to everyone.
+- **Site pages** (landing, `/paths`, `/labs`, Pricing): the `site_pages` table, edited in Search & links. Saving joins the pending content Release. If that Release fails, the saved values stay and go out with the next one.
+- **Publish warnings** use what the page will actually show: a search title over 60 characters, a description over 160 or under 50, and a search title another page already has.
+
 **Publish at…** (scheduled Publishes):
 - **Where it's kept:** on the item's working Revision (`publish_at`, `scheduled_by`, `scheduled_note`, `scheduled_with`). Editing goes on meanwhile, and the words as they are at that time go live.
 - **Running it:** each worker run first publishes every schedule whose time has passed, including late ones after downtime, with the same checks as the Publish button. It then joins the pending content Release as the person who scheduled it.

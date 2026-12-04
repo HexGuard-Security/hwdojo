@@ -1,0 +1,87 @@
+---
+/** Search & links (spec #139, ticket #157): the site's own pages in search results. Redirects, broken links and the search report join it with their tickets. */
+import { SITE_PAGES } from '@hwdojo/content/model';
+import { t } from '@hwdojo/shared';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { siteSearchDefaults } from '../../lib/site-search.ts';
+import '../../styles/admin-search.css';
+
+const urls = { home: '/', paths: '/paths', labs: '/labs', pricing: '/pricing' } as const;
+---
+
+<AdminLayout title={t('admin.search.heading')} crumbs={[{ label: t('admin.title'), href: '/admin' }, { label: t('admin.search.heading') }]} section="search">
+  <h1 class="large-title">{t('admin.search.heading')}</h1>
+  <p class="card gate" role="status" data-gate hidden></p>
+
+  <div class="stack" data-admin hidden>
+    <p class="muted lede">{t('admin.search.lede')}</p>
+    <p class="status" role="status" data-search-status></p>
+    <h2>{t('admin.search.sitePages')}</h2>
+    <div class="pages">
+      {
+        SITE_PAGES.map((page) => (
+          <section class="card site-page" aria-labelledby={`page-${page}-h`} data-site-page={page} data-url={urls[page]} data-defaults={JSON.stringify(siteSearchDefaults[page])}>
+            <div class="page-head">
+              <h3 id={`page-${page}-h`}>{t(`admin.search.page.${page}`)}</h3>
+              <a href={urls[page]}>{t('admin.content.view')}</a>
+            </div>
+            <div data-result />
+            <div class="page-foot">
+              <p class="hint" data-changed />
+              <button class="button primary" type="button" data-save disabled>{t('admin.search.save')}</button>
+            </div>
+          </section>
+        ))
+      }
+    </div>
+  </div>
+</AdminLayout>
+
+<script>
+  import '../../scripts/admin-search.ts';
+</script>
+
+<style>
+  .stack {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .stack[hidden] {
+    display: none;
+  }
+  .lede,
+  .status,
+  h2 {
+    margin: 0;
+  }
+  h2 {
+    font-size: var(--text-m);
+  }
+  .pages {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 28rem), 1fr));
+  }
+  .site-page {
+    display: grid;
+    gap: 0.5rem;
+    align-content: start;
+  }
+  .page-head,
+  .page-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+  h3 {
+    margin: 0;
+    font-size: var(--text-m);
+  }
+  .hint {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>

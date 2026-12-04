@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildContent, ContentBuildError, secretsOf, type ServerManifest } from '@hwdojo/content';
+import { buildContent, ContentBuildError, defaultSearchTitle, SEARCH_LIMITS, secretsOf, type ServerManifest } from '@hwdojo/content';
 import type { Clock } from '@hwdojo/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
@@ -80,7 +80,14 @@ function editableCheckpoint(text: string | null): { checkpoint: EditableCheckpoi
   return { checkpoint: null, checkpointText: text };
 }
 /** The fields the editor writes; the rest (a Path's Modules, a Lesson's Lab) keep their values. */
-const EDITABLE = { path: ['title', 'summary'], lesson: ['title', 'summary', 'minutes'] } as const;
+const SEARCH = ['searchTitle', 'searchDescription', 'hideFromSearch'] as const;
+const EDITABLE = { path: ['title', 'summary', ...SEARCH], lesson: ['title', 'summary', 'minutes', ...SEARCH] } as const;
+/** Merges the editor's fields; a search override set empty (or the switch off) is removed, so the page uses its default. */
+function mergeFields(fields: Fields, patch: Fields): Fields {
+  const out = { ...fields, ...patch };
+  for (const k of SEARCH) if (out[k] === null || out[k] === '' || out[k] === false) delete out[k];
+  return out;
+}
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 /** The image types the editor takes until the Media library (#153): sniffed, never trusted from the name. */
 export function imageType(bytes: Uint8Array): 'png' | 'jpg' | 'webp' | null {
@@ -214,10 +221,19 @@ export class ContentAdmin {
       publishing: await this.publishing(id),
       scheduledAt: (item.workingRevisionId ? rev?.publishAt?.toISOString() : null) ?? null,
       fields: Object.fromEntries(EDITABLE[item.kind as 'path' | 'lesson'].map((k) => [k, fields[k] ?? null])),
+      /** A Lesson's Path title, for its default search title (#157). */
+      pathTitle: item.kind === 'lesson' ? await this.pathTitle(item.pathSlug) : null,
       body: rev?.body ?? '',
       ...(item.kind === 'lesson' ? editableCheckpoint(rev?.checkpoint ?? null) : { checkpoint: null }),
       media: Object.entries((rev?.media ?? {}) as Record<string, string>).map(([file, sha256]) => ({ file, sha256 })),
     };
+  }
+
+  private async pathTitle(slug: string): Promise<string> {
+    const [path] = await this.db.select().from(contentItems).where(and(eq(contentItems.kind, 'path'), eq(contentItems.slug, slug)));
+    const revId = path?.workingRevisionId ?? path?.publishedRevisionId;
+    const [rev] = revId ? await this.db.select({ fields: contentRevisions.fields }).from(contentRevisions).where(eq(contentRevisions.id, revId)) : [];
+    return String((rev?.fields as Fields | undefined)?.title ?? slug);
   }
 
   private async publishing(id: number) {
@@ -253,7 +269,7 @@ export class ContentAdmin {
         const [rev] = await tx.select().from(contentRevisions).where(eq(contentRevisions.id, item.workingRevisionId));
         await tx
           .update(contentRevisions)
-          .set({ fields: { ...(rev!.fields as Fields), ...patch }, ...(input.body === undefined ? {} : { body: input.body }), ...checkpoint, media: { ...(rev!.media as Record<string, string>), ...input.media }, authorId: actorId, createdAt: now })
+          .set({ fields: mergeFields(rev!.fields as Fields, patch), ...(input.body === undefined ? {} : { body: input.body }), ...checkpoint, media: { ...(rev!.media as Record<string, string>), ...input.media }, authorId: actorId, createdAt: now })
           .where(eq(contentRevisions.id, item.workingRevisionId));
         await tx.update(contentItems).set({ updatedAt: now }).where(eq(contentItems.id, id));
         return { revisionId: item.workingRevisionId };
@@ -264,7 +280,7 @@ export class ContentAdmin {
         .values({
           itemId: id,
           status: 'working',
-          fields: { ...((base?.fields ?? {}) as Fields), ...patch },
+          fields: mergeFields((base?.fields ?? {}) as Fields, patch),
           body: input.body ?? base?.body ?? '',
           checkpoint: base?.checkpoint ?? null,
           ...checkpoint,
@@ -449,19 +465,23 @@ export async function publishCheck(db: Db, contentDir: string, itemIds: number[]
     for (const secret of secretsOf(built.manifest)) if (secret.text.trim().length >= 12 && publicModel.includes(secret.text)) errors.push(`Server-only material would be public: ${secret.label}`);
   }
 
-  // Search-result warnings, from the defaults until Search & sharing fields exist (#157).
+  // Search-result warnings (#157), from what the pages will actually show: overrides, else defaults.
   const warnings: string[] = [];
+  const pages = [...(built?.content.paths ?? []).map((p) => ({ key: `path:${p.slug}`, title: p.title, search: p.search })), ...(built?.content.lessons ?? []).map((l) => ({ key: `lesson:${l.pathSlug}/${l.slug}`, title: l.title, search: l.search }))];
   const revIds = items.map((i) => i.workingRevisionId).filter((x): x is number => x !== null);
-  const revs = revIds.length ? await db.select().from(contentRevisions).where(inArray(contentRevisions.id, revIds)) : [];
-  const titles = (built?.content.paths ?? []).map((p) => p.title).concat((built?.content.lessons ?? []).map((l) => l.title));
-  for (const rev of revs) {
+  const revs = new Map((revIds.length ? await db.select().from(contentRevisions).where(inArray(contentRevisions.id, revIds)) : []).map((r) => [r.id, r]));
+  for (const item of items) {
+    const rev = item.workingRevisionId ? revs.get(item.workingRevisionId) : undefined;
+    if (!rev) continue;
+    const key = item.kind === 'path' ? `path:${item.slug}` : `lesson:${item.pathSlug}/${item.slug}`;
     const f = rev.fields as Fields;
-    const title = String(f.title ?? '');
-    const summary = String(f.summary ?? '');
-    if (`${title} · hwdojo`.length > 60) warnings.push(`“${title}”: the search title (“${title} · hwdojo”) is over 60 characters, so Google will cut it off`);
-    if (summary.length > 160) warnings.push(`“${title}”: the summary is over 160 characters, so Google will cut the description off`);
-    if (summary.length > 0 && summary.length < 50) warnings.push(`“${title}”: the summary is under 50 characters, which makes a thin search description`);
-    if (titles.filter((t) => t === title).length > 1) warnings.push(`“${title}”: another page has the same title`);
+    const name = String(f.title ?? item.slug);
+    // Without a build (it failed), judge from the fields themselves.
+    const search = pages.find((p) => p.key === key)?.search ?? { title: String(f.searchTitle ?? defaultSearchTitle(name, item.kind === 'lesson' ? item.pathSlug : undefined)), description: String(f.searchDescription ?? f.summary ?? ''), hidden: Boolean(f.hideFromSearch) };
+    if (search.title.length > SEARCH_LIMITS.title) warnings.push(`“${name}”: the search title (“${search.title}”) is over ${SEARCH_LIMITS.title} characters, so Google will cut it off`);
+    if (search.description.length > SEARCH_LIMITS.description) warnings.push(`“${name}”: the search description is over ${SEARCH_LIMITS.description} characters, so Google will cut it off`);
+    if (search.description.length > 0 && search.description.length < SEARCH_LIMITS.thinDescription) warnings.push(`“${name}”: the search description is under ${SEARCH_LIMITS.thinDescription} characters, which makes a thin search result`);
+    if (pages.some((p) => p.key !== key && p.search.title === search.title)) warnings.push(`“${name}”: another page has the same search title (“${search.title}”)`);
   }
 
   // A Path's Draft Lessons, offered to go live with it.

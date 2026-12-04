@@ -1,6 +1,7 @@
 ---
 import { t } from '@hwdojo/shared';
 import PublishDialog from '../../../components/admin/PublishDialog.astro';
+import '../../../styles/admin-search.css';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 
 /** /admin/content/edit?id=… — the block editor (spec #139, ticket #145). */
@@ -23,6 +24,7 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
       <div class="head-actions">
         <a class="button" data-preview>{t('admin.preview.open')}</a>
         <a class="button" data-history>{t('admin.history.open')}</a>
+        <button class="button" type="button" aria-expanded="false" aria-controls="search-panel" data-search-toggle>{t('admin.search.panel')}</button>
         <button class="button" type="button" aria-pressed="false" data-markdown-toggle>{t('admin.editor.viewMarkdown')}</button>
         <button class="button" type="button" data-cancel-schedule hidden>{t('admin.content.cancelSchedule')}</button>
         <button class="button primary" type="button" data-publish hidden>{t('admin.content.publish')}</button>
@@ -36,6 +38,28 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
     </div>
     <p class="notice problem" data-alt-warning hidden></p>
 
+    <div class="work" data-work>
+    <aside class="card search-panel" id="search-panel" aria-labelledby="search-panel-h" data-search-panel hidden>
+      <h2 id="search-panel-h">{t('admin.search.panel')}</h2>
+      <p class="hint">{t('admin.search.panelLede')}</p>
+      <div data-search-result></div>
+      <div class="switch-row">
+        <input type="checkbox" role="switch" id="hide-from-search" aria-describedby="hide-from-search-hint" data-hide-from-search />
+        <label for="hide-from-search">{t('admin.search.hide')}</label>
+      </div>
+      <p class="hint" id="hide-from-search-hint">{t('admin.search.hideHint')}</p>
+      <h3>{t('admin.search.shareCard')}</h3>
+      <div class="share-card">
+        <img alt={t('admin.search.shareImageAlt')} width="1200" height="630" data-share-image />
+        <div class="share-text">
+          <p class="share-domain">hwdojo.com</p>
+          <p class="share-title" data-share-title></p>
+          <p class="share-desc" data-share-desc></p>
+        </div>
+      </div>
+      <p class="hint">{t('admin.search.shareHint')}</p>
+    </aside>
+    <div class="doc">
     <section class="card fields" aria-label={t('admin.editor.details')}>
       <label for="f-title">{t('admin.editor.fieldTitle')}</label>
       <input id="f-title" maxlength="120" required data-field="title" />
@@ -59,6 +83,8 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
       <p class="hint">{t('admin.checkpoint.lede')}</p>
       <div class="cp" data-checkpoint></div>
     </section>
+    </div>
+    </div>
   </div>
 
   <PublishDialog />
@@ -71,6 +97,70 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
 </script>
 
 <style>
+  .work {
+    display: grid;
+    gap: 0.75rem;
+    min-inline-size: 0;
+  }
+  .doc {
+    display: grid;
+    gap: 0.75rem;
+    min-inline-size: 0;
+  }
+  /*
+   * Never over the page, so Preview and Publish stay in reach: beside it when the editor is wide
+   * enough for both, otherwise above it.
+   */
+  .page {
+    container-type: inline-size;
+  }
+  @container (min-width: 60rem) {
+    .work.with-panel {
+      grid-template-columns: minmax(0, 1fr) 22rem;
+      align-items: start;
+    }
+    .work.with-panel .doc {
+      grid-row: 1;
+      grid-column: 1;
+    }
+    .work.with-panel .search-panel {
+      position: sticky;
+      inset-block-start: 1rem;
+      grid-row: 1;
+      grid-column: 2;
+      max-block-size: calc(100vh - 2rem);
+      overflow-y: auto;
+    }
+  }
+  .search-panel {
+    display: grid;
+    gap: 0.5rem;
+    align-content: start;
+  }
+  .search-panel[hidden] {
+    display: none;
+  }
+  .search-panel h2,
+  .search-panel h3 {
+    margin: 0;
+    font-size: var(--text-m);
+  }
+  .search-panel h3 {
+    margin-block-start: 0.5rem;
+    font-size: var(--text-s);
+  }
+  .switch-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin-block-start: 0.5rem;
+  }
+  .switch-row input {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    margin: 0;
+    accent-color: var(--accent);
+  }
   .page {
     display: grid;
     gap: 0.75rem;
@@ -85,6 +175,7 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
   }
   .head-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
   }
   .large-title {

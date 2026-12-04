@@ -7,6 +7,7 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import { parse, stringify } from 'yaml';
 import type { Db } from '../db.ts';
 import { contentItems, contentMedia, contentRevisions } from '../schema.ts';
+import { sitePagesYaml } from './site-pages.ts';
 
 /**
  * Paths and Lessons in Postgres (ADR 0009; spec #139, ticket #142). An item's words are in
@@ -112,12 +113,15 @@ export async function postgresSource(db: Db, contentDir: string, set: ContentSet
     if (typeof level === 'string' && level in catalogue) catalogue[level]!.push(path.slug);
   }
 
+  const sitePagesText = await sitePagesYaml(db);
+
   return {
     catalogues: () => [{ name: 'catalogue', text: stringify(catalogue) }],
     paths: () => paths,
     labs: (problems) => files.labs(problems),
     pricing: () => files.pricing(),
     redirects: () => files.redirects(),
+    sitePages: () => ({ name: 'site-pages', text: sitePagesText }),
     publishedUrls: () => files.publishedUrls(),
   };
 }
