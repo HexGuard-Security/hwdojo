@@ -490,6 +490,25 @@ export const redirects = pgTable(
   (t) => [index('redirects_to_idx').on(t.to), check('redirects_kind', sql`${t.kind} in ('imported', 'slug', 'manual')`)],
 );
 
+/**
+ * External links in Published content that failed the weekly check (spec #139, ticket #159).
+ * Only failures are kept: a link that works again, or is gone from the page, leaves the list.
+ */
+export const brokenLinks = pgTable(
+  'broken_links',
+  {
+    itemId: bigint('item_id', { mode: 'number' })
+      .notNull()
+      .references(() => contentItems.id, { onDelete: 'cascade' }),
+    url: text('url').notNull(),
+    /** What went wrong, in a sentence ("404 Not Found", "timed out after 15 s"). */
+    error: text('error').notNull(),
+    firstSeen: timestamp('first_seen', { withTimezone: true }).notNull(),
+    lastSeen: timestamp('last_seen', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.itemId, t.url] })],
+);
+
 /** Every content address that has been live: none may disappear without a redirect (ADR 0005). */
 export const publishedUrls = pgTable('published_urls', {
   url: text('url').primaryKey(),

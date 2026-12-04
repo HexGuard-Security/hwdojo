@@ -13,6 +13,7 @@ import type { Releases } from '../content/releases.ts';
 import type { Schedules } from '../content/schedules.ts';
 import type { SitePagesAdmin } from '../content/site-pages.ts';
 import type { RedirectsAdmin } from '../content/redirects.ts';
+import type { LinkChecker } from '../content/link-check.ts';
 import { SITE_PAGES } from '@hwdojo/content/model';
 import type { MiddlewareHandler } from 'hono';
 import { ROLES, parseRoles } from './roles.ts';
@@ -57,6 +58,9 @@ export function adminRoutes(
     sitePages?: SitePagesAdmin;
     /** Search & links: redirects, and slug changes (#158). */
     redirects?: RedirectsAdmin;
+    /** Search & links: broken external links and the most-requested missing pages (#159). */
+    linkCheck?: LinkChecker;
+    missingPages?: (days?: number) => Promise<{ path: string; count: number; lastDay: string }[]>;
   },
 ) {
   const app = new Hono<Env>();
@@ -443,6 +447,15 @@ export function adminRoutes(
         const result = await redirectsAdmin.changeSlug(id, parsed.data.slug, c.get('viewer').id);
         return typeof result === 'string' ? c.json({ code: result }, status(result)) : c.json(result);
       });
+    }
+
+    // ---- Broken links and missing pages (#159) ----
+    const linkCheck = opts.linkCheck;
+    const missingPages = opts.missingPages;
+    if (linkCheck || missingPages) {
+      if (!sitePagesAdmin && !redirectsAdmin) app.use('/search/*', section('search'));
+      if (linkCheck) app.get('/search/broken-links', async (c) => c.json(await linkCheck.report()));
+      if (missingPages) app.get('/search/missing-pages', async (c) => c.json({ pages: await missingPages(30) }));
     }
 
     const stateBody = z.object({ reason });

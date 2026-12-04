@@ -124,11 +124,15 @@ if (viewer) {
   const error = $<HTMLElement>('[data-redirect-error]', dialog);
   const add = $<HTMLButtonElement>('[data-add-redirect]');
   add.hidden = !isAdmin;
-  add.addEventListener('click', () => {
+  /** Opens Add redirect…, with the old address filled in when it comes from a missing page. */
+  const openAdd = (from = '') => {
     for (const sel of ['[data-redirect-from]', '[data-redirect-to]', '[data-redirect-why]']) field(sel).value = '';
+    field('[data-redirect-from]').value = from;
     error.textContent = '';
     dialog.showModal();
-  });
+    field(from ? '[data-redirect-to]' : '[data-redirect-from]').focus();
+  };
+  add.addEventListener('click', () => openAdd());
   $<HTMLButtonElement>('[data-redirect-save]', dialog).addEventListener('click', async (e) => {
     e.preventDefault();
     const res = await fetch('/api/admin/search/redirects', {
@@ -146,5 +150,59 @@ if (viewer) {
     dialog.close();
     rStatus.textContent = t('admin.redirects.added', added);
     await loadRedirects();
+    await loadMissing();
   });
+
+  // ---- Most-requested missing pages and broken links (#159) ----
+  const row = (...cells: HTMLTableCellElement[]) => {
+    const tr = document.createElement('tr');
+    tr.append(...cells);
+    return tr;
+  };
+  const empty = (text: string, span: number) => {
+    const td = cell(text);
+    td.colSpan = span;
+    td.className = 'muted';
+    return row(td);
+  };
+  const missingBody = $<HTMLElement>('[data-missing]');
+  const loadMissing = async () => {
+    const res = await fetch('/api/admin/search/missing-pages', { credentials: 'same-origin' }).catch(() => null);
+    missingBody.setAttribute('aria-busy', 'false');
+    const pages = res?.ok ? ((await res.json()) as { pages: { path: string; count: number; lastDay: string }[] }).pages : null;
+    if (!pages) return void missingBody.replaceChildren(empty(t('admin.search.loadFailed'), 4));
+    if (pages.length === 0) return void missingBody.replaceChildren(empty(t('admin.missing.none'), 4));
+    missingBody.replaceChildren(
+      ...pages.map((p) => {
+        const action = cell();
+        if (isAdmin) {
+          const b = Object.assign(document.createElement('button'), { type: 'button', className: 'button', textContent: t('admin.missing.addRedirect') });
+          b.setAttribute('aria-label', t('admin.missing.addRedirectFor', { path: p.path }));
+          b.addEventListener('click', () => openAdd(p.path));
+          action.append(b);
+        }
+        return row(cell(span('path', p.path)), cell(String(p.count)), cell(p.lastDay), action);
+      }),
+    );
+  };
+  const brokenBody = $<HTMLElement>('[data-broken]');
+  const loadBroken = async () => {
+    const res = await fetch('/api/admin/search/broken-links', { credentials: 'same-origin' }).catch(() => null);
+    brokenBody.setAttribute('aria-busy', 'false');
+    const report = res?.ok ? ((await res.json()) as { lastRun: string | null; links: { itemId: number; page: { url: string; title: string }; url: string; error: string; firstSeen: string }[] }) : null;
+    if (!report) return void brokenBody.replaceChildren(empty(t('admin.search.loadFailed'), 4));
+    $('[data-broken-lede]').textContent = `${t('admin.broken.lede')} ${report.lastRun ? t('admin.broken.lastRun', { when: formatDateTime(new Date(report.lastRun), tz) }) : t('admin.broken.notYet')}`;
+    if (report.links.length === 0) return void brokenBody.replaceChildren(empty(t(report.lastRun ? 'admin.broken.none' : 'admin.broken.noneYet'), 4));
+    brokenBody.replaceChildren(
+      ...report.links.map((l) =>
+        row(
+          cell(Object.assign(document.createElement('a'), { href: `/admin/content/edit?id=${l.itemId}`, textContent: l.page.title }), span('sub', l.page.url)),
+          cell(Object.assign(document.createElement('a'), { href: l.url, textContent: l.url, className: 'path', rel: 'noopener noreferrer', target: '_blank' })),
+          cell(l.error),
+          cell(formatDateTime(new Date(l.firstSeen), tz)),
+        ),
+      ),
+    );
+  };
+  await Promise.all([loadMissing(), loadBroken()]);
 }

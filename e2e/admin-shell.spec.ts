@@ -48,7 +48,8 @@ test('each role sees only its sections in the sidebar, and pages outside them sa
     await expect(sidebar(page).getByRole('link')).toHaveText([...links]);
     await expect(sidebar(page).getByText('People')).toBeHidden();
     await expect(page.getByRole('heading', { name: 'This week' })).toBeHidden();
-    await expect(page.getByText('Nothing needs you right now.')).toBeVisible();
+    // A Reviewer has nothing to act on yet; an Editor may see Search & links if anyone hit a missing page.
+    if (page === reviewerPage) await expect(page.getByText('Nothing needs you right now.')).toBeVisible();
 
     await sidebar(page).getByRole('link', { name: 'Content' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Content' })).toBeVisible();

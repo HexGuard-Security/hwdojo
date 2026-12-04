@@ -108,6 +108,12 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **Changing an address** (editor, "Change address…"): a Draft that was never Published just moves. Otherwise the old address (and, for a Path, each Lesson's) redirects to the new one, earlier redirects follow, `lesson:`/`path:` links in every Revision and the Path's Module list are rewritten, and a content Release is requested. Fixtures get no redirects.
 - **Progress moves** (`content_moves`) when that Release goes live: Learners' Progress and Checkpoint answers move to the new address, merged with anything already there. If the Release fails, the move waits for the next one.
 
+**Missing pages and broken links** (Search & links):
+- **Missing pages:** each 404 for a page (not `/api`, not a prefetch) adds 1 to `daily_counters` (`metric = 'not_found'`, `key` = the path): no IP, referrer or agent. The report sums the last 30 days and leaves out paths that now have a redirect. Retention deletes counts older than 90 days.
+- **Broken links:** `hwdojo-<env>-link-check.timer` runs Mondays 05:00 UTC (`apps/server/src/jobs/link-check.ts`). It asks each external link in Published pages once, one request at a time per site with a 2 s pause, 4 sites at once, a 15 s timeout, HEAD then GET when HEAD is refused, as `hwdojo-link-check/1.0 (+https://hwdojo.com)`. Failures go in `broken_links`; links that work again leave it. It never changes content.
+- **Run it now:** `sudo systemctl start hwdojo-<env>-link-check.service`; logs with `journalctl --namespace=hwdojo -u hwdojo-<env>-link-check`. Optional `HEALTHCHECKS_LINK_CHECK_URL` in the env file.
+- **The timer is installed by `ops/provision.sh`:** run it once after this ships, never while a deploy is running.
+
 **Publish at…** (scheduled Publishes):
 - **Where it's kept:** on the item's working Revision (`publish_at`, `scheduled_by`, `scheduled_note`, `scheduled_with`). Editing goes on meanwhile, and the words as they are at that time go live.
 - **Running it:** each worker run first publishes every schedule whose time has passed, including late ones after downtime, with the same checks as the Publish button. It then joins the pending content Release as the person who scheduled it.

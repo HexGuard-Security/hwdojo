@@ -35,6 +35,42 @@ const urls = { home: '/', paths: '/paths', labs: '/labs', pricing: '/pricing' } 
       }
     </div>
 
+    <section class="card redirects" aria-labelledby="missing-h">
+      <h2 id="missing-h">{t('admin.missing.heading')}</h2>
+      <p class="muted lede">{t('admin.missing.lede')}</p>
+      <div class="scroll" tabindex="0" role="region" aria-label={t('admin.missing.heading')}>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{t('admin.missing.col.path')}</th>
+              <th scope="col">{t('admin.missing.col.count')}</th>
+              <th scope="col">{t('admin.missing.col.last')}</th>
+              <th scope="col"><span class="visually-hidden">{t('admin.redirects.add')}</span></th>
+            </tr>
+          </thead>
+          <tbody data-missing aria-busy="true"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card redirects" aria-labelledby="broken-h">
+      <h2 id="broken-h">{t('admin.broken.heading')}</h2>
+      <p class="muted lede" data-broken-lede>{t('admin.broken.lede')}</p>
+      <div class="scroll" tabindex="0" role="region" aria-label={t('admin.broken.heading')}>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{t('admin.broken.col.page')}</th>
+              <th scope="col">{t('admin.broken.col.link')}</th>
+              <th scope="col">{t('admin.broken.col.error')}</th>
+              <th scope="col">{t('admin.broken.col.first')}</th>
+            </tr>
+          </thead>
+          <tbody data-broken aria-busy="true"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="card redirects" aria-labelledby="redirects-h">
       <div class="page-head">
         <h2 id="redirects-h">{t('admin.redirects.heading')}</h2>

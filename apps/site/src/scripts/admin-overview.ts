@@ -61,3 +61,24 @@ if (viewer && (viewer.roles.includes('admin') || viewer.roles.includes('editor')
   setBadge('content', failed.length);
   if (shown > 0) document.querySelector<HTMLElement>('[data-overview-nothing]')!.hidden = true;
 }
+
+/** "Search & links" (#159): broken links and missing pages, for those who use that section. */
+if (viewer?.sections.includes('search')) {
+  const get = async <T>(path: string): Promise<T | null> => {
+    const res = await fetch(`/api/admin/search/${path}`, { credentials: 'same-origin' }).catch(() => null);
+    return res?.ok ? ((await res.json()) as T) : null;
+  };
+  const [broken, missing] = await Promise.all([get<{ links: { url: string }[] }>('broken-links'), get<{ pages: unknown[] }>('missing-pages')]);
+  const nBroken = new Set(broken?.links.map((l) => l.url)).size;
+  const nMissing = missing?.pages.length ?? 0;
+  const card = document.querySelector<HTMLElement>('[data-search-card]')!;
+  const lines = [
+    nBroken ? fillIn(s[nBroken === 1 ? 'admin.overview.broken1' : 'admin.overview.broken'] ?? '', { n: String(nBroken) }) : '',
+    nMissing ? fillIn(s[nMissing === 1 ? 'admin.overview.missing1' : 'admin.overview.missing'] ?? '', { n: String(nMissing) }) : '',
+  ].filter(Boolean);
+  if (lines.length) {
+    card.hidden = false;
+    card.querySelector('[data-list]')!.replaceChildren(...lines.map((l) => Object.assign(document.createElement('li'), { textContent: l })));
+    document.querySelector<HTMLElement>('[data-overview-nothing]')!.hidden = true;
+  }
+}

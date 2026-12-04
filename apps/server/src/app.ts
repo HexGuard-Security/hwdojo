@@ -45,7 +45,7 @@ export interface AppDeps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   resendWebhook?: Hono<any, BlankSchema, '/'>;
   /** Aggregate page-view counting for HTML pages served (no identifiers). */
-  counting?: { pageView(request: Request, path: string): Promise<void> };
+  counting?: { pageView(request: Request, path: string): Promise<void>; notFound?(request: Request, path: string): Promise<void> };
   /** Development and test only: /dev/emails previews every email template. */
   emailPreviews?: boolean;
   /** Production only: requests for www.<host> are sent here, keeping the path (e.g. "hwdojo.com"). */
@@ -175,7 +175,9 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
     return res;
   });
 
-  app.notFound((c) => {
+  app.notFound(async (c) => {
+    // Counted for "Most-requested missing pages" (#159); counting never breaks the page.
+    await counting?.notFound?.(c.req.raw, c.req.path).catch((e: unknown) => console.error(JSON.stringify({ msg: 'missing page not counted', error: String(e) })));
     c.header('Cache-Control', 'no-cache');
     return c.html(notFoundPage, 404);
   });

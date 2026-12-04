@@ -73,7 +73,7 @@ test('Search & links edits the site pages’ results; Save goes out in a content
   const email = await signIn(page, '/');
   makeAdmin(email);
   await signIn(page, '/admin', email);
-  await page.getByRole('link', { name: 'Search & links' }).click();
+  await page.getByRole('link', { name: 'Search & links', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Search & links' })).toBeVisible();
 
   const labs = page.getByRole('region', { name: 'Labs' });
@@ -177,4 +177,35 @@ test('a Draft’s address changes in the editor; a page that has been live warns
   await dialog.getByLabel('New address').fill('draft-lesson');
   await dialog.getByRole('button', { name: 'Change address' }).click();
   await expect(page.locator('[data-address]')).toHaveText(before);
+});
+
+// Broken links and missing pages (spec #139, ticket #159).
+test('a missing page someone asked for is listed, on the Overview too, and Add redirect starts from it', async ({ page }) => {
+  const missing = `/paths/e2e-missing-${Date.now().toString(36)}`;
+  expect((await page.request.get(missing)).status()).toBe(404);
+  expect((await page.request.get(missing)).status()).toBe(404);
+
+  const email = await signIn(page, '/');
+  makeAdmin(email);
+  await signIn(page, '/admin', email);
+  const card = page.getByRole('region', { name: 'Search & links' });
+  await expect(card.getByRole('listitem').filter({ hasText: /missing pages? asked for this month/ })).toBeVisible();
+  await card.getByRole('link', { name: 'Open Search & links' }).click();
+
+  const table = page.locator('[data-missing]');
+  await expect(table).toHaveAttribute('aria-busy', 'false');
+  const row = table.getByRole('row').filter({ hasText: missing });
+  await expect(row.getByRole('cell').nth(1)).toHaveText('2');
+  await expect(page.locator('[data-broken-lede]')).toContainText(/Last checked|Not checked yet/);
+
+  await row.getByRole('button', { name: `Add a redirect from ${missing}` }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a redirect' });
+  await expect(dialog.getByLabel('Old address')).toHaveValue(missing);
+  await expect(dialog.getByLabel('Goes to')).toBeFocused();
+  await dialog.getByLabel('Goes to').fill('/paths');
+  await dialog.getByLabel('Why').fill('Asked for in e2e');
+  await dialog.getByRole('button', { name: 'Add redirect' }).click();
+  // With a redirect, it's dealt with: off the list.
+  await expect(table.getByRole('row').filter({ hasText: missing })).toHaveCount(0);
+  releaseContent();
 });

@@ -8,7 +8,7 @@ import { dailyCounters, pageViewsDaily } from '../schema.ts';
  * no Account id, IP, user agent or any identifier. Nothing here can be joined to
  * a person.
  */
-export type Metric = 'bench_open' | 'pass_offer_view';
+export type Metric = 'bench_open' | 'pass_offer_view' | 'not_found';
 
 const BOT = /bot|crawl|spider|slurp|bingpreview|mediapartners|facebookexternalhit|embedly|quora link preview|whatsapp|telegram|discord|preview|lighthouse|pagespeed|gtmetrix|pingdom|uptime|monitor|curl|wget|python|httpie|go-http|java\/|okhttp|axios|node-fetch|undici|libwww|scrapy/i;
 
@@ -48,6 +48,35 @@ export class Counting {
       .insert(dailyCounters)
       .values({ day: this.day(), metric, key: key.slice(0, 200), count: 1 })
       .onConflictDoUpdate({ target: [dailyCounters.day, dailyCounters.metric, dailyCounters.key], set: { count: sql`${dailyCounters.count} + 1` } });
+  }
+
+  /**
+   * A page that wasn't found (#159): the path and a daily count, nothing else (no IP, referrer
+   * or agent), for "Most-requested missing pages". API calls and prefetches don't count.
+   */
+  async notFound(request: Request, path: string): Promise<void> {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return;
+    if (path === '/api' || path.startsWith('/api/') || isPrefetch(request.headers)) return;
+    await this.increment('not_found', normalisePath(path));
+  }
+
+  /** The missing paths asked for most since `days` ago, with when each was last asked for. */
+  async missingPages(days = 30, limit = 50) {
+    const since = new Date(this.clock.now().getTime() - days * 86_400_000).toISOString().slice(0, 10);
+    const rows = await this.db.execute(sql`
+      select c.key as path, sum(c.count)::bigint as count, max(c.day)::text as last_day
+      from daily_counters c
+      where c.metric = 'not_found' and c.day >= ${since}::date
+        and not exists (select 1 from redirects r where r.from_path = c.key)
+      group by c.key order by sum(c.count) desc, c.key limit ${limit}`);
+    return (rows.rows as { path: string; count: string | number; last_day: string }[]).map((r) => ({ path: r.path, count: Number(r.count), lastDay: r.last_day }));
+  }
+
+  /** Missing-page counts older than 90 days go (the report looks back 30). */
+  async deleteOldMissing(days = 90): Promise<number> {
+    const before = new Date(this.clock.now().getTime() - days * 86_400_000).toISOString().slice(0, 10);
+    const rows = await this.db.delete(dailyCounters).where(sql`${dailyCounters.metric} = 'not_found' and ${dailyCounters.day} < ${before}::date`).returning({ key: dailyCounters.key });
+    return rows.length;
   }
 
   /** Called for each HTML page served. Skips bots and prefetches; keeps only coarse, non-identifying facts. */
