@@ -160,6 +160,13 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **Free or paid** is an Admin action with a reason (`content-access` in the audit log), going live through a content Release like Retire.
 - **Publish** says how many Learners are partway through the Lab; they keep their progress.
 
+**Staging gets production's content** (#161):
+- **What's copied:** production's Paths, Lessons, Articles, Glossary terms and Lab text (Published and Draft, with every Revision), the media they use (details and files), redirects, the addresses that have been live and the site pages' search fields.
+- **Never copied:** Accounts or anything about a person. Authors, uploaders, schedulers and review requests are left empty; comments, soft locks and Releases stay behind. The copy refuses to finish if any person reference remains.
+- **How:** `ops/copy-prod-content.sh` as `hwdojo-deploy`. It takes staging's release lock, replaces staging's non-Fixture content (Fixtures stay), copies the image files, and asks for a content Release so staging rebuilds within minutes. It's safe to rerun.
+- **When:** only while production and staging are on the same migrations, that is after a Release and before the next staging deploy changes the schema. Otherwise it stops and says so.
+- **Fixtures** live in `content/fixtures/` and are imported into staging and test databases only, never production.
+
 **Articles** (#155):
 - **Where they are:** Articles are content items of kind `article` at `/articles/<slug>`, listed at `/articles` (Published only, newest first). Editors start them with New… → Article; Drafts are never listed, in the sitemap or in a production build.
 - **The byline** is the public author name of whoever started the Article, set on the admin Overview ("Your author name"). It can't be an email address; with none set, the byline is "hwdojo". The date is the first Publish.
