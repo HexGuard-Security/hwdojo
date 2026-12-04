@@ -241,3 +241,19 @@ export function legalChangeEmail(p: { policy: string; effective: string; summary
     footer: 'This is a legal notice, sent to every Account.',
   });
 }
+
+/** Ask for review (#151): an Editor wants a second opinion on unpublished changes. Sent to Reviewers and Admins. */
+export function reviewAskedEmail(p: { title: string; by: string; url: string; message: string | null }): Promise<RenderedEmail> {
+  return notice({
+    subject: `Review asked: ${p.title}`,
+    heading: 'Review asked',
+    preview: `${p.by} asked for a review of “${p.title}”`,
+    lines: [
+      `${p.by} asked for a review of “${p.title}”.`,
+      ...(p.message ? [`Their note: ${p.message}`] : []),
+      `Read it and leave comments in the editor: ${p.url}`,
+      'Asking for review doesn’t stop it being published.',
+    ],
+    footer: 'You get this because you’re a Reviewer or Admin on hwdojo.',
+  });
+}

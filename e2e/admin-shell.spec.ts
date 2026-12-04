@@ -1,19 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { makeAdmin, needsDatabase, signIn } from './helpers.ts';
+import { giveRole, makeAdmin, needsDatabase, signIn } from './helpers.ts';
 
 // The admin shell and roles (spec #139, ticket #141).
 test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
 
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Admin sections' });
-
-/** As an Admin, gives `email` a role through the admin API (with a reason), the way the Accounts page does. */
-async function giveRole(admin: Page, email: string, role: 'editor' | 'reviewer') {
-  const origin = new URL(admin.url()).origin;
-  const found = (await (await admin.request.get(`/api/admin/accounts?email=${encodeURIComponent(email)}`)).json()) as { accounts: { id: string }[] };
-  const id = found.accounts[0]?.id ?? '';
-  const res = await admin.request.post(`/api/admin/accounts/${id}/roles`, { data: { role, grant: true, reason: `Joined as ${role}` }, headers: { origin } });
-  expect(res.ok()).toBe(true);
-}
 
 test('each role sees only its sections in the sidebar, and pages outside them say so', async ({ browser }) => {
   const adminPage = await (await browser.newContext()).newPage();
@@ -48,8 +39,9 @@ test('each role sees only its sections in the sidebar, and pages outside them sa
     await expect(sidebar(page).getByRole('link')).toHaveText([...links]);
     await expect(sidebar(page).getByText('People')).toBeHidden();
     await expect(page.getByRole('heading', { name: 'This week' })).toBeHidden();
-    // A Reviewer has nothing to act on yet; an Editor may see Search & links if anyone hit a missing page.
-    if (page === reviewerPage) await expect(page.getByText('Nothing needs you right now.')).toBeVisible();
+    // A Reviewer sees nothing but review requests (other tests may have asked for one); an Editor may
+    // also see Search & links if anyone hit a missing page.
+    if (page === reviewerPage) await expect(page.getByText('Nothing needs you right now.').or(page.getByRole('heading', { name: /^Waiting for your review/ }))).toBeVisible();
 
     await sidebar(page).getByRole('link', { name: 'Content' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Content' })).toBeVisible();

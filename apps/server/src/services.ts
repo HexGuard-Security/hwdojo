@@ -23,6 +23,7 @@ import { Schedules } from './content/schedules.ts';
 import { SitePagesAdmin } from './content/site-pages.ts';
 import { RedirectsAdmin } from './content/redirects.ts';
 import { LinkChecker } from './content/link-check.ts';
+import { ContentReviews } from './content/reviews.ts';
 import { ContentHistory } from './content/history.ts';
 import { ContentLocks } from './content/locks.ts';
 import { previewRenderer } from './content/preview.ts';
@@ -127,6 +128,7 @@ export async function createServices(
       sitePages: new SitePagesAdmin(database.db, clock, new Releases(database.db, clock)),
       linkCheck: new LinkChecker(database.db, clock),
       missingPages: (days) => counting.missingPages(days),
+      reviews: new ContentReviews(database.db, clock, mailer, config.baseUrl),
       // Live addresses besides content items: the site's own pages and the Labs (#158).
       redirects: new RedirectsAdmin(database.db, clock, new Releases(database.db, clock), ['/', '/paths', '/labs', '/pricing', '/contact', ...manifest.urls.filter((u) => u.startsWith('/labs/'))]),
       locks: new ContentLocks(database.db, clock, { quietMs: config.lockQuietMs }),

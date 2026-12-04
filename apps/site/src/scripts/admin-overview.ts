@@ -13,7 +13,10 @@ if (viewer) {
   }
 }
 
-/** "Publish failed" and "Your drafts" (#144) and "Scheduled" (#150), for those who write content (Editors and Admins). */
+/**
+ * "Publish failed" and "Your drafts" (#144), "Scheduled" (#150) and "Review asked" (#151) for those
+ * who write content (Editors and Admins); "Waiting for your review" (#151) for Reviewers.
+ */
 interface Item {
   id: number;
   title: string;
@@ -22,13 +25,19 @@ interface Item {
   hasChanges: boolean;
   publishError: string | null;
   scheduledAt: string | null;
+  reviewAsked: boolean;
+  reviewAskedAt: string | null;
+  reviewAskedBy: string | null;
+  reviewedByViewer: boolean;
   mine: boolean;
   readOnly: boolean;
 }
-if (viewer && (viewer.roles.includes('admin') || viewer.roles.includes('editor'))) {
+const writes = Boolean(viewer && (viewer.roles.includes('admin') || viewer.roles.includes('editor')));
+const reviews = Boolean(viewer?.roles.includes('reviewer'));
+if (viewer && (writes || reviews)) {
   const res = await fetch('/api/admin/content/items', { credentials: 'same-origin' });
   const items = res.ok ? ((await res.json()) as { items: Item[] }).items.filter((i) => !i.readOnly) : [];
-  const fill = (card: string, rows: Item[], detail: (i: Item) => string | null) => {
+  const fill = (card: string, rows: Item[], detail: (i: Item) => string | null, toEditor = false) => {
     const box = document.querySelector<HTMLElement>(`[data-content-card="${card}"]`);
     if (!box || rows.length === 0) return 0;
     box.hidden = false;
@@ -36,7 +45,7 @@ if (viewer && (viewer.roles.includes('admin') || viewer.roles.includes('editor')
     box.querySelector('[data-list]')!.replaceChildren(
       ...rows.slice(0, 8).map((i) => {
         const li = document.createElement('li');
-        const a = Object.assign(document.createElement('a'), { href: '/admin/content', textContent: i.title });
+        const a = Object.assign(document.createElement('a'), { href: toEditor ? `/admin/content/edit?id=${i.id}` : '/admin/content', textContent: i.title });
         li.append(a);
         const why = detail(i);
         if (why) li.append(Object.assign(document.createElement('span'), { className: 'why', textContent: why }));
@@ -45,20 +54,25 @@ if (viewer && (viewer.roles.includes('admin') || viewer.roles.includes('editor')
     );
     return rows.length;
   };
-  const failed = items.filter((i) => i.publishError);
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const asked = (i: Item) => fillIn(s['admin.overview.askedBy'] ?? '', { name: i.reviewAskedBy ?? '—', when: formatDateTime(new Date(i.reviewAskedAt!), tz) });
+  const byAsk = (a: Item, b: Item) => a.reviewAskedAt!.localeCompare(b.reviewAskedAt!);
+  const failed = writes ? items.filter((i) => i.publishError) : [];
   const shown =
+    (reviews ? fill('waiting', items.filter((i) => i.reviewAsked && !i.reviewedByViewer).sort(byAsk), asked, true) : 0) +
+    (writes ? fill('review', items.filter((i) => i.reviewAsked).sort(byAsk), asked, true) : 0) +
     fill('failed', failed, (i) => i.publishError) +
     fill(
       'drafts',
-      items.filter((i) => i.mine && (i.state === 'draft' || i.hasChanges)),
+      writes ? items.filter((i) => i.mine && (i.state === 'draft' || i.hasChanges)) : [],
       () => null,
     ) +
     fill(
       'scheduled',
-      items.filter((i) => i.scheduledAt).sort((a, b) => a.scheduledAt!.localeCompare(b.scheduledAt!)),
+      items.filter((i) => writes && i.scheduledAt).sort((a, b) => a.scheduledAt!.localeCompare(b.scheduledAt!)),
       (i) => fillIn(s['admin.content.chip.scheduled'] ?? '', { when: formatDateTime(new Date(i.scheduledAt!), Intl.DateTimeFormat().resolvedOptions().timeZone) }),
     );
-  setBadge('content', failed.length);
+  if (writes) setBadge('content', failed.length);
   if (shown > 0) document.querySelector<HTMLElement>('[data-overview-nothing]')!.hidden = true;
 }
 

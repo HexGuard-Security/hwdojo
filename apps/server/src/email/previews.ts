@@ -1,5 +1,5 @@
 import { CODE_MINUTES } from '../auth/auth.ts';
-import { legalChangeEmail, passEndingSoonEmail, passEndsTodayEmail, accountDeletedEmail, contactForwardEmail, emailChangeCodeEmail, emailChangedEmail, passGrantedEmail, passRevokedEmail, purchaseConfirmationEmail, type RenderedEmail, signInCodeEmail } from './templates.ts';
+import { legalChangeEmail, passEndingSoonEmail, passEndsTodayEmail, accountDeletedEmail, contactForwardEmail, emailChangeCodeEmail, emailChangedEmail, passGrantedEmail, passRevokedEmail, purchaseConfirmationEmail, type RenderedEmail, reviewAskedEmail, signInCodeEmail } from './templates.ts';
 
 /**
  * Every email template with sample data: previewed at /dev/emails in the dev
@@ -19,6 +19,7 @@ export const EMAIL_PREVIEWS: Record<string, () => Promise<RenderedEmail>> = {
   'pass-ending-tomorrow': () => passEndingSoonEmail({ endsOn: '2 Dec 2026', daysLeft: 1, accountUrl: 'https://hwdojo.com/account', pricingUrl: 'https://hwdojo.com/pricing' }),
   'pass-ends-today': () => passEndsTodayEmail({ endsOn: '1 Dec 2026', accountUrl: 'https://hwdojo.com/account', pricingUrl: 'https://hwdojo.com/pricing' }),
   'legal-change': () => legalChangeEmail({ policy: 'Terms of Service', effective: '15 Jan 2027', summary: 'Passes can now be bought in EUR, and the Refund Policy covers EUR payments.', url: 'https://hwdojo.com/legal/terms/2027-01-15' }),
+  'review-asked': () => reviewAskedEmail({ title: 'Reading a UART banner', by: 'Asha', url: 'https://hwdojo.com/admin/content/edit?id=42', message: 'Is the baud-rate table right?' }),
   contact: () =>
     contactForwardEmail({
       from: 'learner@example.com',

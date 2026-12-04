@@ -34,6 +34,10 @@ interface Item {
   canEdit: boolean;
   lock: LockState;
 }
+interface Thread {
+  review: { askedAt: string; askedBy: string } | null;
+  comments: { id: number; author: string; body: string; createdAt: string }[];
+}
 type LockState = { held: true } | { held: false; holder: { id: string; name: string }; activeAt: string; takeOverAt: string };
 
 const s = messages<string>('admin-messages');
@@ -65,6 +69,94 @@ async function open(first: Item) {
   const fieldEls = [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-field]')];
   const field = (name: string) => fieldEls.find((f) => f.dataset.field === name)!;
   let media = new Map(item.media.map((m) => [m.file, m.sha256]));
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  // ---- Ask for review and comments (#151): beside the page, in the same side column as Search & sharing ----
+  const loadThread = async (): Promise<Thread | null> => {
+    const r = await api(`/items/${item.id}/comments`).catch(() => null);
+    return r?.ok ? ((await r.json()) as Thread) : null;
+  };
+  let thread: Thread = (await loadThread()) ?? { review: null, comments: [] };
+  const reviewPanel = $<HTMLElement>('[data-review-panel]');
+  const commentsToggle = $<HTMLButtonElement>('[data-comments-toggle]');
+  const syncSide = () => $<HTMLElement>('[data-work]').classList.toggle('with-panel', !reviewPanel.hidden || !$<HTMLElement>('[data-search-panel]').hidden);
+  const showComments = (open: boolean) => {
+    reviewPanel.hidden = !open;
+    commentsToggle.setAttribute('aria-expanded', String(open));
+    syncSide();
+  };
+  commentsToggle.addEventListener('click', () => showComments(commentsToggle.getAttribute('aria-expanded') !== 'true'));
+  function drawReview() {
+    const n = thread.comments.length;
+    commentsToggle.textContent = n ? t('admin.review.panelCount', { n: String(n) }) : t('admin.review.panel');
+    $<HTMLElement>('[data-review-chip]').hidden = !thread.review || item.state === 'draft';
+    const open = $<HTMLElement>('[data-review-open]');
+    open.hidden = !thread.review;
+    open.textContent = thread.review ? t('admin.review.open', { name: thread.review.askedBy || '—', when: formatDateTime(new Date(thread.review.askedAt), tz) }) : '';
+    $<HTMLButtonElement>('[data-ask-review]').hidden = !(item.canEdit && !thread.review && !item.publishing && item.state !== 'retired' && (item.state === 'draft' || item.hasChanges));
+    const list = $<HTMLElement>('[data-comments]');
+    list.replaceChildren(
+      ...(n
+        ? thread.comments.map((c) => {
+            const li = document.createElement('li');
+            const who = Object.assign(document.createElement('span'), { className: 'who', textContent: c.author || '—' });
+            who.append(' ', Object.assign(document.createElement('time'), { className: 'when', dateTime: c.createdAt, textContent: formatDateTime(new Date(c.createdAt), tz) }));
+            li.append(who, Object.assign(document.createElement('p'), { className: 'text', textContent: c.body }));
+            return li;
+          })
+        : [Object.assign(document.createElement('li'), { className: 'hint', textContent: t('admin.review.none') })]),
+    );
+  }
+  const commentBody = $<HTMLTextAreaElement>('[data-comment-body]');
+  const commentError = $<HTMLElement>('[data-comment-error]');
+  $<HTMLFormElement>('[data-comment-form]').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    commentError.textContent = '';
+    if (!commentBody.value.trim()) {
+      commentError.textContent = t('admin.review.error.EMPTY');
+      commentBody.focus();
+      return;
+    }
+    const send = $<HTMLButtonElement>('[data-comment-send]');
+    send.disabled = true;
+    const r = await postJson(`/items/${item.id}/comments`, { body: commentBody.value }).catch(() => null);
+    send.disabled = false;
+    if (!r?.ok) {
+      const code = r ? (((await r.json().catch(() => ({}))) as { code?: string }).code ?? '') : '';
+      commentError.textContent = s[`admin.review.error.${code}`] ?? t('admin.review.error.failed');
+      return;
+    }
+    commentBody.value = '';
+    thread = (await loadThread()) ?? thread;
+    drawReview();
+    $<HTMLElement>('[data-announce]').textContent = t('admin.review.posted');
+  });
+  const reviewDialog = $<HTMLDialogElement>('[data-review-dialog]');
+  const reviewError = $<HTMLElement>('[data-review-error]');
+  $<HTMLButtonElement>('[data-ask-review]').addEventListener('click', () => {
+    reviewError.textContent = '';
+    $<HTMLTextAreaElement>('[data-review-note]').value = '';
+    reviewDialog.showModal();
+  });
+  $<HTMLButtonElement>('[data-review-send]').addEventListener('click', async (e) => {
+    e.preventDefault();
+    const go = e.currentTarget as HTMLButtonElement;
+    go.disabled = true;
+    // Ask about what's saved: send any pending edits first.
+    await saveNow();
+    const r = await postJson(`/items/${item.id}/review`, { message: $<HTMLTextAreaElement>('[data-review-note]').value || null }).catch(() => null);
+    go.disabled = false;
+    const result = r ? ((await r.json().catch(() => ({}))) as { code?: string; notified?: number }) : {};
+    if (!r?.ok) {
+      reviewError.textContent = s[`admin.review.error.${result.code ?? ''}`] ?? t('admin.review.error.failed');
+      return;
+    }
+    reviewDialog.close();
+    thread = (await loadThread()) ?? thread;
+    drawHead();
+    showComments(true);
+    status.textContent = result.notified === 1 ? t('admin.review.asked1') : t('admin.review.asked', { n: String(result.notified ?? 0) });
+  });
 
   // ---- Search & sharing (#157): a side panel beside the page, never over Preview and Publish ----
   let search: ReturnType<typeof searchResultEditor> | undefined;
@@ -102,7 +194,7 @@ async function open(first: Item) {
   const showPanel = (open: boolean) => {
     panel.hidden = !open;
     searchToggle.setAttribute('aria-expanded', String(open));
-    $<HTMLElement>('[data-work]').classList.toggle('with-panel', open);
+    syncSide();
     // The live card (built with the site), not a preview build: opening the panel stays instant.
     // A Draft has none yet, so it shows the site's card until it's Published.
     if (open) $<HTMLImageElement>('[data-share-image]').src = item.state === 'draft' ? '/og/site.png' : `/og${item.url}.png`;
@@ -136,7 +228,7 @@ async function open(first: Item) {
   const drawHead = () => {
     $('[data-heading]').textContent = field('title').value || item.fields.title || '';
     document.title = `${field('title').value || item.fields.title} · ${t('admin.editor.page')} · hwdojo`;
-    const chip = item.state === 'retired' ? 'retired' : item.state === 'draft' ? 'draft' : item.hasChanges ? 'changes' : 'published';
+    const chip = item.state === 'retired' ? 'retired' : item.state === 'draft' ? (thread.review ? 'review' : 'draft') : item.hasChanges ? 'changes' : 'published';
     $('[data-chip]').textContent = item.publishing ? t('admin.content.chip.publishing') : t(`admin.content.chip.${chip}`);
     const live = $<HTMLAnchorElement>('[data-live]');
     live.hidden = item.state !== 'published';
@@ -155,6 +247,7 @@ async function open(first: Item) {
     search?.setReadOnly(!editable());
     hide.disabled = !editable();
     $<HTMLElement>('[data-keys-hint]').hidden = !editable();
+    drawReview();
   };
 
   field('title').value = item.fields.title ?? '';
@@ -173,6 +266,8 @@ async function open(first: Item) {
     // Private windows may refuse storage.
   }
   showPanel(remembered);
+  // Open for Reviewers, who come to comment; writers open it from "Comments (n)" so the page stays first.
+  showComments(!item.canEdit);
   // Shown only now, with its fields filled and the lock settled, so nothing typed is overwritten.
   page.hidden = false;
 
@@ -344,6 +439,7 @@ async function open(first: Item) {
     const wasEditable = editable();
     const next = (await r.json()) as Item;
     item = { ...next, lock: item.lock };
+    thread = (await loadThread()) ?? thread;
     media = new Map(item.media.map((m) => [m.file, m.sha256]));
     if (fresh) {
       field('title').value = item.fields.title ?? '';

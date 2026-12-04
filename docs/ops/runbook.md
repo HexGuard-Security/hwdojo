@@ -121,6 +121,12 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **Cancelling:** Cancel schedule on the list or in the editor, or by hand: `update content_revisions set publish_at = null, scheduled_by = null, scheduled_note = null, scheduled_with = null where id = …`. Publishing now also ends the schedule.
 - **Logs:** the worker's journal shows `scheduled Publish of item N: published | failed | waiting`.
 
+**Ask for review and comments** (#151):
+- **What asking does:** an Editor or Admin presses Ask for review on unpublished changes. The working Revision gets `review_asked_at`, any note becomes the first comment, and every Reviewer and Admin (not disabled, not the asker) gets a `review-asked` email.
+- **Not a gate:** Publish works as usual. Publishing (or a Restore that replaces the changes) ends the request; comments stay with the item in `content_comments`.
+- **An email that fails** is logged as `review_email_failed` and the request stands; the Overview still shows it ("Review asked", and "Waiting for your review" for Reviewers who haven't commented since).
+- **Clearing a request by hand:** `update content_revisions set review_asked_at = null, review_asked_by = null where id = …`.
+
 **Content Releases:**
 - **What Publish does:** an Editor or Admin presses Publish (`POST /api/admin/content/items/:id/publish`). The item's working Revision becomes its Published one, and the item joins the pending content Release.
 - **The worker:** `hwdojo-<env>-content-release.timer` runs every 30 s as `hwdojo-deploy`. It starts a Release once Publishes have been quiet for 60 s, or 5 minutes after the first.

@@ -19,14 +19,16 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
     <header class="head">
       <div class="head-text">
         <h1 class="large-title" data-heading></h1>
-        <p class="meta"><span data-chip class="chip"></span> <span data-scheduled class="chip scheduled" hidden></span> <a data-live hidden></a></p>
+        <p class="meta"><span data-chip class="chip"></span> <span data-scheduled class="chip scheduled" hidden></span> <span data-review-chip class="chip review" hidden>{t('admin.content.chip.reviewAsked')}</span> <a data-live hidden></a></p>
       </div>
       <div class="head-actions">
         <a class="button" data-preview>{t('admin.preview.open')}</a>
         <a class="button" data-history>{t('admin.history.open')}</a>
+        <button class="button" type="button" aria-expanded="false" aria-controls="review-panel" data-comments-toggle>{t('admin.review.panel')}</button>
         <button class="button" type="button" aria-expanded="false" aria-controls="search-panel" data-search-toggle>{t('admin.search.panel')}</button>
         <button class="button" type="button" aria-pressed="false" data-markdown-toggle>{t('admin.editor.viewMarkdown')}</button>
         <button class="button" type="button" data-cancel-schedule hidden>{t('admin.content.cancelSchedule')}</button>
+        <button class="button" type="button" data-ask-review hidden>{t('admin.review.ask')}</button>
         <button class="button primary" type="button" data-publish hidden>{t('admin.content.publish')}</button>
       </div>
     </header>
@@ -39,6 +41,19 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
     <p class="notice problem" data-alt-warning hidden></p>
 
     <div class="work" data-work>
+    <div class="side" data-side>
+    <aside class="card review-panel" id="review-panel" aria-labelledby="review-panel-h" data-review-panel hidden>
+      <h2 id="review-panel-h">{t('admin.review.panel')}</h2>
+      <p class="hint" data-review-open hidden></p>
+      <ol class="comments" data-comments></ol>
+      <form class="comment-form" data-comment-form>
+        <label for="comment-body">{t('admin.review.commentLabel')}</label>
+        <textarea id="comment-body" rows="3" maxlength="4000" aria-describedby="comment-hint comment-error" data-comment-body></textarea>
+        <p class="hint" id="comment-hint">{t('admin.review.commentHint')}</p>
+        <p class="error" id="comment-error" role="alert" data-comment-error></p>
+        <div><button class="button primary" type="submit" data-comment-send>{t('admin.review.comment')}</button></div>
+      </form>
+    </aside>
     <aside class="card search-panel" id="search-panel" aria-labelledby="search-panel-h" data-search-panel hidden>
       <h2 id="search-panel-h">{t('admin.search.panel')}</h2>
       <p class="hint">{t('admin.search.panelLede')}</p>
@@ -59,6 +74,7 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
       </div>
       <p class="hint">{t('admin.search.shareHint')}</p>
     </aside>
+    </div>
     <div class="doc">
     <section class="card fields" aria-label={t('admin.editor.details')}>
       <label for="f-title">{t('admin.editor.fieldTitle')}</label>
@@ -89,6 +105,19 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
   </div>
 
   <PublishDialog />
+  <dialog class="card" data-review-dialog aria-labelledby="review-h">
+    <form method="dialog" class="dialog-form">
+      <h2 id="review-h">{t('admin.review.askTitle')}</h2>
+      <p class="hint">{t('admin.review.askLede')}</p>
+      <label for="review-note">{t('admin.review.note')}</label>
+      <textarea id="review-note" rows="3" maxlength="4000" placeholder={t('admin.review.noteHint')} data-review-note></textarea>
+      <p class="error" role="alert" data-review-error></p>
+      <div class="dialog-actions">
+        <button class="button" value="cancel" formnovalidate>{t('admin.cancel')}</button>
+        <button class="button primary" value="confirm" data-review-send>{t('admin.review.send')}</button>
+      </div>
+    </form>
+  </dialog>
   <dialog class="card" data-address-dialog aria-labelledby="address-h">
     <form method="dialog" class="dialog-form">
       <h2 id="address-h">{t('admin.address.title')}</h2>
@@ -197,7 +226,7 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
       grid-row: 1;
       grid-column: 1;
     }
-    .work.with-panel .search-panel {
+    .work.with-panel .side {
       position: sticky;
       inset-block-start: 1rem;
       grid-row: 1;
@@ -205,6 +234,70 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
       max-block-size: calc(100vh - 2rem);
       overflow-y: auto;
     }
+  }
+  .side {
+    display: grid;
+    gap: 0.75rem;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .side:not(:has(> aside:not([hidden]))) {
+    display: none;
+  }
+  .review-panel {
+    display: grid;
+    gap: 0.5rem;
+    align-content: start;
+  }
+  .review-panel[hidden] {
+    display: none;
+  }
+  .review-panel h2 {
+    margin: 0;
+    font-size: var(--text-m);
+  }
+  .comments {
+    display: grid;
+    gap: 0.625rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .comments :global(li) {
+    display: grid;
+    gap: 0.125rem;
+    padding-block-end: 0.625rem;
+    border-block-end: 1px solid var(--side);
+  }
+  .comments :global(.who) {
+    font-size: var(--text-s);
+    font-weight: 600;
+  }
+  .comments :global(.when) {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .comments :global(.text) {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .comment-form {
+    display: grid;
+    gap: 0.375rem;
+  }
+  .comment-form textarea,
+  [data-review-note] {
+    inline-size: 100%;
+  }
+  .comment-form .error,
+  [data-review-dialog] .error {
+    margin: 0;
+    color: #9b1c15;
+  }
+  .comment-form .error:empty,
+  [data-review-dialog] .error:empty {
+    display: none;
   }
   .search-panel {
     display: grid;

@@ -45,6 +45,15 @@ export function expectEmailFrame(html: string) {
   expect(html).not.toMatch(/@font-face|@import|fonts\.googleapis/);
 }
 
+/** As an Admin, gives `email` a role through the admin API (with a reason), the way the Accounts page does. */
+export async function giveRole(admin: Page, email: string, role: 'editor' | 'reviewer') {
+  const origin = new URL(admin.url()).origin;
+  const found = (await (await admin.request.get(`/api/admin/accounts?email=${encodeURIComponent(email)}`)).json()) as { accounts: { id: string }[] };
+  const id = found.accounts[0]?.id ?? '';
+  const res = await admin.request.post(`/api/admin/accounts/${id}/roles`, { data: { role, grant: true, reason: `Joined as ${role}` }, headers: { origin } });
+  expect(res.ok()).toBe(true);
+}
+
 /** Signs a test Learner in through the real sign-in screen: a fresh Account, or `existingEmail` again. */
 export async function signIn(page: Page, next = '/', existingEmail?: string): Promise<string> {
   const email = existingEmail ?? `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@test.hwdojo.com`;

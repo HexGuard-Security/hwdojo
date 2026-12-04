@@ -7,7 +7,7 @@ import type { Clock } from '@hwdojo/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import type { Db } from '../db.ts';
-import { contentItems, contentMedia, contentRevisions, releaseItems, releases, users } from '../schema.ts';
+import { contentComments, contentItems, contentMedia, contentRevisions, releaseItems, releases, users } from '../schema.ts';
 import type { Preview } from './preview.ts';
 import { type Overlay, postgresSource } from './store.ts';
 
@@ -137,7 +137,7 @@ export class ContentAdmin {
     const revs = new Map(
       (ids.length
         ? await this.db
-            .select({ id: contentRevisions.id, fields: contentRevisions.fields, publishAt: contentRevisions.publishAt, authorId: contentRevisions.authorId, createdAt: contentRevisions.createdAt, publishedAt: contentRevisions.publishedAt, author: users.name })
+            .select({ id: contentRevisions.id, fields: contentRevisions.fields, publishAt: contentRevisions.publishAt, reviewAskedAt: contentRevisions.reviewAskedAt, reviewAskedBy: contentRevisions.reviewAskedBy, authorId: contentRevisions.authorId, createdAt: contentRevisions.createdAt, publishedAt: contentRevisions.publishedAt, author: users.name })
             .from(contentRevisions)
             .leftJoin(users, eq(users.id, contentRevisions.authorId))
             .where(inArray(contentRevisions.id, ids))
@@ -150,8 +150,31 @@ export class ContentAdmin {
       .innerJoin(releases, eq(releases.id, releaseItems.releaseId))
       .where(inArray(releases.status, ['pending', 'building']));
     const publishing = new Map(pending.map((p) => [p.itemId, p.status]));
+    // Ask for review (#151): who asked, and whether this viewer has commented since.
+    const askers = [...new Set([...revs.values()].map((r) => r.reviewAskedBy).filter((x): x is string => Boolean(x)))];
+    const askerNames = new Map(askers.length ? (await this.db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, askers))).map((u) => [u.id, u.name]) : []);
+    const viewerComments = new Map(
+      (
+        await this.db
+          .select({ itemId: contentComments.itemId, last: sql`max(${contentComments.createdAt})`.mapWith(contentComments.createdAt) })
+          .from(contentComments)
+          .where(eq(contentComments.authorId, viewerId))
+          .groupBy(contentComments.itemId)
+      ).map((c) => [c.itemId, c.last as Date]),
+    );
     const pathTitles = new Map(items.filter((i) => i.kind === 'path').map((i) => [i.slug, String((revs.get(i.workingRevisionId ?? i.publishedRevisionId ?? -1)?.fields as Fields | undefined)?.title ?? i.slug)]));
 
+    const review = (rev: { reviewAskedAt: Date | null; reviewAskedBy: string | null } | undefined, itemId: number) => {
+      const at = rev?.reviewAskedAt ?? null;
+      const seen = viewerComments.get(itemId);
+      return {
+        reviewAsked: at !== null,
+        reviewAskedAt: at?.toISOString() ?? null,
+        reviewAskedBy: at ? (askerNames.get(rev?.reviewAskedBy ?? '') ?? null) : null,
+        /** This viewer asked, or has commented since it was asked. */
+        reviewedByViewer: at !== null && (rev?.reviewAskedBy === viewerId || (seen !== undefined && seen >= at)),
+      };
+    };
     const rows = items.map((i) => {
       const latest = revs.get(i.workingRevisionId ?? i.publishedRevisionId ?? -1);
       const title = String((latest?.fields as Fields | undefined)?.title ?? i.slug);
@@ -166,8 +189,7 @@ export class ContentAdmin {
         hasChanges: i.state !== 'draft' && i.workingRevisionId !== null,
         publishError: i.publishError,
         publishing: publishing.get(i.id) ?? null,
-        // Arrives with Ask for review (#151).
-        reviewAsked: false,
+        ...review(i.workingRevisionId ? revs.get(i.workingRevisionId) : undefined, i.id),
         scheduledAt: (i.workingRevisionId ? revs.get(i.workingRevisionId)?.publishAt?.toISOString() : null) ?? null,
         changedAt: (latest?.publishedAt ?? latest?.createdAt ?? i.updatedAt).toISOString() as string | null,
         changedBy: latest?.author ?? (latest?.authorId ? null : 'Imported'),
@@ -191,6 +213,9 @@ export class ContentAdmin {
       publishError: null,
       publishing: null,
       reviewAsked: false,
+      reviewAskedAt: null,
+      reviewAskedBy: null,
+      reviewedByViewer: false,
       scheduledAt: null,
       changedAt: null,
       changedBy: null,

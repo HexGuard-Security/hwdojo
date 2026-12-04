@@ -14,6 +14,14 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
 
   <div class="cards" data-admin hidden>
     <p class="muted nothing" data-overview-nothing>{t('admin.overview.nothing')}</p>
+    <section class="card overview-card" data-content-card="waiting" aria-labelledby="waiting-h" hidden>
+      <h2 id="waiting-h">{t('admin.overview.waiting')} <span class="count" data-count></span></h2>
+      <ul data-list></ul>
+    </section>
+    <section class="card overview-card" data-content-card="review" aria-labelledby="review-h" hidden>
+      <h2 id="review-h">{t('admin.overview.reviewAsked')} <span class="count" data-count></span></h2>
+      <ul data-list></ul>
+    </section>
     <section class="card overview-card" data-content-card="failed" aria-labelledby="failed-h" hidden>
       <h2 id="failed-h">{t('admin.overview.failed')} <span class="count" data-count></span></h2>
       <ul data-list></ul>

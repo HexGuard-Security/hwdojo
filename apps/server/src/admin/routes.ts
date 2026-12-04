@@ -14,6 +14,7 @@ import type { Schedules } from '../content/schedules.ts';
 import type { SitePagesAdmin } from '../content/site-pages.ts';
 import type { RedirectsAdmin } from '../content/redirects.ts';
 import type { LinkChecker } from '../content/link-check.ts';
+import { type ContentReviews, MAX_COMMENT } from '../content/reviews.ts';
 import { SITE_PAGES } from '@hwdojo/content/model';
 import type { MiddlewareHandler } from 'hono';
 import { ROLES, parseRoles } from './roles.ts';
@@ -61,6 +62,8 @@ export function adminRoutes(
     /** Search & links: broken external links and the most-requested missing pages (#159). */
     linkCheck?: LinkChecker;
     missingPages?: (days?: number) => Promise<{ path: string; count: number; lastDay: string }[]>;
+    /** Ask for review and comments (#151). */
+    reviews?: ContentReviews;
   },
 ) {
   const app = new Hono<Env>();
@@ -446,6 +449,31 @@ export function adminRoutes(
         if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
         const result = await redirectsAdmin.changeSlug(id, parsed.data.slug, c.get('viewer').id);
         return typeof result === 'string' ? c.json({ code: result }, status(result)) : c.json(result);
+      });
+    }
+
+    // ---- Ask for review and comments (#151): Editors ask; every role that sees content comments ----
+    const reviews = opts.reviews;
+    if (reviews) {
+      app.post('/content/items/:id/review', async (c) => {
+        if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
+        const id = idOf(c.req.param('id'));
+        const parsed = z.object({ message: z.string().max(MAX_COMMENT).nullable().optional() }).safeParse(await c.req.json().catch(() => null));
+        if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+        const result = await reviews.ask(id, c.get('viewer').id, parsed.data.message ?? null);
+        return typeof result === 'string' ? c.json({ code: result }, result === 'NOT_FOUND' ? 404 : result === 'TOO_LONG' ? 400 : 409) : c.json(result);
+      });
+      app.get('/content/items/:id/comments', async (c) => {
+        const id = idOf(c.req.param('id'));
+        const thread = id ? await reviews.thread(id) : null;
+        return thread ? c.json(thread) : c.json({ code: 'NOT_FOUND' }, 404);
+      });
+      app.post('/content/items/:id/comments', async (c) => {
+        const id = idOf(c.req.param('id'));
+        const parsed = z.object({ body: z.string().max(MAX_COMMENT + 100) }).safeParse(await c.req.json().catch(() => null));
+        if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+        const result = await reviews.comment(id, c.get('viewer').id, parsed.data.body);
+        return typeof result === 'string' ? c.json({ code: result }, result === 'NOT_FOUND' ? 404 : 400) : c.json(result, 201);
       });
     }
 

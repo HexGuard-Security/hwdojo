@@ -59,6 +59,7 @@ if ('viewer' in lookup && lookup.viewer.sections.includes('content')) {
     if (i.state === 'retired') chip('retired', 'retired');
     else if (i.state === 'draft') chip(i.reviewAsked ? 'review' : 'draft', 'draft');
     else chip(i.hasChanges ? 'changes' : 'published', i.hasChanges ? 'changes' : 'published');
+    if (i.reviewAsked && i.state !== 'draft') chip('reviewAsked', 'review');
     if (i.scheduledAt) chip('scheduled', 'scheduled', { when: formatDateTime(new Date(i.scheduledAt), tz) });
     if (i.publishing) chip('publishing', 'publishing');
     if (i.publishError) chip('failed', 'failed');

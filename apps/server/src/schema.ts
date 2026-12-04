@@ -451,6 +451,9 @@ export const contentRevisions = pgTable(
     /** The Publish dialog's "What changed" note and the Draft Lessons ticked to go with a Path. */
     scheduledNote: text('scheduled_note'),
     scheduledWith: jsonb('scheduled_with').$type<number[]>(),
+    /** Ask for review (#151): when and by whom these unpublished changes were put to Reviewers. Ends with the Revision's Publish. */
+    reviewAskedAt: timestamp('review_asked_at', { withTimezone: true }),
+    reviewAskedBy: text('review_asked_by').references((): AnyPgColumn => users.id, { onDelete: 'set null' }),
   },
   (t) => [index('content_revisions_item_idx').on(t.itemId), check('content_revisions_status', sql`${t.status} in ('working', 'published', 'discarded')`)],
 );
@@ -588,6 +591,24 @@ export const releaseItems = pgTable(
     fromState: text('from_state').notNull(),
   },
   (t) => [primaryKey({ columns: [t.releaseId, t.itemId] })],
+);
+
+/**
+ * Comments on a Path or Lesson (spec #139, ticket #151): Reviewers, Editors and Admins leave them
+ * beside the item in the editor. Plain text; they never change content.
+ */
+export const contentComments = pgTable(
+  'content_comments',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    itemId: bigint('item_id', { mode: 'number' })
+      .notNull()
+      .references(() => contentItems.id, { onDelete: 'cascade' }),
+    authorId: text('author_id').references(() => users.id, { onDelete: 'set null' }),
+    body: text('body').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('content_comments_item_idx').on(t.itemId, t.createdAt)],
 );
 
 /**
