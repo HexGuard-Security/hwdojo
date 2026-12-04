@@ -12,8 +12,14 @@ export interface Email {
   from?: string;
 }
 
+/** What happened to a send: the provider's email id when it went out, or why it didn't. */
+export interface SendResult {
+  id?: string;
+  outcome?: 'sent' | 'suppressed' | 'dropped';
+}
+
 export interface Mailer {
-  send(email: Email): Promise<void>;
+  send(email: Email): Promise<SendResult | void>;
 }
 
 /** The reserved domain for test Accounts. Its mail never leaves the platform. */

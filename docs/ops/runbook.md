@@ -193,6 +193,11 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **Where:** `/admin/settings`, Admins only. Plain text up to 280 characters, with optional start and end times. Setting or clearing it is an Admin action with a reason (`settings-site-notice` / `settings-site-notice-clear`) and goes live through a content Release.
 - **How it shows:** the build puts it in the server manifest. The server fills the empty `#site-notice` slot at the top of every page while it's between its times, as a `role="status"` region. So it starts and stops on time with no new Publish and no layout shift. While a notice is set, pages are sent without ETag or Last-Modified, so no browser keeps a stale copy.
 
+**The email record** (#166):
+- **What's recorded:** every transactional email in `email_log`. That's the recipient Account (when the address has one), kind, subject with any code blanked out, time and result. Results are sent, delivered, bounced, complained, suppressed, dropped (staging) or failed. Never the body. Resend's webhook (`email.delivered` / `email.bounced` / `email.complained`) updates the result, and a bounce or complaint is never overwritten by a later "delivered". The daily retention job deletes records older than 90 days.
+- **Where it shows:** on each Account (Emails, last 90 days), and as **Email problems** under Support: Accounts whose mail bounced or was reported as spam, or that are marked undeliverable.
+- **Allow email again** clears an Account's undeliverable flag. It's an Admin action with a reason (`email-allow`). A Learner who signs in with a code clears it themselves.
+
 **Support** (#163):
 - **Where:** `/admin/support`, Admins only. Contact messages are **New**, **Replied** or **Closed**; the sidebar badge and the Overview's "New messages" card count New ones.
 - **Replying:** a reply is sent from `support@mail.hwdojo.com` (Resend's verified sending domain) with Reply-To `support@hwdojo.com` and the message quoted, so the Learner's answer arrives in the support@ mailbox. The reply is kept with the message, which becomes Replied. If sending fails, nothing is kept and it says so.

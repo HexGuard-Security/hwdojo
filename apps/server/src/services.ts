@@ -11,6 +11,7 @@ import type { Database } from './db.ts';
 import { contactRoutes } from './contact/routes.ts';
 import { Contact } from './contact/service.ts';
 import { resendWebhookRoutes, suppressUndeliverable } from './email/deliverability.ts';
+import { recordEmails } from './email/record.ts';
 import { createMailer, type Mailer } from './email/index.ts';
 import { Counting } from './metrics/counting.ts';
 import { MetricsReport } from './metrics/report.ts';
@@ -20,6 +21,7 @@ import { AccountService } from './account/service.ts';
 import { noticeActive } from '@hwdojo/content';
 import { adminRoutes } from './admin/routes.ts';
 import { Support } from './support/service.ts';
+import { EmailProblems } from './support/email-problems.ts';
 import { PricingSettingsAdmin } from './settings/pricing.ts';
 import { SiteNoticeAdmin } from './settings/notice.ts';
 import { authoringRoutes } from './authoring/routes.ts';
@@ -77,7 +79,8 @@ export async function createServices(
 ): Promise<Omit<AppDeps, 'staticDir'>> {
   const clock = overrides.clock ?? systemClock;
   // Every email goes through the undeliverable-address check, whatever the transport.
-  const mailer = suppressUndeliverable(overrides.mailer ?? (await createMailer(config, database.db)), database.db);
+  // Every email is recorded (#166) whatever happens to it: suppressed, dropped, failed or sent.
+  const mailer = recordEmails(suppressUndeliverable(overrides.mailer ?? (await createMailer(config, database.db)), database.db), database.db, clock);
   const turnstile = overrides.turnstile ?? (config.turnstileSecret ? cloudflareTurnstile(config.turnstileSecret) : skipTurnstile);
   const manifest = overrides.manifest ?? loadManifest(config);
   // A new Account accepts the Terms in effect in this build (content/legal/terms/<date>.md).
@@ -127,6 +130,7 @@ export async function createServices(
     admin: adminRoutes(adminService, {
       // The Support inbox (#163).
       support: new Support(database.db, clock, mailer, adminService),
+      emailProblems: new EmailProblems(database.db, clock),
       clock,
       origin: config.baseUrl,
       report: new MetricsReport(database.db, manifest, clock),

@@ -17,6 +17,7 @@ import type { SitePagesAdmin } from '../content/site-pages.ts';
 import type { RedirectsAdmin } from '../content/redirects.ts';
 import type { LinkChecker } from '../content/link-check.ts';
 import { STATES, type Support } from '../support/service.ts';
+import type { EmailProblems } from '../support/email-problems.ts';
 import type { SearchConsole } from '../search-console/service.ts';
 import type { PricingSettingsAdmin } from '../settings/pricing.ts';
 import type { SiteNoticeAdmin } from '../settings/notice.ts';
@@ -74,6 +75,8 @@ export function adminRoutes(
     settings?: { pricing: PricingSettingsAdmin; notice: SiteNoticeAdmin; server: () => { name: string; value: string; source: string }[] };
     /** The Support inbox (#163): Admin-only. */
     support?: Support;
+    /** Email problems under Support (#166). */
+    emailProblems?: EmailProblems;
     /** Ask for review and comments (#151). */
     reviews?: ContentReviews;
   },
@@ -616,6 +619,18 @@ export function adminRoutes(
       const parsed = z.object({ ids: z.array(z.number().int().positive()).min(1).max(200), reason }).safeParse(await c.req.json().catch(() => null));
       if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
       return c.json({ deleted: await support.remove(parsed.data.ids, c.get('viewer').id, parsed.data.reason) });
+    });
+  }
+
+  // ---- Email problems (#166), under Support ----
+  const emailProblems = opts.emailProblems;
+  if (emailProblems) {
+    app.get('/support/email-problems', async (c) => c.json({ accounts: await emailProblems.list() }));
+    app.post('/support/email-problems/:userId/allow', async (c) => {
+      const parsed = z.object({ reason }).safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+      const error = await emailProblems.allow(c.req.param('userId'), c.get('viewer').id, parsed.data.reason);
+      return error ? c.json({ code: error }, error === 'NOT_FOUND' ? 404 : 409) : c.json({ ok: true });
     });
   }
 

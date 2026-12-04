@@ -356,6 +356,28 @@ export const supportReplies = pgTable(
   (t) => [index('support_replies_message_idx').on(t.messageId)],
 );
 
+/**
+ * The email record (spec #139, ticket #166): every transactional email sent, by recipient
+ * Account, kind, subject (with any code blanked out) and delivery result from the Resend webhook.
+ * Never the body. Kept 90 days.
+ */
+export const emailLog = pgTable(
+  'email_log',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    /** Resend's id for the email, which its webhook events carry. */
+    providerId: text('provider_id').unique(),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    kind: text('kind').notNull(),
+    subject: text('subject').notNull(),
+    /** sent, delivered, bounced, complained, suppressed, dropped or failed. */
+    status: text('status').notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('email_log_user_idx').on(t.userId, t.sentAt), index('email_log_sent_idx').on(t.sentAt), index('email_log_status_idx').on(t.status)],
+);
+
 // ---- Metrics (aggregates only: no Account id, IP, user agent or identifier) ----
 
 /** Page views per day, counted server-side as each HTML response is served. '' means none/unknown. */

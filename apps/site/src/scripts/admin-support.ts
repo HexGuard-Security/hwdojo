@@ -25,7 +25,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
 
 const viewer = await adminGate(s, '/admin/support', 'support');
 if (viewer) {
-  $<HTMLElement>('[data-admin]').hidden = false;
+  for (const section of document.querySelectorAll<HTMLElement>('[data-admin]')) section.hidden = false;
   const body = $<HTMLElement>('[data-messages]');
   const del = $<HTMLButtonElement>('[data-delete]');
   let state = 'new';
@@ -85,5 +85,53 @@ if (viewer) {
     $('[data-support-status]').textContent = t('admin.support.deleted', { n: String(deleted) });
     await load();
   });
-  await load();
+  // ---- Email problems (#166) ----
+  const problems = $<HTMLElement>('[data-problems]');
+  const allowDialog = $<HTMLDialogElement>('[data-allow-dialog]');
+  let allowing: { userId: string; email: string } | null = null;
+  const loadProblems = async () => {
+    const res = await fetch('/api/admin/support/email-problems', { credentials: 'same-origin' }).catch(() => null);
+    const data = res?.ok ? ((await res.json()) as { accounts: { userId: string; email: string; undeliverable: boolean; problem: { status: string; kind: string; at: string } | null }[] }) : null;
+    problems.setAttribute('aria-busy', 'false');
+    if (!data) return void problems.replaceChildren(el('tr', {}, el('td', { colSpan: 4, className: 'muted', textContent: t('admin.search.loadFailed') })));
+    if (!data.accounts.length) return void problems.replaceChildren(el('tr', {}, el('td', { colSpan: 4, className: 'muted', textContent: t('admin.email.noProblems') })));
+    problems.replaceChildren(
+      ...data.accounts.map((a) => {
+        const action = el('td', {});
+        if (a.undeliverable) {
+          const b = el('button', { type: 'button', className: 'button', textContent: t('admin.email.allow') });
+          b.setAttribute('aria-label', t('admin.email.allowFor', { email: a.email }));
+          b.addEventListener('click', () => {
+            allowing = { userId: a.userId, email: a.email };
+            $('[data-allow-lede]').textContent = t('admin.email.allowLede', { email: a.email });
+            $<HTMLInputElement>('[data-allow-reason]').value = '';
+            $('[data-allow-error]').textContent = '';
+            allowDialog.showModal();
+          });
+          action.append(b);
+        }
+        return el(
+          'tr',
+          {},
+          el('td', {}, el('a', { href: `/admin/accounts#account=${encodeURIComponent(a.userId)}`, textContent: a.email })),
+          el('td', { textContent: a.problem ? t(`admin.email.status.${a.problem.status}`) : t('admin.email.flagged') }),
+          el('td', { textContent: a.problem ? formatDateTime(new Date(a.problem.at), tz) : '' }),
+          action,
+        );
+      }),
+    );
+  };
+  $<HTMLButtonElement>('[data-allow-go]').addEventListener('click', async (e) => {
+    e.preventDefault();
+    const reason = $<HTMLInputElement>('[data-allow-reason]').value.trim();
+    if (reason.length < 3) return void ($('[data-allow-error]').textContent = t('admin.reasonRequired'));
+    if (!allowing) return;
+    const res = await fetch(`/api/admin/support/email-problems/${encodeURIComponent(allowing.userId)}/allow`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reason }) }).catch(() => null);
+    if (!res?.ok) return void ($('[data-allow-error]').textContent = t('admin.error.generic'));
+    allowDialog.close();
+    $('[data-problems-status]').textContent = t('admin.email.allowed', { email: allowing.email });
+    await loadProblems();
+  });
+
+  await Promise.all([load(), loadProblems()]);
 }

@@ -20,6 +20,8 @@ interface AccountView {
   emailUndeliverable: boolean;
   progress: { lessonsComplete: number; lessonsInProgress: number; labsComplete: number };
   audit: { action: string; details: Details; reason: string; at: string; actor: string }[];
+  /** The email record (#166). */
+  emails?: { kind: string; subject: string; status: string; sentAt: string }[];
   pass: {
     endsAt: string | null;
     active: boolean;
@@ -191,6 +193,7 @@ if (!viewer) {
     );
     $('[data-account-flags]')?.replaceChildren(...listOrNone(a.flags, (f) => li(`${when(f.at)} · ${f.lab} · ${t(`admin.outcome.${f.outcome}`)}`), 'admin.noFlags'));
     $('[data-account-sharing]')?.replaceChildren(...listOrNone(a.sharing, sharingLine, 'admin.noSharing'));
+    $('[data-account-emails]')?.replaceChildren(...listOrNone(a.emails ?? [], (e) => li(`${when(e.sentAt)} · ${e.subject} · ${t(`admin.email.status.${e.status}`)}`), 'admin.email.none'));
     $('[data-account-audit]')?.replaceChildren(
       ...(a.audit.length
         ? a.audit.map((e) => Object.assign(document.createElement('li'), { textContent: `${formatDateTime(new Date(e.at), tz)} · ${e.actor}: ${describe(e)}. “${e.reason}”` }))

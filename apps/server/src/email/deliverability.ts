@@ -4,6 +4,7 @@ import { Resend } from 'resend';
 import type { Db } from '../db.ts';
 import { users } from '../schema.ts';
 import type { Email, Mailer } from './mailer.ts';
+import { recordDelivery } from './record.ts';
 
 /** Always attempted, even to an undeliverable address: it is how a Learner proves the address works again. */
 const ALWAYS_SENT = new Set(['sign-in-code']);
@@ -23,7 +24,7 @@ export function suppressUndeliverable(inner: Mailer, db: Db): Mailer {
           .limit(1);
         if (row) {
           console.log(JSON.stringify({ msg: 'email suppressed: address undeliverable', kind: email.kind, account: row.id }));
-          return;
+          return { outcome: 'suppressed' };
         }
       }
       return inner.send(email);
@@ -50,7 +51,7 @@ export async function markDeliverable(db: Db, userId: string): Promise<void> {
 
 interface ResendEvent {
   type?: string;
-  data?: { to?: unknown; bounce?: { type?: string } };
+  data?: { to?: unknown; bounce?: { type?: string }; email_id?: string };
 }
 
 /**
@@ -84,6 +85,10 @@ export function resendWebhookRoutes({ db, secret }: { db: Db; secret: string }) 
       const changed = await markUndeliverable(db, to);
       console.log(JSON.stringify({ msg: 'email marked undeliverable', event: event.type, accounts: changed }));
     }
+    // The email record (#166): the result, by Resend's email id.
+    const id = event.data?.email_id;
+    const status = event.type === 'email.delivered' ? 'delivered' : hard ? 'bounced' : event.type === 'email.complained' ? 'complained' : null;
+    if (id && status) await recordDelivery(db, id, status, new Date());
     return c.json({ ok: true });
   });
   return app;

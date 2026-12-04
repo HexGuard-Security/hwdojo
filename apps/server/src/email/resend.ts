@@ -9,7 +9,7 @@ export function resendMailer(apiKey: string): Mailer {
   const resend = new Resend(apiKey);
   return {
     async send(email: Email) {
-      const { error } = await resend.emails.send({
+      const { data, error } = await resend.emails.send({
         from: email.from ?? FROM,
         replyTo: email.replyTo ?? REPLY_TO,
         to: email.to,
@@ -19,6 +19,7 @@ export function resendMailer(apiKey: string): Mailer {
         tags: [{ name: 'kind', value: email.kind }],
       });
       if (error) throw new Error(`Resend refused ${email.kind} email: ${error.name}: ${error.message}`);
+      return { id: data?.id, outcome: 'sent' };
     },
   };
 }

@@ -57,3 +57,22 @@ test('a contact message arrives New with the sender’s Account; the Admin repli
   await dialog.getByRole('button', { name: 'Delete' }).click();
   await expect(admin.getByRole('status').filter({ hasText: 'message(s) deleted.' })).toBeVisible();
 });
+
+test('an Account shows the emails sent to it, with sign-in codes blanked out; Support lists email problems', async ({ browser }) => {
+  const learner = await (await browser.newContext()).newPage();
+  const learnerEmail = await signIn(learner, '/');
+  // A first code goes out before the Account exists; the next one is on the Account's record.
+  await signIn(learner, '/', learnerEmail);
+  const admin = await (await browser.newContext()).newPage();
+  const email = await signIn(admin, '/');
+  makeAdmin(email);
+  await signIn(admin, '/admin/accounts', email);
+  await admin.getByLabel('Email contains').fill(learnerEmail);
+  await admin.getByRole('button', { name: 'Search' }).click();
+  await admin.getByRole('link', { name: learnerEmail }).click();
+  const emails = admin.locator('[data-account-emails]');
+  await expect(emails).toContainText('Your hwdojo sign-in code: ••••••');
+  await expect(emails).not.toContainText(/code: \d{6}/);
+  await admin.goto('/admin/support');
+  await expect(admin.getByRole('heading', { name: 'Email problems' })).toBeVisible();
+});

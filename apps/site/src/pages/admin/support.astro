@@ -7,7 +7,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
 <AdminLayout title={t('admin.section.support')} crumbs={[{ label: t('admin.title'), href: '/admin' }, { label: t('admin.section.support') }]} section="support">
   <h1 class="large-title">{t('admin.section.support')}</h1>
   <p class="card gate" role="status" data-gate hidden></p>
-  <section class="card" data-admin hidden aria-labelledby="inbox-h">
+  <section class="card" data-admin hidden aria-labelledby="inbox-h" data-inbox>
     <h2 id="inbox-h" class="visually-hidden">{t('admin.support.inbox')}</h2>
     <div class="toolbar">
       <div class="seg" role="group" aria-label={t('admin.support.filter')}>
@@ -37,6 +37,37 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       </table>
     </div>
   </section>
+  <section class="card problems" data-admin hidden aria-labelledby="problems-h">
+    <h2 id="problems-h">{t('admin.email.problems')}</h2>
+    <p class="hint">{t('admin.email.problemsLede')}</p>
+    <p class="status" role="status" data-problems-status></p>
+    <div class="scroll" tabindex="0" role="region" aria-labelledby="problems-h">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">{t('admin.email.col.account')}</th>
+            <th scope="col">{t('admin.email.col.problem')}</th>
+            <th scope="col">{t('admin.email.col.when')}</th>
+            <th scope="col"><span class="visually-hidden">{t('admin.email.allow')}</span></th>
+          </tr>
+        </thead>
+        <tbody data-problems aria-busy="true"></tbody>
+      </table>
+    </div>
+  </section>
+  <dialog class="card" data-allow-dialog aria-labelledby="allow-h">
+    <form method="dialog" class="dialog-form">
+      <h2 id="allow-h">{t('admin.email.allowTitle')}</h2>
+      <p class="hint" data-allow-lede></p>
+      <label for="allow-reason">{t('admin.reason')}</label>
+      <input id="allow-reason" maxlength="500" aria-describedby="allow-error" data-allow-reason />
+      <p class="error" id="allow-error" role="alert" data-allow-error></p>
+      <div class="dialog-actions">
+        <button class="button" value="cancel" formnovalidate>{t('admin.cancel')}</button>
+        <button class="button primary" value="confirm" data-allow-go>{t('admin.email.allowGo')}</button>
+      </div>
+    </form>
+  </dialog>
   <dialog class="card" data-delete-dialog aria-labelledby="delete-h">
     <form method="dialog" class="dialog-form">
       <h2 id="delete-h">{t('admin.support.deleteTitle')}</h2>
@@ -57,6 +88,13 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
 </script>
 
 <style>
+  .problems {
+    margin-block-start: 1rem;
+  }
+  .problems h2 {
+    margin: 0 0 0.375rem;
+    font-size: var(--text-m);
+  }
   .toolbar {
     display: flex;
     flex-wrap: wrap;

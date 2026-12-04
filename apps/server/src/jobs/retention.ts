@@ -9,6 +9,7 @@ import { loadConfig } from '../config.ts';
 import { deleteOldContactMessages } from '../contact/service.ts';
 import { ContentHistory } from '../content/history.ts';
 import { MediaStore } from '../content/media.ts';
+import { deleteOldEmailRecords } from '../email/record.ts';
 import { createDatabase } from '../db.ts';
 import { Counting } from '../metrics/counting.ts';
 
@@ -19,5 +20,6 @@ const discardedDrafts = await new ContentHistory(database.db, systemClock).delet
 const missingCounts = await new Counting(database.db, systemClock, config.baseUrl).deleteOldMissing();
 // After discarded drafts go, so images only they used start their 30 days.
 const media = await new MediaStore(database.db, systemClock, config.mediaDir).sweep();
-console.log(JSON.stringify({ msg: 'retention', contactMessagesDeleted: contactMessages, discardedDraftsDeleted: discardedDrafts, missingPageCountsDeleted: missingCounts, mediaMarkedUnused: media.marked, mediaUsedAgain: media.cleared, mediaDeleted: media.deleted }));
+const emailRecords = await deleteOldEmailRecords(database.db, new Date());
+console.log(JSON.stringify({ msg: 'retention', emailRecordsDeleted: emailRecords, contactMessagesDeleted: contactMessages, discardedDraftsDeleted: discardedDrafts, missingPageCountsDeleted: missingCounts, mediaMarkedUnused: media.marked, mediaUsedAgain: media.cleared, mediaDeleted: media.deleted }));
 await database.close();

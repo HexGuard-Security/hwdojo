@@ -9,7 +9,7 @@ export function stagingMailer(real: Mailer, sink: Mailer, allowlist: string[]): 
   return {
     async send(email: Email) {
       if (isTestAddress(email.to)) return sink.send(email);
-      if (!allowed.has(email.to.toLowerCase())) return;
+      if (!allowed.has(email.to.toLowerCase())) return { outcome: 'dropped' };
       return real.send({ ...email, subject: `[staging] ${email.subject}` });
     },
   };

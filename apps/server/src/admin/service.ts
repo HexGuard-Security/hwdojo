@@ -5,7 +5,7 @@ import type { Db } from '../db.ts';
 import type { Mailer } from '../email/mailer.ts';
 import { passGrantedEmail, passRevokedEmail } from '../email/templates.ts';
 import type { Passes } from '../passes/service.ts';
-import { accounts, adminActions, flagAttempts, itemProgress, passEntries, purchases, sessions, sharingEvents, users } from '../schema.ts';
+import { accounts, adminActions, emailLog, flagAttempts, itemProgress, passEntries, purchases, sessions, sharingEvents, users } from '../schema.ts';
 import { parseRoles, type Role, storeRoles } from './roles.ts';
 
 export type AdminError = 'NOT_FOUND' | 'SELF_DISABLE' | 'SELF_DEMOTE' | 'LAST_ADMIN' | 'NO_CHANGE' | 'NOT_REVOCABLE';
@@ -96,6 +96,10 @@ export class Admin {
         labsComplete: tally('lab', 'complete'),
       },
       audit: audit.map((a) => ({ action: a.action, details: a.details, reason: a.reason, at: a.at.toISOString(), actor: a.actor ?? 'system' })),
+      // The email record (#166): what was sent and what happened to it, never the body.
+      emails: (
+        await this.db.select({ kind: emailLog.kind, subject: emailLog.subject, status: emailLog.status, sentAt: emailLog.sentAt }).from(emailLog).where(eq(emailLog.userId, id)).orderBy(desc(emailLog.sentAt), desc(emailLog.id)).limit(25)
+      ).map((e) => ({ ...e, sentAt: e.sentAt.toISOString() })),
       ...(this.extra ? { pass: await this.passView(id), flags: await this.flagHistory(id), sharing: await this.sharingFor(id) } : {}),
     };
   }
