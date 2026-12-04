@@ -227,6 +227,8 @@ for env in "${ENVS[@]}"; do
   sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-reminders.timer.in" >"/etc/systemd/system/hwdojo-$env-reminders.timer"
   sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-link-check.service.in" >"/etc/systemd/system/hwdojo-$env-link-check.service"
   sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-link-check.timer.in" >"/etc/systemd/system/hwdojo-$env-link-check.timer"
+  sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-search-console.service.in" >"/etc/systemd/system/hwdojo-$env-search-console.service"
+  sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-search-console.timer.in" >"/etc/systemd/system/hwdojo-$env-search-console.timer"
   sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-content-release.service.in" >"/etc/systemd/system/hwdojo-$env-content-release.service"
   sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-content-release.timer.in" >"/etc/systemd/system/hwdojo-$env-content-release.timer"
 done
@@ -234,7 +236,7 @@ systemctl daemon-reload
 systemctl enable hwdojo-staging.service >/dev/null  # started by the first deploy
 systemctl enable --now hwdojo-staging-cleanup.timer >/dev/null
 # Retention runs in every environment (a no-op until that environment has a release).
-for env in "${ENVS[@]}"; do systemctl enable --now "hwdojo-$env-retention.timer" "hwdojo-$env-reminders.timer" "hwdojo-$env-link-check.timer" "hwdojo-$env-content-release.timer" >/dev/null; done
+for env in "${ENVS[@]}"; do systemctl enable --now "hwdojo-$env-retention.timer" "hwdojo-$env-reminders.timer" "hwdojo-$env-link-check.timer" "hwdojo-$env-search-console.timer" "hwdojo-$env-content-release.timer" >/dev/null; done
 systemctl enable --now hwdojo-reboot-check.timer >/dev/null
 
 # Browser dependencies for the smoke suite (run by the deploy user).

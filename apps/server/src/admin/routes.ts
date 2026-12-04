@@ -16,6 +16,7 @@ import type { Schedules } from '../content/schedules.ts';
 import type { SitePagesAdmin } from '../content/site-pages.ts';
 import type { RedirectsAdmin } from '../content/redirects.ts';
 import type { LinkChecker } from '../content/link-check.ts';
+import type { SearchConsole } from '../search-console/service.ts';
 import { type ContentReviews, MAX_COMMENT } from '../content/reviews.ts';
 import { SITE_PAGES } from '@hwdojo/content/model';
 import type { MiddlewareHandler } from 'hono';
@@ -64,6 +65,8 @@ export function adminRoutes(
     /** Search & links: broken external links and the most-requested missing pages (#159). */
     linkCheck?: LinkChecker;
     missingPages?: (days?: number) => Promise<{ path: string; count: number; lastDay: string }[]>;
+    /** Search & links: the Search Console report and URL inspection (#160). */
+    searchConsole?: SearchConsole;
     /** Ask for review and comments (#151). */
     reviews?: ContentReviews;
   },
@@ -491,6 +494,34 @@ export function adminRoutes(
         if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
         const result = await reviews.comment(id, c.get('viewer').id, parsed.data.body);
         return typeof result === 'string' ? c.json({ code: result }, result === 'NOT_FOUND' ? 404 : 400) : c.json(result, 201);
+      });
+    }
+
+    // ---- The search report (#160): Editors and Admins, like the rest of Search & links ----
+    const gsc = opts.searchConsole;
+    if (gsc) {
+      app.use('/search/report', section('search'));
+      app.use('/search/inspect', section('search'));
+      app.get('/search/report', async (c) => {
+        const days = [7, 28, 90].includes(Number(c.req.query('days'))) ? Number(c.req.query('days')) : 28;
+        return c.json(await gsc.report(days));
+      });
+      const inspectBody = z.object({ url: z.string().url().max(2000).refine((u) => /^https:\/\/(www\.)?hwdojo\.com\//.test(u), 'Inspect a page on hwdojo.com') });
+      app.get('/search/inspect', async (c) => {
+        const parsed = inspectBody.safeParse({ url: c.req.query('url') });
+        if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+        const result = await gsc.inspect(parsed.data.url, false);
+        return typeof result === 'string' ? c.json({ code: result }, 404) : c.json(result);
+      });
+      // Asking Google spends quota: a POST, and refused once the day's cap is reached.
+      app.post('/search/inspect', async (c) => {
+        const parsed = inspectBody.safeParse(await c.req.json().catch(() => null));
+        if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+        const result = await gsc.inspect(parsed.data.url, true);
+        if (result === 'NOT_CONFIGURED' || result === 'NEVER') return c.json({ code: result }, 409);
+        if (result === 'QUOTA') return c.json({ code: 'QUOTA' }, 429);
+        if ('error' in result) return c.json({ code: 'GOOGLE_ERROR', message: result.error }, 502);
+        return c.json(result);
       });
     }
 

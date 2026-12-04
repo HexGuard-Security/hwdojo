@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { type AnyPgColumn, bigint, boolean, check, customType, date, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, bigint, boolean, check, customType, date, doublePrecision, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull().defaultNow();
@@ -647,6 +647,32 @@ export const agentTokens = pgTable('agent_tokens', {
   createdAt: createdAt(),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
+});
+
+/**
+ * Search Console (spec #139, ticket #160): Google's search analytics, imported daily by day, query
+ * and page. Google keeps 16 months; this keeps what has been imported. No personal data: queries
+ * are aggregate and Google omits rare ones.
+ */
+export const searchAnalytics = pgTable(
+  'search_analytics',
+  {
+    day: date('day').notNull(),
+    query: text('query').notNull(),
+    page: text('page').notNull(),
+    clicks: bigint('clicks', { mode: 'number' }).notNull(),
+    impressions: bigint('impressions', { mode: 'number' }).notNull(),
+    /** Average position that day, as Google reports it. */
+    position: doublePrecision('position').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.query, t.page] })],
+);
+
+/** The last URL inspection of each page (#160), kept so the report shows it without spending quota. */
+export const urlInspections = pgTable('url_inspections', {
+  url: text('url').primaryKey(),
+  result: jsonb('result').$type<Record<string, unknown>>().notNull(),
+  inspectedAt: timestamp('inspected_at', { withTimezone: true }).notNull(),
 });
 
 /**

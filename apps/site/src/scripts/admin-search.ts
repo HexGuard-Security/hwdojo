@@ -204,5 +204,67 @@ if (viewer) {
       ),
     );
   };
-  await Promise.all([loadMissing(), loadBroken()]);
+  // ---- The search report (#160): Search Console's top queries and pages, and a page's index status ----
+  const gscLede = $<HTMLElement>('[data-gsc-lede]');
+  const days = $<HTMLSelectElement>('[data-gsc-days]');
+  const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
+  const num = (text: string) => Object.assign(cell(text), { className: 'num' });
+  const loadReport = async () => {
+    const bodies = { query: $<HTMLElement>('[data-gsc-query]'), page: $<HTMLElement>('[data-gsc-page]') };
+    const res = await fetch(`/api/admin/search/report?days=${days.value}`, { credentials: 'same-origin' }).catch(() => null);
+    type Row = { query: string; page: string; clicks: number; impressions: number; ctr: number; position: number };
+    const report = res?.ok ? ((await res.json()) as { configured: false; missing: string[] } | { configured: true; lastImport: string | null; problem: string | null; from: string | null; to: string | null; queries: Row[]; pages: Row[] }) : null;
+    const setup = $<HTMLElement>('[data-gsc-setup]');
+    if (!report) {
+      gscLede.textContent = t('admin.search.loadFailed');
+      return;
+    }
+    if (!report.configured) {
+      gscLede.textContent = t('admin.gsc.lede');
+      setup.hidden = false;
+      setup.textContent = t('admin.gsc.notConfigured', { missing: report.missing.join('; ') });
+      $<HTMLElement>('[data-gsc-tables]').hidden = true;
+      $<HTMLButtonElement>('[data-gsc-fresh]').disabled = true;
+      return;
+    }
+    setup.hidden = !report.problem;
+    setup.textContent = report.problem ? t('admin.gsc.problem', { problem: report.problem }) : '';
+    gscLede.textContent = [t('admin.gsc.lede'), report.from && report.to ? t('admin.gsc.range', { from: report.from, to: report.to }) : t('admin.gsc.noData'), report.lastImport ? t('admin.gsc.lastImport', { when: formatDateTime(new Date(report.lastImport), tz) }) : ''].filter(Boolean).join(' ');
+    $<HTMLElement>('[data-gsc-tables]').hidden = false;
+    for (const kind of ['query', 'page'] as const) {
+      const rows = kind === 'query' ? report.queries : report.pages;
+      bodies[kind].setAttribute('aria-busy', 'false');
+      bodies[kind].replaceChildren(
+        ...(rows.length
+          ? rows.map((r) => row(cell(span('path', kind === 'query' ? r.query : r.page)), num(String(r.clicks)), num(String(r.impressions)), num(pct(r.ctr)), num(r.position.toFixed(1))))
+          : [empty(t('admin.gsc.noData'), 5)]),
+      );
+    }
+  };
+  days.addEventListener('change', () => void loadReport());
+
+  const urlInput = $<HTMLInputElement>('[data-gsc-url]');
+  const result = $<HTMLElement>('[data-gsc-result]');
+  const describe = (r: { result: { indexStatusResult?: { verdict?: string; coverageState?: string; lastCrawlTime?: string } }; inspectedAt: string }) => {
+    const i = r.result.indexStatusResult ?? {};
+    return t('admin.gsc.status', { verdict: i.verdict ?? '—', coverage: i.coverageState ?? '—', crawled: i.lastCrawlTime ? formatDateTime(new Date(i.lastCrawlTime), tz) : t('admin.gsc.never'), checked: formatDateTime(new Date(r.inspectedAt), tz) });
+  };
+  const inspect = async (fresh: boolean) => {
+    if (!urlInput.reportValidity()) return;
+    result.textContent = t(fresh ? 'admin.gsc.asking' : 'admin.loading');
+    const url = urlInput.value.trim();
+    const res = fresh
+      ? await fetch('/api/admin/search/inspect', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) }).catch(() => null)
+      : await fetch(`/api/admin/search/inspect?url=${encodeURIComponent(url)}`, { credentials: 'same-origin' }).catch(() => null);
+    const body = res ? ((await res.json().catch(() => ({}))) as { code?: string; message?: string; result?: Record<string, unknown>; inspectedAt?: string }) : {};
+    if (res?.ok && body.inspectedAt) result.textContent = describe(body as Parameters<typeof describe>[0]);
+    else result.textContent = body.code === 'NEVER' ? t('admin.gsc.neverChecked') : body.code === 'QUOTA' ? t('admin.gsc.quota') : body.code === 'NOT_CONFIGURED' ? t('admin.gsc.notConfiguredShort') : (body.message ?? t('admin.search.loadFailed'));
+  };
+  $<HTMLFormElement>('[data-gsc-inspect]').addEventListener('submit', (e) => {
+    e.preventDefault();
+    void inspect(false);
+  });
+  $<HTMLButtonElement>('[data-gsc-fresh]').addEventListener('click', () => void inspect(true));
+
+  await Promise.all([loadMissing(), loadBroken(), loadReport()]);
 }

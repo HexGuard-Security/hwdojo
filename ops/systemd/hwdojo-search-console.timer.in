@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Search Console import for hwdojo (@ENV@)
+
+[Timer]
+OnCalendar=*-*-* 06:10:00 UTC
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

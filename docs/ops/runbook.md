@@ -108,6 +108,22 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **Changing an address** (editor, "Change address…"): a Draft that was never Published just moves. Otherwise the old address (and, for a Path, each Lesson's) redirects to the new one, earlier redirects follow, `lesson:`/`path:` links in every Revision and the Path's Module list are rewritten, and a content Release is requested. Fixtures get no redirects.
 - **Progress moves** (`content_moves`) when that Release goes live: Learners' Progress and Checkpoint answers move to the new address, merged with anything already there. If the Release fails, the move waits for the next one.
 
+**The search report** (#160):
+- **What it shows:** in Search & links, Search Console's top queries and pages (clicks, impressions, CTR and impression-weighted position) for the last 7, 28 or 90 days. You can also check a page's index status: "Show last check" costs nothing, and "Ask Google now" uses up to 1,900 checks a day, under Google's 2,000.
+- **The import:** `hwdojo-<env>-search-console.timer` runs daily at 06:10 UTC as the environment's user and stores `search_analytics` rows.
+  - **First run:** it backfills 90 days.
+  - **Later runs:** it fetches every day since the last complete one. A day is complete once it's 3 days old, because Google fills recent days in late.
+  - **On a quota answer:** it stops and carries on the next day. The report shows the last problem.
+  - **Logs:** `journalctl --namespace=hwdojo -u hwdojo-<env>-search-console`.
+- **Without a credential:** the report says what's missing and the import logs "not configured".
+- **Owner setup (once):**
+  1. In Search Console, add `hwdojo.com` as a **Domain** property and verify it with the DNS TXT record Google gives (add it in Cloudflare DNS).
+  2. In Google Cloud, create a project, enable the **Google Search Console API**, and create a **service account** with a JSON key.
+  3. In Search Console → Settings → Users and permissions, add the service account's email with **Restricted** (read) permission.
+  4. Copy the key to the box as `/etc/hwdojo/gsc.json` with `sudo install -m 0640 -o root -g hwdojo-prod key.json /etc/hwdojo/gsc.json`. Staging gets its own copy if wanted, owned by group `hwdojo-staging` as `/etc/hwdojo/gsc-staging.json`.
+  5. Add `GSC_CREDENTIALS_FILE=/etc/hwdojo/gsc.json` (and optionally `GSC_SITE=sc-domain:hwdojo.com`) to `/etc/hwdojo/prod.env`, then restart `hwdojo-prod`.
+  6. Run `sudo systemctl start hwdojo-prod-search-console` once, or wait for the timer.
+
 **Missing pages and broken links** (Search & links):
 - **Missing pages:** each 404 for a page (not `/api`, not a prefetch) adds 1 to `daily_counters` (`metric = 'not_found'`, `key` = the path): no IP, referrer or agent. The report sums the last 30 days and leaves out paths that now have a redirect. Retention deletes counts older than 90 days.
 - **Broken links:** `hwdojo-<env>-link-check.timer` runs Mondays 05:00 UTC (`apps/server/src/jobs/link-check.ts`). It asks each external link in Published pages once, one request at a time per site with a 2 s pause, 4 sites at once, a 15 s timeout, HEAD then GET when HEAD is refused, as `hwdojo-link-check/1.0 (+https://hwdojo.com)`. Failures go in `broken_links`; links that work again leave it. It never changes content.

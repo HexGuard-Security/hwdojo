@@ -35,6 +35,65 @@ const urls = { home: '/', paths: '/paths', labs: '/labs', articles: '/articles',
       }
     </div>
 
+    <section class="card redirects gsc" aria-labelledby="gsc-h" data-gsc>
+      <div class="gsc-head">
+        <h2 id="gsc-h">{t('admin.gsc.heading')}</h2>
+        <label class="gsc-period">{t('admin.gsc.period')}
+          <select data-gsc-days>
+            <option value="7">{t('admin.gsc.days', { n: 7 })}</option>
+            <option value="28" selected>{t('admin.gsc.days', { n: 28 })}</option>
+            <option value="90">{t('admin.gsc.days', { n: 90 })}</option>
+          </select>
+        </label>
+      </div>
+      <p class="muted lede" data-gsc-lede>{t('admin.gsc.loading')}</p>
+      <p class="notice" data-gsc-setup hidden></p>
+      <div class="gsc-tables" data-gsc-tables hidden>
+        <h3>{t('admin.gsc.top.query')}</h3>
+        <div class="scroll" tabindex="0" role="region" aria-label={t('admin.gsc.top.query')}>
+          <table>
+            <caption class="visually-hidden">{t('admin.gsc.top.query')}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('admin.gsc.col.query')}</th>
+                <th scope="col" class="num">{t('admin.gsc.col.clicks')}</th>
+                <th scope="col" class="num">{t('admin.gsc.col.impressions')}</th>
+                <th scope="col" class="num">{t('admin.gsc.col.ctr')}</th>
+                <th scope="col" class="num">{t('admin.gsc.col.position')}</th>
+              </tr>
+            </thead>
+            <tbody data-gsc-query aria-busy="true"></tbody>
+          </table>
+        </div>
+        <h3>{t('admin.gsc.top.page')}</h3>
+        <div class="scroll" tabindex="0" role="region" aria-label={t('admin.gsc.top.page')}>
+          <table>
+            <caption class="visually-hidden">{t('admin.gsc.top.page')}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('admin.gsc.col.page')}</th>
+                <th scope="col" class="num">{t('admin.gsc.col.clicks')}</th>
+                <th scope="col" class="num">{t('admin.gsc.col.impressions')}</th>
+                <th scope="col" class="num">{t('admin.gsc.col.ctr')}</th>
+                <th scope="col" class="num">{t('admin.gsc.col.position')}</th>
+              </tr>
+            </thead>
+            <tbody data-gsc-page aria-busy="true"></tbody>
+          </table>
+        </div>
+      </div>
+      <form class="gsc-inspect" data-gsc-inspect>
+        <h3>{t('admin.gsc.inspect')}</h3>
+        <label for="gsc-url">{t('admin.gsc.inspectUrl')}</label>
+        <div class="row">
+          <input id="gsc-url" type="url" placeholder="https://hwdojo.com/paths" required data-gsc-url />
+          <button class="button" type="submit">{t('admin.gsc.inspectShow')}</button>
+          <button class="button" type="button" data-gsc-fresh>{t('admin.gsc.inspectFresh')}</button>
+        </div>
+        <p class="muted" role="status" data-gsc-result></p>
+      </form>
+    </section>
+
     <section class="card redirects" aria-labelledby="missing-h">
       <h2 id="missing-h">{t('admin.missing.heading')}</h2>
       <p class="muted lede">{t('admin.missing.lede')}</p>
@@ -221,5 +280,37 @@ const urls = { home: '/', paths: '/paths', labs: '/labs', articles: '/articles',
     margin: 0;
     color: var(--muted);
     font-size: var(--text-xs);
+  }
+  .gsc-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .gsc h3 {
+    margin: 1rem 0 0.375rem;
+    font-size: var(--text-s);
+  }
+  .gsc :global(.num) {
+    text-align: end;
+  }
+  .gsc-period select,
+  .gsc-inspect input {
+    min-block-size: 2.25rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+  }
+  .gsc-inspect .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .gsc-inspect input {
+    flex: 1 1 18rem;
   }
 </style>

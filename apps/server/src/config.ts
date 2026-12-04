@@ -36,6 +36,8 @@ export interface Config {
   testSinkToken?: string;
   /** Sentry project DSN: errors from the server and the browser are reported there (scrubbed). */
   sentryDsn?: string;
+  /** Search Console (#160): a service-account key file and the property; absent until the owner sets them up. */
+  searchConsole?: { credentialsFile: string; site: string };
 }
 
 function required(env: NodeJS.ProcessEnv, name: string): string {
@@ -107,5 +109,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     flagKey: deployed ? required(env, 'FLAG_KEY') : (env.FLAG_KEY ?? 'development-only-flag-key-not-for-deploys'),
     ...(testSinkToken ? { testSinkToken } : {}),
     ...(env.SENTRY_DSN ? { sentryDsn: env.SENTRY_DSN } : {}),
+    ...(env.GSC_CREDENTIALS_FILE ? { searchConsole: { credentialsFile: env.GSC_CREDENTIALS_FILE, site: env.GSC_SITE ?? 'sc-domain:hwdojo.com' } } : {}),
   };
 }
