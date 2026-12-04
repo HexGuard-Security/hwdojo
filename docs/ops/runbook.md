@@ -78,6 +78,11 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **Headers:** responses are `no-store` and `noindex`, and only the admin may frame them.
 - **If the bundle is missing,** for example in a build made without it, preview answers 503 `PREVIEW_UNAVAILABLE`. The rest of the site is unaffected.
 
+**Checkpoints in the editor:**
+- **How a Checkpoint is saved:** a Lesson's Checkpoint is edited below its text and saved with the working Revision, in the same YAML the files use. The build checks it at Publish, and right answers and explanations stay server-only, as before.
+- **Question ids:** they stay the same while a question's words change. A question whose kind changes gets a new id.
+- **Saved answers:** after a Publish, a Learner's saved answers are shown only where they still fit a question. Completed Lessons stay complete.
+
 **Content Releases:**
 - **What Publish does:** an Editor or Admin presses Publish (`POST /api/admin/content/items/:id/publish`). The item's working Revision becomes its Published one, and the item joins the pending content Release.
 - **The worker:** `hwdojo-<env>-content-release.timer` runs every 30 s as `hwdojo-deploy`. It starts a Release once Publishes have been quiet for 60 s, or 5 minutes after the first.

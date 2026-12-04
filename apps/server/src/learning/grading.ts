@@ -32,6 +32,15 @@ export function isCorrect(question: GradedQuestion, answer: Answer | undefined):
   }
 }
 
+/**
+ * Whether a saved answer still fits the question as it is now (#147): after an edit is Published,
+ * answers to removed questions, or of the wrong shape for a question whose kind changed, are left
+ * out rather than shown against the wrong question.
+ */
+export function fitsQuestion(question: GradedQuestion, answer: Answer): boolean {
+  return question.kind === 'multiple' ? Array.isArray(answer) && answer.every((a) => typeof a === 'string') : typeof answer === 'string';
+}
+
 /** Grades a whole submission. Every explanation is returned, right or wrong: this is learning, not an exam. */
 export function grade(questions: GradedQuestion[], answers: Record<string, Answer>): Grade {
   const results = questions.map((q) => ({ id: q.id, correct: isCorrect(q, answers[q.id]), explanation: q.explanation }));

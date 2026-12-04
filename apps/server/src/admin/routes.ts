@@ -193,7 +193,17 @@ export function adminRoutes(
       return item ? c.json({ ...item, canEdit: editorOnly(c) }) : c.json({ code: 'NOT_FOUND' }, 404);
     });
 
+    const editableQuestion = z.object({
+      id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(60),
+      kind: z.enum(['single', 'multiple', 'short']),
+      prompt: z.string().max(2000),
+      options: z.array(z.object({ id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(60), text: z.string().max(1000) })).max(12).optional(),
+      answer: z.union([z.string().max(60), z.array(z.string().max(60)).max(12)]).optional(),
+      accepted: z.array(z.string().max(200)).max(20).optional(),
+      explanation: z.string().max(4000),
+    });
     const saveBody = z.object({
+      checkpoint: z.object({ questions: z.array(editableQuestion).max(40) }).nullable().optional(),
       body: z.string().max(400_000).optional(),
       fields: z
         .object({ title: z.string().trim().min(1).max(120), summary: z.string().max(400), minutes: z.number().int().min(1).max(600) })

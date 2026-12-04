@@ -255,3 +255,49 @@ describe('Exact preview builds (#146)', { timeout: 60_000 }, () => {
     expect(await content.preview(999_999)).toBeNull();
   });
 });
+
+describe('Checkpoint editing (#147)', { timeout: 60_000 }, () => {
+  const CHECKPOINT = 'questions:\n  - id: baud\n    kind: short\n    prompt: Which baud?\n    accepted: [115200]\n    explanation: The common default.\n';
+  const edited = {
+    questions: [
+      { id: 'baud', kind: 'short' as const, prompt: 'Which baud rate?', accepted: ['115200', '115,200'], explanation: 'SECRET-EXPLANATION the common default.' },
+      { id: 'q-ground', kind: 'single' as const, prompt: 'Connect what first?', options: [{ id: 'o-gnd', text: 'Ground' }, { id: 'o-vcc', text: 'VCC' }], answer: 'o-gnd', explanation: 'Ground first, always.' },
+      { id: 'q-lines', kind: 'multiple' as const, prompt: 'Which carry data?', options: [{ id: 'o-tx', text: 'TX' }, { id: 'o-rx', text: 'RX' }, { id: 'o-gnd', text: 'GND' }], answer: ['o-tx', 'o-rx'], explanation: 'TX and RX.' },
+    ],
+  };
+
+  it('opens as structured questions, saves with the working Revision as the build’s YAML, and Publishes with answers kept server-only', async () => {
+    const { content } = await setup({ 'paths/p/lessons/a/checkpoint.yaml': CHECKPOINT });
+    const a = await idOf('a');
+    expect((await content.get(a))?.checkpoint).toEqual({ questions: [{ id: 'baud', kind: 'short', prompt: 'Which baud?', accepted: ['115200'], explanation: 'The common default.' }] });
+
+    await content.save(a, { checkpoint: edited }, 'ed-1');
+    const item = (await database.current.db.select().from(contentItems).where(eq(contentItems.id, a)))[0]!;
+    const [working] = await database.current.db.select().from(contentRevisions).where(eq(contentRevisions.id, item.workingRevisionId!));
+    expect(working!.checkpoint).toContain('kind: multiple');
+    expect(working!.body).toBe((await database.current.db.select().from(contentRevisions).where(eq(contentRevisions.id, item.publishedRevisionId!)))[0]!.body);
+    expect((await content.get(a))?.checkpoint).toEqual(edited);
+
+    // The Publish check builds it; nothing server-only reaches the public model.
+    const check = await content.check([a]);
+    expect(check.errors).toEqual([]);
+    const preview = await content.preview(a);
+    const publicJson = JSON.stringify(preview!.preview);
+    expect(publicJson).toContain('Which carry data?');
+    expect(publicJson).not.toContain('SECRET-EXPLANATION');
+    expect(publicJson).not.toContain('115,200');
+  });
+
+  it('an unfinished question saves, and Publish is refused in the build’s words until it’s complete', async () => {
+    const { content } = await setup();
+    const a = await idOf('a');
+    await content.save(a, { checkpoint: { questions: [{ id: 'q-half', kind: 'single', prompt: 'Half done?', options: [{ id: 'o-yes', text: 'Yes' }], answer: '', explanation: '' }] } }, 'ed-1');
+    const errors = (await content.check([a])).errors.join('\n');
+    expect(errors).toMatch(/^Checkpoint question 1, options: /m);
+    // No questions: no Checkpoint.
+    await content.save(a, { checkpoint: { questions: [] } }, 'ed-1');
+    const item = (await database.current.db.select().from(contentItems).where(eq(contentItems.id, a)))[0]!;
+    expect((await database.current.db.select().from(contentRevisions).where(eq(contentRevisions.id, item.workingRevisionId!)))[0]!.checkpoint).toBeNull();
+    expect(await content.save(await idOf('p'), { checkpoint: null }, 'ed-1')).toBe('NOT_A_LESSON');
+  });
+});

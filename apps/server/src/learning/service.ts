@@ -3,7 +3,7 @@ import type { ServerManifest } from '@hwdojo/content';
 import { and, desc, eq, or, sql } from 'drizzle-orm';
 import type { Db } from '../db.ts';
 import { checkpointAnswers, itemProgress } from '../schema.ts';
-import { type Answer, type Grade, grade } from './grading.ts';
+import { type Answer, fitsQuestion, type Grade, grade } from './grading.ts';
 
 export type ProgressState = 'in_progress' | 'complete';
 
@@ -106,6 +106,8 @@ export class Learning {
       .select({ id: checkpointAnswers.questionId, answer: checkpointAnswers.answer })
       .from(checkpointAnswers)
       .where(and(eq(checkpointAnswers.userId, userId), eq(checkpointAnswers.path, path), eq(checkpointAnswers.lesson, lesson)));
-    return Object.fromEntries(rows.map((r) => [r.id, r.answer.value]));
+    // Only answers that still fit the Checkpoint as it is now: Content edits may remove or change questions (#147).
+    const questions = new Map((this.manifest.checkpoints[`${path}/${lesson}`]?.questions ?? []).map((q) => [q.id, q]));
+    return Object.fromEntries(rows.filter((r) => questions.has(r.id) && fitsQuestion(questions.get(r.id)!, r.answer.value)).map((r) => [r.id, r.answer.value]));
   }
 }

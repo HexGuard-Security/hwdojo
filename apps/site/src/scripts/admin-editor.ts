@@ -1,4 +1,5 @@
 import { type HwdojoEditor, mountEditor } from '@hwdojo/editor';
+import { type Checkpoint, mountCheckpoint } from './admin-checkpoint.ts';
 import { adminGate } from './admin-gate.ts';
 import { publishDialog } from './admin-publish.ts';
 import { fill, messages } from './session.ts';
@@ -16,6 +17,9 @@ interface Item {
   publishing: string | null;
   fields: { title: string | null; summary: string | null; minutes?: number | null };
   body: string;
+  checkpoint: Checkpoint;
+  /** A Checkpoint file the editor couldn't read: shown, not editable here. */
+  checkpointText?: string;
   media: { file: string; sha256: string }[];
   canEdit: boolean;
 }
@@ -78,6 +82,8 @@ async function open(first: Item) {
 
   // ---- saving ----
   let dirty = false;
+  let checkpointDirty = false;
+  let checkpoint: ReturnType<typeof mountCheckpoint> | null = null;
   let saving: Promise<void> | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let markdownMode = false;
@@ -97,9 +103,11 @@ async function open(first: Item) {
     if (saving) await saving;
     if (!dirty || !editable()) return;
     dirty = false;
+    const sendCheckpoint = checkpointDirty && checkpoint;
+    checkpointDirty = false;
     status.textContent = t('admin.editor.saving');
     saving = (async () => {
-      const res = await postJson(`/items/${item.id}/save`, { body: body(), fields: fields() }).catch(() => null);
+      const res = await postJson(`/items/${item.id}/save`, { body: body(), fields: fields(), ...(sendCheckpoint ? { checkpoint: checkpoint!.value() } : {}) }).catch(() => null);
       saving = null;
       if (res?.ok) {
         status.textContent = item.state === 'draft' ? t('admin.editor.savedDraft') : t('admin.editor.saved');
@@ -111,6 +119,7 @@ async function open(first: Item) {
       }
       const code = res ? ((await res.json().catch(() => ({}))) as { code?: string }).code : undefined;
       dirty = true;
+      checkpointDirty ||= Boolean(sendCheckpoint);
       if (code === 'PUBLISHING' || code === 'RETIRED') {
         await reload();
         return;
@@ -172,7 +181,9 @@ async function open(first: Item) {
       },
       onChange: changed,
       announce: (m) => (announcer.textContent = m),
-      toast: (message, action) => {
+      toast: (message, action) => showToast(message, action),
+    });
+  function showToast(message: string, action?: { label: string; run(): void }) {
         clearTimeout(toastTimer);
         $('[data-toast-text]').textContent = message;
         const button = $<HTMLButtonElement>('[data-toast-action]');
@@ -184,12 +195,31 @@ async function open(first: Item) {
         };
         toast.hidden = false;
         toastTimer = setTimeout(() => (toast.hidden = true), 8000);
-      },
-    });
+  }
   editor = await mount(item.body);
+  mountQuestions();
   const initialMissing = editor.missingAlt();
   altWarning.hidden = initialMissing === 0;
   altWarning.textContent = t('admin.editor.altMissing', { n: String(initialMissing) });
+
+  // ---- the Checkpoint, below the text (Lessons) ----
+  function mountQuestions() {
+    const section = $<HTMLElement>('[data-checkpoint-section]');
+    section.hidden = item.kind !== 'lesson' || item.checkpointText !== undefined;
+    if (section.hidden) return;
+    checkpoint = mountCheckpoint({
+      root: $<HTMLElement>('[data-checkpoint]'),
+      initial: item.checkpoint,
+      readOnly: !editable(),
+      t: (k, v) => t(`admin.${k}`, v),
+      onChange: () => {
+        checkpointDirty = true;
+        changed();
+      },
+      announce: (m) => (announcer.textContent = m),
+      toast: (message, action) => showToast(message, action),
+    });
+  }
 
   const reload = async () => {
     const r = await api(`/items/${item.id}`);
@@ -203,6 +233,7 @@ async function open(first: Item) {
       const md = body();
       await editor.destroy();
       editor = await mount(md);
+      mountQuestions();
     }
     if (!editable()) status.textContent = '';
   };

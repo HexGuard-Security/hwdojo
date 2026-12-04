@@ -133,6 +133,37 @@ describe('content edits', () => {
   });
 });
 
+describe('Checkpoint edits (#147)', () => {
+  it('keep a Learner’s Progress: completion stays, and saved answers show only where they still fit', async () => {
+    const b = await learner();
+    await post(b, '/checkpoints/p/uart', { answers: { baud: '115200', ground: 'gnd', signals: ['tx', 'rx'] } });
+    // Published edit: "ground" removed, "signals" became a short-answer question (so it got a new id), "baud" reworded, one added.
+    const edited: ServerManifest = {
+      ...manifest,
+      checkpoints: {
+        'p/uart': {
+          questions: [
+            { id: 'baud', kind: 'short', accepted: ['115200', '115,200'], explanation: 'Reworded.' },
+            { id: 'q-signal-count', kind: 'short', accepted: ['2'], explanation: 'Two data lines.' },
+            { id: 'new-one', kind: 'single', answer: 'a', explanation: 'New.' },
+          ],
+        },
+      },
+    };
+    const { app } = await authApp(database.current, { manifest: edited });
+    const after = new Browser(app);
+    after.cookies = b.cookies;
+    expect(await progress(after)).toEqual([{ kind: 'lesson', slug: 'uart', state: 'complete' }]);
+    const saved = (await (await after.fetch('/api/learning/checkpoints/p/uart')).json()) as { answers: unknown; complete: boolean };
+    expect(saved).toEqual({ answers: { baud: '115200' }, complete: true });
+    // A question that keeps its id but changes shape doesn't get the old answer either.
+    const reshaped: ServerManifest = { ...manifest, checkpoints: { 'p/uart': { questions: [{ id: 'signals', kind: 'short', accepted: ['tx'], explanation: 'E' }] } } };
+    const third = new Browser((await authApp(database.current, { manifest: reshaped })).app);
+    third.cookies = b.cookies;
+    expect(((await (await third.fetch('/api/learning/checkpoints/p/uart')).json()) as { answers: unknown }).answers).toEqual({});
+  });
+});
+
 describe('Where a Learner left off', () => {
   const recent = async (b: Browser) => ((await (await b.fetch('/api/learning/recent')).json()) as { path: string | null }).path;
 

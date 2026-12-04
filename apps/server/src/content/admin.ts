@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { buildContent, ContentBuildError, secretsOf, type ServerManifest } from '@hwdojo/content';
 import type { Clock } from '@hwdojo/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import type { Db } from '../db.ts';
 import { contentItems, contentMedia, contentRevisions, releaseItems, releases, users } from '../schema.ts';
 import type { Preview } from './preview.ts';
@@ -29,7 +30,55 @@ export const slugify = (title: string) =>
     .replace(/-+$/, '');
 
 export type CreateError = 'BAD_SLUG' | 'SLUG_TAKEN' | 'NO_SUCH_PATH' | 'BAD_TITLE';
-export type SaveError = 'NOT_FOUND' | 'PUBLISHING' | 'RETIRED';
+export type SaveError = 'NOT_FOUND' | 'PUBLISHING' | 'RETIRED' | 'NOT_A_LESSON';
+
+/** A Checkpoint as the editor edits it (#147). Saved as the build's checkpoint YAML; the build checks it at Publish. */
+export interface EditableQuestion {
+  id: string;
+  kind: 'single' | 'multiple' | 'short';
+  prompt: string;
+  options?: { id: string; text: string }[] | undefined;
+  answer?: string | string[] | undefined;
+  accepted?: string[] | undefined;
+  explanation: string;
+}
+export type EditableCheckpoint = { questions: EditableQuestion[] } | null;
+
+/** The YAML the build reads, keys in the files' order and only those the question's kind uses. No questions: no Checkpoint. */
+export function checkpointYaml(checkpoint: EditableCheckpoint): string | null {
+  if (!checkpoint || checkpoint.questions.length === 0) return null;
+  const questions = checkpoint.questions.map((q) =>
+    q.kind === 'short'
+      ? { id: q.id, kind: q.kind, prompt: q.prompt, accepted: q.accepted ?? [], explanation: q.explanation }
+      : { id: q.id, kind: q.kind, prompt: q.prompt, options: q.options ?? [], answer: q.kind === 'multiple' ? (Array.isArray(q.answer) ? q.answer : q.answer ? [q.answer] : []) : (Array.isArray(q.answer) ? (q.answer[0] ?? '') : (q.answer ?? '')), explanation: q.explanation },
+  );
+  return stringifyYaml({ questions }, { lineWidth: 0 });
+}
+
+/** A build problem in a writer's words: a Checkpoint's are labelled, with questions counted from 1. */
+export function problemText(p: { file: string; message: string }): string {
+  if (!p.file.startsWith('checkpoint:')) return p.message;
+  const message = p.message.replace(/^questions\.(\d+)(?:\.(\w+))?(?:\.(\d+))?:?\s*/, (_m, q: string, field?: string, n?: string) => `question ${Number(q) + 1}${field ? `, ${field}${n === undefined ? '' : ` ${Number(n) + 1}`}` : ''}: `);
+  return `Checkpoint ${message}`;
+}
+
+/** The stored YAML for the editor; a file it can't read comes back as its text, so nothing is lost. */
+function editableCheckpoint(text: string | null): { checkpoint: EditableCheckpoint; checkpointText?: string } {
+  if (text === null) return { checkpoint: null };
+  try {
+    const parsed = parseYaml(text) as { questions?: unknown } | null;
+    if (parsed && Array.isArray(parsed.questions)) {
+      const questions = (parsed.questions as Record<string, unknown>[]).map((q) => ({
+        ...(q as unknown as EditableQuestion),
+        ...(q.kind === 'short' ? { accepted: ((q.accepted as unknown[] | undefined) ?? []).map(String) } : {}),
+      }));
+      return { checkpoint: { questions } };
+    }
+  } catch {
+    // fall through
+  }
+  return { checkpoint: null, checkpointText: text };
+}
 /** The fields the editor writes; the rest (a Path's Modules, a Lesson's Lab) keep their values. */
 const EDITABLE = { path: ['title', 'summary'], lesson: ['title', 'summary', 'minutes'] } as const;
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -165,6 +214,7 @@ export class ContentAdmin {
       publishing: await this.publishing(id),
       fields: Object.fromEntries(EDITABLE[item.kind as 'path' | 'lesson'].map((k) => [k, fields[k] ?? null])),
       body: rev?.body ?? '',
+      ...(item.kind === 'lesson' ? editableCheckpoint(rev?.checkpoint ?? null) : { checkpoint: null }),
       media: Object.entries((rev?.media ?? {}) as Record<string, string>).map(([file, sha256]) => ({ file, sha256 })),
     };
   }
@@ -183,12 +233,18 @@ export class ContentAdmin {
    * the first time). The live page doesn't change until Publish. Refused while the item is in a
    * Release that hasn't gone live, since a failed Release puts the working Revision back.
    */
-  async save(id: number, input: { body?: string | undefined; fields?: Record<string, unknown> | undefined; media?: Record<string, string> | undefined }, actorId: string): Promise<{ revisionId: number } | SaveError> {
+  async save(
+    id: number,
+    input: { body?: string | undefined; fields?: Record<string, unknown> | undefined; media?: Record<string, string> | undefined; checkpoint?: EditableCheckpoint | undefined },
+    actorId: string,
+  ): Promise<{ revisionId: number } | SaveError> {
     return this.db.transaction(async (tx) => {
       const [item] = await tx.select().from(contentItems).where(eq(contentItems.id, id)).for('update');
       if (!item) return 'NOT_FOUND';
       if (item.state === 'retired') return 'RETIRED';
       if (await this.publishing(id)) return 'PUBLISHING';
+      if (input.checkpoint !== undefined && item.kind !== 'lesson') return 'NOT_A_LESSON';
+      const checkpoint = input.checkpoint === undefined ? {} : { checkpoint: checkpointYaml(input.checkpoint) };
       const now = this.clock.now();
       const allowed = EDITABLE[item.kind as 'path' | 'lesson'] as readonly string[];
       const patch = Object.fromEntries(Object.entries(input.fields ?? {}).filter(([k]) => allowed.includes(k)));
@@ -196,7 +252,7 @@ export class ContentAdmin {
         const [rev] = await tx.select().from(contentRevisions).where(eq(contentRevisions.id, item.workingRevisionId));
         await tx
           .update(contentRevisions)
-          .set({ fields: { ...(rev!.fields as Fields), ...patch }, ...(input.body === undefined ? {} : { body: input.body }), media: { ...(rev!.media as Record<string, string>), ...input.media }, authorId: actorId, createdAt: now })
+          .set({ fields: { ...(rev!.fields as Fields), ...patch }, ...(input.body === undefined ? {} : { body: input.body }), ...checkpoint, media: { ...(rev!.media as Record<string, string>), ...input.media }, authorId: actorId, createdAt: now })
           .where(eq(contentRevisions.id, item.workingRevisionId));
         await tx.update(contentItems).set({ updatedAt: now }).where(eq(contentItems.id, id));
         return { revisionId: item.workingRevisionId };
@@ -210,6 +266,7 @@ export class ContentAdmin {
           fields: { ...((base?.fields ?? {}) as Fields), ...patch },
           body: input.body ?? base?.body ?? '',
           checkpoint: base?.checkpoint ?? null,
+          ...checkpoint,
           media: { ...((base?.media ?? {}) as Record<string, string>), ...input.media },
           authorId: actorId,
           createdAt: now,
@@ -312,7 +369,7 @@ export class ContentAdmin {
       return { key, mediaDir, preview: { kind: 'problems', title, problems: ['This page isn’t part of the site build: its Path may be a Draft or Retired.'] } };
     } catch (e) {
       if (!(e instanceof ContentBuildError)) throw e;
-      return { key, mediaDir, preview: { kind: 'problems', title, problems: [...new Set(e.problems.filter((p) => p.severity === 'error').map((p) => p.message))] } };
+      return { key, mediaDir, preview: { kind: 'problems', title, problems: [...new Set(e.problems.filter((p) => p.severity === 'error').map(problemText))] } };
     }
   }
 
@@ -372,7 +429,7 @@ export class ContentAdmin {
       built = await buildContent({ contentDir: this.contentDir, contentSet: set, media: { dir: media, urlPrefix: '/media' }, source: await postgresSource(this.db, this.contentDir, set, overlay) });
     } catch (e) {
       if (!(e instanceof ContentBuildError)) throw e;
-      for (const p of e.problems.filter((x) => x.severity === 'error')) errors.push(p.message);
+      for (const p of e.problems.filter((x) => x.severity === 'error')) errors.push(problemText(p));
     } finally {
       rmSync(media, { recursive: true, force: true });
     }
