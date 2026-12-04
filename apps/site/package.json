@@ -10,6 +10,7 @@
   "dependencies": {
     "@hwdojo/bench": "workspace:*",
     "@hwdojo/content": "workspace:*",
+    "@hwdojo/editor": "workspace:*",
     "@hwdojo/shared": "workspace:*",
     "@sentry/browser": "11.14.0",
     "astro": "7.4.13",

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -5,7 +6,7 @@ import { buildContent, ContentBuildError, secretsOf, type ServerManifest } from 
 import type { Clock } from '@hwdojo/shared';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db.ts';
-import { contentItems, contentRevisions, releaseItems, releases, users } from '../schema.ts';
+import { contentItems, contentMedia, contentRevisions, releaseItems, releases, users } from '../schema.ts';
 import { type Overlay, postgresSource } from './store.ts';
 
 /**
@@ -27,6 +28,18 @@ export const slugify = (title: string) =>
     .replace(/-+$/, '');
 
 export type CreateError = 'BAD_SLUG' | 'SLUG_TAKEN' | 'NO_SUCH_PATH' | 'BAD_TITLE';
+export type SaveError = 'NOT_FOUND' | 'PUBLISHING' | 'RETIRED';
+/** The fields the editor writes; the rest (a Path's Modules, a Lesson's Lab) keep their values. */
+const EDITABLE = { path: ['title', 'summary'], lesson: ['title', 'summary', 'minutes'] } as const;
+export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+/** The image types the editor takes until the Media library (#153): sniffed, never trusted from the name. */
+export function imageType(bytes: Uint8Array): 'png' | 'jpg' | 'webp' | null {
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'png';
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'jpg';
+  if (String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP') return 'webp';
+  return null;
+}
+export const MEDIA_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', gif: 'image/gif', avif: 'image/avif' } as Record<string, string>;
 export type DeleteError = 'NOT_FOUND' | 'NOT_A_DRAFT' | 'NOT_YOURS';
 
 export interface PublishCheck {
@@ -104,7 +117,7 @@ export class ContentAdmin {
       kind: 'lab' as const,
       slug: l.slug,
       url: `/labs/${l.slug}`,
-      title: l.title,
+      title: l.title ?? l.slug,
       path: null,
       state: l.status,
       hasChanges: false,
@@ -121,6 +134,118 @@ export class ContentAdmin {
       readOnly: true,
     }));
     return [...rows, ...labs];
+  }
+
+  /** One item as the editor opens it: its latest words (working, else Published) and its media. */
+  async get(id: number) {
+    const [item] = await this.db.select().from(contentItems).where(eq(contentItems.id, id));
+    if (!item) return null;
+    const revId = item.workingRevisionId ?? item.publishedRevisionId;
+    const [rev] = revId ? await this.db.select().from(contentRevisions).where(eq(contentRevisions.id, revId)) : [];
+    const fields = (rev?.fields ?? {}) as Fields;
+    return {
+      id: item.id,
+      kind: item.kind as 'path' | 'lesson',
+      slug: item.slug,
+      pathSlug: item.pathSlug,
+      url: urlOf(item),
+      state: item.state,
+      hasChanges: item.state !== 'draft' && item.workingRevisionId !== null,
+      publishing: await this.publishing(id),
+      fields: Object.fromEntries(EDITABLE[item.kind as 'path' | 'lesson'].map((k) => [k, fields[k] ?? null])),
+      body: rev?.body ?? '',
+      media: Object.entries((rev?.media ?? {}) as Record<string, string>).map(([file, sha256]) => ({ file, sha256 })),
+    };
+  }
+
+  private async publishing(id: number) {
+    const [row] = await this.db
+      .select({ status: releases.status })
+      .from(releaseItems)
+      .innerJoin(releases, eq(releases.id, releaseItems.releaseId))
+      .where(and(eq(releaseItems.itemId, id), inArray(releases.status, ['pending', 'building'])));
+    return row?.status ?? null;
+  }
+
+  /**
+   * Autosave: the editor's words go into the item's working Revision (made from the Published one
+   * the first time). The live page doesn't change until Publish. Refused while the item is in a
+   * Release that hasn't gone live, since a failed Release puts the working Revision back.
+   */
+  async save(id: number, input: { body?: string | undefined; fields?: Record<string, unknown> | undefined; media?: Record<string, string> | undefined }, actorId: string): Promise<{ revisionId: number } | SaveError> {
+    return this.db.transaction(async (tx) => {
+      const [item] = await tx.select().from(contentItems).where(eq(contentItems.id, id)).for('update');
+      if (!item) return 'NOT_FOUND';
+      if (item.state === 'retired') return 'RETIRED';
+      if (await this.publishing(id)) return 'PUBLISHING';
+      const now = this.clock.now();
+      const allowed = EDITABLE[item.kind as 'path' | 'lesson'] as readonly string[];
+      const patch = Object.fromEntries(Object.entries(input.fields ?? {}).filter(([k]) => allowed.includes(k)));
+      if (item.workingRevisionId) {
+        const [rev] = await tx.select().from(contentRevisions).where(eq(contentRevisions.id, item.workingRevisionId));
+        await tx
+          .update(contentRevisions)
+          .set({ fields: { ...(rev!.fields as Fields), ...patch }, ...(input.body === undefined ? {} : { body: input.body }), media: { ...(rev!.media as Record<string, string>), ...input.media }, authorId: actorId, createdAt: now })
+          .where(eq(contentRevisions.id, item.workingRevisionId));
+        await tx.update(contentItems).set({ updatedAt: now }).where(eq(contentItems.id, id));
+        return { revisionId: item.workingRevisionId };
+      }
+      const [base] = item.publishedRevisionId ? await tx.select().from(contentRevisions).where(eq(contentRevisions.id, item.publishedRevisionId)) : [];
+      const [rev] = await tx
+        .insert(contentRevisions)
+        .values({
+          itemId: id,
+          status: 'working',
+          fields: { ...((base?.fields ?? {}) as Fields), ...patch },
+          body: input.body ?? base?.body ?? '',
+          checkpoint: base?.checkpoint ?? null,
+          media: { ...((base?.media ?? {}) as Record<string, string>), ...input.media },
+          authorId: actorId,
+          createdAt: now,
+        })
+        .returning();
+      await tx.update(contentItems).set({ workingRevisionId: rev!.id, publishError: null, updatedAt: now }).where(eq(contentItems.id, id));
+      return { revisionId: rev!.id };
+    });
+  }
+
+  /** Adds an image next to the item (until the Media library, #153): PNG, JPEG or WebP up to 2 MB. */
+  async addImage(id: number, name: string, bytes: Uint8Array, actorId: string): Promise<{ file: string } | SaveError | 'BAD_IMAGE' | 'TOO_LARGE'> {
+    if (bytes.length > MAX_IMAGE_BYTES) return 'TOO_LARGE';
+    const type = imageType(bytes);
+    if (!type) return 'BAD_IMAGE';
+    const current = await this.get(id);
+    if (!current) return 'NOT_FOUND';
+    const stem = slugify(name.replace(/\.[a-z0-9]+$/i, '')) || 'image';
+    const taken = new Set(current.media.map((m) => m.file));
+    let file = `${stem}.${type}`;
+    for (let n = 2; taken.has(file); n++) file = `${stem}-${n}.${type}`;
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    await this.db.insert(contentMedia).values({ sha256, bytes: Buffer.from(bytes) }).onConflictDoNothing();
+    const saved = await this.save(id, { media: { [file]: sha256 } }, actorId);
+    return typeof saved === 'string' ? saved : { file };
+  }
+
+  /** An image's bytes, for the editor (staff only: Draft images have no public address). */
+  async image(sha256: string) {
+    const [row] = await this.db.select({ bytes: contentMedia.bytes }).from(contentMedia).where(eq(contentMedia.sha256, sha256));
+    return row ? new Uint8Array(row.bytes) : null;
+  }
+
+  /** Link search: Paths, Lessons and Labs by title or address, as the references the build checks. */
+  async links(query: string) {
+    const q = query.trim().toLowerCase();
+    const items = await this.list('');
+    return items
+      .filter((i) => i.state !== 'retired' && (!q || i.title.toLowerCase().includes(q) || i.slug.includes(q)))
+      .slice(0, 20)
+      .map((i) => ({
+        ref: i.kind === 'path' ? `path:${i.slug}` : i.kind === 'lab' ? `lab:${i.slug}` : `lesson:${i.url.split('/')[2]}/${i.slug}`,
+        title: i.title,
+        kind: i.kind,
+        path: i.path,
+        state: i.state,
+      }));
   }
 
   /** Starts a Draft Path or Lesson; its words come with the editor (#145). */
@@ -174,7 +299,9 @@ export class ContentAdmin {
     const media = mkdtempSync(join(tmpdir(), 'hwdojo-publish-check-'));
     let built: Awaited<ReturnType<typeof buildContent>> | null = null;
     try {
-      built = await buildContent({ contentDir: this.contentDir, contentSet: 'production', media: { dir: media, urlPrefix: '/media' }, source: await postgresSource(this.db, this.contentDir, 'production', overlay) });
+      // Fixtures are only ever built outside production, so a Fixture is checked in the staging build.
+      const set = items.some((i) => i.fixture) ? 'staging' : 'production';
+      built = await buildContent({ contentDir: this.contentDir, contentSet: set, media: { dir: media, urlPrefix: '/media' }, source: await postgresSource(this.db, this.contentDir, set, overlay) });
     } catch (e) {
       if (!(e instanceof ContentBuildError)) throw e;
       for (const p of e.problems.filter((x) => x.severity === 'error')) errors.push(p.message);

@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 import { z as zod } from 'zod';
 import type { z } from 'zod';
 import { splitFrontmatter } from './frontmatter.ts';
-import { type LinkResolution, renderMarkdown } from './markdown.ts';
+import { type LinkResolution, type LinkScheme, renderMarkdown } from './markdown.ts';
 import type { MediaOutput } from './media.ts';
 import {
   type ContentSet,
@@ -503,7 +503,9 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
 
   // ---- links ----
   const isDraft = (status: string) => status === 'draft';
-  const resolverFor = (sourceStatus: string) => (scheme: 'lesson' | 'lab' | 'path', target: string): LinkResolution => {
+  const resolverFor = (sourceStatus: string) => (scheme: LinkScheme, target: string): LinkResolution => {
+    // Articles (#155) aren't built yet, so an article: link names something that doesn't exist yet.
+    if (scheme === 'article') return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(target) ? { error: `Article "${target}" does not exist` } : { error: 'use article:<article>' };
     if (scheme === 'lab') {
       const lab = labs.get(target);
       if (!lab) return { error: `Lab "${target}" does not exist` };

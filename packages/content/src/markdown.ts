@@ -15,7 +15,10 @@ import { unified } from 'unified';
 import { SKIP, visit } from 'unist-util-visit';
 import { type MediaOutput, renderImage, sourceTooLarge } from './media.ts';
 
-/** Result of resolving a `lesson:`, `lab:` or `path:` reference. */
+/** The internal link references: `lesson:<path>/<lesson>`, `path:<path>`, `lab:<lab>`, `article:<article>`. */
+export type LinkScheme = 'lesson' | 'lab' | 'path' | 'article';
+
+/** Result of resolving a `lesson:`, `lab:`, `path:` or `article:` reference. */
 export type LinkResolution = { url: string } | { error: string };
 
 export interface RenderContext {
@@ -23,7 +26,7 @@ export interface RenderContext {
   file: string;
   /** Folder that relative media paths resolve against. */
   dir: string;
-  resolveLink(scheme: 'lesson' | 'lab' | 'path', target: string): LinkResolution;
+  resolveLink(scheme: LinkScheme, target: string): LinkResolution;
   media: MediaOutput;
   error(message: string): void;
   warn(message: string): void;
@@ -95,9 +98,9 @@ function rehypeHwdojoLinksAndMedia(ctx: RenderContext) {
     visit(tree, 'element', (node, index, parent) => {
       if (node.tagName === 'a') {
         const href = String(node.properties.href ?? '');
-        const ref = /^(lesson|lab|path):(.+)$/.exec(href);
+        const ref = /^(lesson|lab|path|article):(.+)$/.exec(href);
         if (ref) {
-          const result = ctx.resolveLink(ref[1] as 'lesson' | 'lab' | 'path', ref[2] ?? '');
+          const result = ctx.resolveLink(ref[1] as LinkScheme, ref[2] ?? '');
           if ('error' in result) ctx.error(`Link ${href}: ${result.error}`);
           else node.properties.href = result.url;
         } else if (ctx.sitePaths?.includes(href.replace(/#.*$/, ''))) {
@@ -105,7 +108,7 @@ function rehypeHwdojoLinksAndMedia(ctx: RenderContext) {
         } else if (href.startsWith('http://')) {
           ctx.warn(`Insecure link ${href}: use https:// if the site supports it`);
         } else if (!/^(https:\/\/|mailto:|#)/.test(href)) {
-          ctx.error(`Link ${href}: use lesson:, lab: or path: references for internal links, or a full https:// URL`);
+          ctx.error(`Link ${href}: use lesson:, path:, lab: or article: references for internal links, or a full https:// URL`);
         }
       }
       if (node.tagName === 'img' && parent && typeof index === 'number') {

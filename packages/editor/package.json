@@ -1,0 +1,20 @@
+{
+  "name": "@hwdojo/editor",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./markdown": "./src/markdown.ts"
+  },
+  "dependencies": {
+    "@milkdown/kit": "7.23.0",
+    "remark-directive": "4.0.0",
+    "unified": "11.0.5",
+    "unist-util-visit": "5.2.0"
+  },
+  "devDependencies": {
+    "@types/mdast": "4.0.4",
+    "jsdom": "29.1.1",
+    "mdast-util-directive": "3.2.1"
+  }
+}

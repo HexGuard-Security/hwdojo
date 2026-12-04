@@ -12,7 +12,7 @@ export default defineConfig({
       {
         test: {
           name: 'content',
-          include: ['packages/content/test/**/*.test.ts', 'packages/bench/test/**/*.test.ts'],
+          include: ['packages/content/test/**/*.test.ts', 'packages/bench/test/**/*.test.ts', 'packages/editor/test/**/*.test.ts'],
           testTimeout: 20_000,
         },
       },

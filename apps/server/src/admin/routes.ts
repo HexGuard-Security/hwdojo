@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { type MetricsReport, RANGES, type Range, toCsv } from '../metrics/report.ts';
 import { canEditContent, canUse, isStaff, sectionsFor, type SectionId } from '@hwdojo/shared/admin-access';
-import type { ContentAdmin } from '../content/admin.ts';
+import { type ContentAdmin, imageType, MAX_IMAGE_BYTES, MEDIA_TYPES } from '../content/admin.ts';
 import type { Releases } from '../content/releases.ts';
 import type { MiddlewareHandler } from 'hono';
 import { ROLES, parseRoles } from './roles.ts';
@@ -180,6 +180,57 @@ export function adminRoutes(
       const error = await content.deleteDraft(id, { id: c.get('viewer').id, admin: isAdmin(c) });
       return error ? c.json({ code: error }, error === 'NOT_FOUND' ? 404 : error === 'NOT_YOURS' ? 403 : 409) : c.json({ ok: true });
     });
+
+    // ---- The editor (#145) ----
+    app.get('/content/items/:id', async (c) => {
+      const id = idOf(c.req.param('id'));
+      const item = id ? await content.get(id) : null;
+      return item ? c.json({ ...item, canEdit: editorOnly(c) }) : c.json({ code: 'NOT_FOUND' }, 404);
+    });
+
+    const saveBody = z.object({
+      body: z.string().max(400_000).optional(),
+      fields: z
+        .object({ title: z.string().trim().min(1).max(120), summary: z.string().max(400), minutes: z.number().int().min(1).max(600) })
+        .partial()
+        .optional(),
+    });
+    app.post('/content/items/:id/save', async (c) => {
+      if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
+      const id = idOf(c.req.param('id'));
+      const parsed = saveBody.safeParse(await c.req.json().catch(() => null));
+      if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+      const result = await content.save(id, parsed.data, c.get('viewer').id);
+      return typeof result === 'string' ? c.json({ code: result }, result === 'NOT_FOUND' ? 404 : 409) : c.json(result);
+    });
+
+    app.post('/content/items/:id/images', async (c) => {
+      if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
+      const id = idOf(c.req.param('id'));
+      if (!id) return c.json({ code: 'BAD_REQUEST' }, 400);
+      if (Number(c.req.header('content-length') ?? 0) > MAX_IMAGE_BYTES) return c.json({ code: 'TOO_LARGE' }, 413);
+      const bytes = new Uint8Array(await c.req.arrayBuffer());
+      const result = await content.addImage(id, c.req.query('name') ?? 'image', bytes, c.get('viewer').id);
+      if (typeof result !== 'string') return c.json(result, 201);
+      return c.json({ code: result }, result === 'NOT_FOUND' ? 404 : result === 'TOO_LARGE' ? 413 : result === 'BAD_IMAGE' ? 415 : 409);
+    });
+
+    app.get('/content/images/:sha{[0-9a-f]{64}}', async (c) => {
+      const bytes = await content.image(c.req.param('sha'));
+      if (!bytes) return c.json({ code: 'NOT_FOUND' }, 404);
+      const head = new TextDecoder().decode(bytes.slice(0, 256)).trimStart();
+      const type = imageType(bytes) ?? (/^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(head) ? 'svg' : null);
+      // Sniffed, never trusted from a name; the sandbox stops an SVG's scripts if it's opened directly.
+      return c.body(bytes as Uint8Array<ArrayBuffer>, 200, {
+        'content-type': type ? MEDIA_TYPES[type]! : 'application/octet-stream',
+        'cache-control': 'private, max-age=31536000, immutable',
+        'x-content-type-options': 'nosniff',
+        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        ...(type ? {} : { 'content-disposition': 'attachment' }),
+      });
+    });
+
+    app.get('/content/links', async (c) => c.json({ links: await content.links(c.req.query('q') ?? '') }));
 
     const withBody = z.object({ with: z.array(z.number().int().positive()).max(50).optional(), note: z.string().trim().max(500).optional() });
     app.post('/content/items/:id/check', async (c) => {

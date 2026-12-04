@@ -152,3 +152,70 @@ describe('Retire and Restore', { timeout: 60_000 }, () => {
     ]);
   });
 });
+
+describe('the editor’s server side (#145)', { timeout: 60_000 }, () => {
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+  it('opens an item with its latest words, and autosave writes them to the working Revision, never the Published one', async () => {
+    const { content } = await setup();
+    const a = await idOf('a');
+    const opened = await content.get(a);
+    expect(opened).toMatchObject({ kind: 'lesson', state: 'published', hasChanges: false, fields: { title: 'Lesson A' } });
+    const published = (await database.current.db.select().from(contentItems).where(eq(contentItems.id, a)))[0]!.publishedRevisionId;
+
+    const first = await content.save(a, { body: 'Edited once.\n', fields: { summary: 'A new summary', level: 'hacked' } }, 'ed-1');
+    const second = await content.save(a, { body: 'Edited twice.\n' }, 'ed-2');
+    expect(second).toEqual(first);
+    const item = (await database.current.db.select().from(contentItems).where(eq(contentItems.id, a)))[0]!;
+    expect(item.publishedRevisionId).toBe(published);
+    const [working] = await database.current.db.select().from(contentRevisions).where(eq(contentRevisions.id, item.workingRevisionId!));
+    expect(working).toMatchObject({ body: 'Edited twice.\n', authorId: 'ed-2', status: 'working' });
+    expect(working!.fields).toMatchObject({ title: 'Lesson A', summary: 'A new summary' });
+    expect(working!.fields).not.toHaveProperty('level');
+    expect(await content.get(a)).toMatchObject({ body: 'Edited twice.\n', hasChanges: true });
+  });
+
+  it('refuses to save while the item is in a Release that hasn’t gone live, or once Retired', async () => {
+    const { content, releases } = await setup();
+    const a = await idOf('a');
+    await content.save(a, { body: 'Ready.\n' }, 'ed-1');
+    await releases.publish(a, 'ed-1');
+    expect(await content.save(a, { body: 'Too soon.\n' }, 'ed-1')).toBe('PUBLISHING');
+    const b = await idOf('b');
+    await database.current.db.update(contentItems).set({ state: 'retired' }).where(eq(contentItems.id, b));
+    expect(await content.save(b, { body: 'x' }, 'ed-1')).toBe('RETIRED');
+  });
+
+  it('takes PNG, JPEG and WebP images up to 2 MB, named from the upload, sniffed rather than trusted', async () => {
+    const { content } = await setup();
+    const a = await idOf('a');
+    expect(await content.addImage(a, 'Probe Pins.PNG', PNG, 'ed-1')).toEqual({ file: 'probe-pins.png' });
+    expect(await content.addImage(a, 'probe pins.png', PNG, 'ed-1')).toEqual({ file: 'probe-pins-2.png' });
+    expect(await content.addImage(a, 'evil.png', Buffer.from('<svg onload="alert(1)"/>'), 'ed-1')).toBe('BAD_IMAGE');
+    expect(await content.addImage(a, 'big.png', Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024)]), 'ed-1')).toBe('TOO_LARGE');
+    const item = await content.get(a);
+    expect(item!.media.map((m) => m.file)).toEqual(expect.arrayContaining(['probe-pins.png', 'probe-pins-2.png']));
+    expect(Buffer.from((await content.image(item!.media.find((m) => m.file === 'probe-pins.png')!.sha256))!)).toEqual(PNG);
+  });
+
+  it('link search finds Paths and Lessons by title as the references the build checks', async () => {
+    const { content } = await setup();
+    expect(await content.links('lesson b')).toEqual([{ ref: 'lesson:p/b', title: 'Lesson B', kind: 'lesson', path: 'A Path', state: 'published' }]);
+    expect((await content.links('a path')).map((l) => l.ref)).toEqual(['path:p']);
+  });
+
+  it('a Fixture is checked in the staging build, where Fixtures are built', async () => {
+    const dir = tree(
+      validTree({
+        'fixtures/catalogue.yaml': 'CHH:\n  - fx\n',
+        'fixtures/paths/fx/path.md': pathMd({ title: 'Fixture Path', modules: oneModule('one') }),
+        'fixtures/paths/fx/lessons/one/index.md': lessonMd('Fixture words.', { title: 'Fixture Lesson' }),
+      }),
+    );
+    await importContent(database.current.db, dir, 'test', NOW);
+    const content = new ContentAdmin(database.current.db, fixedClock(NOW), dir, NO_LABS);
+    const one = await idOf('one');
+    await edit(one, { title: 'Fixture Lesson', summary: 'A fixture lesson summary that is long enough here.', minutes: 5 }, '::figure[Cap]{src="./nothing.png"}\n');
+    expect((await content.check([one])).errors.join('\n')).toMatch(/needs a non-empty alt attribute/);
+  });
+});

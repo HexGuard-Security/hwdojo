@@ -1,5 +1,6 @@
 ---
 import { t } from '@hwdojo/shared';
+import PublishDialog from '../../components/admin/PublishDialog.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 
 ---
@@ -68,22 +69,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       </form>
     </dialog>
 
-    <dialog class="card publish" data-publish-dialog aria-labelledby="publish-h">
-      <form method="dialog" class="dialog-form">
-        <h2 id="publish-h" data-publish-title></h2>
-        <p class="muted" data-publish-checking>{t('admin.content.checking')}</p>
-        <div data-publish-errors hidden><p>{t('admin.content.blocked')}</p><ul></ul></div>
-        <div data-publish-warnings hidden><p>{t('admin.content.warnings')}</p><ul></ul></div>
-        <p data-publish-clear hidden>{t('admin.content.allClear')}</p>
-        <fieldset data-publish-companions hidden><legend>{t('admin.content.companions')}</legend><div></div></fieldset>
-        <label for="publish-note">{t('admin.content.note')}</label>
-        <input id="publish-note" maxlength="500" data-publish-note />
-        <div class="dialog-actions">
-          <button class="button" value="cancel" formnovalidate>{t('admin.cancel')}</button>
-          <button class="button primary" value="publish" data-publish-go disabled>{t('admin.content.publishNow')}</button>
-        </div>
-      </form>
-    </dialog>
+    <PublishDialog />
 
     <dialog class="card" data-confirm-dialog aria-labelledby="confirm-h">
       <form method="dialog" class="dialog-form">

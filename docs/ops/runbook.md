@@ -67,6 +67,11 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **Who can do what:** Editors and Admins start Drafts (New…), delete their own never-published Drafts, and Publish. Admins can delete any never-published Draft, and Retire or Restore with a reason. Reviewers only read.
 - **Publish runs a dry-run production build first,** with the item's new words and any Draft Lessons chosen with a Path. It refuses what would break the build (missing alt text, links to unpublished pages, a Lesson in no Module, invalid fields, server-only material) and warns about search titles and descriptions.
 
+**The editor** (`/admin/content/edit?id=…`):
+- **Where words go:** every change autosaves into the item's working Revision. The live page changes only when someone Publishes, and editing pauses while the item is in a Release that hasn't gone live.
+- **Round trip:** a test opens every Lesson and Path page in the editor and saves it without edits. Any byte change fails CI. Anything the editor can't represent (an unknown directive, a figure with `#id` or `.class`) shows as a read-only raw block and is saved exactly as written.
+- **Images:** until the Media library arrives, images are uploaded as PNG, JPEG or WebP up to 2 MB and stored in `content_media`. The admin serves them only to staff, at `/api/admin/content/images/<sha256>`.
+
 **Content Releases:**
 - **What Publish does:** an Editor or Admin presses Publish (`POST /api/admin/content/items/:id/publish`). The item's working Revision becomes its Published one, and the item joins the pending content Release.
 - **The worker:** `hwdojo-<env>-content-release.timer` runs every 30 s as `hwdojo-deploy`. It starts a Release once Publishes have been quiet for 60 s, or 5 minutes after the first.

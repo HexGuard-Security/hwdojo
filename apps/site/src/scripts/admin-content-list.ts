@@ -1,5 +1,6 @@
 import { formatDateTime } from '@hwdojo/shared/format';
 import { adminViewer } from './admin-gate.ts';
+import { publishDialog } from './admin-publish.ts';
 import { fill, messages } from './session.ts';
 
 /**
@@ -25,11 +26,6 @@ interface Item {
   neverPublished: boolean;
   createdByViewer: boolean;
   readOnly: boolean;
-}
-interface Check {
-  errors: string[];
-  warnings: string[];
-  companions: { id: number; title: string; url: string }[];
 }
 
 const s = messages<string>('admin-messages');
@@ -78,7 +74,8 @@ if ('viewer' in lookup && lookup.viewer.sections.includes('content')) {
     }
     body.replaceChildren(
       ...rows.map((i) => {
-        const title = el('td', {}, i.state === 'draft' ? el('strong', { textContent: i.title }) : el('a', { href: i.url, textContent: i.title }));
+        const editHref = `/admin/content/edit?id=${i.id}`;
+        const title = el('td', {}, i.readOnly ? el('a', { href: i.url, textContent: i.title }) : el('a', { href: editHref, textContent: i.title }));
         if (i.path) title.append(el('span', { className: 'sub', textContent: i.path }));
         const state = el('td', {}, ...chips(i));
         if (i.publishError) state.append(el('span', { className: 'failed-why', textContent: i.publishError }));
@@ -90,6 +87,7 @@ if ('viewer' in lookup && lookup.viewer.sections.includes('content')) {
           b.addEventListener('click', run);
           bar.append(b);
         };
+        if (!i.readOnly) bar.append(el('a', { className: 'button', href: editHref, textContent: t(canEdit && i.state !== 'retired' ? 'admin.content.edit' : 'admin.content.read') }));
         if (i.state !== 'draft') bar.append(el('a', { className: 'button', href: i.url, textContent: t('admin.content.view') }));
         if (!i.readOnly && canEdit) {
           if ((i.state === 'draft' || i.hasChanges) && !i.publishing) button(t('admin.content.publish'), () => void publish(i));
@@ -156,70 +154,12 @@ if ('viewer' in lookup && lookup.viewer.sections.includes('content')) {
   });
 
   // ---- Publish… ----
-  const pubDialog = $<HTMLDialogElement>('[data-publish-dialog]')!;
-  const go = $<HTMLButtonElement>('[data-publish-go]')!;
-  let publishing: { item: Item; with: Set<number> } | null = null;
-  const runCheck = async () => {
-    if (!publishing) return;
-    go.disabled = true;
-    $<HTMLElement>('[data-publish-checking]')!.hidden = false;
-    for (const sel of ['[data-publish-errors]', '[data-publish-warnings]', '[data-publish-clear]']) $<HTMLElement>(sel)!.hidden = true;
-    const res = await api(`/items/${publishing.item.id}/check`, { with: [...publishing.with] });
-    const check = res.ok ? ((await res.json()) as Check) : { errors: [t('admin.error.generic')], warnings: [], companions: [] };
-    $<HTMLElement>('[data-publish-checking]')!.hidden = true;
-    const list = (sel: string, lines: string[]) => {
-      const box = $<HTMLElement>(sel)!;
-      box.hidden = lines.length === 0;
-      box.querySelector('ul')!.replaceChildren(...lines.map((l) => el('li', { textContent: l })));
-    };
-    list('[data-publish-errors]', check.errors);
-    list('[data-publish-warnings]', check.warnings);
-    $<HTMLElement>('[data-publish-clear]')!.hidden = check.errors.length + check.warnings.length > 0;
-    const comp = $<HTMLElement>('[data-publish-companions]')!;
-    const known = [...check.companions, ...[...publishing.with].map((id) => items.find((i) => i.id === id)).filter((i): i is Item => Boolean(i)).map((i) => ({ id: i.id, title: i.title, url: i.url }))];
-    const unique = [...new Map(known.map((c) => [c.id, c])).values()];
-    comp.hidden = unique.length === 0;
-    comp.querySelector('div')!.replaceChildren(
-      ...unique.map((c) => {
-        const box: HTMLInputElement = document.createElement('input');
-        box.type = 'checkbox';
-        box.id = `with-${c.id}`;
-        box.checked = publishing!.with.has(c.id);
-        box.addEventListener('change', () => {
-          if (box.checked) publishing!.with.add(c.id);
-          else publishing!.with.delete(c.id);
-          void runCheck();
-        });
-        const label = document.createElement('label');
-        label.htmlFor = `with-${c.id}`;
-        label.textContent = ` ${c.title}`;
-        const row: HTMLDivElement = document.createElement('div');
-        row.append(box, label);
-        return row;
-      }),
-    );
-    go.disabled = check.errors.length > 0;
-  };
-  const publish = async (item: Item) => {
-    publishing = { item, with: new Set() };
-    $('[data-publish-title]')!.textContent = t('admin.content.publishTitle', { title: item.title });
-    $<HTMLInputElement>('[data-publish-note]')!.value = '';
-    pubDialog.showModal();
-    await runCheck();
-  };
-  go.addEventListener('click', async (e) => {
-    e.preventDefault();
-    if (!publishing) return;
-    const note = $<HTMLInputElement>('[data-publish-note]')!.value.trim();
-    go.disabled = true;
-    const res = await api(`/items/${publishing.item.id}/publish`, { with: [...publishing.with], ...(note ? { note } : {}) });
-    if (!res.ok) {
-      const code = await codeOf(res);
-      if (code === 'CHECKS_FAILED') return void runCheck();
-      status.textContent = s[`admin.content.error.${code}`] ?? t('admin.error.generic');
-    } else status.textContent = t('admin.content.published', { title: publishing.item.title });
-    pubDialog.close();
-    await load();
+  const publish = publishDialog({
+    known: (id) => items.find((i) => i.id === id),
+    done: async (message) => {
+      status.textContent = message;
+      await load();
+    },
   });
 
   // ---- Delete… and Retire… / Restore… ----

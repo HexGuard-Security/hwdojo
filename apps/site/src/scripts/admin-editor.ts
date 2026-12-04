@@ -1,0 +1,250 @@
+import { type HwdojoEditor, mountEditor } from '@hwdojo/editor';
+import { adminGate } from './admin-gate.ts';
+import { publishDialog } from './admin-publish.ts';
+import { fill, messages } from './session.ts';
+
+/**
+ * /admin/content/edit?id=… (spec #139, ticket #145): a Lesson's or Path's page in the block editor.
+ * Every change autosaves to the item's working Revision; the live page changes only on Publish.
+ */
+interface Item {
+  id: number;
+  kind: 'path' | 'lesson';
+  url: string;
+  state: 'draft' | 'published' | 'retired';
+  hasChanges: boolean;
+  publishing: string | null;
+  fields: { title: string | null; summary: string | null; minutes?: number | null };
+  body: string;
+  media: { file: string; sha256: string }[];
+  canEdit: boolean;
+}
+
+const s = messages<string>('admin-messages');
+const t = (k: string, v: Record<string, string> = {}) => fill(s[k] ?? k, v);
+const $ = <T extends Element>(sel: string) => document.querySelector<T>(sel)!;
+const api = (path: string, init?: RequestInit) => fetch(`/api/admin/content${path}`, { credentials: 'same-origin', ...init });
+const postJson = (path: string, body: unknown) => api(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+const id = Number(new URLSearchParams(location.search).get('id'));
+const viewer = await adminGate(s, location.pathname + location.search, 'content');
+$<HTMLElement>('[data-loading]').hidden = true;
+
+if (viewer) {
+  const res = Number.isSafeInteger(id) && id > 0 ? await api(`/items/${id}`) : null;
+  if (!res?.ok) {
+    const gate = $<HTMLElement>('[data-gate]');
+    gate.hidden = false;
+    gate.textContent = t('admin.editor.notFound');
+  } else await open((await res.json()) as Item);
+}
+
+async function open(first: Item) {
+  let item = first;
+  const page = $<HTMLElement>('[data-editor-page]');
+  page.hidden = false;
+  const status = $<HTMLElement>('[data-save-status]');
+  const notice = $<HTMLElement>('[data-notice]');
+  const altWarning = $<HTMLElement>('[data-alt-warning]');
+  const announcer = $<HTMLElement>('[data-announce]');
+  const fieldEls = [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-field]')];
+  const field = (name: string) => fieldEls.find((f) => f.dataset.field === name)!;
+  let media = new Map(item.media.map((m) => [m.file, m.sha256]));
+
+  const editable = () => item.canEdit && item.state !== 'retired' && !item.publishing;
+  const drawHead = () => {
+    $('[data-heading]').textContent = field('title').value || item.fields.title || '';
+    document.title = `${field('title').value || item.fields.title} · ${t('admin.editor.page')} · hwdojo`;
+    const chip = item.state === 'retired' ? 'retired' : item.state === 'draft' ? 'draft' : item.hasChanges ? 'changes' : 'published';
+    $('[data-chip]').textContent = item.publishing ? t('admin.content.chip.publishing') : t(`admin.content.chip.${chip}`);
+    const live = $<HTMLAnchorElement>('[data-live]');
+    live.hidden = item.state !== 'published';
+    live.href = item.url;
+    live.textContent = t('admin.content.view');
+    $<HTMLButtonElement>('[data-publish]').hidden = !(item.canEdit && !item.publishing && item.state !== 'retired' && (item.state === 'draft' || item.hasChanges));
+    notice.hidden = editable();
+    notice.textContent = !item.canEdit ? t('admin.editor.readOnly') : item.state === 'retired' ? t('admin.editor.retired') : t('admin.editor.publishingLock');
+    for (const f of fieldEls) f.readOnly = !editable();
+    $<HTMLElement>('[data-keys-hint]').hidden = !editable();
+  };
+
+  field('title').value = item.fields.title ?? '';
+  field('summary').value = item.fields.summary ?? '';
+  $<HTMLElement>('[data-minutes-row]').hidden = item.kind !== 'lesson';
+  if (item.kind === 'lesson') field('minutes').value = String(item.fields.minutes ?? '');
+  const count = () => ($('[data-summary-count]').textContent = t('admin.editor.summaryCount', { n: String(field('summary').value.length) }));
+  count();
+  drawHead();
+
+  // ---- saving ----
+  let dirty = false;
+  let saving: Promise<void> | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let markdownMode = false;
+  let editor: HwdojoEditor;
+  const markdownBox = $<HTMLTextAreaElement>('[data-markdown]');
+  const body = () => (markdownMode ? markdownBox.value : editor.markdown());
+  const fields = () => {
+    const out: Record<string, unknown> = { summary: field('summary').value };
+    const title = field('title').value.trim();
+    if (title) out.title = title;
+    const minutes = Number(field('minutes').value);
+    if (item.kind === 'lesson' && Number.isInteger(minutes) && minutes > 0) out.minutes = minutes;
+    return out;
+  };
+  const saveNow = async (): Promise<void> => {
+    clearTimeout(timer);
+    if (saving) await saving;
+    if (!dirty || !editable()) return;
+    dirty = false;
+    status.textContent = t('admin.editor.saving');
+    saving = (async () => {
+      const res = await postJson(`/items/${item.id}/save`, { body: body(), fields: fields() }).catch(() => null);
+      saving = null;
+      if (res?.ok) {
+        status.textContent = item.state === 'draft' ? t('admin.editor.savedDraft') : t('admin.editor.saved');
+        if (item.state !== 'draft' && !item.hasChanges) {
+          item = { ...item, hasChanges: true };
+          drawHead();
+        }
+        return;
+      }
+      const code = res ? ((await res.json().catch(() => ({}))) as { code?: string }).code : undefined;
+      dirty = true;
+      if (code === 'PUBLISHING' || code === 'RETIRED') {
+        await reload();
+        return;
+      }
+      status.textContent = t('admin.editor.notSaved', { why: code ? (s[`admin.content.error.${code}`] ?? code) : t('admin.editor.offline') });
+      timer = setTimeout(() => void saveNow(), 5000);
+    })();
+    await saving;
+  };
+  const changed = () => {
+    dirty = true;
+    clearTimeout(timer);
+    timer = setTimeout(() => void saveNow(), 800);
+    const missing = markdownMode ? 0 : editor.missingAlt();
+    altWarning.hidden = missing === 0;
+    altWarning.textContent = t('admin.editor.altMissing', { n: String(missing) });
+  };
+  for (const f of fieldEls)
+    f.addEventListener('input', () => {
+      if (f.dataset.field === 'summary') count();
+      if (f.dataset.field === 'title') drawHead();
+      changed();
+    });
+  markdownBox.addEventListener('input', changed);
+  window.addEventListener('beforeunload', (e) => {
+    if (dirty || saving) e.preventDefault();
+  });
+
+  // ---- the editor ----
+  const toast = $<HTMLElement>('[data-toast]');
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  const mount = async (markdown: string) =>
+    mountEditor({
+      root: $<HTMLElement>('[data-editor]'),
+      markdown,
+      readOnly: !editable(),
+      t: (k, v) => t(`admin.${k}`, v),
+      imageUrl: (src) => {
+        const sha = media.get(src.replace(/^\.\//, ''));
+        return sha ? `/api/admin/content/images/${sha}` : null;
+      },
+      images: () => [...media.keys()].sort(),
+      upload: async (file) => {
+        const res = await api(`/items/${item.id}/images?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file }).catch(() => null);
+        if (!res?.ok) {
+          const code = res ? ((await res.json().catch(() => ({}))) as { code?: string }).code : undefined;
+          status.textContent = code === 'TOO_LARGE' ? t('admin.editor.uploadLarge') : code === 'BAD_IMAGE' ? t('admin.editor.uploadBad') : t('admin.editor.notSaved', { why: t('admin.editor.offline') });
+          return null;
+        }
+        const { file: name } = (await res.json()) as { file: string };
+        const fresh = await api(`/items/${item.id}`);
+        if (fresh.ok) media = new Map(((await fresh.json()) as Item).media.map((m) => [m.file, m.sha256]));
+        status.textContent = t('admin.editor.uploaded', { file: name });
+        return name;
+      },
+      searchLinks: async (q) => {
+        const r = await api(`/links?q=${encodeURIComponent(q)}`).catch(() => null);
+        return r?.ok ? ((await r.json()) as { links: { ref: string; title: string; kind: string; path: string | null }[] }).links : [];
+      },
+      onChange: changed,
+      announce: (m) => (announcer.textContent = m),
+      toast: (message, action) => {
+        clearTimeout(toastTimer);
+        $('[data-toast-text]').textContent = message;
+        const button = $<HTMLButtonElement>('[data-toast-action]');
+        button.hidden = !action;
+        button.textContent = action?.label ?? '';
+        button.onclick = () => {
+          toast.hidden = true;
+          action?.run();
+        };
+        toast.hidden = false;
+        toastTimer = setTimeout(() => (toast.hidden = true), 8000);
+      },
+    });
+  editor = await mount(item.body);
+  const initialMissing = editor.missingAlt();
+  altWarning.hidden = initialMissing === 0;
+  altWarning.textContent = t('admin.editor.altMissing', { n: String(initialMissing) });
+
+  const reload = async () => {
+    const r = await api(`/items/${item.id}`);
+    if (!r.ok) return;
+    const wasEditable = editable();
+    item = (await r.json()) as Item;
+    media = new Map(item.media.map((m) => [m.file, m.sha256]));
+    drawHead();
+    if (wasEditable !== editable()) {
+      // Re-mount so the editor's own read-only state follows (Publishing, Retired).
+      const md = body();
+      await editor.destroy();
+      editor = await mount(md);
+    }
+    if (!editable()) status.textContent = '';
+  };
+  // While a Release is publishing it, check back until it's live and editing opens again.
+  setInterval(() => {
+    if (item.publishing && !document.hidden) void reload();
+  }, 15000);
+
+  // ---- View as Markdown ----
+  const toggle = $<HTMLButtonElement>('[data-markdown-toggle]');
+  toggle.addEventListener('click', async () => {
+    if (!markdownMode) {
+      markdownBox.value = editor.markdown();
+      markdownBox.readOnly = !editable();
+      markdownMode = true;
+    } else {
+      try {
+        editor.setMarkdown(markdownBox.value);
+      } catch (e) {
+        status.textContent = t('admin.editor.markdownBad', { why: String((e as Error).message ?? e) });
+        return;
+      }
+      markdownMode = false;
+      changed();
+    }
+    toggle.setAttribute('aria-pressed', String(markdownMode));
+    $<HTMLElement>('[data-editor]').hidden = markdownMode;
+    $<HTMLElement>('[data-markdown-box]').hidden = !markdownMode;
+    (markdownMode ? markdownBox : editor).focus();
+  });
+
+  // ---- Publish… ----
+  const publish = publishDialog({
+    known: () => undefined,
+    done: async (message) => {
+      await reload();
+      status.textContent = message;
+    },
+  });
+  $<HTMLButtonElement>('[data-publish]').addEventListener('click', async () => {
+    dirty ||= markdownMode;
+    await saveNow();
+    await publish({ id: item.id, title: field('title').value || item.fields.title || '' });
+  });
+}
