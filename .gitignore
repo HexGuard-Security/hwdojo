@@ -11,6 +11,8 @@ playwright-report/
 # Content build outputs
 apps/site/src/generated/
 apps/site/public/media/
+# Media library originals in development and tests (#153)
+.media/
 build/
 web-vitals/
 

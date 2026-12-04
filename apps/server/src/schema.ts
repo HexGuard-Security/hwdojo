@@ -542,6 +542,27 @@ export const contentMedia = pgTable('content_media', {
 });
 
 /**
+ * The media library (spec #139, ticket #153): one row per original image, stored on disk by content
+ * hash (MEDIA_DIR). Revisions refer to images by hash in their `media`. `content_media` held the
+ * bytes before this and is emptied as they move to disk.
+ */
+export const media = pgTable('media', {
+  sha256: text('sha256').primaryKey(),
+  /** The uploaded file's name, for finding it again. */
+  filename: text('filename').notNull(),
+  type: text('type').notNull(),
+  size: bigint('size', { mode: 'number' }).notNull(),
+  width: bigint('width', { mode: 'number' }),
+  height: bigint('height', { mode: 'number' }),
+  /** Default alt text, suggested on insert; each figure keeps its own. */
+  alt: text('alt').notNull().default(''),
+  uploadedBy: text('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+  /** Set by the daily sweep when no Revision uses it; deleted 30 days later. */
+  unusedSince: timestamp('unused_since', { withTimezone: true }),
+});
+
+/**
  * Releases (ADR 0007, ADR 0009; ticket #143): code Releases (a tag or a staging deploy) and
  * content Releases (started by Publish). One row per rebuild of this environment.
  *   pending → building → live → replaced            (the next Release went live)

@@ -15,7 +15,7 @@ const NO_LABS = { contentSet: 'test', urls: [], paths: [], redirects: [], termsV
 
 beforeEach(async () => {
   const db = database.current.db;
-  await db.execute(sql`truncate content_items, content_revisions, content_media, redirects, published_urls, content_moves, releases, release_items restart identity cascade`);
+  await db.execute(sql`truncate content_items, content_revisions, content_media, media, redirects, published_urls, content_moves, releases, release_items restart identity cascade`);
   await db.execute(sql`delete from users where id in ('ed-1', 'ed-2', 'admin-1')`);
   await db.insert(users).values([
     { id: 'ed-1', name: 'Priya', email: 'ed1@test.hwdojo.com' },
@@ -186,16 +186,18 @@ describe('the editor’s server side (#145)', { timeout: 60_000 }, () => {
     expect(await content.save(b, { body: 'x' }, 'ed-1')).toBe('RETIRED');
   });
 
-  it('takes PNG, JPEG and WebP images up to 2 MB, named from the upload, sniffed rather than trusted', async () => {
+  it('takes uploads into the media library and next to the item, named from the upload, sniffed rather than trusted (#153)', async () => {
     const { content } = await setup();
     const a = await idOf('a');
-    expect(await content.addImage(a, 'Probe Pins.PNG', PNG, 'ed-1')).toEqual({ file: 'probe-pins.png' });
-    expect(await content.addImage(a, 'probe pins.png', PNG, 'ed-1')).toEqual({ file: 'probe-pins-2.png' });
-    expect(await content.addImage(a, 'evil.png', Buffer.from('<svg onload="alert(1)"/>'), 'ed-1')).toBe('BAD_IMAGE');
-    expect(await content.addImage(a, 'big.png', Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024)]), 'ed-1')).toBe('TOO_LARGE');
+    expect(await content.addImage(a, 'Probe Pins.PNG', PNG, 'ed-1')).toMatchObject({ file: 'probe-pins.png', sha256: expect.stringMatching(/^[0-9a-f]{64}$/) });
+    // The same image again is the same library image, already next to the item.
+    expect(await content.addImage(a, 'probe pins.png', PNG, 'ed-1')).toMatchObject({ file: 'probe-pins.png' });
+    expect(await content.addImage(a, 'notes.png', Buffer.from('just some text, not an image'), 'ed-1')).toBe('BAD_IMAGE');
+    expect(await content.addImage(a, 'big.png', Buffer.concat([PNG, Buffer.alloc(10 * 1024 * 1024)]), 'ed-1')).toBe('TOO_LARGE');
     const item = await content.get(a);
-    expect(item!.media.map((m) => m.file)).toEqual(expect.arrayContaining(['probe-pins.png', 'probe-pins-2.png']));
-    expect(Buffer.from((await content.image(item!.media.find((m) => m.file === 'probe-pins.png')!.sha256))!)).toEqual(PNG);
+    expect(item!.media.map((m) => m.file)).toContain('probe-pins.png');
+    const stored = Buffer.from((await content.image(item!.media.find((m) => m.file === 'probe-pins.png')!.sha256))!);
+    expect(stored.subarray(0, 4)).toEqual(PNG.subarray(0, 4));
   });
 
   it('link search finds Paths and Lessons by title as the references the build checks', async () => {

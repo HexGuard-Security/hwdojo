@@ -1,5 +1,5 @@
 [Unit]
-Description=hwdojo production backup: pgBackRest full backup and env files to R2
+Description=hwdojo production backup: pgBackRest full backup, env files and media originals to R2
 After=postgresql@18-main.service
 
 [Service]

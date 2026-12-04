@@ -5,7 +5,8 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { type MetricsReport, RANGES, type Range, toCsv } from '../metrics/report.ts';
 import { canEditContent, canUse, isStaff, sectionsFor, type SectionId } from '@hwdojo/shared/admin-access';
-import { type ContentAdmin, imageType, MAX_IMAGE_BYTES, MEDIA_TYPES } from '../content/admin.ts';
+import { type ContentAdmin, MAX_IMAGE_BYTES, MEDIA_TYPES } from '../content/admin.ts';
+import { MIME, sniff } from '../content/media.ts';
 import type { ContentHistory } from '../content/history.ts';
 import type { ContentLocks } from '../content/locks.ts';
 import type { PreviewRenderer } from '../content/preview.ts';
@@ -19,6 +20,26 @@ import { SITE_PAGES } from '@hwdojo/content/model';
 import type { MiddlewareHandler } from 'hono';
 import { ROLES, parseRoles } from './roles.ts';
 import type { Admin, AdminError } from './service.ts';
+
+/** A request body up to `max` bytes, or null once it goes over (whatever Content-Length says). */
+async function readCapped(request: Request, max: number): Promise<Uint8Array | null> {
+  if (Number(request.headers.get('content-length') ?? 0) > max) return null;
+  const reader = request.body?.getReader();
+  if (!reader) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  return new Uint8Array(Buffer.concat(chunks));
+}
 
 export const RECENT_SIGN_IN_MS = 12 * 60 * 60 * 1000;
 
@@ -276,27 +297,59 @@ export function adminRoutes(
       return typeof result === 'string' ? c.json({ code: result }, result === 'NOT_FOUND' ? 404 : 409) : c.json(result);
     });
 
+    const uploadStatus = (code: string) => (code === 'NOT_FOUND' || code === 'NO_SUCH_IMAGE' ? 404 : code === 'TOO_LARGE' ? 413 : code === 'BAD_IMAGE' ? 415 : 409);
     app.post('/content/items/:id/images', async (c) => {
       if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
       const id = idOf(c.req.param('id'));
       if (!id) return c.json({ code: 'BAD_REQUEST' }, 400);
-      if (Number(c.req.header('content-length') ?? 0) > MAX_IMAGE_BYTES) return c.json({ code: 'TOO_LARGE' }, 413);
       const lock = await holding(id, c.get('viewer').id);
       if (!lock.held) return c.json({ code: 'LOCKED', lock }, 409);
-      const bytes = new Uint8Array(await c.req.arrayBuffer());
-      const result = await content.addImage(id, c.req.query('name') ?? 'image', bytes, c.get('viewer').id);
-      if (typeof result !== 'string') return c.json(result, 201);
-      return c.json({ code: result }, result === 'NOT_FOUND' ? 404 : result === 'TOO_LARGE' ? 413 : result === 'BAD_IMAGE' ? 415 : 409);
+      const bytes = await readCapped(c.req.raw, MAX_IMAGE_BYTES);
+      if (!bytes) return c.json({ code: 'TOO_LARGE' }, 413);
+      const result = await content.addImage(id, (c.req.query('name') ?? 'image').slice(0, 200), bytes, c.get('viewer').id);
+      return typeof result === 'string' ? c.json({ code: result }, uploadStatus(result)) : c.json(result, 201);
+    });
+
+    // ---- The media library (#153): everyone with Content browses; Editors and Admins upload, edit and delete ----
+    const library = content.media;
+    app.get('/content/media', async (c) => c.json({ images: await library.list((c.req.query('q') ?? '').slice(0, 100)) }));
+    app.post('/content/media', async (c) => {
+      if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
+      const bytes = await readCapped(c.req.raw, MAX_IMAGE_BYTES);
+      if (!bytes) return c.json({ code: 'TOO_LARGE' }, 413);
+      const result = await library.upload(bytes, (c.req.query('name') ?? 'image').slice(0, 200), c.get('viewer').id);
+      return typeof result === 'string' ? c.json({ code: result }, uploadStatus(result)) : c.json(result, 201);
+    });
+    app.post('/content/media/:sha{[0-9a-f]{64}}/alt', async (c) => {
+      if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
+      const parsed = z.object({ alt: z.string().max(300) }).safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+      const error = await library.setAlt(c.req.param('sha'), parsed.data.alt);
+      return error ? c.json({ code: error }, 404) : c.json({ ok: true });
+    });
+    app.post('/content/media/:sha{[0-9a-f]{64}}/delete', async (c) => {
+      if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
+      const error = await library.remove(c.req.param('sha'));
+      return error ? c.json({ code: error }, error === 'NOT_FOUND' ? 404 : 409) : c.json({ ok: true });
+    });
+    app.post('/content/items/:id/media', async (c) => {
+      if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
+      const id = idOf(c.req.param('id'));
+      const parsed = z.object({ sha256: z.string().regex(/^[0-9a-f]{64}$/) }).safeParse(await c.req.json().catch(() => null));
+      if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+      const lock = await holding(id, c.get('viewer').id);
+      if (!lock.held) return c.json({ code: 'LOCKED', lock }, 409);
+      const result = await content.attach(id, parsed.data.sha256, c.get('viewer').id);
+      return typeof result === 'string' ? c.json({ code: result }, uploadStatus(result)) : c.json(result);
     });
 
     app.get('/content/images/:sha{[0-9a-f]{64}}', async (c) => {
       const bytes = await content.image(c.req.param('sha'));
       if (!bytes) return c.json({ code: 'NOT_FOUND' }, 404);
-      const head = new TextDecoder().decode(bytes.slice(0, 256)).trimStart();
-      const type = imageType(bytes) ?? (/^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(head) ? 'svg' : null);
+      const type = sniff(bytes);
       // Sniffed, never trusted from a name; the sandbox stops an SVG's scripts if it's opened directly.
       return c.body(bytes as Uint8Array<ArrayBuffer>, 200, {
-        'content-type': type ? MEDIA_TYPES[type]! : 'application/octet-stream',
+        'content-type': type ? MIME[type] : 'application/octet-stream',
         'cache-control': 'private, max-age=31536000, immutable',
         'x-content-type-options': 'nosniff',
         'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",

@@ -2,7 +2,7 @@
  * The content build from Postgres (ticket #142): Paths and Lessons from their Revisions, the rest
  * from the content files for now. Writes the same outputs as the files CLI.
  *   DATABASE_URL=… node apps/server/src/content/build-cli.ts --set production|staging|test
- * A production build is refused if any Draft content made it in.
+ * A production build is refused if any Draft content made it in, Draft-only images included.
  */
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -20,7 +20,7 @@ const database = createDatabase(process.env.DATABASE_URL);
 const code = await (async () => {
   try {
     const source = await postgresSource(database.db, resolve(import.meta.dirname, '../../../../content'), set);
-    return await runContentBuild({ set, source, check: (result) => (set === 'production' ? draftLeaks(database.db, result) : []) });
+    return await runContentBuild({ set, source, check: (result, outputs) => (set === 'production' ? draftLeaks(database.db, result, outputs.media) : []) });
   } finally {
     await database.close();
   }

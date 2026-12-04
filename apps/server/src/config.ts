@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { mediaDirFor } from './content/media.ts';
 
 export type AppEnv = 'production' | 'staging' | 'test' | 'development';
 export type MailTransport = 'resend' | 'staging' | 'sink';
@@ -13,6 +14,8 @@ export interface Config {
   serverManifest: string;
   /** The content directory the manifest's file paths (Lab firmware) are relative to. */
   contentDir: string;
+  /** Media library originals, by content hash (#153). */
+  mediaDir: string;
   /** How long an editor must go quiet before Take over (#148); shortened only in tests. */
   lockQuietMs?: number;
   /** Public origin, e.g. https://hwdojo.com. */
@@ -82,6 +85,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     staticDir: resolve(env.STATIC_DIR ?? resolve(import.meta.dirname, '../../site/dist')),
     serverManifest: resolve(env.SERVER_MANIFEST ?? resolve(import.meta.dirname, '../../../build/server-manifest.json')),
     contentDir: resolve(env.CONTENT_DIR ?? resolve(import.meta.dirname, '../../../content')),
+    mediaDir: mediaDirFor(env),
     ...(appEnv === 'test' && env.CONTENT_LOCK_QUIET_MS ? { lockQuietMs: Number(env.CONTENT_LOCK_QUIET_MS) } : {}),
     baseUrl: env.BASE_URL ?? `http://127.0.0.1:${env.PORT ?? 4173}`,
     authSecret: deployed ? required(env, 'AUTH_SECRET') : (env.AUTH_SECRET ?? 'development-only-secret-not-for-deploys-000'),

@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,7 +7,8 @@ import type { Clock } from '@hwdojo/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import type { Db } from '../db.ts';
-import { contentComments, contentItems, contentMedia, contentRevisions, releaseItems, releases, users } from '../schema.ts';
+import { contentComments, contentItems, contentRevisions, releaseItems, releases, users } from '../schema.ts';
+import { MAX_UPLOAD_BYTES, MediaStore, mediaDirFor, type UploadError } from './media.ts';
 import type { Preview } from './preview.ts';
 import { type Overlay, postgresSource } from './store.ts';
 
@@ -88,14 +89,8 @@ function mergeFields(fields: Fields, patch: Fields): Fields {
   for (const k of SEARCH) if (out[k] === null || out[k] === '' || out[k] === false) delete out[k];
   return out;
 }
-export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
-/** The image types the editor takes until the Media library (#153): sniffed, never trusted from the name. */
-export function imageType(bytes: Uint8Array): 'png' | 'jpg' | 'webp' | null {
-  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'png';
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'jpg';
-  if (String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP') return 'webp';
-  return null;
-}
+/** Uploads (#153): checked by `processUpload`; the request body may be this big. */
+export const MAX_IMAGE_BYTES = MAX_UPLOAD_BYTES;
 export const MEDIA_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', gif: 'image/gif', avif: 'image/avif' } as Record<string, string>;
 export type DeleteError = 'NOT_FOUND' | 'NOT_A_DRAFT' | 'NOT_YOURS';
 
@@ -123,7 +118,9 @@ export class ContentAdmin {
   private readonly clock: Clock;
   private readonly contentDir: string;
   private readonly manifest: ServerManifest;
-  constructor(db: Db, clock: Clock, contentDir: string, manifest: ServerManifest) {
+  readonly media: MediaStore;
+  constructor(db: Db, clock: Clock, contentDir: string, manifest: ServerManifest, media?: MediaStore) {
+    this.media = media ?? new MediaStore(db, clock, mediaDirFor());
     this.db = db;
     this.clock = clock;
     this.contentDir = contentDir;
@@ -321,27 +318,37 @@ export class ContentAdmin {
     });
   }
 
-  /** Adds an image next to the item (until the Media library, #153): PNG, JPEG or WebP up to 2 MB. */
-  async addImage(id: number, name: string, bytes: Uint8Array, actorId: string): Promise<{ file: string } | SaveError | 'BAD_IMAGE' | 'TOO_LARGE'> {
-    if (bytes.length > MAX_IMAGE_BYTES) return 'TOO_LARGE';
-    const type = imageType(bytes);
-    if (!type) return 'BAD_IMAGE';
+  /** Uploads an image to the media library and puts it next to the item (#153). */
+  async addImage(id: number, name: string, bytes: Uint8Array, actorId: string): Promise<{ file: string; sha256: string; alt: string } | SaveError | UploadError | 'NO_SUCH_IMAGE'> {
+    if (!(await this.get(id))) return 'NOT_FOUND';
+    const stored = await this.media.upload(bytes, name, actorId);
+    if (typeof stored === 'string') return stored;
+    return this.attach(id, stored.sha256, actorId);
+  }
+
+  /**
+   * Puts a library image next to the item under a file name of its own, for a figure to use, and
+   * returns its default alt text to suggest. Each figure keeps its own alt text.
+   */
+  async attach(id: number, sha256: string, actorId: string): Promise<{ file: string; sha256: string; alt: string } | SaveError | 'NO_SUCH_IMAGE'> {
     const current = await this.get(id);
     if (!current) return 'NOT_FOUND';
-    const stem = slugify(name.replace(/\.[a-z0-9]+$/i, '')) || 'image';
+    const info = await this.media.info(sha256);
+    if (!info) return 'NO_SUCH_IMAGE';
+    const already = current.media.find((m) => m.sha256 === sha256);
+    if (already) return { file: already.file, sha256, alt: info.alt };
+    const ext = info.type === 'jpg' ? 'jpg' : info.type;
+    const stem = slugify(info.filename.replace(/\.[a-z0-9]+$/i, '')) || 'image';
     const taken = new Set(current.media.map((m) => m.file));
-    let file = `${stem}.${type}`;
-    for (let n = 2; taken.has(file); n++) file = `${stem}-${n}.${type}`;
-    const sha256 = createHash('sha256').update(bytes).digest('hex');
-    await this.db.insert(contentMedia).values({ sha256, bytes: Buffer.from(bytes) }).onConflictDoNothing();
+    let file = `${stem}.${ext}`;
+    for (let n = 2; taken.has(file); n++) file = `${stem}-${n}.${ext}`;
     const saved = await this.save(id, { media: { [file]: sha256 } }, actorId);
-    return typeof saved === 'string' ? saved : { file };
+    return typeof saved === 'string' ? saved : { file, sha256, alt: info.alt };
   }
 
   /** An image's bytes, for the editor (staff only: Draft images have no public address). */
   async image(sha256: string) {
-    const [row] = await this.db.select({ bytes: contentMedia.bytes }).from(contentMedia).where(eq(contentMedia.sha256, sha256));
-    return row ? new Uint8Array(row.bytes) : null;
+    return this.media.read(sha256);
   }
 
   /** Link search: Paths, Lessons and Labs by title or address, as the references the build checks. */

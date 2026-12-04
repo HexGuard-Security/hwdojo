@@ -1,5 +1,5 @@
 [Unit]
-Description=hwdojo (@ENV@): retention (delete contact messages older than 12 months)
+Description=hwdojo (@ENV@): retention (old contact messages, discarded drafts, missing-page counts, unused media)
 After=postgresql@18-main.service
 # Production has no release until launch day.
 ConditionPathExists=/srv/hwdojo/@ENV@/current
@@ -17,3 +17,5 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
+# The media sweep deletes originals unused for 30 days (#153).
+ReadWritePaths=-/srv/hwdojo/@ENV@/media

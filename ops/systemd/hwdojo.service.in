@@ -29,6 +29,8 @@ RestrictSUIDSGID=true
 LockPersonality=true
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 ReadOnlyPaths=/srv/hwdojo/@ENV@
+# …except the media library's originals, which uploads add to (#153).
+ReadWritePaths=-/srv/hwdojo/@ENV@/media
 MemoryLow=512M
 
 [Install]

@@ -46,6 +46,13 @@ fi
 log "Migrating"
 MIGRATION_DATABASE_URL=$MIGRATION_DATABASE_URL node apps/server/src/migrate.ts
 
+log "Media originals to disk"
+# The media library (#153): originals live in $SRV/$env/media (made by provision). Images still in
+# Postgres from before move there once; later runs find nothing to move.
+export MEDIA_DIR="$SRV/$env/media"
+[ -d "$MEDIA_DIR" ] || { echo "$MEDIA_DIR is missing: run ops/provision.sh" >&2; exit 1; }
+DATABASE_URL=$MIGRATION_DATABASE_URL node apps/server/src/content/media-cli.ts move
+
 log "Content from Postgres ($content_set)"
 # New items in the content files come in once; Fixtures follow their files; edits to other
 # items in git are listed as a warning (content is edited in the admin now).

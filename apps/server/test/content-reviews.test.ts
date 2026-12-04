@@ -25,7 +25,7 @@ const PEOPLE = [
 
 beforeEach(async () => {
   const db = database.current.db;
-  await db.execute(sql`truncate content_items, content_revisions, content_media, releases, release_items, redirects, published_urls, content_moves, broken_links, content_comments restart identity cascade`);
+  await db.execute(sql`truncate content_items, content_revisions, content_media, media, releases, release_items, redirects, published_urls, content_moves, broken_links, content_comments restart identity cascade`);
   await db.execute(sql`delete from users where id in ${sql.raw(`(${PEOPLE.map((p) => `'${p.id}'`).join(',')})`)}`);
   await db.insert(users).values(PEOPLE);
 });

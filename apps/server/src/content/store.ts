@@ -1,12 +1,12 @@
-import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { type ContentSet, type ContentSource, filesSource, LEVELS, Problems, type SourceLesson, type SourceMedia, type SourcePath, splitFrontmatter } from '@hwdojo/content';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { parse, stringify } from 'yaml';
 import type { Db } from '../db.ts';
-import { contentItems, contentMedia, contentRevisions, publishedUrls, redirects } from '../schema.ts';
+import { contentItems, contentRevisions, publishedUrls, redirects } from '../schema.ts';
+import { MediaStore, mediaDirFor, type MediaType, sniff } from './media.ts';
 import { sitePagesYaml } from './site-pages.ts';
 
 /**
@@ -58,7 +58,8 @@ export async function postgresSource(db: Db, contentDir: string, set: ContentSet
   const ids = [...new Set(items.flatMap((i) => [i.publishedRevisionId, i.workingRevisionId]).filter((id): id is number => id !== null))];
   const revisions = new Map((ids.length ? await db.select().from(contentRevisions).where(inArray(contentRevisions.id, ids)) : []).map((r) => [r.id, r]));
   const hashes = [...new Set([...revisions.values()].flatMap((r) => Object.values(r.media)))];
-  const bytes = new Map((hashes.length ? await db.select().from(contentMedia).where(inArray(contentMedia.sha256, hashes)) : []).map((m) => [m.sha256, m.bytes]));
+  // Originals from the media library's disk store (#153); a build only ever copies what its Revisions use.
+  const bytes = await new MediaStore(db, { now: () => new Date() }, mediaDirFor()).readMany(hashes);
 
   const mediaRoot = mkdtempSync(join(tmpdir(), 'hwdojo-content-media-'));
   const mediaOf = (name: string, rev: Revision): SourceMedia => {
@@ -168,9 +169,9 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
       const out: Record<string, string> = {};
       for (const file of media.files) {
         const data = readFileSync(file);
-        const sha256 = createHash('sha256').update(data).digest('hex');
-        await tx.insert(contentMedia).values({ sha256, bytes: data }).onConflictDoNothing();
-        out[basename(file)] = sha256;
+        const ext = basename(file).split('.').pop()?.toLowerCase() === 'jpeg' ? 'jpg' : basename(file).split('.').pop()?.toLowerCase();
+        const type = (sniff(data) ?? ext) as MediaType;
+        out[basename(file)] = await new MediaStore(tx as unknown as Db, { now: () => now }, mediaDirFor()).put(data, { filename: basename(file), type });
       }
       return out;
     };
@@ -261,7 +262,7 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
  * may appear in what the build produced. (Published items' unpublished changes are never read
  * by a build at all: the source hands over Published Revisions only.) Returns problems found.
  */
-export async function draftLeaks(db: Db, result: { content: { paths: { title: string }[]; lessons: { title: string }[] }; manifest: { urls: string[] } }): Promise<string[]> {
+export async function draftLeaks(db: Db, result: { content: { paths: { title: string }[]; lessons: { title: string }[] }; manifest: { urls: string[] } }, mediaOut?: string): Promise<string[]> {
   const drafts = await db
     .select({ kind: contentItems.kind, pathSlug: contentItems.pathSlug, slug: contentItems.slug, fields: contentRevisions.fields })
     .from(contentItems)
@@ -275,6 +276,30 @@ export async function draftLeaks(db: Db, result: { content: { paths: { title: st
     if (built.has(url)) out.push(`Draft ${d.kind} ${url} is in a production build`);
     const title = (d.fields as Fields | null)?.title;
     if (typeof title === 'string' && titles.has(title)) out.push(`the Draft ${d.kind} title "${title}" is in a production build`);
+  }
+  if (mediaOut) out.push(...(await draftOnlyMedia(db, mediaOut)));
+  return out;
+}
+
+/**
+ * Images only Drafts or unpublished changes use (#153) must not be in a production build. Built
+ * image files are named after the first 12 hex digits of the original's hash.
+ */
+export async function draftOnlyMedia(db: Db, mediaOut: string): Promise<string[]> {
+  if (!existsSync(mediaOut)) return [];
+  const rows = (
+    await db.execute(sql`
+      select m.value as sha256, bool_or(i.published_revision_id = r.id and i.state in ('published', 'retired') and not i.fixture) as live
+      from content_revisions r join content_items i on i.id = r.item_id, jsonb_each_text(r.media) m
+      where r.id = i.published_revision_id or r.id = i.working_revision_id
+      group by m.value`)
+  ).rows as { sha256: string; live: boolean }[];
+  const draftOnly = new Map(rows.filter((r) => !r.live).map((r) => [r.sha256.slice(0, 12), r.sha256]));
+  if (!draftOnly.size) return [];
+  const out: string[] = [];
+  for (const file of readdirSync(mediaOut)) {
+    const sha = draftOnly.get(file.slice(0, 12));
+    if (sha) out.push(`the Draft-only image ${sha} is in a production build (${file})`);
   }
   return out;
 }

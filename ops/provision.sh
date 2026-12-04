@@ -81,6 +81,9 @@ done
 install -d -o root -g root -m 0755 "$SRV"
 for env in "${ENVS[@]}"; do
   install -d -o "$DEPLOY_USER" -g "hwdojo-$env" -m 0750 "$SRV/$env" "$SRV/$env/releases"
+  # Media library originals (#153): the server adds uploads, the deploy user moves and builds from
+  # them; both are in the environment's group, which new files and folders keep (setgid).
+  install -d -o "hwdojo-$env" -g "hwdojo-$env" -m 2770 "$SRV/$env/media"
 done
 install -d -o root -g root -m 0755 "$ETC"
 

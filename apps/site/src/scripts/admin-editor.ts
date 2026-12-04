@@ -3,6 +3,7 @@ import { defaultSearchTitle } from '@hwdojo/content/model';
 import { formatDateTime } from '@hwdojo/shared/format';
 import { type Checkpoint, mountCheckpoint } from './admin-checkpoint.ts';
 import { adminGate } from './admin-gate.ts';
+import { mediaLibrary } from './admin-media.ts';
 import { publishDialog } from './admin-publish.ts';
 import { searchResultEditor } from './admin-search-result.ts';
 import { fill, messages } from './session.ts';
@@ -356,6 +357,8 @@ async function open(first: Item) {
     if (dirty || saving) e.preventDefault();
   });
 
+  const library = mediaLibrary({ t, canEdit: item.canEdit, announce: (m) => (announcer.textContent = m) });
+
   // ---- the editor ----
   const toast = $<HTMLElement>('[data-toast]');
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -382,6 +385,20 @@ async function open(first: Item) {
         if (fresh.ok) media = new Map(((await fresh.json()) as Item).media.map((m) => [m.file, m.sha256]));
         status.textContent = t('admin.editor.uploaded', { file: name });
         return name;
+      },
+      // The media library (#153): pick an image, put it next to this item, suggest its default alt text.
+      library: async () => {
+        const image = await library.pick();
+        if (!image) return null;
+        const res = await postJson(`/items/${item.id}/media`, { sha256: image.sha256 }).catch(() => null);
+        if (!res?.ok) {
+          status.textContent = t('admin.media.error.failed');
+          return null;
+        }
+        const placed = (await res.json()) as { file: string; sha256: string; alt: string };
+        media.set(placed.file, placed.sha256);
+        status.textContent = t('admin.editor.uploaded', { file: placed.file });
+        return { file: placed.file, alt: placed.alt };
       },
       searchLinks: async (q) => {
         const r = await api(`/links?q=${encodeURIComponent(q)}`).catch(() => null);

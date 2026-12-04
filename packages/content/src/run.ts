@@ -12,7 +12,7 @@ const repo = resolve(import.meta.dirname, '../../..');
  * media, and the server-only manifest (outside the static output). Shared by the files CLI and
  * the Postgres one. `check` runs on the result before anything is written.
  */
-export async function runContentBuild(opts: { set: ContentSet; source?: ContentSource; recordUrls?: boolean; check?: (result: BuildResult) => string[] | Promise<string[]> }): Promise<number> {
+export async function runContentBuild(opts: { set: ContentSet; source?: ContentSource; recordUrls?: boolean; check?: (result: BuildResult, outputs: { media: string }) => string[] | Promise<string[]> }): Promise<number> {
   const outputs = {
     model: resolve(repo, 'apps/site/src/generated/content.json'),
     media: resolve(repo, 'apps/site/public/media'),
@@ -25,7 +25,7 @@ export async function runContentBuild(opts: { set: ContentSet; source?: ContentS
       media: { dir: outputs.media, urlPrefix: '/media' },
       ...(opts.source ? { source: opts.source } : {}),
     });
-    const refused = (await opts.check?.(result)) ?? [];
+    const refused = (await opts.check?.(result, { media: outputs.media })) ?? [];
     if (refused.length) {
       console.error(refused.join('\n'));
       return 1;

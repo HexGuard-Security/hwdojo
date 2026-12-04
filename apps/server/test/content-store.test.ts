@@ -5,7 +5,7 @@ import { buildContent, type ContentSet, secretsOf } from '@hwdojo/content';
 import { eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { draftLeaks, importContent, postgresSource } from '../src/content/store.ts';
-import { contentItems, contentMedia, contentRevisions } from '../src/schema.ts';
+import { contentItems, contentRevisions, media } from '../src/schema.ts';
 import { lessonMd, oneModule, pathMd, tree, validTree } from './content-tree.ts';
 import { useTestDatabase } from './test-database.ts';
 
@@ -15,7 +15,7 @@ const NOW = new Date('2026-12-04T09:00:00Z');
 const REPO_CONTENT = resolve(import.meta.dirname, '../../../content');
 
 beforeEach(async () => {
-  await database.current.db.execute(sql`truncate content_items, content_revisions, content_media, redirects, published_urls, content_moves restart identity cascade`);
+  await database.current.db.execute(sql`truncate content_items, content_revisions, content_media, media, redirects, published_urls, content_moves restart identity cascade`);
 });
 
 /** Builds `contentDir` for `set` from the files, and again from Postgres after importing it. */
@@ -52,7 +52,7 @@ describe("today's content, through Postgres", { timeout: 120_000 }, () => {
   it('imports Paths, Lessons, Checkpoints and media once: running it again changes nothing', async () => {
     const db = database.current.db;
     const first = await importContent(db, REPO_CONTENT, 'test', NOW);
-    const counts = async () => (await db.execute(sql`select (select count(*) from content_items) items, (select count(*) from content_revisions) revisions, (select count(*) from content_media) media`)).rows[0];
+    const counts = async () => (await db.execute(sql`select (select count(*) from content_items) items, (select count(*) from content_revisions) revisions, (select count(*) from media) media`)).rows[0];
     const before = await counts();
     const second = await importContent(db, REPO_CONTENT, 'test', NOW);
     expect(first.imported).toBeGreaterThan(10);
@@ -156,7 +156,7 @@ describe('Drafts and unpublished changes', { timeout: 60_000 }, () => {
     const revisions = await database.current.db.select({ media: contentRevisions.media }).from(contentRevisions);
     const used = revisions.flatMap((r) => Object.values(r.media));
     expect(used.length).toBeGreaterThan(0);
-    const stored = await database.current.db.select({ sha256: contentMedia.sha256 }).from(contentMedia);
+    const stored = await database.current.db.select({ sha256: media.sha256 }).from(media);
     expect(new Set(stored.map((m) => m.sha256))).toEqual(new Set(used));
   });
 });

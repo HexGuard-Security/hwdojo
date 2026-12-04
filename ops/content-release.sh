@@ -30,6 +30,7 @@ cd "$release"
 rm -rf apps/site/dist apps/site/dist-server apps/site/.astro apps/site/src/generated/content.json apps/site/public/media build/server-manifest.json
 
 log "Building content from Postgres ($content_set) and the site"
+export MEDIA_DIR="$SRV/$env/media"
 DATABASE_URL=$MIGRATION_DATABASE_URL node apps/server/src/content/build-cli.ts --set "$content_set" || fail "the content build failed (see the worker's log)"
 (cd apps/site && ASTRO_TELEMETRY_DISABLED=1 PUBLIC_TURNSTILE_SITE_KEY="${PUBLIC_TURNSTILE_SITE_KEY:-}" PUBLIC_SENTRY_DSN="$(public_sentry_dsn "$env")" pnpm exec astro build >/dev/null) || fail "the site build failed"
 node packages/content/src/leaks-cli.ts || fail "server-only content leaked into the static output"

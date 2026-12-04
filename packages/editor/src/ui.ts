@@ -37,6 +37,8 @@ export interface EditorOptions {
   images(): string[];
   /** Uploads an image next to this item; returns its file name, or null (having said why). */
   upload(file: File): Promise<string | null>;
+  /** Opens the media library (#153); returns the chosen image's file name next to this item and its default alt text. */
+  library?(): Promise<{ file: string; alt: string } | null>;
   searchLinks(query: string): Promise<LinkChoice[]>;
   /** Called after every change to the document. */
   onChange(): void;
@@ -114,6 +116,14 @@ export async function mountEditor(opts: EditorOptions): Promise<HwdojoEditor> {
       else delete next[key];
       v.dispatch(v.state.tr.setNodeMarkup(pos, undefined, { attributes: next }));
     };
+    /** A chosen image, with its default alt text suggested when this figure has none yet. */
+    const choose = (file: string, suggestedAlt = '') => {
+      const pos = getPos();
+      if (pos === undefined) return;
+      const next: Attrs = { ...attrs(), src: `./${file}` };
+      if (!(next.alt ?? '').trim() && suggestedAlt.trim()) next.alt = suggestedAlt.trim();
+      v.dispatch(v.state.tr.setNodeMarkup(pos, undefined, { attributes: next }));
+    };
     const draw = () => {
       const a = attrs();
       const url = a.src ? opts.imageUrl(a.src) : null;
@@ -132,16 +142,23 @@ export async function mountEditor(opts: EditorOptions): Promise<HwdojoEditor> {
         ...files.map((f) => el('option', { value: f, textContent: f, selected: f === chosen })),
         ...(chosen && !files.includes(chosen) ? [el('option', { value: chosen, textContent: chosen, selected: true })] : []),
         ...(opts.readOnly ? [] : [el('option', { value: '__upload', textContent: t('editor.figure.upload') })]),
+        ...(opts.readOnly || !opts.library ? [] : [el('option', { value: '__library', textContent: t('editor.figure.library') })]),
       );
     };
     alt.addEventListener('input', () => setAttr('alt', alt.value));
     pick.addEventListener('change', async () => {
+      if (pick.value === '__library') {
+        const chosen = await opts.library!();
+        if (chosen) choose(chosen.file, chosen.alt);
+        else draw();
+        return;
+      }
       if (pick.value !== '__upload') return setAttr('src', pick.value ? `./${pick.value}` : '');
-      const input = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
+      const input = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/avif,image/gif,image/svg+xml' });
       input.addEventListener('change', async () => {
         const file = input.files?.[0];
         const name = file ? await opts.upload(file) : null;
-        if (name) setAttr('src', `./${name}`);
+        if (name) choose(name);
         else draw();
       });
       input.click();

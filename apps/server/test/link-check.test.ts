@@ -17,7 +17,7 @@ const NO_LABS = { contentSet: 'test', urls: [], paths: [], redirects: [], termsV
 
 beforeEach(async () => {
   const db = database.current.db;
-  await db.execute(sql`truncate content_items, content_revisions, content_media, releases, release_items, redirects, published_urls, content_moves, broken_links restart identity cascade`);
+  await db.execute(sql`truncate content_items, content_revisions, content_media, media, releases, release_items, redirects, published_urls, content_moves, broken_links restart identity cascade`);
   await db.execute(sql`delete from daily_counters where metric = 'not_found'`);
   await db.execute(sql`delete from app_meta where key like 'link-check:%'`);
 });

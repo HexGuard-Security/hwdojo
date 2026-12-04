@@ -7,6 +7,7 @@ Production data must survive a dead box (ADR 0007). Recovery target: **4 hours**
 | What | How | Where | Kept |
 | --- | --- | --- | --- |
 | The live Postgres cluster (`main`: production and staging) | pgBackRest: continuous WAL archiving (at least every 5 minutes) plus a full backup daily at 02:30 UTC, AES-256 encrypted | R2 bucket `hwdojo-backups`, `/pgbackrest` | 30 days: any moment in the last 30 days can be restored |
+| Media library originals (`/srv/hwdojo/<env>/media`, #153) | Each new file uploaded once, nightly with the full backup (originals are named by content hash and never change) | Same bucket, `media/<env>/<xx>/<sha256>` | Kept; an image deleted from the library stays in the bucket |
 | `/etc/hwdojo/*.env`: every secret, the Flag keys, and `backup.env` with the backup passphrase | `tar`, encrypted with `age` to the owner's public key | Same bucket, `env/hwdojo-env-<day of month>.tar.age` | 31 daily slots, overwritten month by month |
 
 - **Staging rides along.** A physical backup can't leave a database out of a cluster, and staging shares production's cluster. It's small, and restores leave it out with `--db-exclude=hwdojo_staging`.
@@ -81,8 +82,9 @@ Rehearse this once before launch, on a fresh machine, and time it against the 4-
    sudo -u postgres psql -c "drop database hwdojo_staging" && sudo ops/provision.sh   # a fresh, empty staging database
    sudo ops/backups.sh --restart-postgres                                         # archiving, timers and the hook again
    ```
-4. **Code:**
+4. **Media originals:** copy `media/prod/` from the bucket into `/srv/hwdojo/prod/media/`, keeping the `<xx>/<sha256>` layout (for example `rclone copy r2:hwdojo-backups/media/prod /srv/hwdojo/prod/media`), then `sudo chown -R hwdojo-prod:hwdojo-prod /srv/hwdojo/prod/media && sudo find /srv/hwdojo/prod/media -type d -exec chmod 2770 {} +`. The content build stops with "content media … is missing" if any is left out.
+5. **Code:**
    - install the runner with `ops/install-runner.sh`;
    - run the staging deploy: `gh workflow run deploy-staging.yml`;
    - deploy production from a checkout of the newest Release tag: `sudo -u hwdojo-deploy -H bash -lc 'cd <checkout> && ops/deploy.sh prod && ops/smoke.sh prod'`. A rebuilt box has no staging markers, so `ops/release.sh` would refuse; `deploy.sh` alone still does every build check.
-5. **Network:** the Cloudflare tunnel `hwdojo` needs its credentials on the new box (`cloudflared-hwdojo.service`). Then check `https://hwdojo.com/healthz`.
+6. **Network:** the Cloudflare tunnel `hwdojo` needs its credentials on the new box (`cloudflared-hwdojo.service`). Then check `https://hwdojo.com/healthz`.

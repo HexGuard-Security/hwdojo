@@ -22,7 +22,7 @@ const ok = { build: async () => ({ ok: true as const, releaseDir: '/x' }), rollb
 
 beforeEach(async () => {
   const db = database.current.db;
-  await db.execute(sql`truncate content_items, content_revisions, content_media, releases, release_items, redirects, published_urls, content_moves restart identity cascade`);
+  await db.execute(sql`truncate content_items, content_revisions, content_media, media, releases, release_items, redirects, published_urls, content_moves restart identity cascade`);
   await db.execute(sql`delete from users where id in ('admin-1', 'learner-1')`);
   await db.insert(users).values([
     { id: 'admin-1', name: 'Asha', email: 'asha@test.hwdojo.com' },

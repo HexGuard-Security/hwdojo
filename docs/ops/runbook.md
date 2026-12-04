@@ -145,7 +145,13 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - `node apps/server/src/content/build-cli.ts --set …`: the content build from Postgres. A production build is refused if any Draft's address or title is in it.
 - `node apps/server/src/content/release-worker.ts run --env …`: what the timer runs.
 
-**Media bytes** are stored in Postgres by content hash for now, so the database backups cover them. The media library ticket (#153) moves originals to the disk store.
+**The media library** (#153):
+- **Where originals are:** `/srv/hwdojo/<env>/media/<xx>/<sha256>` (`MEDIA_DIR`), made by `ops/provision.sh` (owner and group `hwdojo-<env>`, mode 2770). Their details (file name, size, uploader, default alt text, Unused since) are in the `media` table. Revisions name the images they use by hash.
+- **Uploads:** PNG, JPEG, WebP, AVIF, GIF and SVG up to 10 MB. They are scaled to at most 2,400 px wide and stripped of EXIF (GPS included). SVGs lose scripts, event handlers, `foreignObject`, styles and links. Anything else is refused with a message.
+- **Privacy:** until a Published Revision uses an image, it's only at the admin-only `/api/admin/content/images/<sha256>`. A production build that would contain a Draft-only image is refused ("the Draft-only image … is in a production build").
+- **Cleanup:** the daily retention job marks images no Revision uses (history included) as Unused and deletes them 30 days later. Its log line has `mediaMarkedUnused`, `mediaUsedAgain` and `mediaDeleted`. Deleting an image any Revision uses is refused.
+- **Backups:** `ops/backup-daily.sh` uploads new originals to R2 (`media/<env>/…`) each night; see [backups](backups.md).
+- **Before #153** the bytes were in Postgres (`content_media`). Each deploy runs `node apps/server/src/content/media-cli.ts move`, which moves any left there to disk; afterwards that table is empty.
 
 ## Email
 
