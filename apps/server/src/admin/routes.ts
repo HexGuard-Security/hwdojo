@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { type MetricsReport, RANGES, type Range, toCsv } from '../metrics/report.ts';
 import { canEditContent, canUse, isStaff, sectionsFor, type SectionId } from '@hwdojo/shared/admin-access';
+import type { ContentAdmin } from '../content/admin.ts';
 import type { Releases } from '../content/releases.ts';
 import type { MiddlewareHandler } from 'hono';
 import { ROLES, parseRoles } from './roles.ts';
@@ -33,6 +34,8 @@ export function adminRoutes(
     release?: { revision: string | null; name: string | null };
     /** Content Releases and Publish (#143). */
     releases?: Releases;
+    /** The Content list, Drafts and Publish checks (#144). */
+    content?: ContentAdmin;
   },
 ) {
   const app = new Hono<Env>();
@@ -149,26 +152,80 @@ export function adminRoutes(
 
   app.get('/audit', async (c) => c.json({ actions: await admin.recentActions() }));
 
-  // ---- Content Releases and Publish (spec #139, ticket #143) ----
+  // ---- Content: list, Drafts, Publish, Retire and Restore (#143, #144) ----
   const releases = opts.releases;
-  if (releases) {
-    const publishBody = z.object({ note: z.string().trim().max(500).optional() });
-    app.get('/content/items', async (c) => c.json({ items: await releases.items() }));
-    app.post('/content/items/:id/publish', async (c) => {
-      if (!canEditContent(parseRoles(c.get('viewer').role))) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
-      const id = Number(c.req.param('id'));
-      const parsed = publishBody.safeParse(await c.req.json().catch(() => ({})));
-      if (!Number.isSafeInteger(id) || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
-      const result = await releases.publish(id, c.get('viewer').id, parsed.data.note);
-      if (typeof result === 'string') return c.json({ code: result }, result === 'NOT_FOUND' ? 404 : 409);
-      return c.json(result, 202);
+  const content = opts.content;
+  const editorOnly = (c: { get(k: 'viewer'): Viewer }) => canEditContent(parseRoles(c.get('viewer').role));
+  const isAdmin = (c: { get(k: 'viewer'): Viewer }) => parseRoles(c.get('viewer').role).includes('admin');
+  const idOf = (raw: string) => {
+    const n = Number(raw);
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
+  };
+  if (releases && content) {
+    app.get('/content/items', async (c) => c.json({ items: await content.list(c.get('viewer').id) }));
+
+    const createBody = z.object({ kind: z.enum(['path', 'lesson']), title: z.string(), pathSlug: z.string().optional(), slug: z.string().optional() });
+    app.post('/content/items', async (c) => {
+      if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
+      const parsed = createBody.safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+      const result = await content.createDraft(parsed.data, c.get('viewer').id);
+      return typeof result === 'string' ? c.json({ code: result }, result === 'SLUG_TAKEN' ? 409 : 400) : c.json(result, 201);
     });
+
+    app.post('/content/items/:id/delete', async (c) => {
+      if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
+      const id = idOf(c.req.param('id'));
+      if (!id) return c.json({ code: 'BAD_REQUEST' }, 400);
+      const error = await content.deleteDraft(id, { id: c.get('viewer').id, admin: isAdmin(c) });
+      return error ? c.json({ code: error }, error === 'NOT_FOUND' ? 404 : error === 'NOT_YOURS' ? 403 : 409) : c.json({ ok: true });
+    });
+
+    const withBody = z.object({ with: z.array(z.number().int().positive()).max(50).optional(), note: z.string().trim().max(500).optional() });
+    app.post('/content/items/:id/check', async (c) => {
+      if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
+      const id = idOf(c.req.param('id'));
+      const parsed = withBody.safeParse(await c.req.json().catch(() => ({})));
+      if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+      return c.json(await content.check([id, ...(parsed.data.with ?? [])]));
+    });
+
+    app.post('/content/items/:id/publish', async (c) => {
+      if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
+      const id = idOf(c.req.param('id'));
+      const parsed = withBody.safeParse(await c.req.json().catch(() => ({})));
+      if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+      const ids = [id, ...(parsed.data.with ?? []).filter((x) => x !== id)];
+      // The same checks the dialog showed, again on the server: anything that blocks, refuses.
+      const check = await content.check(ids);
+      if (check.errors.length) return c.json({ code: 'CHECKS_FAILED', errors: check.errors }, 422);
+      const result = await releases.publishMany(ids, c.get('viewer').id, parsed.data.note);
+      if (typeof result === 'string') return c.json({ code: result }, result === 'NOT_FOUND' ? 404 : 409);
+      return c.json({ ...result, warnings: check.warnings }, 202);
+    });
+
+    const stateBody = z.object({ reason });
+    for (const [path, to] of [
+      ['retire', 'retired'],
+      ['restore', 'published'],
+    ] as const) {
+      app.post(`/content/items/:id/${path}`, async (c) => {
+        if (!isAdmin(c)) return c.json({ code: 'ADMIN_REQUIRED' }, 403);
+        const id = idOf(c.req.param('id'));
+        const parsed = stateBody.safeParse(await c.req.json().catch(() => null));
+        if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error?.issues[0]?.message }, 400);
+        const result = await releases.changeState(id, to, c.get('viewer').id, parsed.data.reason);
+        if (typeof result === 'string') return c.json({ code: result }, result === 'NOT_FOUND' ? 404 : 409);
+        return c.json(result, 202);
+      });
+    }
+
     app.get('/releases', async (c) => c.json({ releases: await releases.list() }));
     app.post('/releases/:id/rollback', async (c) => {
-      if (!parseRoles(c.get('viewer').role).includes('admin')) return c.json({ code: 'ADMIN_REQUIRED' }, 403);
+      if (!isAdmin(c)) return c.json({ code: 'ADMIN_REQUIRED' }, 403);
       const parsed = z.object({ reason }).safeParse(await c.req.json().catch(() => null));
-      const id = Number(c.req.param('id'));
-      if (!parsed.success || !Number.isSafeInteger(id)) return c.json({ code: 'BAD_REQUEST', message: parsed.error?.issues[0]?.message }, 400);
+      const id = idOf(c.req.param('id'));
+      if (!parsed.success || !id) return c.json({ code: 'BAD_REQUEST', message: parsed.error?.issues[0]?.message }, 400);
       const error = await releases.requestRollback(id, c.get('viewer').id, parsed.data.reason);
       return error ? c.json({ code: error }, error === 'NOT_FOUND' ? 404 : 409) : c.json({ ok: true }, 202);
     });

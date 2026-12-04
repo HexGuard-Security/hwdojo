@@ -61,6 +61,12 @@ ADR 0009: Paths and Lessons (with their Checkpoints and media) live in Postgres 
 
 Edits to existing items in git are **not** taken. The import lists them as a warning in the deploy log, because content is edited in the admin now. Labs' text, redirects and pricing still come from the files until their tickets move them.
 
+**Drafts in builds:** a Draft is built only if it's a Fixture, and only on staging or in tests. Fixtures exist to exercise Draft handling there. Real Drafts are never built anywhere and are seen in the admin's preview, so an unfinished Draft can never break a Release.
+
+**The Content list** (`/admin/content`):
+- **Who can do what:** Editors and Admins start Drafts (New…), delete their own never-published Drafts, and Publish. Admins can delete any never-published Draft, and Retire or Restore with a reason. Reviewers only read.
+- **Publish runs a dry-run production build first,** with the item's new words and any Draft Lessons chosen with a Path. It refuses what would break the build (missing alt text, links to unpublished pages, a Lesson in no Module, invalid fields, server-only material) and warns about search titles and descriptions.
+
 **Content Releases:**
 - **What Publish does:** an Editor or Admin presses Publish (`POST /api/admin/content/items/:id/publish`). The item's working Revision becomes its Published one, and the item joins the pending content Release.
 - **The worker:** `hwdojo-<env>-content-release.timer` runs every 30 s as `hwdojo-deploy`. It starts a Release once Publishes have been quiet for 60 s, or 5 minutes after the first.

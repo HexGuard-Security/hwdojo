@@ -17,7 +17,9 @@ export const QUIET_MS = 60_000;
 export const MAX_WAIT_MS = 5 * 60_000;
 
 export type Release = typeof releases.$inferSelect;
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 export type PublishError = 'NOT_FOUND' | 'NOTHING_TO_PUBLISH' | 'BUILDING';
+export type StateError = 'NOT_FOUND' | 'NOT_PUBLISHED' | 'NOT_RETIRED' | 'BUILDING';
 export type RollbackError = 'NOT_FOUND' | 'NOT_LATEST' | 'NOTHING_BEFORE';
 
 /** What actually builds and swaps releases on the server; a stand-in in tests. */
@@ -37,45 +39,86 @@ export class Releases {
   }
 
   /** Publishes an item's working Revision into the pending content Release (opening one if needed). */
-  async publish(itemId: number, actorId: string | null, note?: string): Promise<{ releaseId: number } | PublishError> {
+  publish(itemId: number, actorId: string | null, note?: string): Promise<{ releaseId: number } | PublishError> {
+    return this.publishMany([itemId], actorId, note);
+  }
+
+  /** Publishes several items together (a Path with its Draft Lessons): one Release, all or nothing. */
+  async publishMany(itemIds: number[], actorId: string | null, note?: string): Promise<{ releaseId: number } | PublishError> {
+    const now = this.clock.now();
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('hwdojo-content-release'))`);
+      const items = [];
+      for (const id of itemIds) {
+        const [item] = await tx.select().from(contentItems).where(eq(contentItems.id, id)).for('update');
+        if (!item) return 'NOT_FOUND';
+        if (!item.workingRevisionId) return 'NOTHING_TO_PUBLISH';
+        if (await this.building(tx, id)) return 'BUILDING';
+        items.push(item);
+      }
+      const releaseId = await this.pendingRelease(tx, actorId, now);
+      for (const item of items) {
+        await this.attach(tx, releaseId, item.id, item.publishedRevisionId, item.workingRevisionId!, item.state);
+        await tx
+          .update(contentRevisions)
+          .set({ status: 'published', publishedAt: now, authorId: actorId ?? undefined, ...(note ? { note } : {}), contentUpdatedAt: now })
+          .where(eq(contentRevisions.id, item.workingRevisionId!));
+        await tx
+          .update(contentItems)
+          .set({ publishedRevisionId: item.workingRevisionId, workingRevisionId: null, state: item.state === 'draft' ? 'published' : item.state, publishError: null, updatedAt: now })
+          .where(eq(contentItems.id, item.id));
+      }
+      return { releaseId };
+    });
+  }
+
+  /**
+   * Retires a Published item, or restores a Retired one (Admin actions, with a reason). The site
+   * changes through a content Release like a Publish; if that Release fails, the state goes back.
+   */
+  async changeState(itemId: number, to: 'retired' | 'published', actorId: string, reason: string): Promise<{ releaseId: number } | StateError> {
     const now = this.clock.now();
     return this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext('hwdojo-content-release'))`);
       const [item] = await tx.select().from(contentItems).where(eq(contentItems.id, itemId)).for('update');
       if (!item) return 'NOT_FOUND';
-      if (!item.workingRevisionId) return 'NOTHING_TO_PUBLISH';
-      const [building] = await tx
-        .select({ id: releaseItems.releaseId })
-        .from(releaseItems)
-        .innerJoin(releases, eq(releases.id, releaseItems.releaseId))
-        .where(and(eq(releaseItems.itemId, itemId), eq(releases.status, 'building')));
-      if (building) return 'BUILDING';
-
-      let [pending] = await tx.select().from(releases).where(and(eq(releases.kind, 'content'), eq(releases.status, 'pending')));
-      if (!pending) {
-        [pending] = await tx.insert(releases).values({ kind: 'content', status: 'pending', requestedBy: actorId, lastRequestAt: now, createdAt: now }).returning();
-      } else {
-        await tx.update(releases).set({ lastRequestAt: now }).where(eq(releases.id, pending.id));
-      }
-      const releaseId = pending!.id;
-
-      // Already in this Release (published again before it ran): keep the original "from".
-      const [already] = await tx.select().from(releaseItems).where(and(eq(releaseItems.releaseId, releaseId), eq(releaseItems.itemId, itemId)));
-      if (already) {
-        await tx.update(releaseItems).set({ toRevisionId: item.workingRevisionId }).where(and(eq(releaseItems.releaseId, releaseId), eq(releaseItems.itemId, itemId)));
-      } else {
-        await tx.insert(releaseItems).values({ releaseId, itemId, fromRevisionId: item.publishedRevisionId, toRevisionId: item.workingRevisionId, fromState: item.state });
-      }
-      await tx
-        .update(contentRevisions)
-        .set({ status: 'published', publishedAt: now, authorId: actorId ?? undefined, ...(note ? { note } : {}), contentUpdatedAt: now })
-        .where(eq(contentRevisions.id, item.workingRevisionId));
-      await tx
-        .update(contentItems)
-        .set({ publishedRevisionId: item.workingRevisionId, workingRevisionId: null, state: item.state === 'draft' ? 'published' : item.state, publishError: null, updatedAt: now })
-        .where(eq(contentItems.id, itemId));
+      if (to === 'retired' && (item.state !== 'published' || !item.publishedRevisionId)) return 'NOT_PUBLISHED';
+      if (to === 'published' && item.state !== 'retired') return 'NOT_RETIRED';
+      if (await this.building(tx, itemId)) return 'BUILDING';
+      const releaseId = await this.pendingRelease(tx, actorId, now);
+      await this.attach(tx, releaseId, itemId, item.publishedRevisionId, item.publishedRevisionId!, item.state);
+      await tx.update(contentItems).set({ state: to, publishError: null, updatedAt: now }).where(eq(contentItems.id, itemId));
+      const url = item.kind === 'path' ? `/paths/${item.slug}` : `/paths/${item.pathSlug}/${item.slug}`;
+      await tx.insert(adminActions).values({ actorId, targetId: null, action: to === 'retired' ? 'content-retire' : 'content-restore', details: { item: itemId, url }, reason, createdAt: now });
       return { releaseId };
     });
+  }
+
+  private async building(tx: Tx, itemId: number) {
+    const [row] = await tx
+      .select({ id: releaseItems.releaseId })
+      .from(releaseItems)
+      .innerJoin(releases, eq(releases.id, releaseItems.releaseId))
+      .where(and(eq(releaseItems.itemId, itemId), eq(releases.status, 'building')));
+    return Boolean(row);
+  }
+
+  /** The pending content Release (opened now if there isn't one), marked as just joined. */
+  private async pendingRelease(tx: Tx, actorId: string | null, now: Date) {
+    const [pending] = await tx.select().from(releases).where(and(eq(releases.kind, 'content'), eq(releases.status, 'pending')));
+    if (pending) {
+      await tx.update(releases).set({ lastRequestAt: now }).where(eq(releases.id, pending.id));
+      return pending.id;
+    }
+    const [created] = await tx.insert(releases).values({ kind: 'content', status: 'pending', requestedBy: actorId, lastRequestAt: now, createdAt: now }).returning({ id: releases.id });
+    return created!.id;
+  }
+
+  /** Records what the Release moves for an item; joining twice keeps the original "from". */
+  private async attach(tx: Tx, releaseId: number, itemId: number, fromRevisionId: number | null, toRevisionId: number, fromState: string) {
+    const [already] = await tx.select().from(releaseItems).where(and(eq(releaseItems.releaseId, releaseId), eq(releaseItems.itemId, itemId)));
+    if (already) await tx.update(releaseItems).set({ toRevisionId }).where(and(eq(releaseItems.releaseId, releaseId), eq(releaseItems.itemId, itemId)));
+    else await tx.insert(releaseItems).values({ releaseId, itemId, fromRevisionId, toRevisionId, fromState });
   }
 
   /** The pending content Release, if it's due: quiet since the last Publish, or waited long enough. */
@@ -129,9 +172,14 @@ export class Releases {
    * Puts each item a content Release carried back as it was before: the previous Published
    * Revision (or Draft again), with the newer words kept as the working Revision.
    */
-  private async revertItems(tx: Parameters<Parameters<Db['transaction']>[0]>[0], releaseId: number, reason: string | null) {
+  private async revertItems(tx: Tx, releaseId: number, reason: string | null) {
     const items = await tx.select().from(releaseItems).where(eq(releaseItems.releaseId, releaseId));
     for (const ri of items) {
+      if (ri.fromRevisionId === ri.toRevisionId) {
+        // A Retire or Restore: only the state goes back.
+        await tx.update(contentItems).set({ state: ri.fromState, publishError: reason, updatedAt: this.clock.now() }).where(eq(contentItems.id, ri.itemId));
+        continue;
+      }
       await tx.update(contentRevisions).set({ status: 'working', publishedAt: null }).where(eq(contentRevisions.id, ri.toRevisionId));
       await tx
         .update(contentItems)
@@ -208,20 +256,5 @@ export class Releases {
         .map((c) => ({ kind: c.kind, url: c.kind === 'path' ? `/paths/${c.slug}` : `/paths/${c.pathSlug}/${c.slug}`, title: String((c.fields as { title?: unknown }).title ?? c.slug) })),
       canRollBack: r.id === latestLive?.id && rows.some((o) => o.status === 'replaced'),
     }));
-  }
-
-  /** Paths and Lessons with their state and last Publish problem (the Content list arrives in #144). */
-  async items() {
-    const rows = await this.db
-      .select({ id: contentItems.id, kind: contentItems.kind, pathSlug: contentItems.pathSlug, slug: contentItems.slug, state: contentItems.state, publishError: contentItems.publishError, working: contentItems.workingRevisionId, fixture: contentItems.fixture })
-      .from(contentItems)
-      .orderBy(contentItems.fixture, contentItems.pathSlug, contentItems.slug);
-    const pending = await this.db
-      .select({ itemId: releaseItems.itemId, status: releases.status })
-      .from(releaseItems)
-      .innerJoin(releases, eq(releases.id, releaseItems.releaseId))
-      .where(inArray(releases.status, ['pending', 'building']));
-    const publishing = new Map(pending.map((p) => [p.itemId, p.status]));
-    return rows.map((r) => ({ ...r, hasChanges: r.working !== null, publishing: publishing.get(r.id) ?? null }));
   }
 }

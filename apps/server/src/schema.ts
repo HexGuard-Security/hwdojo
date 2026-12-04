@@ -406,6 +406,8 @@ export const contentItems = pgTable(
     publishedRevisionId: bigint('published_revision_id', { mode: 'number' }).references((): AnyPgColumn => contentRevisions.id),
     /** Why the last Publish failed (cleared by the next Publish); shown as "Publish failed". */
     publishError: text('publish_error'),
+    /** Who created it in the admin (Editors may delete only their own never-published Drafts); null for imported items. */
+    createdBy: text('created_by').references((): AnyPgColumn => users.id, { onDelete: 'set null' }),
     workingRevisionId: bigint('working_revision_id', { mode: 'number' }).references((): AnyPgColumn => contentRevisions.id),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

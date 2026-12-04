@@ -25,10 +25,15 @@ const stable = (v: unknown): string =>
 /** The document the build reads: the Revision's fields as frontmatter, with the item's state as its status. */
 const documentOf = (state: string, rev: Revision) => `---\n${stringify({ ...(rev.fields as Fields), status: state })}---\n${rev.body}`;
 
-/** Which Revision a build of `set` reads for an item, or null when the item stays out of it. */
+/**
+ * Which Revision a build of `set` reads for an item, or null when the item stays out of it.
+ * Drafts are built only when they're Fixtures (outside production), which exist to exercise Draft
+ * handling on staging; real Drafts are never built anywhere and are seen in the admin's preview
+ * (#146), so an unfinished one can't break a Release.
+ */
 function revisionFor(item: Item, revisions: Map<number, Revision>, set: ContentSet): Revision | null {
   if (item.fixture && set === 'production') return null;
-  if (item.state === 'draft') return set === 'production' || !item.workingRevisionId ? null : (revisions.get(item.workingRevisionId) ?? null);
+  if (item.state === 'draft') return set === 'production' || !item.fixture || !item.workingRevisionId ? null : (revisions.get(item.workingRevisionId) ?? null);
   return item.publishedRevisionId ? (revisions.get(item.publishedRevisionId) ?? null) : null;
 }
 
@@ -37,9 +42,18 @@ function revisionFor(item: Item, revisions: Map<number, Revision>, set: ContentS
  * pricing and Published URLs still come from the content files until their own tickets move them.
  * Media is written to a fresh folder per build so relative image references resolve as before.
  */
-export async function postgresSource(db: Db, contentDir: string, set: ContentSet): Promise<ContentSource> {
+/**
+ * A dry run of Publish (#144): items as if `revisionId` were their Published Revision and `state`
+ * their state, so Publish can check a production build before anything changes.
+ */
+export type Overlay = Map<number, { revisionId: number; state: string }>;
+
+export async function postgresSource(db: Db, contentDir: string, set: ContentSet, overlay: Overlay = new Map()): Promise<ContentSource> {
   const files = filesSource(contentDir, set);
-  const items = await db.select().from(contentItems).orderBy(asc(contentItems.fixture), asc(contentItems.pathSlug), asc(contentItems.slug));
+  const items = (await db.select().from(contentItems).orderBy(asc(contentItems.fixture), asc(contentItems.pathSlug), asc(contentItems.slug))).map((item) => {
+    const o = overlay.get(item.id);
+    return o ? { ...item, state: o.state, publishedRevisionId: o.revisionId } : item;
+  });
   const ids = [...new Set(items.flatMap((i) => [i.publishedRevisionId, i.workingRevisionId]).filter((id): id is number => id !== null))];
   const revisions = new Map((ids.length ? await db.select().from(contentRevisions).where(inArray(contentRevisions.id, ids)) : []).map((r) => [r.id, r]));
   const hashes = [...new Set([...revisions.values()].flatMap((r) => Object.values(r.media)))];
@@ -91,7 +105,8 @@ export async function postgresSource(db: Db, contentDir: string, set: ContentSet
 
   // The catalogue: listed Paths by Level, in catalogue order.
   const catalogue = Object.fromEntries(LEVELS.map((l) => [l, [] as string[]]));
-  for (const path of items.filter((i) => i.kind === 'path' && i.position !== null).sort((a, b) => (a.position ?? 0) - (b.position ?? 0))) {
+  // Retired Paths leave the catalogue (retiring in the admin can't edit it, #144).
+  for (const path of items.filter((i) => i.kind === 'path' && i.position !== null && i.state !== 'retired').sort((a, b) => (a.position ?? 0) - (b.position ?? 0))) {
     const rev = revisionFor(path, revisions, set);
     const level = rev ? (rev.fields as Fields).level : null;
     if (typeof level === 'string' && level in catalogue) catalogue[level]!.push(path.slug);

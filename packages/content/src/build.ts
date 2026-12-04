@@ -472,7 +472,8 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
             problems.error(f, exists ? `Lab "${item.lab}" is a Draft` : `Lab "${item.lab}" does not exist`);
             continue;
           }
-          if (lab.fm.status === 'retired') problems.error(f, `Lab "${item.lab}" is Retired and must be removed from its Module`);
+          // Retiring in the admin can't edit the Path (#144): a Retired Lab is simply left out of its Module.
+          if (lab.fm.status === 'retired') problems.warn(f, `Lab "${item.lab}" is Retired, so it is left out of its Module`);
           else if (lab.fm.status === 'draft' && path.fm.status === 'published') problems.error(f, `a Published Path may not include the Draft Lab "${item.lab}"`);
           if (lab.fm.status === 'published' && !item.optional) publishedRequired++;
           continue;
@@ -485,13 +486,14 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
           continue;
         }
         listed.set(item.lesson, (listed.get(item.lesson) ?? 0) + 1);
-        if (lesson.fm.status === 'retired') problems.error(f, `Lesson "${item.lesson}" is Retired and must be removed from its Module`);
+        if (lesson.fm.status === 'retired') problems.warn(f, `Lesson "${item.lesson}" is Retired, so it is left out of its Module`);
         if (lesson.fm.status === 'published' && !item.optional) publishedRequired++;
       }
     }
     for (const lesson of path.lessons.values()) {
       const count = listed.get(lesson.slug) ?? 0;
-      if (lesson.fm.status !== 'retired' && count === 0) problems.error(rel(lesson.file), 'Lesson is not listed in any Module of its Path');
+      // A new Draft Lesson isn't in a Module until its Path is edited; a Published one must be.
+      if (lesson.fm.status === 'published' && count === 0) problems.error(rel(lesson.file), 'Lesson is not listed in any Module of its Path');
       if (count > 1) problems.error(rel(lesson.file), 'Lesson is listed more than once in its Path');
     }
     if (path.fm.status === 'published' && publishedRequired === 0) {
@@ -518,6 +520,8 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
     if (!pathSlug || !lessonSlug || rest.length) return { error: 'use lesson:<path>/<lesson>' };
     const path = paths.get(pathSlug);
     const lesson = path?.lessons.get(lessonSlug);
+    // A Lesson the source holds but didn't hand over (a Postgres build leaves Drafts out) is a Draft, not missing.
+    if (path && !lesson && path.lessonSlugs.has(lessonSlug)) return { error: `Lesson "${target}" is a Draft` };
     if (!path || !lesson) return { error: `Lesson "${target}" does not exist` };
     if ((isDraft(lesson.fm.status) || isDraft(path.fm.status)) && !isDraft(sourceStatus)) return { error: `Lesson "${target}" is a Draft` };
     return { url: lessonUrl(pathSlug, lessonSlug) };

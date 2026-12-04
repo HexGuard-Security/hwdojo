@@ -93,36 +93,43 @@ describe("today's content, through Postgres", { timeout: 120_000 }, () => {
 });
 
 describe('Drafts and unpublished changes', { timeout: 60_000 }, () => {
-  const root = () =>
-    tree(
-      validTree({
-        'paths/p/path.md': pathMd({ modules: oneModule('a', 'b', 'secret') }),
-        'paths/p/lessons/secret/index.md': lessonMd('Unreleased material.', { title: 'Secret Lesson', status: 'draft' }),
-        'paths/d/path.md': pathMd({ title: 'Draft Path', status: 'draft', modules: oneModule('x') }),
-        'paths/d/lessons/x/index.md': lessonMd('Draft path lesson.', { title: 'Draft Path Lesson', status: 'draft' }),
-        'catalogue.yaml': 'CHH:\n  - p\n  - d\n',
-      }),
-    );
+  const draftFiles = () =>
+    validTree({
+      'paths/p/path.md': pathMd({ modules: oneModule('a', 'b', 'secret') }),
+      'paths/p/lessons/secret/index.md': lessonMd('Unreleased material.', { title: 'Secret Lesson', status: 'draft' }),
+      'paths/d/path.md': pathMd({ title: 'Draft Path', status: 'draft', modules: oneModule('x') }),
+      'paths/d/lessons/x/index.md': lessonMd('Draft path lesson.', { title: 'Draft Path Lesson', status: 'draft' }),
+      'catalogue.yaml': 'CHH:\n  - p\n  - d\n',
+    });
+  const root = () => tree(draftFiles());
 
-  it('a production build never contains a Draft Path or Lesson, and staging does', async () => {
-    const dir = root();
-    const { files, fromDb } = await bothWays(dir, 'production');
-    expect(JSON.stringify(fromDb.content)).toBe(JSON.stringify(files.content));
-    expect(JSON.stringify(fromDb.content)).not.toContain('Secret Lesson');
-    expect(JSON.stringify(fromDb.content)).not.toContain('Unreleased material');
-    expect(fromDb.manifest.urls).toEqual(['/paths/p', '/paths/p/a', '/paths/p/b']);
-    expect(await draftLeaks(database.current.db, fromDb)).toEqual([]);
-
-    const staging = await buildContent({ contentDir: dir, contentSet: 'staging', media: { dir: mkdtempSync(join(tmpdir(), 'm-')), urlPrefix: '/media' }, source: await postgresSource(database.current.db, dir, 'staging') });
-    expect(staging.manifest.urls).toContain('/paths/p/secret');
+  it('no build contains a real Draft Path or Lesson; staging builds Fixture Drafts only', async () => {
+    const dir = tree({
+      ...draftFiles(),
+      'fixtures/catalogue.yaml': 'CHH:\n  - fx\n',
+      'fixtures/paths/fx/path.md': pathMd({ title: 'Fixture Path', modules: oneModule('fxp', 'fxd') }),
+      'fixtures/paths/fx/lessons/fxp/index.md': lessonMd('Fixture published.', { title: 'Fixture Published Lesson' }),
+      'fixtures/paths/fx/lessons/fxd/index.md': lessonMd('Fixture draft.', { title: 'Fixture Draft Lesson', status: 'draft' }),
+    });
+    await importContent(database.current.db, dir, 'staging', NOW);
+    const media = () => ({ dir: mkdtempSync(join(tmpdir(), 'm-')), urlPrefix: '/media' });
+    for (const set of ['production', 'staging'] as const) {
+      const built = await buildContent({ contentDir: dir, contentSet: set, media: media(), source: await postgresSource(database.current.db, dir, set) });
+      const json = JSON.stringify(built.content);
+      expect(json, set).not.toContain('Secret Lesson');
+      expect(json, set).not.toContain('Unreleased material');
+      expect(json, set).not.toContain('Draft Path Lesson');
+      expect(built.manifest.urls, set).not.toContain('/paths/p/secret');
+      expect(built.manifest.urls.includes('/paths/fx/fxd'), set).toBe(set === 'staging');
+      if (set === 'production') expect(await draftLeaks(database.current.db, built)).toEqual([]);
+    }
   });
 
   it('the draft-leak check refuses a production build that contains Draft content', async () => {
-    const dir = root();
-    await importContent(database.current.db, dir, 'production', NOW);
-    // A staging build (which includes Drafts) passed off as production must be refused.
-    const staging = await buildContent({ contentDir: dir, contentSet: 'staging', media: { dir: mkdtempSync(join(tmpdir(), 'm-')), urlPrefix: '/media' }, source: await postgresSource(database.current.db, dir, 'staging') });
-    expect(await draftLeaks(database.current.db, staging)).toEqual(
+    await importContent(database.current.db, root(), 'production', NOW);
+    // A build that (wrongly) carried the Draft Lesson must be refused.
+    const leaky = { content: { paths: [], lessons: [{ title: 'Secret Lesson' }] }, manifest: { urls: ['/paths/p', '/paths/p/secret'] } };
+    expect(await draftLeaks(database.current.db, leaky)).toEqual(
       expect.arrayContaining(['Draft lesson /paths/p/secret is in a production build', 'the Draft lesson title "Secret Lesson" is in a production build']),
     );
   });

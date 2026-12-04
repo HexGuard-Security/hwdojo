@@ -1,0 +1,154 @@
+import { fixedClock } from '@hwdojo/shared';
+import { eq, sql } from 'drizzle-orm';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ContentAdmin } from '../src/content/admin.ts';
+import { QUIET_MS, Releases } from '../src/content/releases.ts';
+import { importContent } from '../src/content/store.ts';
+import { adminActions, contentItems, contentRevisions, users } from '../src/schema.ts';
+import { lessonMd, oneModule, pathMd, tree, validTree } from './content-tree.ts';
+import { useTestDatabase } from './test-database.ts';
+
+// The Content list, Drafts, Publish checks, Retire and Restore (spec #139, ticket #144).
+const database = useTestDatabase();
+const NOW = new Date('2026-12-04T09:00:00Z');
+const NO_LABS = { contentSet: 'test', urls: [], paths: [], redirects: [], termsVersion: null, lessons: [], labs: [], pricing: { placeholder: true, plans: [] }, checkpoints: {} } as never;
+
+beforeEach(async () => {
+  const db = database.current.db;
+  await db.execute(sql`truncate content_items, content_revisions, content_media, releases, release_items restart identity cascade`);
+  await db.execute(sql`delete from users where id in ('ed-1', 'ed-2', 'admin-1')`);
+  await db.insert(users).values([
+    { id: 'ed-1', name: 'Priya', email: 'ed1@test.hwdojo.com' },
+    { id: 'ed-2', name: 'Sam', email: 'ed2@test.hwdojo.com' },
+    { id: 'admin-1', name: 'Admin', email: 'admin1@test.hwdojo.com' },
+  ]);
+});
+
+async function setup(extra: Record<string, string> = {}) {
+  const dir = tree(validTree(extra));
+  await importContent(database.current.db, dir, 'test', NOW);
+  const clock = fixedClock(NOW);
+  return { dir, clock, content: new ContentAdmin(database.current.db, clock, dir, NO_LABS), releases: new Releases(database.current.db, clock) };
+}
+
+/** Gives an item a working Revision with these fields and body. */
+async function edit(id: number, fields: Record<string, unknown>, body: string, authorId: string | null = null) {
+  const db = database.current.db;
+  const [rev] = await db.insert(contentRevisions).values({ itemId: id, status: 'working', fields, body, authorId }).returning();
+  await db.update(contentItems).set({ workingRevisionId: rev!.id }).where(eq(contentItems.id, id));
+}
+const idOf = async (slug: string) => (await database.current.db.select().from(contentItems).where(eq(contentItems.slug, slug)))[0]!.id;
+
+describe('the Content list', { timeout: 60_000 }, () => {
+  it('shows each item with its state, unpublished changes, Publish problems and who changed it', async () => {
+    const { content, releases, clock } = await setup();
+    const a = await idOf('a');
+    await edit(a, { title: 'Lesson A', summary: 'A lesson summary.', minutes: 5 }, 'Changed.\n', 'ed-1');
+    const draft = await content.createDraft({ kind: 'lesson', title: 'Brand new Lesson', pathSlug: 'p' }, 'ed-2');
+    const list = await content.list('ed-1');
+    expect(list.find((i) => i.id === a)).toMatchObject({ state: 'published', hasChanges: true, changedBy: 'Priya', mine: true, path: 'A Path', url: '/paths/p/a' });
+    expect(list.find((i) => i.id === (draft as { id: number }).id)).toMatchObject({ state: 'draft', neverPublished: true, mine: false, title: 'Brand new Lesson' });
+    expect(list.find((i) => i.slug === 'b')).toMatchObject({ state: 'published', hasChanges: false, changedBy: 'Imported' });
+
+    await releases.publish(a, 'ed-1');
+    expect((await content.list('ed-1')).find((i) => i.id === a)?.publishing).toBe('pending');
+    clock.advance(QUIET_MS + 1);
+    await releases.runDue({ build: async () => ({ ok: false, error: 'smoke failed' }), rollback: async () => ({ ok: true }) });
+    expect((await content.list('ed-1')).find((i) => i.id === a)).toMatchObject({ publishError: 'Publish failed: smoke failed', hasChanges: true, publishing: null });
+  });
+});
+
+describe('Drafts', { timeout: 60_000 }, () => {
+  it('New… starts a Draft Path or Lesson with a slug from its title, refusing a taken slug or an unknown Path', async () => {
+    const { content } = await setup();
+    expect(await content.createDraft({ kind: 'path', title: 'Radio & RF basics' }, 'ed-1')).toEqual({ id: expect.any(Number), url: '/paths/radio-rf-basics' });
+    expect(await content.createDraft({ kind: 'path', title: 'Radio RF basics' }, 'ed-1')).toBe('SLUG_TAKEN');
+    expect(await content.createDraft({ kind: 'lesson', title: 'X', pathSlug: 'nowhere' }, 'ed-1')).toBe('NO_SUCH_PATH');
+    expect(await content.createDraft({ kind: 'lesson', title: 'Bad', slug: 'Not A Slug' }, 'ed-1')).toBe('BAD_SLUG');
+    expect(await content.createDraft({ kind: 'lesson', title: '  ' }, 'ed-1')).toBe('BAD_TITLE');
+  });
+
+  it('Editors delete only their own never-published Drafts; Admins any Draft; nothing Published', async () => {
+    const { content } = await setup();
+    const mine = (await content.createDraft({ kind: 'lesson', title: 'Mine', pathSlug: 'p' }, 'ed-1')) as { id: number };
+    const theirs = (await content.createDraft({ kind: 'lesson', title: 'Theirs', pathSlug: 'p' }, 'ed-2')) as { id: number };
+    expect(await content.deleteDraft(theirs.id, { id: 'ed-1', admin: false })).toBe('NOT_YOURS');
+    expect(await content.deleteDraft(mine.id, { id: 'ed-1', admin: false })).toBeNull();
+    expect(await content.deleteDraft(theirs.id, { id: 'admin-1', admin: true })).toBeNull();
+    expect(await content.deleteDraft(await idOf('a'), { id: 'admin-1', admin: true })).toBe('NOT_A_DRAFT');
+    expect((await content.list('ed-1')).map((i) => i.title)).not.toContain('Mine');
+  });
+
+  it('a real Draft never breaks a build, however unfinished: it is not built until Published', async () => {
+    const { content } = await setup();
+    await content.createDraft({ kind: 'path', title: 'Empty so far' }, 'ed-1');
+    // Checking an unrelated Publish builds production with everything else as it is.
+    const b = await idOf('b');
+    await edit(b, { title: 'Lesson B', summary: 'A lesson summary that is long enough to be useful.', minutes: 5 }, 'Second, revised.\n');
+    expect((await content.check([b])).errors).toEqual([]);
+  });
+});
+
+describe('Publish checks', { timeout: 60_000 }, () => {
+  it('refuse missing alt text, links to unpublished pages and a Lesson in no Module, with the build’s own words', async () => {
+    const { content } = await setup();
+    const a = await idOf('a');
+    const draft = (await content.createDraft({ kind: 'lesson', title: 'Unfinished', pathSlug: 'p' }, 'ed-1')) as { id: number };
+    await edit(a, { title: 'Lesson A', summary: 'A lesson summary.', minutes: 5 }, 'See [the new one](lesson:p/unfinished).\n\n![](./missing.svg)\n');
+    const errors = (await content.check([a])).errors.join('\n');
+    expect(errors).toContain('Lesson "p/unfinished" is a Draft');
+    expect(errors).toMatch(/Image \.\/missing\.svg needs alt text/);
+
+    await edit(draft.id, { title: 'Unfinished', summary: 'S', minutes: 5 }, 'Words.\n');
+    expect((await content.check([draft.id])).errors.join('\n')).toContain('Lesson is not listed in any Module of its Path');
+  });
+
+  it('warn, without blocking, about long search titles, thin or long descriptions and duplicate titles', async () => {
+    const { content } = await setup();
+    const a = await idOf('a');
+    await edit(a, { title: 'A very long Lesson title that keeps going well past the limit', summary: 'Too short.', minutes: 5 }, 'First.\n');
+    const b = await idOf('b');
+    await edit(b, { title: 'Lesson A', summary: 'x'.repeat(170), minutes: 5 }, 'Second.\n');
+    const result = await content.check([a, b]);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings.join('\n')).toMatch(/is over 60 characters/);
+    expect(result.warnings.join('\n')).toMatch(/under 50 characters/);
+    expect(result.warnings.join('\n')).toMatch(/over 160 characters/);
+  });
+
+  it('a Path offers its Draft Lessons, and publishing them together passes where the Path alone would fail', async () => {
+    const { content } = await setup({ 'paths/p/path.md': pathMd({ modules: oneModule('a', 'b', 'c') }), 'paths/p/lessons/c/index.md': lessonMd('Third.', { title: 'Lesson C', status: 'draft' }) });
+    const p = await idOf('p');
+    const c = await idOf('c');
+    await edit(p, { title: 'A Path', level: 'CHH', summary: 'A summary.', modules: [{ slug: 'basics', title: 'Basics', items: [{ lesson: 'a' }, { lesson: 'b' }, { lesson: 'c' }] }] }, 'Intro, revised.\n');
+    const alone = await content.check([p]);
+    expect(alone.companions).toEqual([{ id: c, title: 'Lesson C', url: '/paths/p/c' }]);
+    expect((await content.check([p, c])).errors).toEqual([]);
+  });
+});
+
+describe('Retire and Restore', { timeout: 60_000 }, () => {
+  it('are Admin actions that go out in a content Release; a failed Release puts the state back', async () => {
+    const { releases, clock } = await setup();
+    const b = await idOf('b');
+    expect(await releases.changeState(b, 'retired', 'admin-1', 'Outdated')).toMatchObject({ releaseId: expect.any(Number) });
+    expect((await database.current.db.select().from(contentItems).where(eq(contentItems.id, b)))[0]!.state).toBe('retired');
+    clock.advance(QUIET_MS + 1);
+    await releases.runDue({ build: async () => ({ ok: false, error: 'checks failed' }), rollback: async () => ({ ok: true }) });
+    const after = (await database.current.db.select().from(contentItems).where(eq(contentItems.id, b)))[0]!;
+    expect(after).toMatchObject({ state: 'published', publishError: 'Publish failed: checks failed' });
+    expect(after.workingRevisionId).toBeNull();
+
+    expect(await releases.changeState(b, 'published', 'admin-1', 'x')).toBe('NOT_RETIRED');
+    await releases.changeState(b, 'retired', 'admin-1', 'Outdated');
+    clock.advance(QUIET_MS + 1);
+    await releases.runDue({ build: async () => ({ ok: true, releaseDir: '/x' }), rollback: async () => ({ ok: true }) });
+    expect(await releases.changeState(b, 'published', 'admin-1', 'Still useful')).toMatchObject({ releaseId: expect.any(Number) });
+    const actions = await database.current.db.select().from(adminActions).where(eq(adminActions.actorId, 'admin-1'));
+    expect(actions.map((x) => [x.action, x.reason])).toEqual([
+      ['content-retire', 'Outdated'],
+      ['content-retire', 'Outdated'],
+      ['content-restore', 'Still useful'],
+    ]);
+  });
+});

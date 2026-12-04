@@ -18,6 +18,7 @@ import { ingestOrigin, sentryReporter } from './monitoring.ts';
 import { accountRoutes } from './account/routes.ts';
 import { AccountService } from './account/service.ts';
 import { adminRoutes } from './admin/routes.ts';
+import { ContentAdmin } from './content/admin.ts';
 import { Releases } from './content/releases.ts';
 import { Admin } from './admin/service.ts';
 import { Flags } from './flags/service.ts';
@@ -112,6 +113,7 @@ export async function createServices(
       report: new MetricsReport(database.db, manifest, clock),
       release: currentRelease(),
       releases: new Releases(database.db, clock),
+      content: new ContentAdmin(database.db, clock, config.contentDir, manifest),
       async viewerOf(request) {
         const session = await auth.api.getSession({ headers: request.headers });
         if (!session) return null;

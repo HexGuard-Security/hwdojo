@@ -272,6 +272,24 @@ describe('Labs', () => {
   });
 });
 
+describe('Retired and Draft items in Modules (retiring in the admin can\'t edit the Path, #144)', () => {
+  it('leaves a Retired Lesson or Lab still listed out of its Module, with a warning', async () => {
+    const files = validTree({
+      ...labFiles('old', { status: 'retired' }),
+      'paths/p/path.md': pathMd({ modules: `${oneModule('a', 'b')}\n      - lab: old` }),
+      'paths/p/lessons/b/index.md': lessonMd('B', { status: 'retired' }),
+    });
+    const { content, warnings } = await build(tree(files));
+    expect(content.paths[0]?.modules[0]?.items.map((i) => i.slug)).toEqual(['a']);
+    expect(warnings.map((w) => w.message)).toEqual(expect.arrayContaining(['Lesson "b" is Retired, so it is left out of its Module', 'Lab "old" is Retired, so it is left out of its Module']));
+  });
+
+  it('lets a Draft Lesson sit outside every Module (it is added when its Path is edited)', async () => {
+    const { content } = await build(tree(validTree({ 'paths/p/lessons/new/index.md': lessonMd('New.', { status: 'draft' }) })), 'test');
+    expect(content.lessons.map((l) => l.slug)).toContain('new');
+  });
+});
+
 describe('the build fails on', () => {
   const cases: [string, Record<string, string | Buffer>, string][] = [
     ['invalid frontmatter', validTree({ 'paths/p/lessons/a/index.md': '---\ntitle: X\nsummary: S\nstatus: published\n---\nBody' }), 'paths/p/lessons/a/index.md: minutes'],
@@ -283,7 +301,6 @@ describe('the build fails on', () => {
     ['a Lesson listed twice', validTree({ 'paths/p/path.md': pathMd({ modules: oneModule('a', 'b', 'a') }) }), 'Lesson is listed more than once'],
     ['a Module Item that does not exist', validTree({ 'paths/p/path.md': pathMd({ modules: oneModule('a', 'b', 'nope') }) }), 'Lesson "nope" does not exist in this Path'],
     ['a Lab Item (no Labs exist yet)', validTree({ 'paths/p/path.md': pathMd({ modules: `${oneModule('a', 'b')}\n      - lab: blink` }) }), 'Lab "blink" does not exist'],
-    ['a Retired Lesson still listed', validTree({ 'paths/p/lessons/b/index.md': lessonMd('B', { status: 'retired' }) }), 'Lesson "b" is Retired and must be removed from its Module'],
     [
       'a Published Path with no Published required Items',
       validTree({
@@ -354,11 +371,6 @@ describe('the build fails on', () => {
       'a Published Path including a Draft Lab',
       validTree({ ...labFiles('wip', { status: 'draft' }), 'paths/p/path.md': pathMd({ modules: `${oneModule('a', 'b')}\n      - lab: wip` }) }),
       'a Published Path may not include the Draft Lab "wip"',
-    ],
-    [
-      'a Retired Lab still listed',
-      validTree({ ...labFiles('old', { status: 'retired' }), 'paths/p/path.md': pathMd({ modules: `${oneModule('a', 'b')}\n      - lab: old` }) }),
-      'Lab "old" is Retired and must be removed from its Module',
     ],
     ['an unknown directive', validTree({ 'paths/p/lessons/a/index.md': lessonMd(':::tip\nHi\n:::') }), 'Unknown block directive ":::tip"'],
   ];

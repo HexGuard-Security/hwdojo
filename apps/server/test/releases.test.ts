@@ -32,10 +32,10 @@ function standIn(answer: { build?: string | null; rollback?: string | null } = {
   return { builder, calls };
 }
 
-/** Imports a small tree, then gives Lessons a and b new working Revisions. */
-async function withEdits() {
+/** Imports a small tree (or `dir`), then gives Lessons a and b new working Revisions. */
+async function withEdits(dir = tree(validTree())) {
   const db = database.current.db;
-  await importContent(db, tree(validTree()), 'test', NOW);
+  await importContent(db, dir, 'test', NOW);
   const ids: Record<string, number> = {};
   for (const slug of ['a', 'b']) {
     const [item] = await db.select().from(contentItems).where(eq(contentItems.slug, slug));
@@ -192,9 +192,10 @@ describe('Releases list and rollback', () => {
   });
 });
 
-describe('the admin API', () => {
+describe('the admin API', { timeout: 60_000 }, () => {
   it('Editors and Admins publish, Reviewers can’t; only Admins roll back; Editors see the Releases list', async () => {
-    const { app } = await authApp(database.current);
+    const dir = tree(validTree());
+    const { app } = await authApp(database.current, { env: { CONTENT_DIR: dir } });
     const db = database.current.db;
     const people: Record<string, Browser> = {};
     for (const [n, role] of [
@@ -210,7 +211,7 @@ describe('the admin API', () => {
       await b.signInWithCode(database.current, email);
       people[role] = b;
     }
-    const { a, b } = await withEdits();
+    const { a, b } = await withEdits(dir);
     const post = (who: Browser, path: string, json: unknown) => who.fetch(path, { method: 'POST', json });
 
     expect((await post(people.reviewer!, `/api/admin/content/items/${a}/publish`, {})).status).toBe(403);
