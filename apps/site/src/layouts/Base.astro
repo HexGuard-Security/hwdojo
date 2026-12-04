@@ -24,6 +24,8 @@ const { title, description, noindex = false, ogImage = ogUrl('/'), ogType = 'web
 const canonical = absolute(canonicalPath(pagePath(Astro.locals, Astro.url)));
 // Failed submissions say the same thing on every page (scripts/failure.ts).
 const failureMessages = Object.fromEntries((['failure.offline', 'failure.session', 'failure.signIn', 'failure.other'] as const).map((k) => [k, t(k)]));
+// The one-time Campaigns question (#169), asked after the first sign-in (scripts/consent-ask.ts).
+const consentMessages = Object.fromEntries((['consent.title', 'consent.text', 'consent.yes', 'consent.no', 'consent.thanksYes', 'consent.thanksNo'] as const).map((k) => [k, t(k)]));
 ---
 
 <!doctype html>
@@ -61,6 +63,7 @@ const failureMessages = Object.fromEntries((['failure.offline', 'failure.session
     <div id="site-notice" hidden></div>
     <slot />
     <script type="application/json" id="failure-messages" set:html={JSON.stringify(failureMessages)} />
+    <script type="application/json" id="consent-messages" set:html={JSON.stringify(consentMessages)} />
     <script>
       import '../scripts/error-reporting.ts';
     </script>

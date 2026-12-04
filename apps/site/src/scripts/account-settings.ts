@@ -64,6 +64,20 @@ export async function start() {
       else reminders.checked = !reminders.checked;
     });
   }
+  // Product news and new Labs (#169): off until the Learner turns it on; each change is recorded.
+  const marketing = $<HTMLInputElement>('#marketing');
+  if (marketing) {
+    const m = await fetch('/api/account/marketing', { credentials: 'same-origin' }).catch(() => null);
+    if (m?.ok) {
+      marketing.checked = ((await m.json()) as { subscribed: boolean }).subscribed;
+      marketing.disabled = false;
+    }
+    marketing.addEventListener('change', async () => {
+      const r = await post('/marketing', { subscribed: marketing.checked, method: 'settings' }, '[data-settings-status]');
+      if (r?.ok) say('[data-settings-status]', t(marketing.checked ? 'account.marketingOn' : 'account.marketingOff'));
+      else marketing.checked = !marketing.checked;
+    });
+  }
   for (const el of nameForm?.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button') ?? []) el.disabled = false;
 
   // ---- Email address ----

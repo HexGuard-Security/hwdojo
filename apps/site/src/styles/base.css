@@ -161,3 +161,38 @@ p {
   max-inline-size: 76rem;
   margin: 0 auto;
 }
+
+/* The one-time Campaigns question (#169): fixed, so it never moves the page. Above the phone tab bar. */
+.consent-ask {
+  position: fixed;
+  inset-inline-end: max(1rem, env(safe-area-inset-right));
+  inset-block-end: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: grid;
+  gap: 0.5rem;
+  inline-size: min(24rem, calc(100vw - 2rem));
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.consent-ask h2 {
+  margin: 0;
+  font-size: var(--text-m);
+}
+.consent-ask p {
+  margin: 0;
+  font-size: var(--text-s);
+}
+.consent-ask .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+@media (max-width: 53.75rem) {
+  .consent-ask {
+    inset-block-end: calc(var(--tabbar-height) + 0.75rem + env(safe-area-inset-bottom));
+  }
+}

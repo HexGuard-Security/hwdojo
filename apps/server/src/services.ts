@@ -20,6 +20,8 @@ import { accountRoutes } from './account/routes.ts';
 import { AccountService } from './account/service.ts';
 import { noticeActive } from '@hwdojo/content';
 import { adminRoutes } from './admin/routes.ts';
+import { MarketingConsent } from './marketing/consent.ts';
+import { marketingRoutes } from './marketing/routes.ts';
 import { Support } from './support/service.ts';
 import { EmailProblems } from './support/email-problems.ts';
 import { PaymentsReport } from './payments/report.ts';
@@ -109,6 +111,8 @@ export async function createServices(
     routing: { INR: route(config.payments.INR), USD: route(config.payments.USD) },
   });
 
+  // Marketing consent (#169): the signing key comes from the auth secret, so links survive restarts.
+  const consent = new MarketingConsent(database.db, clock, config.authSecret);
   const adminService = new Admin(database.db, clock, { passes, mailer, paidLabs: manifest.labs.filter((l) => l.access === 'paid').map((l) => l.slug) });
   const deps: Omit<AppDeps, 'staticDir'> = {
     database,
@@ -186,7 +190,9 @@ export async function createServices(
       releases: new Releases(database.db, clock),
       locks: new ContentLocks(database.db, clock, { quietMs: config.lockQuietMs }),
     }),
+    marketing: marketingRoutes({ consent, origin: config.baseUrl }),
     account: accountRoutes(new AccountService(database.db, mailer, clock), {
+      consent,
       clock,
       origin: config.baseUrl,
       async meOf(request) {

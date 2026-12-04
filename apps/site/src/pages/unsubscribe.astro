@@ -1,0 +1,42 @@
+---
+/**
+ * The Unsubscribe link (spec #139, ticket #169): opening it unsubscribes at once, no sign-in.
+ * It offers Resubscribe. A forged or altered link is refused. Never indexed.
+ */
+import { t } from '@hwdojo/shared';
+import AppLayout from '../layouts/AppLayout.astro';
+const strings = Object.fromEntries((['unsubscribe.working', 'unsubscribe.done', 'unsubscribe.resubscribed', 'unsubscribe.bad'] as const).map((k) => [k, t(k)]));
+---
+
+<AppLayout title={`${t('unsubscribe.title')} · hwdojo`} crumbs={[{ label: t('unsubscribe.title') }]} noindex>
+  <h1 class="large-title">{t('unsubscribe.title')}</h1>
+  <section class="card" aria-live="polite">
+    <p data-unsub-status>{t('unsubscribe.working')}</p>
+    <button class="button" type="button" data-resubscribe hidden>{t('unsubscribe.resubscribe')}</button>
+  </section>
+  <script type="application/json" id="unsubscribe-messages" set:html={JSON.stringify(strings)} />
+</AppLayout>
+
+<script>
+  import { messages } from '../scripts/session.ts';
+  const s = messages<string>('unsubscribe-messages');
+  const params = new URLSearchParams(location.search);
+  const u = params.get('u') ?? '';
+  const sig = params.get('s') ?? '';
+  const status = document.querySelector<HTMLElement>('[data-unsub-status]')!;
+  const again = document.querySelector<HTMLButtonElement>('[data-resubscribe]')!;
+  const call = (path: string) => fetch(`/api/marketing/${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ u, s: sig }) }).catch(() => null);
+  const res = await call('unsubscribe');
+  if (res?.ok) {
+    status.textContent = s['unsubscribe.done'] ?? '';
+    again.hidden = false;
+  } else status.textContent = s['unsubscribe.bad'] ?? '';
+  again.addEventListener('click', async () => {
+    again.disabled = true;
+    const r = await call('resubscribe');
+    if (r?.ok) {
+      status.textContent = s['unsubscribe.resubscribed'] ?? '';
+      again.hidden = true;
+    } else again.disabled = false;
+  });
+</script>

@@ -28,6 +28,7 @@ const templates = [
   '/glossary',
   '/glossary/uart',
   '/sign-in',
+  '/unsubscribe',
   '/pricing',
   '/admin',
   '/admin/accounts',

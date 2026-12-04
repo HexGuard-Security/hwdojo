@@ -198,6 +198,12 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **Export CSV:** for a date range. Email addresses are included only when ticked, and values that a spreadsheet would run as a formula are defused. Each export is an Admin action with a reason (`payments-export`, with the range, whether emails were included and the row count).
 - **Payments still pending:** Purchases pending for over an hour show on the Overview, linking to Payments filtered to Pending.
 
+**Marketing consent** (#169):
+- **The choice:** "Product news and new Labs" (Campaigns only), off by default. It's asked once after the first sign-in (Yes, email me or No thanks, neither pre-chosen) and changed any time in Account settings.
+- **History:** `consent_history` holds every change: state, time, method (settings, question, unsubscribe-link, resubscribe-link, complaint, bounce) and wording version (`CONSENT_WORDING`). A trigger refuses edits, and rows go only with their Account. It's in the data export under `marketing`.
+- **Unsubscribe link:** `/unsubscribe?u=<id>&s=<signature>`, needing no sign-in. The HMAC is keyed from `AUTH_SECRET`, so a forged or altered link is refused, and changing `AUTH_SECRET` invalidates old links. It takes effect at once and offers Resubscribe. Mail clients' one-click (`List-Unsubscribe-Post`) POSTs to `/api/marketing/unsubscribe?u=…&s=…`.
+- **Scope:** sign-in codes, Receipts and Pass reminders never look at it.
+
 **Refunds and Receipts** (#168):
 - **Refund…** on a paid Purchase (Payments): full refunds only, with a reason required. It shows the 14-day window (from when it was paid) and what a refund does. It asks the payment provider through `PaymentProvider.refund`, and the provider's webhook then confirms it, which ends the Pass time.
 - **Until Razorpay (#47) and Paddle (#48) implement `refund`**, it answers "Payment provider not connected yet. Nothing was refunded." and changes nothing.

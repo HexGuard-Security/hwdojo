@@ -36,6 +36,8 @@ export const users = pgTable('users', {
   passReminders: boolean('pass_reminders').notNull().default(true),
   termsVersion: text('terms_version'),
   termsAcceptedAt: timestamp('terms_accepted_at', { withTimezone: true }),
+  /** Product news and new Labs (Campaigns, #169): off until the Learner says yes. */
+  marketingConsent: boolean('marketing_consent').notNull().default(false),
   /** An Editor's or Admin's public name on Articles they write (#155); bylines never show an email. */
   authorName: text('author_name'),
 });
@@ -376,6 +378,27 @@ export const emailLog = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
   (t) => [index('email_log_user_idx').on(t.userId, t.sentAt), index('email_log_sent_idx').on(t.sentAt), index('email_log_status_idx').on(t.status)],
+);
+
+/**
+ * Consent history (spec #139, ticket #169): every change to marketing consent, never edited (a
+ * trigger refuses updates), in the data export, and deleted with the Account.
+ */
+export const consentHistory = pgTable(
+  'consent_history',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    granted: boolean('granted').notNull(),
+    /** settings, question, unsubscribe-link, resubscribe-link, complaint or bounce. */
+    method: text('method').notNull(),
+    /** Which wording the Learner saw (a dated version). */
+    wording: text('wording').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('consent_history_user_idx').on(t.userId, t.createdAt)],
 );
 
 // ---- Metrics (aggregates only: no Account id, IP, user agent or identifier) ----

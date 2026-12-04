@@ -1,6 +1,7 @@
 import type { Clock } from '@hwdojo/shared';
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { CONSENT_TEXT, CONSENT_WORDING, type MarketingConsent } from '../marketing/consent.ts';
 import type { AccountError, AccountService } from './service.ts';
 
 /** Deleting needs a sign-in from the last 10 minutes, on top of the confirmation. */
@@ -20,10 +21,10 @@ const status: Record<AccountError, 400 | 401 | 404 | 409 | 429> = {
   LAST_ADMIN: 409,
 };
 
-/** /api/account/{settings, email, email/confirm, export, delete}: the signed-in Learner's own Account. */
-export function accountRoutes(service: AccountService, opts: { clock: Clock; origin: string; meOf(request: Request): Promise<Me | null> }) {
+/** /api/account/{settings, email, email/confirm, export, delete, marketing}: the signed-in Learner's own Account. */
+export function accountRoutes(service: AccountService, opts: { clock: Clock; origin: string; meOf(request: Request): Promise<Me | null>; consent?: MarketingConsent }) {
   const app = new Hono<Env>();
-  for (const path of ['/settings', '/email', '/email/confirm', '/export', '/delete']) {
+  for (const path of ['/settings', '/email', '/email/confirm', '/export', '/delete', '/marketing']) {
     app.use(path, async (c, next) => {
       c.header('Cache-Control', 'no-store');
       if (c.req.method === 'POST' && c.req.header('origin') !== opts.origin) return c.json({ code: 'BAD_ORIGIN' }, 403);
@@ -46,6 +47,21 @@ export function accountRoutes(service: AccountService, opts: { clock: Clock; ori
     await service.updateSettings(c.get('me').id, parsed.data);
     return c.json(await service.settings(c.get('me').id));
   });
+
+  // Product news and new Labs (#169): the switch in settings, and the one-time question.
+  const consent = opts.consent;
+  if (consent) {
+    app.get('/marketing', async (c) => {
+      const status = await consent.status(c.get('me').id);
+      return status ? c.json({ ...status, wording: CONSENT_WORDING, text: CONSENT_TEXT }) : c.json({ code: 'NOT_FOUND' }, 404);
+    });
+    app.post('/marketing', async (c) => {
+      const parsed = z.object({ subscribed: z.boolean(), method: z.enum(['settings', 'question']) }).strict().safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+      const error = await consent.set(c.get('me').id, parsed.data.subscribed, parsed.data.method);
+      return error ? c.json({ code: error }, error === 'NOT_FOUND' ? 404 : 409) : c.json(await consent.status(c.get('me').id));
+    });
+  }
 
   const emailBody = z.object({ email: z.string().trim().toLowerCase().max(254).pipe(z.email()) });
   app.post('/email', async (c) => {

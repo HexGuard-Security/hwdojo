@@ -6,7 +6,7 @@ import { EMAIL_LIMITS } from '../auth/guard.ts';
 import type { Db } from '../db.ts';
 import type { Mailer } from '../email/mailer.ts';
 import { accountDeletedEmail, emailChangeCodeEmail, emailChangedEmail } from '../email/templates.ts';
-import {
+import { consentHistory,
   accounts,
   adminActions,
   benchOpens,
@@ -139,6 +139,7 @@ export class AccountService {
     const bought = await this.db.select().from(purchases).where(eq(purchases.userId, userId)).orderBy(asc(purchases.createdAt));
     const messages = await this.db.select().from(contactMessages).where(eq(contactMessages.userId, userId)).orderBy(asc(contactMessages.createdAt));
     const admin = await this.db.select().from(adminActions).where(eq(adminActions.targetId, userId)).orderBy(asc(adminActions.createdAt));
+    const consent = await this.db.select().from(consentHistory).where(eq(consentHistory.userId, userId)).orderBy(asc(consentHistory.createdAt), asc(consentHistory.id));
     return {
       format: 'hwdojo-account-export',
       version: 1,
@@ -170,6 +171,8 @@ export class AccountService {
       passes: entries.map((e) => ({ source: e.source, months: e.months, days: e.days, acquiredAt: iso(e.acquiredAt), cancelledAt: iso(e.cancelledAt), cancelReason: e.cancelReason })),
       purchases: bought.map((p) => ({ id: p.id, plan: p.plan, months: p.months, currency: p.currency, amountMinor: p.amountMinor, provider: p.provider, status: p.status, createdAt: iso(p.createdAt), paidAt: iso(p.paidAt), refundedAt: iso(p.refundedAt) })),
       contactMessages: messages.map((m) => ({ topic: m.topic, message: m.message, sentAt: iso(m.createdAt) })),
+      // Marketing consent (#169): the setting and every change to it.
+      marketing: { subscribed: u.marketingConsent, history: consent.map((h) => ({ granted: h.granted, method: h.method, wording: h.wording, at: iso(h.createdAt) })) },
       // Admin actions on this Account, without naming the Admin.
       adminActions: admin.map((a) => ({ action: a.action, details: a.details, reason: a.reason, at: iso(a.createdAt) })),
     };

@@ -9,6 +9,7 @@ const slots = document.querySelectorAll<HTMLElement>('[data-account-slot]');
 const tabs = document.querySelectorAll<HTMLAnchorElement>('[data-account-tab]');
 if (slots.length || tabs.length) {
   const state = await sessionState();
+  if (state.kind === 'signed-in') void import('./consent-ask.ts').then((m) => m.askOnce());
   const here = location.pathname + location.search;
   for (const slot of slots) {
     if (state.kind === 'unknown') continue;

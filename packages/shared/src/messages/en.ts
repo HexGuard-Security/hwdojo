@@ -1236,6 +1236,23 @@ export const en = {
   'contact.error.tooMany': 'You’ve sent several messages recently. Try again in an hour, or email support@hwdojo.com.',
   'contact.error.generic': 'Your message didn’t send. Try again, or email support@hwdojo.com.',
   'contact.security': 'Found a security issue? Email security@hwdojo.com instead.',
+  // Marketing consent (#169)
+  'consent.title': 'Product news and new Labs?',
+  'consent.text': 'We can email you about new Labs, Paths and hwdojo news, a few times a month at most. You can stop any time from the email or your Account.',
+  'consent.yes': 'Yes, email me',
+  'consent.no': 'No thanks',
+  'consent.thanksYes': 'Thanks. You can change this in your Account.',
+  'consent.thanksNo': 'No problem. You can change this in your Account.',
+  'account.marketing': 'Product news and new Labs',
+  'account.marketingHelp': 'Occasional emails about new Labs, Paths and hwdojo news. Sign-in codes, Receipts and Pass reminders come either way.',
+  'account.marketingOn': 'You’ll get product news and new Labs.',
+  'account.marketingOff': 'No more product news emails.',
+  'unsubscribe.title': 'Unsubscribe',
+  'unsubscribe.working': 'Unsubscribing…',
+  'unsubscribe.done': 'You’re unsubscribed from product news and new Labs. Sign-in codes, Receipts and Pass reminders still come.',
+  'unsubscribe.resubscribe': 'Resubscribe',
+  'unsubscribe.resubscribed': 'You’re subscribed again.',
+  'unsubscribe.bad': 'This unsubscribe link isn’t valid. Use the link in a recent email, or change it in your Account.',
   'footer.copyright': '© {year} hwdojo. All rights reserved.',
 } as const;
 

@@ -34,6 +34,9 @@ export interface AppDeps {
    * filled in as they're sent, so it starts and stops at its times without another Release.
    */
   siteNotice?: () => string | null;
+  /** /api/marketing: the signed Unsubscribe link (#169). */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
+  marketing?: Hono<any, BlankSchema, '/'>;
   /** The authoring API for agents (#154), bearer-token only. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   authoring?: Hono<any, BlankSchema, '/'>;
@@ -84,7 +87,7 @@ async function withNotice(res: Response, text: string | null): Promise<Response>
   return new Response(filled, { status: res.status, headers });
 }
 
-export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, authoring, account, siteNotice, contact, resendWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
+export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, authoring, marketing, account, siteNotice, contact, resendWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
   const contentSecurityPolicy = sitePolicy(errorReportingOrigin);
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const errorPage = readFileSync(join(staticDir, '500.html'), 'utf8');
@@ -144,6 +147,7 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
   if (labs) app.route('/api/labs', labs);
   if (admin) app.route('/api/admin', admin);
   if (authoring) app.route('/api/authoring', authoring);
+  if (marketing) app.route('/api/marketing', marketing);
   if (contact) app.route('/api/contact', contact);
   // Before the payments sub-app, which also serves /api/account/pass.
   if (account) app.route('/api/account', account);

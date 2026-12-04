@@ -55,6 +55,11 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
       <label for="pass-reminders">{t('account.reminders')}</label>
     </div>
     <p id="reminders-help" class="muted help">{t('account.remindersHelp')}</p>
+    <div class="switch">
+      <input id="marketing" type="checkbox" role="switch" aria-describedby="marketing-help" disabled />
+      <label for="marketing">{t('account.marketing')}</label>
+    </div>
+    <p id="marketing-help" class="muted help">{t('account.marketingHelp')}</p>
     <p class="status" role="status" data-settings-status></p>
   </section>
 
