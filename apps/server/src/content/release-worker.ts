@@ -1,8 +1,9 @@
 /**
  * The content-release worker (ADR 0009; ticket #143), on the server as hwdojo-deploy:
  *   release-worker.ts run --env staging|prod
- *     (every 30 s from hwdojo-<env>-content-release.timer) runs a requested rollback, or a content
- *     Release that's due, through ops/content-release.sh and ops/rollback.sh, and records the result.
+ *     (every 30 s from hwdojo-<env>-content-release.timer) publishes scheduled Publishes that are due
+ *     (#150), then runs a requested rollback, or a content Release that's due, through
+ *     ops/content-release.sh and ops/rollback.sh, and records the result.
  *   release-worker.ts record-code --sha <commit> --dir <release folder>
  *     (ops/deploy.sh, after its health check) records a code Release going live.
  * Uses DATABASE_URL, or MIGRATION_DATABASE_URL from the deploy environment file.
@@ -12,7 +13,9 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { systemClock } from '@hwdojo/shared';
 import { createDatabase } from '../db.ts';
+import { publishCheck } from './admin.ts';
 import { type Builder, Releases } from './releases.ts';
+import { Schedules } from './schedules.ts';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { env: { type: 'string' }, sha: { type: 'string' }, dir: { type: 'string' } } });
 const url = process.env.DATABASE_URL ?? process.env.MIGRATION_DATABASE_URL;
@@ -64,6 +67,10 @@ try {
         return code === 0 ? { ok: true } : { ok: false, error: plain(lines.at(-1) ?? `rollback.sh exited with ${code}`) };
       },
     };
+    // Scheduled Publishes first, so one that's due joins the Release about to be built.
+    const contentDir = resolve(process.env.CONTENT_DIR ?? resolve(import.meta.dirname, '../../../../content'));
+    const scheduled = await new Schedules(database.db, systemClock).runDue(releases, (ids) => publishCheck(database.db, contentDir, ids));
+    for (const s of scheduled) console.log(`scheduled Publish of item ${s.itemId}: ${s.result}`);
     const result = await releases.runDue(builder);
     if (result !== 'idle') console.log(`content-release worker (${env}): ${result}`);
     if (result === 'failed' || result === 'rollback-failed') exitCode = 1;

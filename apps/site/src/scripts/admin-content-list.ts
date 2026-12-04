@@ -6,7 +6,7 @@ import { fill, messages } from './session.ts';
 /**
  * /admin/content: the Content list (spec #139, ticket #144). Everyone with a role sees it;
  * Editors and Admins start Drafts, delete their own never-published ones and Publish (after a
- * production-build check); Admins Retire and Restore. Editing and Preview arrive with #145 and #146.
+ * production-build check), now or at a time (#150); Admins Retire and Restore.
  */
 interface Item {
   id: number;
@@ -92,6 +92,7 @@ if ('viewer' in lookup && lookup.viewer.sections.includes('content')) {
         if (i.state !== 'draft') bar.append(el('a', { className: 'button', href: i.url, textContent: t('admin.content.view') }));
         if (!i.readOnly && canEdit) {
           if ((i.state === 'draft' || i.hasChanges) && !i.publishing) button(t('admin.content.publish'), () => void publish(i));
+          if (i.scheduledAt && !i.publishing) button(t('admin.content.cancelSchedule'), () => void cancelSchedule(i));
           if (i.neverPublished && (isAdmin || i.createdByViewer)) button(t('admin.content.delete'), () => void remove(i));
         }
         if (!i.readOnly && isAdmin && !i.publishing) {
@@ -162,6 +163,13 @@ if ('viewer' in lookup && lookup.viewer.sections.includes('content')) {
       await load();
     },
   });
+
+  // ---- Cancel schedule (#150) ----
+  const cancelSchedule = async (item: Item) => {
+    const res = await api(`/items/${item.id}/schedule/cancel`, {});
+    status.textContent = res.ok ? t('admin.content.scheduleCancelled', { title: item.title }) : (s[`admin.content.error.${await codeOf(res)}`] ?? t('admin.error.generic'));
+    await load();
+  };
 
   // ---- Delete… and Retire… / Restore… ----
   const confirmDialog = $<HTMLDialogElement>('[data-confirm-dialog]')!;

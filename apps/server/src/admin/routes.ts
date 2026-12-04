@@ -10,6 +10,7 @@ import type { ContentHistory } from '../content/history.ts';
 import type { ContentLocks } from '../content/locks.ts';
 import type { PreviewRenderer } from '../content/preview.ts';
 import type { Releases } from '../content/releases.ts';
+import type { Schedules } from '../content/schedules.ts';
 import type { MiddlewareHandler } from 'hono';
 import { ROLES, parseRoles } from './roles.ts';
 import type { Admin, AdminError } from './service.ts';
@@ -47,6 +48,8 @@ export function adminRoutes(
     locks?: ContentLocks;
     /** History, compare and restore (#149). */
     history?: ContentHistory;
+    /** Publish at… (#150). */
+    schedules?: Schedules;
   },
 ) {
   const app = new Hono<Env>();
@@ -357,6 +360,31 @@ export function adminRoutes(
       if (typeof result === 'string') return c.json({ code: result }, result === 'NOT_FOUND' ? 404 : 409);
       return c.json({ ...result, warnings: check.warnings }, 202);
     });
+
+    // ---- Publish at… (#150): the dialog's checks, then a schedule instead of a Publish now ----
+    const schedules = opts.schedules;
+    if (schedules) {
+      const scheduleBody = withBody.extend({ at: z.iso.datetime({ offset: true }) });
+      app.post('/content/items/:id/schedule', async (c) => {
+        if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
+        const id = idOf(c.req.param('id'));
+        const parsed = scheduleBody.safeParse(await c.req.json().catch(() => null));
+        if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+        const others = (parsed.data.with ?? []).filter((x) => x !== id);
+        const check = await content.check([id, ...others]);
+        if (check.errors.length) return c.json({ code: 'CHECKS_FAILED', errors: check.errors }, 422);
+        const result = await schedules.schedule(id, new Date(parsed.data.at), c.get('viewer').id, { note: parsed.data.note, with: others });
+        if (typeof result === 'string') return c.json({ code: result }, result === 'NOT_FOUND' ? 404 : result === 'NOTHING_TO_PUBLISH' ? 409 : 400);
+        return c.json({ ...result, warnings: check.warnings });
+      });
+      app.post('/content/items/:id/schedule/cancel', async (c) => {
+        if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
+        const id = idOf(c.req.param('id'));
+        if (!id) return c.json({ code: 'BAD_REQUEST' }, 400);
+        const error = await schedules.cancel(id);
+        return error ? c.json({ code: error }, error === 'NOT_FOUND' ? 404 : 409) : c.json({ ok: true });
+      });
+    }
 
     const stateBody = z.object({ reason });
     for (const [path, to] of [

@@ -200,7 +200,7 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
         report.fixturesSynced += 1;
         return;
       }
-      const [item] = await tx.insert(contentItems).values({ kind, pathSlug, slug, state: status, fixture: extra.fixture, position: extra.position }).returning({ id: contentItems.id });
+      const [item] = await tx.insert(contentItems).values({ kind, pathSlug, slug, state: status, fixture: extra.fixture, position: extra.position, createdAt: now, updatedAt: now }).returning({ id: contentItems.id });
       const published = status !== 'draft';
       const [rev] = await tx
         .insert(contentRevisions)

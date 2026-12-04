@@ -18,12 +18,13 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
     <header class="head">
       <div class="head-text">
         <h1 class="large-title" data-heading></h1>
-        <p class="meta"><span data-chip class="chip"></span> <a data-live hidden></a></p>
+        <p class="meta"><span data-chip class="chip"></span> <span data-scheduled class="chip scheduled" hidden></span> <a data-live hidden></a></p>
       </div>
       <div class="head-actions">
         <a class="button" data-preview>{t('admin.preview.open')}</a>
         <a class="button" data-history>{t('admin.history.open')}</a>
         <button class="button" type="button" aria-pressed="false" data-markdown-toggle>{t('admin.editor.viewMarkdown')}</button>
+        <button class="button" type="button" data-cancel-schedule hidden>{t('admin.content.cancelSchedule')}</button>
         <button class="button primary" type="button" data-publish hidden>{t('admin.content.publish')}</button>
       </div>
     </header>

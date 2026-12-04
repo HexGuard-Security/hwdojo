@@ -1,5 +1,5 @@
 ---
-/** The Publish… dialog (tickets #144, #145): driven by scripts/admin-publish.ts. */
+/** The Publish… dialog (tickets #144, #145, #150): driven by scripts/admin-publish.ts. */
 import { t } from '@hwdojo/shared';
 ---
 
@@ -13,6 +13,17 @@ import { t } from '@hwdojo/shared';
     <fieldset data-publish-companions hidden><legend>{t('admin.content.companions')}</legend><div></div></fieldset>
     <label for="publish-note">{t('admin.content.note')}</label>
     <input id="publish-note" maxlength="500" data-publish-note />
+    <fieldset class="when">
+      <legend>{t('admin.content.when')}</legend>
+      <div class="choice"><input type="radio" name="publish-when" id="when-now" value="now" checked data-when /><label for="when-now">{t('admin.content.whenNow')}</label></div>
+      <div class="choice"><input type="radio" name="publish-when" id="when-at" value="at" data-when /><label for="when-at">{t('admin.content.whenAt')}</label></div>
+      <div class="at" data-at-row hidden>
+        <label for="publish-at">{t('admin.content.whenAtLabel')}</label>
+        <input id="publish-at" type="datetime-local" aria-describedby="publish-at-hint publish-at-error" data-publish-at />
+        <p class="hint" id="publish-at-hint" data-publish-at-hint></p>
+        <p class="error" id="publish-at-error" role="alert" data-publish-at-error></p>
+      </div>
+    </fieldset>
     <div class="dialog-actions">
       <button class="button" value="cancel" formnovalidate>{t('admin.cancel')}</button>
       <button class="button primary" value="publish" data-publish-go disabled>{t('admin.content.publishNow')}</button>
@@ -44,6 +55,38 @@ import { t } from '@hwdojo/shared';
     background: var(--surface);
     color: var(--fg);
     font: inherit;
+  }
+  .when {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .choice {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .choice input {
+    min-block-size: auto;
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    margin: 0;
+  }
+  .at {
+    display: grid;
+    gap: 0.25rem;
+    padding-inline-start: 1.625rem;
+  }
+  .hint {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  .error {
+    margin: 0;
+    color: #9b1c15;
+  }
+  .error:empty {
+    display: none;
   }
   fieldset {
     margin: 0;

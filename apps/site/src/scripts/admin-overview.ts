@@ -1,6 +1,7 @@
+import { formatDateTime } from '@hwdojo/shared/format';
 import { adminGate } from './admin-gate.ts';
 import { setBadge } from './admin-shell.ts';
-import { messages } from './session.ts';
+import { fill as fillIn, messages } from './session.ts';
 
 /** /admin: shows the Overview cards this viewer's sections allow. "Needs you" cards arrive with their sections. */
 const s = messages<string>('admin-messages');
@@ -12,7 +13,7 @@ if (viewer) {
   }
 }
 
-/** "Publish failed" and "Your drafts" (#144), for those who write content (Editors and Admins). */
+/** "Publish failed" and "Your drafts" (#144) and "Scheduled" (#150), for those who write content (Editors and Admins). */
 interface Item {
   id: number;
   title: string;
@@ -20,6 +21,7 @@ interface Item {
   state: string;
   hasChanges: boolean;
   publishError: string | null;
+  scheduledAt: string | null;
   mine: boolean;
   readOnly: boolean;
 }
@@ -50,6 +52,11 @@ if (viewer && (viewer.roles.includes('admin') || viewer.roles.includes('editor')
       'drafts',
       items.filter((i) => i.mine && (i.state === 'draft' || i.hasChanges)),
       () => null,
+    ) +
+    fill(
+      'scheduled',
+      items.filter((i) => i.scheduledAt).sort((a, b) => a.scheduledAt!.localeCompare(b.scheduledAt!)),
+      (i) => fillIn(s['admin.content.chip.scheduled'] ?? '', { when: formatDateTime(new Date(i.scheduledAt!), Intl.DateTimeFormat().resolvedOptions().timeZone) }),
     );
   setBadge('content', failed.length);
   if (shown > 0) document.querySelector<HTMLElement>('[data-overview-nothing]')!.hidden = true;

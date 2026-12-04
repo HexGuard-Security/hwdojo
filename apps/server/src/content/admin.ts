@@ -130,7 +130,7 @@ export class ContentAdmin {
     const revs = new Map(
       (ids.length
         ? await this.db
-            .select({ id: contentRevisions.id, fields: contentRevisions.fields, authorId: contentRevisions.authorId, createdAt: contentRevisions.createdAt, publishedAt: contentRevisions.publishedAt, author: users.name })
+            .select({ id: contentRevisions.id, fields: contentRevisions.fields, publishAt: contentRevisions.publishAt, authorId: contentRevisions.authorId, createdAt: contentRevisions.createdAt, publishedAt: contentRevisions.publishedAt, author: users.name })
             .from(contentRevisions)
             .leftJoin(users, eq(users.id, contentRevisions.authorId))
             .where(inArray(contentRevisions.id, ids))
@@ -159,9 +159,9 @@ export class ContentAdmin {
         hasChanges: i.state !== 'draft' && i.workingRevisionId !== null,
         publishError: i.publishError,
         publishing: publishing.get(i.id) ?? null,
-        // Arrive with Ask for review (#151) and Publish at… (#150).
+        // Arrives with Ask for review (#151).
         reviewAsked: false,
-        scheduledAt: null as string | null,
+        scheduledAt: (i.workingRevisionId ? revs.get(i.workingRevisionId)?.publishAt?.toISOString() : null) ?? null,
         changedAt: (latest?.publishedAt ?? latest?.createdAt ?? i.updatedAt).toISOString() as string | null,
         changedBy: latest?.author ?? (latest?.authorId ? null : 'Imported'),
         mine: i.createdBy === viewerId || (latest?.authorId === viewerId && i.workingRevisionId !== null),
@@ -212,6 +212,7 @@ export class ContentAdmin {
       state: item.state,
       hasChanges: item.state !== 'draft' && item.workingRevisionId !== null,
       publishing: await this.publishing(id),
+      scheduledAt: (item.workingRevisionId ? rev?.publishAt?.toISOString() : null) ?? null,
       fields: Object.fromEntries(EDITABLE[item.kind as 'path' | 'lesson'].map((k) => [k, fields[k] ?? null])),
       body: rev?.body ?? '',
       ...(item.kind === 'lesson' ? editableCheckpoint(rev?.checkpoint ?? null) : { checkpoint: null }),
@@ -415,54 +416,63 @@ export class ContentAdmin {
    * Published (the build's own rules: alt text, links to unpublished pages, Modules…), server-only
    * Checkpoint answers absent from the public model, and the search-result warnings (#125).
    */
-  async check(itemIds: number[]): Promise<PublishCheck> {
-    const items = itemIds.length ? await this.db.select().from(contentItems).where(inArray(contentItems.id, itemIds)) : [];
-    const overlay: Overlay = new Map();
-    for (const i of items) if (i.workingRevisionId) overlay.set(i.id, { revisionId: i.workingRevisionId, state: i.state === 'draft' ? 'published' : i.state });
-
-    const errors: string[] = [];
-    const media = mkdtempSync(join(tmpdir(), 'hwdojo-publish-check-'));
-    let built: Awaited<ReturnType<typeof buildContent>> | null = null;
-    try {
-      // Fixtures are only ever built outside production, so a Fixture is checked in the staging build.
-      const set = items.some((i) => i.fixture) ? 'staging' : 'production';
-      built = await buildContent({ contentDir: this.contentDir, contentSet: set, media: { dir: media, urlPrefix: '/media' }, source: await postgresSource(this.db, this.contentDir, set, overlay) });
-    } catch (e) {
-      if (!(e instanceof ContentBuildError)) throw e;
-      for (const p of e.problems.filter((x) => x.severity === 'error')) errors.push(problemText(p));
-    } finally {
-      rmSync(media, { recursive: true, force: true });
-    }
-    if (built) {
-      const publicModel = JSON.stringify(built.content);
-      for (const secret of secretsOf(built.manifest)) if (secret.text.trim().length >= 12 && publicModel.includes(secret.text)) errors.push(`Server-only material would be public: ${secret.label}`);
-    }
-
-    // Search-result warnings, from the defaults until Search & sharing fields exist (#157).
-    const warnings: string[] = [];
-    const revIds = items.map((i) => i.workingRevisionId).filter((x): x is number => x !== null);
-    const revs = revIds.length ? await this.db.select().from(contentRevisions).where(inArray(contentRevisions.id, revIds)) : [];
-    const titles = (built?.content.paths ?? []).map((p) => p.title).concat((built?.content.lessons ?? []).map((l) => l.title));
-    for (const rev of revs) {
-      const f = rev.fields as Fields;
-      const title = String(f.title ?? '');
-      const summary = String(f.summary ?? '');
-      if (`${title} · hwdojo`.length > 60) warnings.push(`“${title}”: the search title (“${title} · hwdojo”) is over 60 characters, so Google will cut it off`);
-      if (summary.length > 160) warnings.push(`“${title}”: the summary is over 160 characters, so Google will cut the description off`);
-      if (summary.length > 0 && summary.length < 50) warnings.push(`“${title}”: the summary is under 50 characters, which makes a thin search description`);
-      if (titles.filter((t) => t === title).length > 1) warnings.push(`“${title}”: another page has the same title`);
-    }
-
-    // A Path's Draft Lessons, offered to go live with it.
-    const companions: PublishCheck['companions'] = [];
-    for (const path of items.filter((i) => i.kind === 'path')) {
-      const drafts = await this.db.select().from(contentItems).where(and(eq(contentItems.kind, 'lesson'), eq(contentItems.pathSlug, path.slug), eq(contentItems.state, 'draft')));
-      for (const d of drafts) {
-        if (itemIds.includes(d.id) || !d.workingRevisionId) continue;
-        const [rev] = await this.db.select({ fields: contentRevisions.fields }).from(contentRevisions).where(eq(contentRevisions.id, d.workingRevisionId));
-        companions.push({ id: d.id, title: String((rev?.fields as Fields | undefined)?.title ?? d.slug), url: urlOf(d) });
-      }
-    }
-    return { errors: [...new Set(errors)], warnings, companions };
+  /** What a Publish of these items would meet (see publishCheck). */
+  check(itemIds: number[]): Promise<PublishCheck> {
+    return publishCheck(this.db, this.contentDir, itemIds);
   }
+}
+
+/**
+ * Checks a Publish before it's made: a production build with these items as Published. Errors
+ * block; warnings don't. Also used when a scheduled Publish runs (#150).
+ */
+export async function publishCheck(db: Db, contentDir: string, itemIds: number[]): Promise<PublishCheck> {
+  const items = itemIds.length ? await db.select().from(contentItems).where(inArray(contentItems.id, itemIds)) : [];
+  const overlay: Overlay = new Map();
+  for (const i of items) if (i.workingRevisionId) overlay.set(i.id, { revisionId: i.workingRevisionId, state: i.state === 'draft' ? 'published' : i.state });
+
+  const errors: string[] = [];
+  const media = mkdtempSync(join(tmpdir(), 'hwdojo-publish-check-'));
+  let built: Awaited<ReturnType<typeof buildContent>> | null = null;
+  try {
+    // Fixtures are only ever built outside production, so a Fixture is checked in the staging build.
+    const set = items.some((i) => i.fixture) ? 'staging' : 'production';
+    built = await buildContent({ contentDir, contentSet: set, media: { dir: media, urlPrefix: '/media' }, source: await postgresSource(db, contentDir, set, overlay) });
+  } catch (e) {
+    if (!(e instanceof ContentBuildError)) throw e;
+    for (const p of e.problems.filter((x) => x.severity === 'error')) errors.push(problemText(p));
+  } finally {
+    rmSync(media, { recursive: true, force: true });
+  }
+  if (built) {
+    const publicModel = JSON.stringify(built.content);
+    for (const secret of secretsOf(built.manifest)) if (secret.text.trim().length >= 12 && publicModel.includes(secret.text)) errors.push(`Server-only material would be public: ${secret.label}`);
+  }
+
+  // Search-result warnings, from the defaults until Search & sharing fields exist (#157).
+  const warnings: string[] = [];
+  const revIds = items.map((i) => i.workingRevisionId).filter((x): x is number => x !== null);
+  const revs = revIds.length ? await db.select().from(contentRevisions).where(inArray(contentRevisions.id, revIds)) : [];
+  const titles = (built?.content.paths ?? []).map((p) => p.title).concat((built?.content.lessons ?? []).map((l) => l.title));
+  for (const rev of revs) {
+    const f = rev.fields as Fields;
+    const title = String(f.title ?? '');
+    const summary = String(f.summary ?? '');
+    if (`${title} · hwdojo`.length > 60) warnings.push(`“${title}”: the search title (“${title} · hwdojo”) is over 60 characters, so Google will cut it off`);
+    if (summary.length > 160) warnings.push(`“${title}”: the summary is over 160 characters, so Google will cut the description off`);
+    if (summary.length > 0 && summary.length < 50) warnings.push(`“${title}”: the summary is under 50 characters, which makes a thin search description`);
+    if (titles.filter((t) => t === title).length > 1) warnings.push(`“${title}”: another page has the same title`);
+  }
+
+  // A Path's Draft Lessons, offered to go live with it.
+  const companions: PublishCheck['companions'] = [];
+  for (const path of items.filter((i) => i.kind === 'path')) {
+    const drafts = await db.select().from(contentItems).where(and(eq(contentItems.kind, 'lesson'), eq(contentItems.pathSlug, path.slug), eq(contentItems.state, 'draft')));
+    for (const d of drafts) {
+      if (itemIds.includes(d.id) || !d.workingRevisionId) continue;
+      const [rev] = await db.select({ fields: contentRevisions.fields }).from(contentRevisions).where(eq(contentRevisions.id, d.workingRevisionId));
+      companions.push({ id: d.id, title: String((rev?.fields as Fields | undefined)?.title ?? d.slug), url: urlOf(d) });
+    }
+  }
+  return { errors: [...new Set(errors)], warnings, companions };
 }

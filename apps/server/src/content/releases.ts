@@ -17,8 +17,10 @@ export const QUIET_MS = 60_000;
 export const MAX_WAIT_MS = 5 * 60_000;
 
 export type Release = typeof releases.$inferSelect;
+/** Clears a Revision's Publish at… (#150): a Publish, whenever it happens, ends its schedule. */
+export const NO_SCHEDULE = { publishAt: null, scheduledBy: null, scheduledNote: null, scheduledWith: null };
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
-export type PublishError = 'NOT_FOUND' | 'NOTHING_TO_PUBLISH' | 'BUILDING';
+export type PublishError = 'NOT_FOUND' | 'NOTHING_TO_PUBLISH' | 'BUILDING' | 'NOT_SCHEDULED';
 export type StateError = 'NOT_FOUND' | 'NOT_PUBLISHED' | 'NOT_RETIRED' | 'BUILDING';
 export type RollbackError = 'NOT_FOUND' | 'NOT_LATEST' | 'NOTHING_BEFORE';
 
@@ -44,7 +46,11 @@ export class Releases {
   }
 
   /** Publishes several items together (a Path with its Draft Lessons): one Release, all or nothing. */
-  async publishMany(itemIds: number[], actorId: string | null, note?: string): Promise<{ releaseId: number } | PublishError> {
+  /**
+   * With `scheduledRevisionId`, it's a scheduled Publish (#150) and goes ahead only if that
+   * Revision is still the first item's working one and still scheduled for now or earlier.
+   */
+  async publishMany(itemIds: number[], actorId: string | null, note?: string, opts: { scheduledRevisionId?: number } = {}): Promise<{ releaseId: number } | PublishError> {
     const now = this.clock.now();
     return this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext('hwdojo-content-release'))`);
@@ -52,6 +58,10 @@ export class Releases {
       for (const id of itemIds) {
         const [item] = await tx.select().from(contentItems).where(eq(contentItems.id, id)).for('update');
         if (!item) return 'NOT_FOUND';
+        if (opts.scheduledRevisionId !== undefined && id === itemIds[0]) {
+          const [rev] = await tx.select({ publishAt: contentRevisions.publishAt }).from(contentRevisions).where(eq(contentRevisions.id, opts.scheduledRevisionId));
+          if (item.workingRevisionId !== opts.scheduledRevisionId || !rev?.publishAt || rev.publishAt > now) return 'NOT_SCHEDULED';
+        }
         if (!item.workingRevisionId) return 'NOTHING_TO_PUBLISH';
         if (await this.building(tx, id)) return 'BUILDING';
         items.push(item);
@@ -61,7 +71,7 @@ export class Releases {
         await this.attach(tx, releaseId, item.id, item.publishedRevisionId, item.workingRevisionId!, item.state);
         await tx
           .update(contentRevisions)
-          .set({ status: 'published', publishedAt: now, authorId: actorId ?? undefined, ...(note ? { note } : {}), contentUpdatedAt: now })
+          .set({ status: 'published', publishedAt: now, authorId: actorId ?? undefined, ...(note ? { note } : {}), contentUpdatedAt: now, ...NO_SCHEDULE })
           .where(eq(contentRevisions.id, item.workingRevisionId!));
         await tx
           .update(contentItems)

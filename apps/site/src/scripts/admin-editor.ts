@@ -1,4 +1,5 @@
 import { type HwdojoEditor, mountEditor } from '@hwdojo/editor';
+import { formatDateTime } from '@hwdojo/shared/format';
 import { type Checkpoint, mountCheckpoint } from './admin-checkpoint.ts';
 import { adminGate } from './admin-gate.ts';
 import { publishDialog } from './admin-publish.ts';
@@ -15,6 +16,8 @@ interface Item {
   state: 'draft' | 'published' | 'retired';
   hasChanges: boolean;
   publishing: string | null;
+  /** Publish at… (#150): when the unpublished changes publish by themselves. */
+  scheduledAt: string | null;
   fields: { title: string | null; summary: string | null; minutes?: number | null };
   body: string;
   checkpoint: Checkpoint;
@@ -85,6 +88,10 @@ async function open(first: Item) {
     live.href = item.url;
     live.textContent = t('admin.content.view');
     $<HTMLButtonElement>('[data-publish]').hidden = !(item.canEdit && !item.publishing && item.state !== 'retired' && (item.state === 'draft' || item.hasChanges));
+    const scheduled = $<HTMLElement>('[data-scheduled]');
+    scheduled.hidden = !item.scheduledAt || Boolean(item.publishing);
+    scheduled.textContent = item.scheduledAt ? t('admin.content.chip.scheduled', { when: formatDateTime(new Date(item.scheduledAt), Intl.DateTimeFormat().resolvedOptions().timeZone) }) : '';
+    $<HTMLButtonElement>('[data-cancel-schedule]').hidden = scheduled.hidden || !item.canEdit;
     notice.hidden = editable() || (item.canEdit && !lock.held);
     notice.textContent = !item.canEdit ? t('admin.editor.readOnly') : item.state === 'retired' ? t('admin.editor.retired') : t('admin.editor.publishingLock');
     for (const f of fieldEls) f.readOnly = !editable();
@@ -366,6 +373,12 @@ async function open(first: Item) {
   $<HTMLButtonElement>('[data-publish]').addEventListener('click', async () => {
     dirty ||= markdownMode;
     await saveNow();
-    await publish({ id: item.id, title: field('title').value || item.fields.title || '' });
+    await publish({ id: item.id, title: field('title').value || item.fields.title || '', scheduledAt: item.scheduledAt });
+  });
+  $<HTMLButtonElement>('[data-cancel-schedule]').addEventListener('click', async () => {
+    const res = await fetch(`/api/admin/content/items/${item.id}/schedule/cancel`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' });
+    const code = res.ok ? '' : (((await res.json().catch(() => ({}))) as { code?: string }).code ?? '');
+    await reload();
+    status.textContent = res.ok ? t('admin.content.scheduleCancelled', { title: field('title').value || item.fields.title || '' }) : (s[`admin.content.error.${code}`] ?? t('admin.error.generic'));
   });
 }

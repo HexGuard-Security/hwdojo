@@ -444,6 +444,13 @@ export const contentRevisions = pgTable(
     publishedAt: timestamp('published_at', { withTimezone: true }),
     /** When a Restore replaced these unpublished changes (#149): kept 90 days as "Discarded draft". */
     discardedAt: timestamp('discarded_at', { withTimezone: true }),
+    /** Publish at… (#150): when this working Revision publishes by itself; cleared when it runs or is cancelled. */
+    publishAt: timestamp('publish_at', { withTimezone: true }),
+    /** Who scheduled it: the scheduled Publish is theirs. */
+    scheduledBy: text('scheduled_by').references((): AnyPgColumn => users.id, { onDelete: 'set null' }),
+    /** The Publish dialog's "What changed" note and the Draft Lessons ticked to go with a Path. */
+    scheduledNote: text('scheduled_note'),
+    scheduledWith: jsonb('scheduled_with').$type<number[]>(),
   },
   (t) => [index('content_revisions_item_idx').on(t.itemId), check('content_revisions_status', sql`${t.status} in ('working', 'published', 'discarded')`)],
 );

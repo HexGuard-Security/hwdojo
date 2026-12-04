@@ -95,6 +95,13 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **Restore** copies an old version into a new working Revision. Unpublished changes it replaces become a Discarded draft (`status = 'discarded'`, `discarded_at`), which the daily retention job deletes after 90 days. A discarded draft a Release still refers to is kept.
 - **Authors:** a deleted author shows as "Deleted Account".
 
+**Publish at…** (scheduled Publishes):
+- **Where it's kept:** on the item's working Revision (`publish_at`, `scheduled_by`, `scheduled_note`, `scheduled_with`). Editing goes on meanwhile, and the words as they are at that time go live.
+- **Running it:** each worker run first publishes every schedule whose time has passed, including late ones after downtime, with the same checks as the Publish button. It then joins the pending content Release as the person who scheduled it.
+- **Once only:** the Publish clears the schedule. If the checks fail, the schedule is cleared and the item shows "Publish failed: <reason>". An item in a Release that's still building waits for the next run.
+- **Cancelling:** Cancel schedule on the list or in the editor, or by hand: `update content_revisions set publish_at = null, scheduled_by = null, scheduled_note = null, scheduled_with = null where id = …`. Publishing now also ends the schedule.
+- **Logs:** the worker's journal shows `scheduled Publish of item N: published | failed | waiting`.
+
 **Content Releases:**
 - **What Publish does:** an Editor or Admin presses Publish (`POST /api/admin/content/items/:id/publish`). The item's working Revision becomes its Published one, and the item joins the pending content Release.
 - **The worker:** `hwdojo-<env>-content-release.timer` runs every 30 s as `hwdojo-deploy`. It starts a Release once Publishes have been quiet for 60 s, or 5 minutes after the first.
