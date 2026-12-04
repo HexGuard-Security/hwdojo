@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { type MetricsReport, RANGES, type Range, toCsv } from '../metrics/report.ts';
 import { canEditContent, canUse, isStaff, sectionsFor, type SectionId } from '@hwdojo/shared/admin-access';
 import { type ContentAdmin, imageType, MAX_IMAGE_BYTES, MEDIA_TYPES } from '../content/admin.ts';
+import type { ContentLocks } from '../content/locks.ts';
 import type { PreviewRenderer } from '../content/preview.ts';
 import type { Releases } from '../content/releases.ts';
 import type { MiddlewareHandler } from 'hono';
@@ -41,6 +42,8 @@ export function adminRoutes(
     content?: ContentAdmin;
     /** Exact preview's renderer (#146). */
     preview?: PreviewRenderer;
+    /** Soft locks on items being edited (#148). */
+    locks?: ContentLocks;
   },
 ) {
   const app = new Hono<Env>();
@@ -190,8 +193,32 @@ export function adminRoutes(
     app.get('/content/items/:id', async (c) => {
       const id = idOf(c.req.param('id'));
       const item = id ? await content.get(id) : null;
-      return item ? c.json({ ...item, canEdit: editorOnly(c) }) : c.json({ code: 'NOT_FOUND' }, 404);
+      if (!item) return c.json({ code: 'NOT_FOUND' }, 404);
+      return c.json({ ...item, canEdit: editorOnly(c), lock: locks ? await locks.state(item.id, c.get('viewer').id) : { held: true } });
     });
+
+    // ---- Soft lock (#148): the editor takes it on opening, checks in while open, lets go on leaving ----
+    const locks = opts.locks;
+    /** Writes need the lock; taking it also marks the holder active. */
+    const holding = async (id: number, userId: string) => (locks ? locks.acquire(id, userId, { active: true }) : ({ held: true } as const));
+    if (locks) {
+      for (const [path, run] of [
+        ['lock', (id: number, user: string) => locks.acquire(id, user)],
+        ['lock/take-over', (id: number, user: string) => locks.takeOver(id, user)],
+      ] as const) {
+        app.post(`/content/items/:id/${path}`, async (c) => {
+          if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
+          const id = idOf(c.req.param('id'));
+          if (!id || !(await content.get(id))) return c.json({ code: 'NOT_FOUND' }, 404);
+          return c.json(await run(id, c.get('viewer').id));
+        });
+      }
+      app.post('/content/items/:id/lock/release', async (c) => {
+        const id = idOf(c.req.param('id'));
+        if (id) await locks.release(id, c.get('viewer').id);
+        return c.json({ ok: true });
+      });
+    }
 
     const editableQuestion = z.object({
       id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(60),
@@ -215,6 +242,8 @@ export function adminRoutes(
       const id = idOf(c.req.param('id'));
       const parsed = saveBody.safeParse(await c.req.json().catch(() => null));
       if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+      const lock = await holding(id, c.get('viewer').id);
+      if (!lock.held) return c.json({ code: 'LOCKED', lock }, 409);
       const result = await content.save(id, parsed.data, c.get('viewer').id);
       return typeof result === 'string' ? c.json({ code: result }, result === 'NOT_FOUND' ? 404 : 409) : c.json(result);
     });
@@ -224,6 +253,8 @@ export function adminRoutes(
       const id = idOf(c.req.param('id'));
       if (!id) return c.json({ code: 'BAD_REQUEST' }, 400);
       if (Number(c.req.header('content-length') ?? 0) > MAX_IMAGE_BYTES) return c.json({ code: 'TOO_LARGE' }, 413);
+      const lock = await holding(id, c.get('viewer').id);
+      if (!lock.held) return c.json({ code: 'LOCKED', lock }, 409);
       const bytes = new Uint8Array(await c.req.arrayBuffer());
       const result = await content.addImage(id, c.req.query('name') ?? 'image', bytes, c.get('viewer').id);
       if (typeof result !== 'string') return c.json(result, 201);

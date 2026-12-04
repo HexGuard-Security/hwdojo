@@ -83,6 +83,13 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **Question ids:** they stay the same while a question's words change. A question whose kind changes gets a new id.
 - **Saved answers:** after a Publish, a Learner's saved answers are shown only where they still fit a question. Completed Lessons stay complete.
 
+**Soft locks** (`content_locks`):
+- **One writer at a time:** whoever opens an item in the editor holds it. Others get a read-only view that says who's editing.
+- **Check-ins and lapses:** the editor checks in every 30 seconds. A lock nobody has checked in on for 2 minutes (a closed tab) lapses, and the next writer simply gets it.
+- **Take over:** opens when the holder hasn't saved for 5 minutes. Their last save stays as the working Revision, and their next save is refused with `LOCKED`.
+- **Leaving the editor** lets go at once.
+- **Clearing a stuck lock** is safe: `delete from content_locks where item_id = …`.
+
 **Content Releases:**
 - **What Publish does:** an Editor or Admin presses Publish (`POST /api/admin/content/items/:id/publish`). The item's working Revision becomes its Published one, and the item joins the pending content Release.
 - **The worker:** `hwdojo-<env>-content-release.timer` runs every 30 s as `hwdojo-deploy`. It starts a Release once Publishes have been quiet for 60 s, or 5 minutes after the first.

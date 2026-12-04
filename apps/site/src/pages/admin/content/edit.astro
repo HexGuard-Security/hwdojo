@@ -28,6 +28,10 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
     </header>
     <p class="status" role="status" data-save-status></p>
     <p class="notice" role="status" data-notice hidden></p>
+    <div class="notice lock" role="status" data-lock hidden>
+      <span data-lock-text></span>
+      <button class="button" type="button" data-take-over disabled>{t('admin.lock.takeOver')}</button>
+    </div>
     <p class="notice problem" data-alt-warning hidden></p>
 
     <section class="card fields" aria-label={t('admin.editor.details')}>
@@ -109,6 +113,16 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
     border-radius: var(--radius-m);
     background: #e3ecfb;
     color: #1d4ed8;
+  }
+  .notice.lock {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .notice.lock[hidden] {
+    display: none;
   }
   .notice.problem {
     background: #fde2e1;

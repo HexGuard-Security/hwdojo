@@ -33,6 +33,8 @@ export default defineConfig({
       BASE_URL: baseURL,
       MAIL_TRANSPORT: 'sink',
       TEST_SINK_TOKEN: E2E_SINK_TOKEN,
+      // Take over opens after 3 s of quiet instead of 5 minutes (e2e/soft-lock.spec.ts).
+      CONTENT_LOCK_QUIET_MS: '3000',
       // Pages don't need the database; sign-in tests skip without one.
       DATABASE_URL: databaseUrl ?? 'postgres://nobody@127.0.0.1:1/none',
       ...(process.env.TEST_DATABASE_URL ? { TEST_DATABASE_URL: process.env.TEST_DATABASE_URL } : {}),

@@ -504,3 +504,20 @@ export const releaseItems = pgTable(
   },
   (t) => [primaryKey({ columns: [t.releaseId, t.itemId] })],
 );
+
+/**
+ * Soft locks (spec #139, ticket #148): one writer edits an item at a time. The editor checks in
+ * (seen_at) while it's open; saves mark activity (active_at). A lock nobody has checked in on for
+ * a while lapses; one whose holder has gone quiet can be taken over. Their last save is kept.
+ */
+export const contentLocks = pgTable('content_locks', {
+  itemId: bigint('item_id', { mode: 'number' })
+    .primaryKey()
+    .references(() => contentItems.id, { onDelete: 'cascade' }),
+  holderId: text('holder_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  acquiredAt: timestamp('acquired_at', { withTimezone: true }).notNull(),
+  seenAt: timestamp('seen_at', { withTimezone: true }).notNull(),
+  activeAt: timestamp('active_at', { withTimezone: true }).notNull(),
+});

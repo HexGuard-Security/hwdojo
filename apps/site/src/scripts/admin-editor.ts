@@ -22,7 +22,9 @@ interface Item {
   checkpointText?: string;
   media: { file: string; sha256: string }[];
   canEdit: boolean;
+  lock: LockState;
 }
+type LockState = { held: true } | { held: false; holder: { id: string; name: string }; activeAt: string; takeOverAt: string };
 
 const s = messages<string>('admin-messages');
 const t = (k: string, v: Record<string, string> = {}) => fill(s[k] ?? k, v);
@@ -55,7 +57,25 @@ async function open(first: Item) {
   const field = (name: string) => fieldEls.find((f) => f.dataset.field === name)!;
   let media = new Map(item.media.map((m) => [m.file, m.sha256]));
 
-  const editable = () => item.canEdit && item.state !== 'retired' && !item.publishing;
+  // ---- the soft lock (#148): one writer at a time ----
+  let lock: LockState = item.lock;
+  const postLock = async (path: 'lock' | 'lock/take-over'): Promise<LockState | null> => {
+    const r = await postJson(`/items/${item.id}/${path}`, {}).catch(() => null);
+    return r?.ok ? ((await r.json()) as LockState) : null;
+  };
+  if (item.canEdit && item.state !== 'retired' && !item.publishing) lock = (await postLock('lock')) ?? lock;
+  const lockBox = $<HTMLElement>('[data-lock]');
+  const takeOver = $<HTMLButtonElement>('[data-take-over]');
+  const drawLock = () => {
+    lockBox.hidden = lock.held || !item.canEdit;
+    if (lock.held) return;
+    const at = new Date(lock.takeOverAt);
+    const open = Date.now() >= at.getTime();
+    $('[data-lock-text]').textContent = t(open ? 'admin.lock.quiet' : 'admin.lock.editing', { name: lock.holder.name, time: at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+    takeOver.disabled = !open;
+  };
+
+  const editable = () => item.canEdit && item.state !== 'retired' && !item.publishing && lock.held;
   const drawHead = () => {
     $('[data-heading]').textContent = field('title').value || item.fields.title || '';
     document.title = `${field('title').value || item.fields.title} · ${t('admin.editor.page')} · hwdojo`;
@@ -66,7 +86,7 @@ async function open(first: Item) {
     live.href = item.url;
     live.textContent = t('admin.content.view');
     $<HTMLButtonElement>('[data-publish]').hidden = !(item.canEdit && !item.publishing && item.state !== 'retired' && (item.state === 'draft' || item.hasChanges));
-    notice.hidden = editable();
+    notice.hidden = editable() || (item.canEdit && !lock.held);
     notice.textContent = !item.canEdit ? t('admin.editor.readOnly') : item.state === 'retired' ? t('admin.editor.retired') : t('admin.editor.publishingLock');
     for (const f of fieldEls) f.readOnly = !editable();
     $<HTMLElement>('[data-keys-hint]').hidden = !editable();
@@ -79,6 +99,7 @@ async function open(first: Item) {
   const count = () => ($('[data-summary-count]').textContent = t('admin.editor.summaryCount', { n: String(field('summary').value.length) }));
   count();
   drawHead();
+  drawLock();
 
   // ---- saving ----
   let dirty = false;
@@ -117,11 +138,21 @@ async function open(first: Item) {
         }
         return;
       }
-      const code = res ? ((await res.json().catch(() => ({}))) as { code?: string }).code : undefined;
+      const failure = res ? ((await res.json().catch(() => ({}))) as { code?: string; lock?: LockState }) : {};
+      const code = failure.code;
       dirty = true;
       checkpointDirty ||= Boolean(sendCheckpoint);
       if (code === 'PUBLISHING' || code === 'RETIRED') {
         await reload();
+        return;
+      }
+      if (code === 'LOCKED') {
+        // Someone took over: their editing starts from our last save, which is kept.
+        dirty = false;
+        checkpointDirty = false;
+        lock = failure.lock ?? lock;
+        await reload(true);
+        status.textContent = lock.held ? '' : t('admin.lock.lost', { name: lock.holder.name });
         return;
       }
       status.textContent = t('admin.editor.notSaved', { why: code ? (s[`admin.content.error.${code}`] ?? code) : t('admin.editor.offline') });
@@ -221,22 +252,68 @@ async function open(first: Item) {
     });
   }
 
-  const reload = async () => {
+  /**
+   * Re-reads the item. `fresh` takes the server's words too (after the lock changes hands, the
+   * other writer's last save is what's current); otherwise only the state follows.
+   */
+  const reload = async (fresh = false) => {
     const r = await api(`/items/${item.id}`);
     if (!r.ok) return;
     const wasEditable = editable();
-    item = (await r.json()) as Item;
+    const next = (await r.json()) as Item;
+    item = { ...next, lock: item.lock };
     media = new Map(item.media.map((m) => [m.file, m.sha256]));
+    if (fresh) {
+      field('title').value = item.fields.title ?? '';
+      field('summary').value = item.fields.summary ?? '';
+      if (item.kind === 'lesson') field('minutes').value = String(item.fields.minutes ?? '');
+      count();
+    }
     drawHead();
-    if (wasEditable !== editable()) {
-      // Re-mount so the editor's own read-only state follows (Publishing, Retired).
-      const md = body();
+    drawLock();
+    if (fresh || wasEditable !== editable()) {
+      // Re-mount so the editor's own read-only state follows (Publishing, Retired, the lock).
+      const md = fresh ? item.body : body();
       await editor.destroy();
       editor = await mount(md);
       mountQuestions();
+      if (fresh && markdownMode) markdownBox.value = item.body;
     }
-    if (!editable()) status.textContent = '';
+    if (!editable() && !fresh) status.textContent = '';
   };
+
+  // Check in while open; while someone else holds it, watch for it to free up or go quiet.
+  setInterval(async () => {
+    if (!item.canEdit || item.state === 'retired' || item.publishing) return;
+    const was = lock.held;
+    const now = await postLock('lock');
+    if (!now) return;
+    lock = now;
+    if (was && !now.held) {
+      const name = now.holder.name;
+      dirty = false;
+      await reload(true);
+      status.textContent = t('admin.lock.lost', { name });
+    } else if (!was && lock.held) {
+      await reload(true);
+      status.textContent = t('admin.lock.free');
+    } else drawLock();
+  }, 30_000);
+  // The Take over button opens on time, between check-ins.
+  setInterval(() => !lock.held && drawLock(), 5_000);
+  takeOver.addEventListener('click', async () => {
+    const result = await postLock('lock/take-over');
+    if (!result) return;
+    lock = result;
+    if (!lock.held) return drawLock();
+    await reload(true);
+    status.textContent = t('admin.lock.tookOver');
+    editor.focus();
+  });
+  // Leaving lets go at once, so the next writer needn't wait.
+  window.addEventListener('pagehide', () => {
+    if (lock.held && item.canEdit) navigator.sendBeacon(`/api/admin/content/items/${item.id}/lock/release`);
+  });
   // While a Release is publishing it, check back until it's live and editing opens again.
   setInterval(() => {
     if (item.publishing && !document.hidden) void reload();
