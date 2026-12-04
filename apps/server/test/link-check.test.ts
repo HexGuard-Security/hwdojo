@@ -13,7 +13,7 @@ import { useTestDatabase } from './test-database.ts';
 // Broken links and missing pages (spec #139, ticket #159).
 const database = useTestDatabase();
 const NOW = new Date('2026-12-07T05:00:00Z');
-const NO_LABS = { contentSet: 'test', urls: [], paths: [], redirects: [], termsVersion: null, lessons: [], labs: [], pricing: { placeholder: true, plans: [] }, checkpoints: {} } as never;
+const NO_LABS = { contentSet: 'test', urls: [], paths: [], redirects: [], termsVersion: null, lessons: [], labs: [], pricing: { placeholder: true, checkoutOpen: false, plans: [] }, checkpoints: {} } as never;
 
 beforeEach(async () => {
   const db = database.current.db;

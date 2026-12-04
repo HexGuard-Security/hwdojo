@@ -174,6 +174,8 @@ export type Currency = 'INR' | 'USD';
 /** Pass prices (ADR 0004). Amounts in minor units (paise, cents). */
 export interface Pricing {
   placeholder: boolean;
+  /** Checkout open or closed (#164): when closed, the Pricing page shows no Buy buttons and the server refuses checkout. */
+  checkoutOpen: boolean;
   plans: { id: string; months: number; prices: Record<Currency, number> }[];
 }
 

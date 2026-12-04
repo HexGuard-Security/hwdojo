@@ -197,6 +197,13 @@
       "when": 1796411864362,
       "tag": "0027_search_console",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796416540008,
+      "tag": "0028_settings",
+      "breakpoints": true
     }
   ]
 }

@@ -18,6 +18,7 @@ import { ingestOrigin, sentryReporter } from './monitoring.ts';
 import { accountRoutes } from './account/routes.ts';
 import { AccountService } from './account/service.ts';
 import { adminRoutes } from './admin/routes.ts';
+import { PricingSettingsAdmin } from './settings/pricing.ts';
 import { authoringRoutes } from './authoring/routes.ts';
 import { AgentTokens } from './authoring/tokens.ts';
 import { ContentAdmin } from './content/admin.ts';
@@ -56,7 +57,7 @@ export function loadManifest(config: Config): ServerManifest {
     if (config.appEnv === 'production' || config.appEnv === 'staging') {
       throw new Error(`Server manifest not found at ${config.serverManifest}: run the content build`);
     }
-    return { contentSet: 'test', urls: [], paths: [], redirects: [], termsVersion: null, lessons: [], labs: [], pricing: { placeholder: true, plans: [] }, checkpoints: {} };
+    return { contentSet: 'test', urls: [], paths: [], redirects: [], termsVersion: null, lessons: [], labs: [], pricing: { placeholder: true, checkoutOpen: false, plans: [] }, checkpoints: {} };
   }
   const manifest = JSON.parse(readFileSync(config.serverManifest, 'utf8')) as ServerManifest;
   if (config.appEnv === 'production' && manifest.contentSet !== 'production') {
@@ -132,6 +133,20 @@ export async function createServices(
       linkCheck: new LinkChecker(database.db, clock),
       missingPages: (days) => counting.missingPages(days),
       searchConsole: new SearchConsole(database.db, clock, config.searchConsole ?? null),
+      settings: {
+        pricing: new PricingSettingsAdmin(database.db, clock, { releases: new Releases(database.db, clock), schedules: new Schedules(database.db, clock), contentDir: config.contentDir, set: config.appEnv === 'production' ? 'production' : config.appEnv === 'staging' ? 'staging' : 'test' }),
+        // Shown read-only in Settings, each with where it's changed (#164). Never secrets' values.
+        server: () => [
+          { name: 'environment', value: config.appEnv, source: 'env' },
+          { name: 'address', value: config.baseUrl, source: 'env' },
+          { name: 'paymentsINR', value: config.payments.INR, source: 'env' },
+          { name: 'paymentsUSD', value: config.payments.USD, source: 'env' },
+          { name: 'email', value: config.mail.transport, source: 'env' },
+          { name: 'searchConsole', value: config.searchConsole ? 'set' : 'unset', source: 'env' },
+          { name: 'errorReports', value: config.sentryDsn ? 'set' : 'unset', source: 'env' },
+          { name: 'release', value: currentRelease().revision ?? 'unknown', source: 'deploy' },
+        ],
+      },
       reviews: new ContentReviews(database.db, clock, mailer, config.baseUrl),
       // Live addresses besides content items: the site's own pages and the Labs (#158).
       redirects: new RedirectsAdmin(database.db, clock, new Releases(database.db, clock), ['/', '/paths', '/labs', '/articles', '/glossary', '/pricing', '/contact', ...manifest.urls.filter((u) => u.startsWith('/labs/'))]),

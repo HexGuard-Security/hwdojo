@@ -9,7 +9,7 @@ const manifest: ServerManifest = {
   contentSet: 'test',
   urls: [], paths: [], redirects: [], termsVersion: null,
   labs: [],
-  pricing: { placeholder: true, plans: [] },
+  pricing: { placeholder: true, checkoutOpen: false, plans: [] },
   lessons: [
     { path: 'p', lesson: 'intro', status: 'published', hasCheckpoint: false },
     { path: 'p', lesson: 'uart', status: 'published', hasCheckpoint: true },

@@ -822,7 +822,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
   termPages.sort((a, b) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }));
 
   // ---- pricing ----
-  let pricing: Pricing = { placeholder: true, plans: [] };
+  let pricing: Pricing = { placeholder: true, checkoutOpen: false, plans: [] };
   const pricingDoc = source.pricing();
   if (pricingDoc) {
     const parsed = pricingSchema.safeParse(parse(pricingDoc.text) ?? {});
@@ -837,6 +837,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
       }
       pricing = {
         placeholder: parsed.data.placeholder,
+        checkoutOpen: parsed.data.checkoutOpen ?? !parsed.data.placeholder,
         plans: plans.map((p) => ({ id: p.id, months: p.months, prices: { INR: prices.INR[p.id] ?? 0, USD: prices.USD[p.id] ?? 0 } })),
       };
     }

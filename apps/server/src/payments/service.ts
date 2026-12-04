@@ -47,6 +47,8 @@ export class Payments {
     const plan = this.pricing.plans.find((p) => p.id === planId);
     const amountMinor = plan?.prices[currency];
     if (!plan || !amountMinor) return { error: 'UNKNOWN_PLAN' };
+    // Checkout closed in Settings (#164): nothing can be bought, whatever the page shows.
+    if (!this.pricing.checkoutOpen) return { error: 'UNAVAILABLE' };
     const provider = this.providers.get(this.routing[currency] ?? '');
     if (!provider) return { error: 'UNAVAILABLE' };
     const purchaseId = `pur_${randomUUID().replaceAll('-', '')}`;

@@ -135,7 +135,8 @@ export class ContentAdmin {
 
   /** Every Path and Lesson with its state and last change, plus the running build's Labs (read-only until they move here). */
   async list(viewerId: string) {
-    const items = await this.db.select().from(contentItems).orderBy(contentItems.fixture, contentItems.pathSlug, contentItems.slug);
+    // Settings (#164) are items too, edited in Settings rather than the Content list.
+    const items = (await this.db.select().from(contentItems).orderBy(contentItems.fixture, contentItems.pathSlug, contentItems.slug)).filter((i) => i.kind !== 'setting');
     const ids = items.flatMap((i) => [i.workingRevisionId, i.publishedRevisionId]).filter((x): x is number => x !== null);
     const revs = new Map(
       (ids.length

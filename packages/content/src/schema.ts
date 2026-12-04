@@ -180,6 +180,8 @@ export type LabFrontmatter = z.infer<typeof labFrontmatter>;
 export const pricingSchema = z
   .object({
     placeholder: z.boolean().default(false),
+    /** Checkout open or closed (#164): closed hides buying. Left out, it's open unless the prices are placeholders. */
+    checkoutOpen: z.boolean().optional(),
     plans: z.array(z.object({ id: slug, months: z.number().int().positive() }).strict()).min(1),
     prices: z.object({ INR: z.record(z.string(), z.number().int().positive()), USD: z.record(z.string(), z.number().int().positive()) }).strict(),
   })

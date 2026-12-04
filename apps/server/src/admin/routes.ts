@@ -17,6 +17,7 @@ import type { SitePagesAdmin } from '../content/site-pages.ts';
 import type { RedirectsAdmin } from '../content/redirects.ts';
 import type { LinkChecker } from '../content/link-check.ts';
 import type { SearchConsole } from '../search-console/service.ts';
+import type { PricingSettingsAdmin } from '../settings/pricing.ts';
 import { type ContentReviews, MAX_COMMENT } from '../content/reviews.ts';
 import { SITE_PAGES } from '@hwdojo/content/model';
 import type { MiddlewareHandler } from 'hono';
@@ -67,6 +68,8 @@ export function adminRoutes(
     missingPages?: (days?: number) => Promise<{ path: string; count: number; lastDay: string }[]>;
     /** Search & links: the Search Console report and URL inspection (#160). */
     searchConsole?: SearchConsole;
+    /** Settings (#164): Pass prices and checkout, and the server's settings shown read-only. */
+    settings?: { pricing: PricingSettingsAdmin; server: () => { name: string; value: string; source: string }[] };
     /** Ask for review and comments (#151). */
     reviews?: ContentReviews;
   },
@@ -103,6 +106,8 @@ export function adminRoutes(
   app.use('/content', section('content'));
   app.use('/content/*', section('content'));
   app.use('/releases', section('releases'));
+  app.use('/settings', section('settings'));
+  app.use('/settings/*', section('settings'));
   app.use('/releases/*', section('releases'));
 
   app.get('/me', async (c) => {
@@ -569,6 +574,29 @@ export function adminRoutes(
       if (!parsed.success || !id) return c.json({ code: 'BAD_REQUEST', message: parsed.error?.issues[0]?.message }, 400);
       const error = await releases.requestRollback(id, c.get('viewer').id, parsed.data.reason);
       return error ? c.json({ code: error }, error === 'NOT_FOUND' ? 404 : 409) : c.json({ ok: true }, 202);
+    });
+  }
+
+  // ---- Settings (#164): Admin-only ----
+  const settings = opts.settings;
+  if (settings) {
+    app.get('/settings', async (c) => c.json({ pricing: await settings.pricing.get(), server: settings.server() }));
+    const money = z.number().int().positive().max(100_000_000);
+    const pricingBody = z.object({
+      placeholder: z.boolean(),
+      checkoutOpen: z.boolean(),
+      plans: z.array(z.object({ id: z.string().max(20), months: z.number().int().positive(), prices: z.object({ INR: money, USD: money }) })).min(1).max(6),
+      reason,
+      at: z.iso.datetime().nullable().optional(),
+    });
+    app.post('/settings/pricing', async (c) => {
+      const parsed = pricingBody.safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+      const { reason: why, at, ...next } = parsed.data;
+      const result = await settings.pricing.change(next, { actorId: c.get('viewer').id, reason: why, at: at ? new Date(at) : null });
+      if (typeof result === 'string') return c.json({ code: result }, result === 'NOT_SET_UP' ? 404 : result === 'BAD_PLANS' || result === 'NOT_IN_FUTURE' || result === 'TOO_FAR' ? 400 : 409);
+      if ('errors' in result) return c.json({ code: 'CHECK_FAILED', errors: result.errors }, 409);
+      return c.json(result, 202);
     });
   }
 

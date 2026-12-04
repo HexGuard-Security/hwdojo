@@ -183,6 +183,12 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - **When:** only while production and staging are on the same migrations, that is after a Release and before the next staging deploy changes the schema. Otherwise it stops and says so.
 - **Fixtures** live in `content/fixtures/` and are imported into staging and test databases only, never production.
 
+**Settings: Pass prices and checkout** (#164):
+- **Where:** `/admin/settings`, Admins only. Prices (per plan, INR and USD) and **Checkout open** are a settings content item. It's imported once from `content/pricing.yaml` for production, and from `content/fixtures/pricing.yaml` for staging and test, which keep checkout open for the fake providers.
+- **A change** needs a reason (`settings-pricing` in the audit log). It runs the same Publish check, then goes live through a content Release, now or at a scheduled time (Publish at…). The Pricing page and the server's checkout read the same build, so they always agree. Passes already bought keep what was paid.
+- **Checkout closed** hides the Buy buttons, and the server answers `UNAVAILABLE` whatever the page shows. Production starts closed (`checkoutOpen: false`) until launch.
+- **Read-only there:** the seller details (`content/legal/seller.yaml`, changed through a code Release) and the server's settings (the environment's file in `/etc/hwdojo`, changed with a restart). Secrets are never shown.
+
 **Articles** (#155):
 - **Where they are:** Articles are content items of kind `article` at `/articles/<slug>`, listed at `/articles` (Published only, newest first). Editors start them with New… → Article; Drafts are never listed, in the sitemap or in a production build.
 - **The byline** is the public author name of whoever started the Article, set on the admin Overview ("Your author name"). It can't be an email address; with none set, the byline is "hwdojo". The date is the first Publish.

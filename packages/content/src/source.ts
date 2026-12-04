@@ -220,7 +220,8 @@ export function filesSource(contentDir: string, contentSet: ContentSet): Content
       return out;
     },
 
-    pricing: () => optional(join(contentDir, 'pricing.yaml')),
+    // Staging and test buy with fake providers, so their prices (and open checkout) are Fixtures (#164).
+    pricing: () => (contentSet !== 'production' ? optional(join(contentDir, 'fixtures', 'pricing.yaml')) : null) ?? optional(join(contentDir, 'pricing.yaml')),
     redirects: () => optional(join(contentDir, 'redirects.yaml')),
     sitePages: () => optional(join(contentDir, 'site-pages.yaml')),
     publishedUrls: () => readPublishedUrls(contentDir),

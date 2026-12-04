@@ -21,7 +21,7 @@ const lab = {
   steps: [{ slug: 'watch-the-led', title: 'Watch the LED', html: '<p>x</p>', hints: [] }],
   checksJs: "export default { 'watch-the-led': () => true };",
 };
-const manifest: ServerManifest = { contentSet: 'test', urls: [], paths: [], redirects: [], termsVersion: null, lessons: [], checkpoints: {}, labs: [lab], pricing: { placeholder: true, plans: [] } };
+const manifest: ServerManifest = { contentSet: 'test', urls: [], paths: [], redirects: [], termsVersion: null, lessons: [], checkpoints: {}, labs: [lab], pricing: { placeholder: true, checkoutOpen: false, plans: [] } };
 
 let n = 0;
 async function learner(m: ServerManifest = manifest) {

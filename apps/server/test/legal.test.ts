@@ -17,7 +17,7 @@ const manifest = (termsVersion: string | null): ServerManifest => ({
   termsVersion,
   lessons: [],
   labs: [],
-  pricing: { placeholder: true, plans: [] },
+  pricing: { placeholder: true, checkoutOpen: false, plans: [] },
   checkpoints: {},
 });
 

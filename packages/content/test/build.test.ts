@@ -47,7 +47,7 @@ describe('a valid tree', () => {
         { path: 'p', lesson: 'b', status: 'published', hasCheckpoint: false },
       ],
       labs: [],
-      pricing: { placeholder: true, plans: [] },
+      pricing: { placeholder: true, checkoutOpen: false, plans: [] },
       checkpoints: {},
     });
   });

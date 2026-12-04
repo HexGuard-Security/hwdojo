@@ -42,7 +42,7 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { id: 'support', label: 'admin.section.support', href: '/admin/support', group: 'people', roles: ['admin'], ready: false },
   { id: 'accounts', label: 'admin.section.accounts', href: '/admin/accounts', group: 'people', roles: ['admin'], ready: true },
   { id: 'payments', label: 'admin.section.payments', href: '/admin/payments', group: 'business', roles: ['admin'], ready: false },
-  { id: 'settings', label: 'admin.section.settings', href: '/admin/settings', group: 'business', roles: ['admin'], ready: false },
+  { id: 'settings', label: 'admin.section.settings', href: '/admin/settings', group: 'business', roles: ['admin'], ready: true },
   // Not in the sidebar: reached from the Overview's "This week" card.
   { id: 'metrics', label: 'admin.section.metrics', href: '/admin/metrics', group: null, roles: ['admin'], ready: true },
 ];

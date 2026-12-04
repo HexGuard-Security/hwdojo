@@ -10,7 +10,7 @@ const manifest: ServerManifest = {
   urls: [], paths: [], redirects: [], termsVersion: null,
   lessons: [],
   labs: [],
-  pricing: { placeholder: true, plans: [] },
+  pricing: { placeholder: true, checkoutOpen: false, plans: [] },
   checkpoints: { 'p/a': { questions: [{ id: 'q', kind: 'single', answer: 'x', explanation: 'Ground first, always.' }] } },
 };
 

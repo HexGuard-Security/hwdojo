@@ -1,0 +1,178 @@
+---
+/**
+ * Settings (spec #139, ticket #164): Pass prices and Checkout open or closed, changed by Admins with
+ * a reason, now or at a time, through a content Release. The seller details (git) and the server's
+ * settings (its env file) are shown read-only, with where each is changed.
+ */
+import { t } from '@hwdojo/shared';
+import { content } from '../../content.ts';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+
+const seller = content.seller;
+---
+
+<AdminLayout title={t('admin.section.settings')} crumbs={[{ label: t('admin.title'), href: '/admin' }, { label: t('admin.section.settings') }]} section="settings">
+  <h1 class="large-title">{t('admin.section.settings')}</h1>
+  <p class="card gate" role="status" data-gate hidden></p>
+
+  <div class="stack" data-admin hidden>
+    <section class="card" aria-labelledby="prices-h">
+      <h2 id="prices-h">{t('admin.settings.prices')}</h2>
+      <p class="muted">{t('admin.settings.pricesLede')}</p>
+      <p class="live" data-live></p>
+      <p class="notice" role="status" data-pending hidden></p>
+      <form class="prices-form" data-prices-form>
+        <div class="plans" data-plans></div>
+        <div class="switch-row">
+          <input type="checkbox" role="switch" id="checkout-open" data-checkout-open />
+          <label for="checkout-open">{t('admin.settings.checkoutOpen')}</label>
+        </div>
+        <p class="hint">{t('admin.settings.checkoutHint')}</p>
+        <div class="switch-row">
+          <input type="checkbox" role="switch" id="placeholder" data-placeholder />
+          <label for="placeholder">{t('admin.settings.placeholder')}</label>
+        </div>
+        <fieldset class="when">
+          <legend>{t('admin.settings.when')}</legend>
+          <label><input type="radio" name="when" value="now" checked data-when /> {t('admin.settings.now')}</label>
+          <label><input type="radio" name="when" value="at" data-when /> {t('admin.settings.at')}</label>
+          <input type="datetime-local" aria-label={t('admin.settings.atLabel')} data-at disabled />
+        </fieldset>
+        <label for="prices-reason">{t('admin.reason')}</label>
+        <input id="prices-reason" maxlength="500" aria-describedby="prices-error" data-reason />
+        <p class="error" id="prices-error" role="alert" data-prices-error></p>
+        <div><button class="button primary" type="submit" data-prices-save>{t('admin.settings.save')}</button></div>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="seller-h">
+      <h2 id="seller-h">{t('admin.settings.seller')}</h2>
+      {
+        seller ? (
+          <dl class="facts">
+            <dt>{t('admin.settings.legalName')}</dt>
+            <dd>{seller.legalName}</dd>
+            <dt>{t('admin.settings.tradingAs')}</dt>
+            <dd>{seller.tradingAs}</dd>
+            <dt>{t('admin.settings.city')}</dt>
+            <dd>{seller.city}</dd>
+          </dl>
+        ) : (
+          <p class="muted">{t('admin.settings.noSeller')}</p>
+        )
+      }
+      <p class="hint">{t('admin.settings.sellerHow')}</p>
+    </section>
+
+    <section class="card" aria-labelledby="server-h">
+      <h2 id="server-h">{t('admin.settings.server')}</h2>
+      <dl class="facts" data-server></dl>
+      <p class="hint">{t('admin.settings.serverHow')}</p>
+    </section>
+  </div>
+</AdminLayout>
+
+<script>
+  import '../../scripts/admin-settings.ts';
+</script>
+
+<style>
+  .stack {
+    display: grid;
+    gap: 1rem;
+  }
+  h2 {
+    margin: 0 0 0.375rem;
+    font-size: var(--text-m);
+  }
+  .live,
+  .hint {
+    margin: 0.25rem 0;
+    color: var(--muted);
+    font-size: var(--text-s);
+  }
+  .prices-form {
+    display: grid;
+    gap: 0.5rem;
+    max-inline-size: 36rem;
+  }
+  .plans {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .plans :global(fieldset),
+  .when {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: end;
+    margin: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+  }
+  .plans :global(legend),
+  .when legend {
+    padding-inline: 0.25rem;
+    font-weight: 600;
+  }
+  .plans :global(label) {
+    display: grid;
+    gap: 0.25rem;
+    font-size: var(--text-s);
+  }
+  .plans :global(input),
+  .prices-form input:not([type='checkbox']):not([type='radio']) {
+    min-block-size: 2.5rem;
+    padding: 0.375rem 0.625rem;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+  }
+  .plans :global(input) {
+    inline-size: 9rem;
+  }
+  .switch-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .switch-row input {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  .error {
+    margin: 0;
+    color: #9b1c15;
+  }
+  .error:empty {
+    display: none;
+  }
+  .notice {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-m);
+    background: var(--tint);
+  }
+  .facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.25rem 1rem;
+    margin: 0;
+  }
+  .facts :global(dt) {
+    font-weight: 600;
+  }
+  .facts :global(dd) {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .facts :global(.source) {
+    color: var(--muted);
+    font-size: var(--text-s);
+  }
+</style>

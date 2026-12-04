@@ -46,7 +46,7 @@ const manifest: ServerManifest = {
   ],
   lessons: [],
   labs: [free, paid],
-  pricing: { placeholder: true, plans: [] },
+  pricing: { placeholder: true, checkoutOpen: false, plans: [] },
   checkpoints: {},
 };
 

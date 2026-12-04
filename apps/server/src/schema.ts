@@ -416,7 +416,7 @@ export const contentItems = pgTable(
   },
   (t) => [
     uniqueIndex('content_items_kind_path_slug_idx').on(t.kind, t.pathSlug, t.slug),
-    check('content_items_kind', sql`${t.kind} in ('path', 'lesson', 'article', 'term', 'lab')`),
+    check('content_items_kind', sql`${t.kind} in ('path', 'lesson', 'article', 'term', 'lab', 'setting')`),
     check('content_items_state', sql`${t.state} in ('draft', 'published', 'retired')`),
   ],
 );

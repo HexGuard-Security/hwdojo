@@ -13,7 +13,7 @@ import { useTestDatabase } from './test-database.ts';
 // Ask for review and Reviewer comments (spec #139, ticket #151).
 const database = useTestDatabase();
 const NOW = new Date('2026-12-04T09:00:00Z');
-const NO_LABS = { contentSet: 'test', urls: [], paths: [], redirects: [], termsVersion: null, lessons: [], labs: [], pricing: { placeholder: true, plans: [] }, checkpoints: {} } as never;
+const NO_LABS = { contentSet: 'test', urls: [], paths: [], redirects: [], termsVersion: null, lessons: [], labs: [], pricing: { placeholder: true, checkoutOpen: false, plans: [] }, checkpoints: {} } as never;
 const ok = { build: async () => ({ ok: true as const, releaseDir: '/x' }), rollback: async () => ({ ok: true as const }) };
 const PEOPLE = [
   { id: 'editor-1', name: 'Eve', email: 'eve@test.hwdojo.com', role: 'editor' },

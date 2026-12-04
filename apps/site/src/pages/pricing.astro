@@ -18,6 +18,7 @@ const search = siteSearch('pricing');
     <h1 class="large-title">{t('pricing.title')}</h1>
     <p class="muted">{t('pricing.lede')}</p>
     {pricing.placeholder && <p class="note" role="note">{t('pricing.placeholder')}</p>}
+    {!pricing.checkoutOpen && <p class="note" role="note" data-checkout-closed>{t('pricing.closed')}</p>}
   </header>
 
   {/*
@@ -50,9 +51,11 @@ const search = siteSearch('pricing');
                 </span>
               ))}
             </p>
-            <button class="button primary" type="button" data-buy={plan.id}>
-              {t('pricing.buy', { months: plan.months })}
-            </button>
+            {pricing.checkoutOpen && (
+              <button class="button primary" type="button" data-buy={plan.id}>
+                {t('pricing.buy', { months: plan.months })}
+              </button>
+            )}
           </div>
         ))
       }

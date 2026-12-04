@@ -11,7 +11,7 @@ import { useTestDatabase } from './test-database.ts';
 // The Content list, Drafts, Publish checks, Retire and Restore (spec #139, ticket #144).
 const database = useTestDatabase();
 const NOW = new Date('2026-12-04T09:00:00Z');
-const NO_LABS = { contentSet: 'test', urls: [], paths: [], redirects: [], termsVersion: null, lessons: [], labs: [], pricing: { placeholder: true, plans: [] }, checkpoints: {} } as never;
+const NO_LABS = { contentSet: 'test', urls: [], paths: [], redirects: [], termsVersion: null, lessons: [], labs: [], pricing: { placeholder: true, checkoutOpen: false, plans: [] }, checkpoints: {} } as never;
 
 beforeEach(async () => {
   const db = database.current.db;

@@ -19,7 +19,9 @@ export async function onContentLive(tx: Tx, now: Date) {
     .select({ kind: contentItems.kind, slug: contentItems.slug, pathSlug: contentItems.pathSlug })
     .from(contentItems)
     .where(and(eq(contentItems.fixture, false), isNotNull(contentItems.publishedRevisionId), inArray(contentItems.state, ['published', 'retired'])));
-  if (live.length) await tx.insert(publishedUrls).values(live.map((i) => ({ url: urlOf(i), firstLiveAt: now }))).onConflictDoNothing();
+  // Settings (#164) are items without an address.
+  const pages = live.filter((i) => i.kind !== 'setting');
+  if (pages.length) await tx.insert(publishedUrls).values(pages.map((i) => ({ url: urlOf(i), firstLiveAt: now }))).onConflictDoNothing();
 
   const moves = await tx.select().from(contentMoves).where(isNull(contentMoves.appliedAt)).orderBy(contentMoves.id);
   for (const m of moves) {

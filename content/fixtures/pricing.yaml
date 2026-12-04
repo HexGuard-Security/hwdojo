@@ -1,0 +1,16 @@
+# Fixture Pass prices for staging and test (#164): placeholders, with checkout open so the fake
+# payment providers can be exercised. Production reads content/pricing.yaml (checkout closed).
+placeholder: true
+checkoutOpen: true
+plans:
+  - id: 3m
+    months: 3
+  - id: 12m
+    months: 12
+prices:
+  INR:
+    3m: 149900
+    12m: 399900
+  USD:
+    3m: 1900
+    12m: 4900

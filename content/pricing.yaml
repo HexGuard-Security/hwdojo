@@ -4,6 +4,8 @@
 # PLACEHOLDERS: the owner hasn't set the launch prices yet. While `placeholder` is true the
 # pricing page says so, and production checkout stays closed.
 placeholder: true
+# Checkout stays closed until launch (#164): the owner opens it in Settings.
+checkoutOpen: false
 plans:
   - id: 3m
     months: 3

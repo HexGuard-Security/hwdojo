@@ -11,7 +11,7 @@ import { useTestDatabase } from './test-database.ts';
 const database = useTestDatabase();
 const paid = { slug: 'fixture-paid-lab', status: 'published', access: 'paid', board: 'arduino-uno', firmware: 'x.hex', flag: { word: 'paid', length: 30, encoding: 'xor8:0x5A', version: 1 }, steps: [], checksJs: '' };
 const free = { ...paid, slug: 'blink-serial', access: 'free' };
-const manifest = { contentSet: 'test', urls: [], paths: [], redirects: [], termsVersion: null, lessons: [], checkpoints: {}, labs: [paid, free], pricing: { placeholder: true, plans: [] } } as unknown as ServerManifest;
+const manifest = { contentSet: 'test', urls: [], paths: [], redirects: [], termsVersion: null, lessons: [], checkpoints: {}, labs: [paid, free], pricing: { placeholder: true, checkoutOpen: false, plans: [] } } as unknown as ServerManifest;
 let n = 0;
 
 async function setup() {

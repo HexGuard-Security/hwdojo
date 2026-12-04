@@ -28,6 +28,7 @@ const manifest: ServerManifest = {
   labs: [paidLab, { ...paidLab, slug: 'free-lab', access: 'free' }],
   pricing: {
     placeholder: true,
+    checkoutOpen: true,
     plans: [
       { id: '3m', months: 3, prices: { INR: 149_900, USD: 1_900 } },
       { id: '12m', months: 12, prices: { INR: 399_900, USD: 4_900 } },
@@ -90,6 +91,16 @@ describe('buying a Pass', () => {
     expect((await checkout(browser, '5y', 'INR')).status).toBe(400);
     const off = await learner({ PAYMENTS_INR: 'off' });
     const res = await checkout(off.browser, '3m', 'INR');
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ code: 'UNAVAILABLE' });
+  });
+
+  it('with checkout closed in Settings (#164), nothing can be bought even with a provider', async () => {
+    n += 1;
+    const { app } = await authApp(database.current, { manifest: { ...manifest, pricing: { ...manifest.pricing, checkoutOpen: false } } });
+    const browser = new Browser(app, `192.0.2.${100 + n}`);
+    await browser.signInWithCode(database.current, `pay-closed-${n}-${Date.now()}@test.hwdojo.com`);
+    const res = await checkout(browser, '3m', 'INR');
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ code: 'UNAVAILABLE' });
   });

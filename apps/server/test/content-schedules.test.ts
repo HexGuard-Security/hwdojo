@@ -13,7 +13,7 @@ import { useTestDatabase } from './test-database.ts';
 const database = useTestDatabase();
 const NOW = new Date('2026-12-04T09:00:00Z');
 const HOUR = 60 * 60_000;
-const NO_LABS = { contentSet: 'test', urls: [], paths: [], redirects: [], termsVersion: null, lessons: [], labs: [], pricing: { placeholder: true, plans: [] }, checkpoints: {} } as never;
+const NO_LABS = { contentSet: 'test', urls: [], paths: [], redirects: [], termsVersion: null, lessons: [], labs: [], pricing: { placeholder: true, checkoutOpen: false, plans: [] }, checkpoints: {} } as never;
 const ok: Builder = { build: async () => ({ ok: true, releaseDir: '/x' }), rollback: async () => ({ ok: true }) };
 
 beforeEach(async () => {
