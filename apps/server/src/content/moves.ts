@@ -11,7 +11,7 @@ import { contentItems, contentMoves, publishedUrls } from '../schema.ts';
  */
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
-export const urlOf = (i: { kind: string; slug: string; pathSlug: string }) => (i.kind === 'path' ? `/paths/${i.slug}` : i.kind === 'article' ? `/articles/${i.slug}` : i.kind === 'term' ? `/glossary/${i.slug}` : `/paths/${i.pathSlug}/${i.slug}`);
+export const urlOf = (i: { kind: string; slug: string; pathSlug: string }) => (i.kind === 'path' ? `/paths/${i.slug}` : i.kind === 'article' ? `/articles/${i.slug}` : i.kind === 'term' ? `/glossary/${i.slug}` : i.kind === 'lab' ? `/labs/${i.slug}` : `/paths/${i.pathSlug}/${i.slug}`);
 
 export async function onContentLive(tx: Tx, now: Date) {
   // Fixtures are never in production, so their addresses are never owed.

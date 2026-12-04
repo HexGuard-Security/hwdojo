@@ -1,7 +1,7 @@
 import type { Clock } from '@hwdojo/shared';
 import { and, desc, eq, inArray, lte, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../db.ts';
-import { onContentLive } from './moves.ts';
+import { onContentLive, urlOf } from './moves.ts';
 import { adminActions, contentItems, contentRevisions, releaseItems, releases } from '../schema.ts';
 
 /**
@@ -99,8 +99,45 @@ export class Releases {
       const releaseId = await this.pendingRelease(tx, actorId, now);
       await this.attach(tx, releaseId, itemId, item.publishedRevisionId, item.publishedRevisionId!, item.state);
       await tx.update(contentItems).set({ state: to, publishError: null, updatedAt: now }).where(eq(contentItems.id, itemId));
-      const url = item.kind === 'path' ? `/paths/${item.slug}` : `/paths/${item.pathSlug}/${item.slug}`;
+      const url = urlOf(item);
       await tx.insert(adminActions).values({ actorId, targetId: null, action: to === 'retired' ? 'content-retire' : 'content-restore', details: { item: itemId, url }, reason, createdAt: now });
+      return { releaseId };
+    });
+  }
+
+  /**
+   * Makes a Lab free or paid (#152): an Admin action with a reason. A Published Lab gets a new
+   * Published Revision with only that changed, through a content Release; unpublished changes keep
+   * the new setting too, so the next Publish doesn't undo it.
+   */
+  async changeAccess(itemId: number, access: 'free' | 'paid', actorId: string, reason: string): Promise<{ releaseId: number | null } | 'NOT_FOUND' | 'NOT_A_LAB' | 'NO_CHANGE' | 'BUILDING'> {
+    const now = this.clock.now();
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('hwdojo-content-release'))`);
+      const [item] = await tx.select().from(contentItems).where(eq(contentItems.id, itemId)).for('update');
+      if (!item) return 'NOT_FOUND';
+      if (item.kind !== 'lab') return 'NOT_A_LAB';
+      if (await this.building(tx, itemId)) return 'BUILDING';
+      const [current] = await tx.select().from(contentRevisions).where(eq(contentRevisions.id, item.publishedRevisionId ?? item.workingRevisionId ?? -1));
+      const was = (current?.fields as Record<string, unknown> | undefined)?.access ?? 'free';
+      if (was === access) return 'NO_CHANGE';
+      if (item.workingRevisionId) {
+        const [working] = await tx.select().from(contentRevisions).where(eq(contentRevisions.id, item.workingRevisionId));
+        await tx.update(contentRevisions).set({ fields: { ...(working!.fields as Record<string, unknown>), access } }).where(eq(contentRevisions.id, item.workingRevisionId));
+      }
+      let releaseId: number | null = null;
+      if (item.publishedRevisionId) {
+        const [published] = await tx.select().from(contentRevisions).where(eq(contentRevisions.id, item.publishedRevisionId));
+        const p = published!;
+        const [rev] = await tx
+          .insert(contentRevisions)
+          .values({ itemId, status: 'published', fields: { ...(p.fields as Record<string, unknown>), access }, body: p.body, checkpoint: p.checkpoint, media: p.media, authorId: actorId, note: `Made ${access}: ${reason}`, contentUpdatedAt: p.contentUpdatedAt, createdAt: now, publishedAt: now })
+          .returning({ id: contentRevisions.id });
+        releaseId = await this.pendingRelease(tx, actorId, now);
+        await this.attach(tx, releaseId, itemId, item.publishedRevisionId, rev!.id, item.state);
+        await tx.update(contentItems).set({ publishedRevisionId: rev!.id, updatedAt: now }).where(eq(contentItems.id, itemId));
+      }
+      await tx.insert(adminActions).values({ actorId, targetId: null, action: 'content-access', details: { item: itemId, url: urlOf(item), from: was, to: access }, reason, createdAt: now });
       return { releaseId };
     });
   }

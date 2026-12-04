@@ -145,6 +145,12 @@ Edits to existing items in git are **not** taken. The import lists them as a war
 - `node apps/server/src/content/build-cli.ts --set …`: the content build from Postgres. A production build is refused if any Draft's address or title is in it.
 - `node apps/server/src/content/release-worker.ts run --env …`: what the timer runs.
 
+**Labs in the admin** (#152):
+- **Two halves:** a Lab's **Lab package** stays in git (Board, tools, firmware, Flag settings, Checks, solution, and which Steps exist, in order), while its text is a content item of kind `lab` (title, summary, minutes, what you'll learn, introduction, each Step's title, body and hints). The build puts them back together; with today's text the pages and Bench are byte-identical.
+- **A new Lab** is imported as a Draft when its package ships in a code Release. Publish is refused for a Lab whose package isn't in the running code.
+- **Free or paid** is an Admin action with a reason (`content-access` in the audit log), going live through a content Release like Retire.
+- **Publish** says how many Learners are partway through the Lab; they keep their progress.
+
 **Articles** (#155):
 - **Where they are:** Articles are content items of kind `article` at `/articles/<slug>`, listed at `/articles` (Published only, newest first). Editors start them with New… → Article; Drafts are never listed, in the sitemap or in a production build.
 - **The byline** is the public author name of whoever started the Article, set on the admin Overview ("Your author name"). It can't be an email address; with none set, the byline is "hwdojo". The date is the first Publish.

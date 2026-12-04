@@ -26,7 +26,7 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const RESERVED = /^\/(?:api|admin|og|media|_astro|legal|account|sign-in)(?:\/|$)/;
 
 export type RedirectError = 'BAD_FROM' | 'BAD_TO' | 'EXTERNAL' | 'FROM_IS_LIVE' | 'TO_NOT_LIVE' | 'LOOP' | 'NOT_FOUND' | 'REQUIRED';
-export type SlugError = 'NOT_FOUND' | 'BAD_SLUG' | 'NO_CHANGE' | 'SLUG_TAKEN' | 'PUBLISHING';
+export type SlugError = 'NOT_FOUND' | 'BAD_SLUG' | 'NO_CHANGE' | 'SLUG_TAKEN' | 'PUBLISHING' | 'LAB_PACKAGE';
 
 export class RedirectsAdmin {
   private readonly db: Db;
@@ -123,6 +123,8 @@ export class RedirectsAdmin {
       const [item] = await tx.select().from(contentItems).where(eq(contentItems.id, itemId)).for('update');
       if (!item) return 'NOT_FOUND' as const;
       if (item.slug === slug) return 'NO_CHANGE' as const;
+      // A Lab's address is its Lab package's folder name in git (#152).
+      if (item.kind === 'lab') return 'LAB_PACKAGE' as const;
       const [inRelease] = await tx
         .select({ id: releaseItems.releaseId })
         .from(releaseItems)

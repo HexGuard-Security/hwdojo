@@ -14,7 +14,7 @@ import { fill, messages } from './session.ts';
  */
 interface Item {
   id: number;
-  kind: 'path' | 'lesson' | 'article' | 'term';
+  kind: 'path' | 'lesson' | 'article' | 'term' | 'lab';
   url: string;
   state: 'draft' | 'published' | 'retired';
   hasChanges: boolean;
@@ -38,7 +38,13 @@ interface Item {
     /** Glossary terms (#156). */
     aka?: string[];
     definition?: string | null;
+    /** Labs (#152). */
+    learn?: string[] | null;
   };
+  /** Labs (#152): free or paid (an Admin action), the package in git, and its Steps' text. */
+  access?: 'free' | 'paid';
+  labPackage?: { present: boolean; board: string; tools: string[] };
+  steps?: { slug: string; title: string; hints: string[]; body: string }[];
   /** A Lesson's Path title, for its default search title. */
   pathTitle: string | null;
   body: string;
@@ -257,7 +263,7 @@ async function open(first: Item) {
     scheduled.textContent = item.scheduledAt ? t('admin.content.chip.scheduled', { when: formatDateTime(new Date(item.scheduledAt), Intl.DateTimeFormat().resolvedOptions().timeZone) }) : '';
     $<HTMLButtonElement>('[data-cancel-schedule]').hidden = scheduled.hidden || !item.canEdit;
     $('[data-address]').textContent = item.url;
-    $<HTMLButtonElement>('[data-change-address]').hidden = !editable();
+    $<HTMLButtonElement>('[data-change-address]').hidden = !editable() || item.kind === 'lab';
     notice.hidden = editable() || (item.canEdit && !lock.held);
     notice.textContent = !item.canEdit ? t('admin.editor.readOnly') : item.state === 'retired' ? t('admin.editor.retired') : t('admin.editor.publishingLock');
     for (const f of fieldEls) f.readOnly = !editable();
@@ -270,8 +276,8 @@ async function open(first: Item) {
 
   field('title').value = item.fields.title ?? '';
   field('summary').value = item.fields.summary ?? '';
-  $<HTMLElement>('[data-minutes-row]').hidden = item.kind !== 'lesson';
-  if (item.kind === 'lesson') field('minutes').value = String(item.fields.minutes ?? '');
+  $<HTMLElement>('[data-minutes-row]').hidden = item.kind !== 'lesson' && item.kind !== 'lab';
+  if (item.kind === 'lesson' || item.kind === 'lab') field('minutes').value = String(item.fields.minutes ?? '');
   const count = () => ($('[data-summary-count]').textContent = t('admin.editor.summaryCount', { n: String(field('summary').value.length) }));
   count();
   drawHead();
@@ -294,6 +300,80 @@ async function open(first: Item) {
   let related: string[] = [...(item.fields.related ?? [])];
   const coverAlt = $<HTMLInputElement>('[data-cover-alt]');
   const relatedTitles = new Map<string, { title: string; kind: string }>();
+  // ---- Labs (#152): the text is edited here; the package (Board, Steps…) is in git ----
+  const learn = $<HTMLTextAreaElement>('[data-learn]');
+  const stepInputs: { slug: string; title: HTMLInputElement; body: HTMLTextAreaElement; hints: HTMLTextAreaElement }[] = [];
+  const labSteps = () => stepInputs.map((st) => ({ slug: st.slug, title: st.title.value.trim(), body: st.body.value, hints: st.hints.value.split('\n').map((h) => h.trim()).filter(Boolean) }));
+  if (item.kind === 'lab') {
+    $<HTMLElement>('[data-lab-fields]').hidden = false;
+    $<HTMLElement>('[data-steps-section]').hidden = false;
+    searchToggle.hidden = true;
+    learn.value = (item.fields.learn ?? []).join('\n');
+    learn.addEventListener('input', () => changed());
+    const pkg = item.labPackage;
+    $('[data-package]').textContent = pkg?.present ? t('admin.lab.package', { board: pkg.board, tools: pkg.tools.join(', ') || '—' }) : t('admin.lab.noPackage');
+    const list = $<HTMLElement>('[data-steps]');
+    for (const [n, step] of (item.steps ?? []).entries()) {
+      const id = `step-${step.slug}`;
+      const make = <K extends 'input' | 'textarea'>(tag: K, suffix: string, label: string, value: string, extra: Record<string, unknown> = {}) => {
+        const control = Object.assign(document.createElement(tag), { id: `${id}-${suffix}`, value, ...extra });
+        control.addEventListener('input', () => changed());
+        return [Object.assign(document.createElement('label'), { htmlFor: control.id, textContent: label }), control] as const;
+      };
+      const [titleLabel, title] = make('input', 'title', t('admin.lab.stepTitle'), step.title, { maxLength: 200 });
+      const [bodyLabel, body] = make('textarea', 'body', t('admin.lab.stepBody'), step.body, { className: 'body', rows: 8, spellcheck: true });
+      const [hintsLabel, hints] = make('textarea', 'hints', t('admin.lab.stepHints'), step.hints.join('\n'), { rows: 3 });
+      const fieldset = document.createElement('fieldset');
+      fieldset.append(Object.assign(document.createElement('legend'), { textContent: t('admin.lab.step', { n: String(n + 1), slug: step.slug }) }), titleLabel, title, bodyLabel, body, hintsLabel, hints);
+      const li = document.createElement('li');
+      li.append(fieldset);
+      list.append(li);
+      stepInputs.push({ slug: step.slug, title: title as HTMLInputElement, body: body as HTMLTextAreaElement, hints: hints as HTMLTextAreaElement });
+    }
+    const drawAccess = () => {
+      $('[data-access]').textContent = t(item.access === 'paid' ? 'admin.lab.paid' : 'admin.lab.free');
+      $<HTMLButtonElement>('[data-change-access]').hidden = !viewer!.roles.includes('admin') || item.state === 'retired' || Boolean(item.publishing);
+    };
+    const drawLabEditable = () => {
+      learn.readOnly = !editable();
+      for (const st of stepInputs) for (const c of [st.title, st.body, st.hints]) c.readOnly = !editable();
+      drawAccess();
+    };
+    const before = redrawArticle;
+    redrawArticle = () => {
+      before?.();
+      drawLabEditable();
+    };
+    drawLabEditable();
+    const dialog = $<HTMLDialogElement>('[data-access-dialog]');
+    const choice = $<HTMLSelectElement>('[data-access-choice]');
+    const why = $<HTMLInputElement>('[data-access-reason]');
+    const problem = $<HTMLElement>('[data-access-error]');
+    $<HTMLButtonElement>('[data-change-access]').addEventListener('click', () => {
+      choice.value = item.access === 'paid' ? 'free' : 'paid';
+      why.value = '';
+      problem.textContent = '';
+      dialog.showModal();
+    });
+    $<HTMLButtonElement>('[data-access-go]').addEventListener('click', async (e) => {
+      e.preventDefault();
+      if (why.value.trim().length < 3) {
+        problem.textContent = t('admin.reasonRequired');
+        why.focus();
+        return;
+      }
+      const r = await postJson(`/items/${item.id}/access`, { access: choice.value, reason: why.value.trim() }).catch(() => null);
+      if (!r?.ok) {
+        const code = r ? (((await r.json().catch(() => ({}))) as { code?: string }).code ?? '') : '';
+        problem.textContent = s[`admin.content.error.${code}`] ?? t('admin.error.generic');
+        return;
+      }
+      dialog.close();
+      await reload();
+      status.textContent = t('admin.lab.accessChanged', { access: t(choice.value === 'paid' ? 'admin.lab.paid' : 'admin.lab.free') });
+    });
+  }
+
   // Glossary terms (#156): a definition and other names instead of a summary; Related as Articles have it.
   const definition = $<HTMLTextAreaElement>('[data-definition]');
   const aka = $<HTMLInputElement>('[data-aka]');
@@ -434,8 +514,9 @@ async function open(first: Item) {
     const title = field('title').value.trim();
     if (title) out.title = title;
     const minutes = Number(field('minutes').value);
-    if (item.kind === 'lesson' && Number.isInteger(minutes) && minutes > 0) out.minutes = minutes;
+    if ((item.kind === 'lesson' || item.kind === 'lab') && Number.isInteger(minutes) && minutes > 0) out.minutes = minutes;
     if (item.kind === 'article') Object.assign(out, { cover, coverAlt: coverAlt.value.trim() || null, related });
+    if (item.kind === 'lab') Object.assign(out, { learn: learn.value.split('\n').map((l) => l.trim()).filter(Boolean), steps: labSteps() });
     if (item.kind === 'term') {
       delete out.summary;
       Object.assign(out, { definition: definition.value.trim(), aka: aka.value.split(',').map((a) => a.trim()).filter(Boolean).slice(0, 8), related });

@@ -1,4 +1,4 @@
-import type { ArticlePage, LessonPage, PathPage, TermPage } from '@hwdojo/content';
+import type { ArticlePage, LabPage, LessonPage, PathPage, TermPage } from '@hwdojo/content';
 
 /**
  * What the server hands the Exact preview routes (#146) as Astro locals: the item as Publish would
@@ -9,6 +9,7 @@ export type Preview =
   | { kind: 'path'; path: PathPage }
   | { kind: 'article'; article: ArticlePage }
   | { kind: 'term'; term: TermPage }
+  | { kind: 'lab'; lab: LabPage }
   | { kind: 'problems'; title: string; problems: string[] };
 export const previewOf = (locals: unknown): Preview | undefined => (locals as { preview?: Preview }).preview;
 
@@ -22,5 +23,6 @@ export function pagePath(locals: unknown, url: URL): string {
   if (preview?.kind === 'path') return preview.path.url;
   if (preview?.kind === 'article') return preview.article.url;
   if (preview?.kind === 'term') return preview.term.url;
+  if (preview?.kind === 'lab') return preview.lab.url;
   return url.pathname;
 }

@@ -6,6 +6,7 @@ import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { parse, stringify } from 'yaml';
 import type { Db } from '../db.ts';
 import { contentItems, contentRevisions, publishedUrls, redirects, users } from '../schema.ts';
+import { labTextOf, labWithText } from './labs.ts';
 import { urlOf } from './moves.ts';
 import { MediaStore, mediaDirFor, type MediaType, sniff } from './media.ts';
 import { sitePagesYaml } from './site-pages.ts';
@@ -177,7 +178,19 @@ export async function postgresSource(db: Db, contentDir: string, set: ContentSet
     paths: () => paths,
     articles: () => articles,
     terms: () => terms,
-    labs: (problems) => files.labs(problems),
+    // Labs (#152): the package from git, the text from Postgres.
+    labs: (problems) =>
+      files.labs(problems).flatMap((lab) => {
+        const item = items.find((i) => i.kind === 'lab' && i.slug === lab.slug);
+        // A package that hasn't been imported yet is a Draft until it is.
+        if (!item) return [labWithText(lab, 'draft', {}, splitFrontmatter(lab.doc.text)?.body ?? '')];
+        const rev = revisionFor(item, revisions, set);
+        if (!rev) {
+          // A real Draft isn't built anywhere; its package still exists, so Paths can name it as a Draft.
+          return [labWithText(lab, 'draft', {}, splitFrontmatter(lab.doc.text)?.body ?? '')];
+        }
+        return [{ ...labWithText(lab, item.state, rev.fields as Fields, rev.body), updatedAt: rev.contentUpdatedAt?.toISOString() ?? null }];
+      }),
     pricing: () => files.pricing(),
     // Redirects live in Postgres (#158); every address that has been live must stay live or redirect.
     redirects: () => ({ name: 'redirects', text: stringify(redirectRows.map((r) => ({ from: r.from, to: r.to }))) }),
@@ -209,6 +222,7 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
   const sourcePaths = source.paths(problems);
   const sourceArticles = source.articles?.(problems) ?? [];
   const sourceTerms = source.terms?.(problems) ?? [];
+  const sourceLabs = source.labs(problems);
   const catalogues = source.catalogues(problems);
   if (problems.errors.length) throw new Error(`content files have problems:\n${problems.errors.map((p) => `${p.file}: ${p.message}`).join('\n')}`);
 
@@ -233,7 +247,7 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
       }
       return out;
     };
-    const importItem = async (kind: 'path' | 'lesson' | 'article' | 'term', pathSlug: string, slug: string, docText: string, extra: { checkpoint: string | null; media: SourceMedia; updatedAt: string | null; fixture: boolean; position: number | null }) => {
+    const importItem = async (kind: 'path' | 'lesson' | 'article' | 'term' | 'lab', pathSlug: string, slug: string, docText: string, extra: { checkpoint: string | null; media: SourceMedia; updatedAt: string | null; fixture: boolean; position: number | null }) => {
       const split = splitFrontmatter(docText);
       if (!split) throw new Error(`${kind} ${pathSlug}/${slug} has no frontmatter`);
       const { status, ...fields } = split.data as Fields & { status: string };
@@ -300,6 +314,13 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
       for (const lesson of path.lessons) {
         await importItem('lesson', path.slug, lesson.slug, lesson.doc.text, { checkpoint: lesson.checkpoint?.text ?? null, media: lesson.media, updatedAt: lesson.updatedAt, fixture, position: null });
       }
+    }
+    // Labs (#152): their text, once; the package stays in git.
+    for (const lab of sourceLabs) {
+      const text = labTextOf(lab);
+      if (!text) continue;
+      const docText = `---\n${stringify({ ...text.fields, status: text.status })}---\n${text.body}`;
+      await importItem('lab', '', lab.slug, docText, { checkpoint: null, media: { dir: lab.dir, files: [] }, updatedAt: lab.updatedAt, fixture: lab.name.startsWith('fixtures/'), position: null });
     }
     for (const [kind, docs] of [
       ['article', sourceArticles],

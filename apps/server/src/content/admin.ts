@@ -2,13 +2,14 @@ import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildContent, ContentBuildError, defaultSearchTitle, SEARCH_LIMITS, secretsOf, type ServerManifest } from '@hwdojo/content';
+import { buildContent, ContentBuildError, defaultSearchTitle, filesSource, Problems, SEARCH_LIMITS, secretsOf, type ServerManifest, splitFrontmatter } from '@hwdojo/content';
 import type { Clock } from '@hwdojo/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import type { Db } from '../db.ts';
-import { contentComments, contentItems, contentRevisions, releaseItems, releases, users } from '../schema.ts';
+import { contentComments, contentItems, contentRevisions, itemProgress, releaseItems, releases, users } from '../schema.ts';
 import { MAX_UPLOAD_BYTES, MediaStore, mediaDirFor, type UploadError } from './media.ts';
+import { hasPackage, type LabStepText, labTextOf, packageSteps } from './labs.ts';
 import { urlOf } from './moves.ts';
 import type { Preview } from './preview.ts';
 import { type Overlay, postgresSource } from './store.ts';
@@ -82,7 +83,7 @@ function editableCheckpoint(text: string | null): { checkpoint: EditableCheckpoi
 }
 /** The fields the editor writes; the rest (a Path's Modules, a Lesson's Lab) keep their values. */
 const SEARCH = ['searchTitle', 'searchDescription', 'hideFromSearch'] as const;
-const EDITABLE = { path: ['title', 'summary', ...SEARCH], lesson: ['title', 'summary', 'minutes', ...SEARCH], article: ['title', 'summary', 'cover', 'coverAlt', 'related', ...SEARCH], term: ['title', 'aka', 'definition', 'related', ...SEARCH] } as const;
+const EDITABLE = { path: ['title', 'summary', ...SEARCH], lesson: ['title', 'summary', 'minutes', ...SEARCH], article: ['title', 'summary', 'cover', 'coverAlt', 'related', ...SEARCH], term: ['title', 'aka', 'definition', 'related', ...SEARCH], lab: ['title', 'summary', 'minutes', 'learn', 'steps'] } as const;
 /** Fields that go back to unset when emptied: search overrides, and an Article's cover. */
 const CLEARABLE = [...SEARCH, 'cover', 'coverAlt'] as const;
 type Kind = keyof typeof EDITABLE;
@@ -95,11 +96,13 @@ function mergeFields(fields: Fields, patch: Fields): Fields {
 /** Uploads (#153): checked by `processUpload`; the request body may be this big. */
 export const MAX_IMAGE_BYTES = MAX_UPLOAD_BYTES;
 export const MEDIA_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', gif: 'image/gif', avif: 'image/avif' } as Record<string, string>;
-export type DeleteError = 'NOT_FOUND' | 'NOT_A_DRAFT' | 'NOT_YOURS';
+export type DeleteError = 'NOT_FOUND' | 'NOT_A_DRAFT' | 'NOT_YOURS' | 'LAB_PACKAGE';
 
 export interface PublishCheck {
   /** What stops the Publish: messages from a production build with these items as Published. */
   errors: string[];
+  /** Labs (#152): how many Learners are partway through each Lab being Published. */
+  partway?: { title: string; learners: number }[];
   /** Worth a look, but Publish may go ahead. */
   warnings: string[];
   /** For a Path: its Draft Lessons, which can go live in the same Release. */
@@ -200,32 +203,7 @@ export class ContentAdmin {
         readOnly: false,
       };
     });
-    // Labs' text is still in git until "Labs in the admin" (#152): listed, not editable here.
-    const labs = this.manifest.labs.map((l) => ({
-      id: -1,
-      kind: 'lab' as const,
-      slug: l.slug,
-      url: `/labs/${l.slug}`,
-      title: l.title ?? l.slug,
-      path: null,
-      state: l.status,
-      hasChanges: false,
-      publishError: null,
-      publishing: null,
-      reviewAsked: false,
-      reviewAskedAt: null,
-      reviewAskedBy: null,
-      reviewedByViewer: false,
-      scheduledAt: null,
-      changedAt: null,
-      changedBy: null,
-      mine: false,
-      neverPublished: false,
-      createdByViewer: false,
-      fixture: false,
-      readOnly: true,
-    }));
-    return [...rows, ...labs];
+    return rows;
   }
 
   /** One item as the editor opens it: its latest words (working, else Published) and its media. */
@@ -252,7 +230,25 @@ export class ContentAdmin {
       pathTitle: item.kind === 'lesson' ? await this.pathTitle(item.pathSlug) : null,
       body: rev?.body ?? '',
       ...(item.kind === 'lesson' ? editableCheckpoint(rev?.checkpoint ?? null) : { checkpoint: null }),
+      ...(item.kind === 'lab' ? this.labDetails(item.slug, fields) : {}),
       media: Object.entries((rev?.media ?? {}) as Record<string, string>).map(([file, sha256]) => ({ file, sha256 })),
+    };
+  }
+
+  /**
+   * A Lab's package as the running code has it (#152): Board, tools, whether it's there at all, and
+   * its Steps in package order with their text (the Revision's, else the package's own).
+   */
+  private labDetails(slug: string, fields: Fields) {
+    const lab = filesSource(this.contentDir, 'staging').labs(new Problems()).find((l) => l.slug === slug);
+    const fromFiles = lab ? labTextOf(lab) : null;
+    const saved = new Map(((fields.steps as LabStepText[] | undefined) ?? []).map((st) => [st.slug, st]));
+    const filed = new Map(((fromFiles?.fields.steps as LabStepText[] | undefined) ?? []).map((st) => [st.slug, st]));
+    const fm = lab ? ((splitFrontmatter(lab.doc.text)?.data ?? {}) as Fields) : {};
+    return {
+      access: (fields.access ?? fm.access ?? 'free') as 'free' | 'paid',
+      labPackage: lab ? { present: true, board: String(fm.board ?? ''), tools: Array.isArray(fm.tools) ? fm.tools.map(String) : [] } : { present: false, board: '', tools: [] as string[] },
+      steps: (lab ? packageSteps(lab) : []).map(({ slug: s }) => saved.get(s) ?? filed.get(s) ?? { slug: s, title: '', hints: [], body: '' }),
     };
   }
 
@@ -292,6 +288,15 @@ export class ContentAdmin {
       const now = this.clock.now();
       const allowed = EDITABLE[item.kind as Kind] as readonly string[];
       const patch = Object.fromEntries(Object.entries(input.fields ?? {}).filter(([k]) => allowed.includes(k)));
+      // A Lab's Steps are the package's (#152): text for its Steps only, in its order; none added, removed or moved.
+      if (item.kind === 'lab' && Array.isArray(patch.steps)) {
+        const known = this.labDetails(item.slug, {}).steps.map((st) => st.slug);
+        const given = new Map((patch.steps as LabStepText[]).map((st) => [st.slug, st]));
+        patch.steps = known.flatMap((slug) => {
+          const st = given.get(slug);
+          return st ? [{ slug, title: String(st.title), hints: (st.hints ?? []).map(String).filter(Boolean), body: String(st.body ?? '') }] : [];
+        });
+      }
       if (item.workingRevisionId) {
         const [rev] = await tx.select().from(contentRevisions).where(eq(contentRevisions.id, item.workingRevisionId));
         await tx
@@ -424,6 +429,8 @@ export class ContentAdmin {
       if (item.kind === 'article' && article) return { key, mediaDir, preview: { kind: 'article', article } };
       const term = built.content.terms.find((t) => t.slug === item.slug);
       if (item.kind === 'term' && term) return { key, mediaDir, preview: { kind: 'term', term } };
+      const lab = built.content.labs.find((l) => l.slug === item.slug);
+      if (item.kind === 'lab' && lab) return { key, mediaDir, preview: { kind: 'lab', lab } };
       return { key, mediaDir, preview: { kind: 'problems', title, problems: ['This page isn’t part of the site build: its Path may be a Draft or Retired.'] } };
     } catch (e) {
       if (!(e instanceof ContentBuildError)) throw e;
@@ -459,6 +466,8 @@ export class ContentAdmin {
     const [item] = await this.db.select().from(contentItems).where(eq(contentItems.id, id));
     if (!item) return 'NOT_FOUND';
     if (item.state !== 'draft' || item.publishedRevisionId !== null) return 'NOT_A_DRAFT';
+    // A Lab comes from its Lab package in git (#152): it goes when the package does.
+    if (item.kind === 'lab') return 'LAB_PACKAGE';
     if (!viewer.admin && item.createdBy !== viewer.id) return 'NOT_YOURS';
     await this.db.transaction(async (tx) => {
       await tx.update(contentItems).set({ workingRevisionId: null }).where(eq(contentItems.id, id));
@@ -489,6 +498,8 @@ export async function publishCheck(db: Db, contentDir: string, itemIds: number[]
   for (const i of items) if (i.workingRevisionId) overlay.set(i.id, { revisionId: i.workingRevisionId, state: i.state === 'draft' ? 'published' : i.state });
 
   const errors: string[] = [];
+  // A Lab can't go live before its Lab package ships in a code Release (#152).
+  for (const i of items) if (i.kind === 'lab' && !hasPackage(contentDir, i.slug)) errors.push(`The Lab “${i.slug}” has no Lab package in the running code yet: it can be Published once its package ships in a code Release.`);
   const media = mkdtempSync(join(tmpdir(), 'hwdojo-publish-check-'));
   let built: Awaited<ReturnType<typeof buildContent>> | null = null;
   try {
@@ -540,5 +551,11 @@ export async function publishCheck(db: Db, contentDir: string, itemIds: number[]
       companions.push({ id: d.id, title: String((rev?.fields as Fields | undefined)?.title ?? d.slug), url: urlOf(d) });
     }
   }
-  return { errors: [...new Set(errors)], warnings, companions };
+  const partway: NonNullable<PublishCheck['partway']> = [];
+  for (const lab of items.filter((i) => i.kind === 'lab')) {
+    const [row] = await db.select({ n: sql<number>`count(distinct ${itemProgress.userId})::int` }).from(itemProgress).where(and(eq(itemProgress.kind, 'lab'), eq(itemProgress.item, lab.slug), eq(itemProgress.state, 'in_progress')));
+    const rev = lab.workingRevisionId ? revs.get(lab.workingRevisionId) : undefined;
+    partway.push({ title: String((rev?.fields as Fields | undefined)?.title ?? lab.slug), learners: row?.n ?? 0 });
+  }
+  return { errors: [...new Set(errors)], warnings, companions, ...(partway.length ? { partway } : {}) };
 }

@@ -176,6 +176,13 @@
       "when": 1796406854700,
       "tag": "0024_glossary",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796407595474,
+      "tag": "0025_labs_in_admin",
+      "breakpoints": true
     }
   ]
 }

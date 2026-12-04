@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
-import type { ArticlePage, LessonPage, PathPage, TermPage } from '@hwdojo/content';
+import type { ArticlePage, LabPage, LessonPage, PathPage, TermPage } from '@hwdojo/content';
 import type { Context } from 'hono';
 
 /**
@@ -14,7 +14,7 @@ import type { Context } from 'hono';
  */
 
 /** What the preview routes read from Astro locals (apps/site/src/lib/preview.ts has the same shape). */
-export type Preview = { kind: 'lesson'; lesson: LessonPage; path: PathPage | undefined } | { kind: 'path'; path: PathPage } | { kind: 'article'; article: ArticlePage } | { kind: 'term'; term: TermPage } | { kind: 'problems'; title: string; problems: string[] };
+export type Preview = { kind: 'lesson'; lesson: LessonPage; path: PathPage | undefined } | { kind: 'path'; path: PathPage } | { kind: 'article'; article: ArticlePage } | { kind: 'term'; term: TermPage } | { kind: 'lab'; lab: LabPage } | { kind: 'problems'; title: string; problems: string[] };
 
 type Handler = (req: IncomingMessage, res: ServerResponse, next: () => void, locals: object) => void;
 

@@ -295,6 +295,9 @@ export function adminRoutes(
           cover: z.string().regex(/^\.\/[^/]+$/).max(200).nullable(),
           coverAlt: z.string().trim().max(300).nullable(),
           related: z.array(z.string().regex(/^(lesson:[a-z0-9-]+\/[a-z0-9-]+|path:[a-z0-9-]+|lab:[a-z0-9-]+|article:[a-z0-9-]+|term:[a-z0-9-]+)$/)).max(8),
+          // Labs (#152): what you'll learn, and each Step's text (the Steps themselves are the package's).
+          learn: z.array(z.string().trim().min(1).max(300)).max(12),
+          steps: z.array(z.object({ slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(60), title: z.string().trim().min(1).max(200), hints: z.array(z.string().trim().max(2000)).max(10), body: z.string().max(100_000) })).max(40),
           // Glossary terms (#156): other names and a one- or two-sentence definition.
           aka: z.array(z.string().trim().min(1).max(80)).max(8),
           definition: z.string().trim().max(320),
@@ -554,6 +557,17 @@ export function adminRoutes(
       if (linkCheck) app.get('/search/broken-links', async (c) => c.json(await linkCheck.report()));
       if (missingPages) app.get('/search/missing-pages', async (c) => c.json({ pages: await missingPages(30) }));
     }
+
+    // Free or paid (#152): Admin-only, with a reason.
+    app.post('/content/items/:id/access', async (c) => {
+      if (!isAdmin(c)) return c.json({ code: 'ADMIN_REQUIRED' }, 403);
+      const id = idOf(c.req.param('id'));
+      const parsed = z.object({ access: z.enum(['free', 'paid']), reason }).safeParse(await c.req.json().catch(() => null));
+      if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error?.issues[0]?.message }, 400);
+      const result = await releases.changeAccess(id, parsed.data.access, c.get('viewer').id, parsed.data.reason);
+      if (typeof result === 'string') return c.json({ code: result }, result === 'NOT_FOUND' ? 404 : result === 'NOT_A_LAB' ? 400 : 409);
+      return c.json(result, 202);
+    });
 
     const stateBody = z.object({ reason });
     for (const [path, to] of [

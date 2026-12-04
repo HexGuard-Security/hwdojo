@@ -93,6 +93,13 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
         <input id="f-aka" maxlength="400" aria-describedby="f-aka-hint" data-aka />
         <p class="hint" id="f-aka-hint">{t('admin.term.akaHint')}</p>
       </div>
+      <div class="field-group" data-lab-fields hidden>
+        <label for="f-learn">{t('admin.lab.learn')}</label>
+        <textarea id="f-learn" rows="4" aria-describedby="f-learn-hint" data-learn></textarea>
+        <p class="hint" id="f-learn-hint">{t('admin.lab.learnHint')}</p>
+        <p class="address-row"><span class="address-label">{t('admin.lab.access')}</span> <span data-access></span> <button class="button small" type="button" data-change-access hidden>{t('admin.lab.changeAccess')}</button></p>
+        <p class="hint" data-package></p>
+      </div>
       <div class="article-fields" data-article-fields hidden>
         <fieldset class="cover-field" data-cover-field>
           <legend>{t('admin.article.cover')}</legend>
@@ -127,6 +134,11 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
       <label for="markdown">{t('admin.editor.markdownLabel')}</label>
       <textarea id="markdown" spellcheck="false" data-markdown></textarea>
     </div>
+    <section class="card lab-steps" aria-labelledby="steps-h" data-steps-section hidden>
+      <h2 id="steps-h">{t('admin.lab.steps')}</h2>
+      <p class="hint">{t('admin.lab.stepsLede')}</p>
+      <ol class="steps" data-steps></ol>
+    </section>
     <section class="card checkpoint" aria-labelledby="cp-h" data-checkpoint-section hidden>
       <h2 id="cp-h">{t('admin.checkpoint.title')}</h2>
       <p class="hint">{t('admin.checkpoint.lede')}</p>
@@ -150,6 +162,24 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
     <p class="hint" data-media-upload-hint>{t('admin.media.uploadHint')}</p>
     <p class="status" role="status" data-media-status></p>
     <ul class="media-grid" aria-label={t('admin.media.title')} aria-busy="true" data-media-grid></ul>
+  </dialog>
+  <dialog class="card" data-access-dialog aria-labelledby="access-h">
+    <form method="dialog" class="dialog-form">
+      <h2 id="access-h">{t('admin.lab.accessTitle')}</h2>
+      <p class="hint">{t('admin.lab.accessLede')}</p>
+      <label for="access-choice">{t('admin.lab.access')}</label>
+      <select id="access-choice" data-access-choice>
+        <option value="free">{t('admin.lab.free')}</option>
+        <option value="paid">{t('admin.lab.paid')}</option>
+      </select>
+      <label for="access-reason">{t('admin.reason')}</label>
+      <input id="access-reason" minlength="3" maxlength="500" required data-access-reason />
+      <p class="error" role="alert" data-access-error></p>
+      <div class="dialog-actions">
+        <button class="button" value="cancel" formnovalidate>{t('admin.cancel')}</button>
+        <button class="button primary" value="confirm" data-access-go>{t('admin.lab.accessGo')}</button>
+      </div>
+    </form>
   </dialog>
   <dialog class="card" data-review-dialog aria-labelledby="review-h">
     <form method="dialog" class="dialog-form">
@@ -280,6 +310,53 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
       max-block-size: calc(100vh - 2rem);
       overflow-y: auto;
     }
+  }
+  .lab-steps {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .lab-steps h2 {
+    margin: 0;
+    font-size: var(--text-m);
+  }
+  .steps {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .steps :global(fieldset) {
+    display: grid;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    min-inline-size: 0;
+  }
+  .steps :global(legend) {
+    padding-inline: 0.25rem;
+    font-weight: 600;
+  }
+  .steps :global(input),
+  .steps :global(textarea),
+  [data-learn],
+  [data-access-dialog] input,
+  [data-access-dialog] select {
+    inline-size: 100%;
+    min-block-size: 2.5rem;
+    padding: 0.375rem 0.625rem;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+  }
+  .steps :global(textarea.body) {
+    min-block-size: 10rem;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--text-s);
   }
   .field-group {
     display: grid;

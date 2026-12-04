@@ -1,0 +1,120 @@
+---
+/** A Lab's page: the built route and the admin's Exact preview (#152) render the same component. */
+import { t } from '@hwdojo/shared';
+import RetiredBanner from './RetiredBanner.astro';
+import StatusBadge from './StatusBadge.astro';
+import type { LabPage } from '@hwdojo/content';
+import AppLayout from '../layouts/AppLayout.astro';
+import { ogUrl } from '../lib/og.ts';
+import { absolute, organization } from '../lib/seo.ts';
+import { formatDate } from '@hwdojo/shared/format';
+import '../styles/lists.css';
+import '../styles/prose.css';
+
+interface Props {
+  lab: LabPage;
+  /** The admin's Exact preview (#146, #152): never indexed. */
+  preview?: boolean;
+}
+const { lab, preview = false } = Astro.props;
+const learningResource = {
+  '@type': 'LearningResource',
+  name: lab.title,
+  description: lab.summary,
+  url: absolute(lab.url),
+  learningResourceType: 'Lab',
+  inLanguage: 'en',
+  timeRequired: `PT${lab.minutes}M`,
+  provider: organization,
+  ...(lab.updatedAt ? { dateModified: lab.updatedAt } : {}),
+};
+---
+
+<AppLayout
+  title={`${lab.title} · ${t('labs.title')} · hwdojo`}
+  description={lab.summary}
+  section="labs"
+  crumbs={[{ label: t('labs.title'), href: '/labs' }, { label: lab.title }]}
+  noindex={preview || lab.status === 'retired'}
+  ogImage={ogUrl(lab.url)}
+  ogType="article"
+  structuredData={[learningResource]}
+>
+  <a slot="actions" class="button primary" href={lab.benchUrl}>{t('lab.open')}</a>
+  {lab.status === 'retired' && <RetiredBanner kind="lesson" />}
+  <header class="intro">
+    <span class="level-badge">{t(lab.access === 'free' ? 'labs.free' : 'labs.paid')} · {t('labs.meta', { board: lab.board.name, minutes: lab.minutes })}</span>
+    <h1 class="large-title">{lab.title} <StatusBadge status={lab.status} /></h1>
+    {lab.updatedAt && <p class="muted updated">{t('content.updated', { date: formatDate(new Date(lab.updatedAt)) })}</p>}
+    <div class="prose reading" set:html={lab.introHtml} />
+  </header>
+
+  <section aria-labelledby="learn">
+    <h2 class="group-heading" id="learn">{t('lab.learn')}</h2>
+    <ul class="card learn">{lab.learn.map((l) => <li>{l}</li>)}</ul>
+  </section>
+
+  <section aria-labelledby="bench">
+    <h2 class="group-heading" id="bench">{t('lab.bench')}</h2>
+    <dl class="card facts">
+      <dt>{t('lab.board')}</dt>
+      <dd>{lab.board.name} ({lab.board.mcu})</dd>
+      <dt>{t('lab.tools')}</dt>
+      <dd>{lab.tools.length ? lab.tools.join(', ') : t('lab.noTools')}</dd>
+    </dl>
+  </section>
+
+  <section aria-labelledby="steps">
+    <h2 class="group-heading" id="steps">{t('lab.steps')}</h2>
+    <ol class="grouped steps">{lab.steps.map((s) => <li>{s.title}</li>)}</ol>
+    <p class="muted note">{t('lab.stepsNote')}</p>
+  </section>
+
+  <p><a class="button primary" href={lab.benchUrl}>{t('lab.open')}</a></p>
+</AppLayout>
+
+<style>
+  .intro {
+    display: grid;
+    gap: 0.5rem;
+    max-inline-size: 42.5rem;
+  }
+  h1 {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .learn {
+    display: grid;
+    gap: 0.375rem;
+    margin: 0;
+    padding-inline-start: 2.25rem;
+  }
+  .facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.375rem 1rem;
+    margin: 0;
+  }
+  dt {
+    color: var(--muted);
+  }
+  dd {
+    margin: 0;
+  }
+  .steps {
+    padding-inline-start: 0;
+    list-style: decimal inside;
+  }
+  .steps li {
+    padding: 0.75rem 0.875rem;
+  }
+  .steps li + li {
+    border-block-start: 1px solid var(--line);
+  }
+  .note {
+    margin-block-start: 0.5rem;
+    font-size: var(--text-s);
+  }
+</style>

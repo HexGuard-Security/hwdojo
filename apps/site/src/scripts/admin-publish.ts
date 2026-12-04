@@ -10,6 +10,8 @@ interface Check {
   errors: string[];
   warnings: string[];
   companions: { id: number; title: string; url: string }[];
+  /** Labs (#152): Learners partway through, who keep their progress. */
+  partway?: { title: string; learners: number }[];
 }
 export interface Publishable {
   id: number;
@@ -56,7 +58,7 @@ export function publishDialog(opts: { known(id: number): Publishable | undefined
     const run = current;
     go.disabled = true;
     $<HTMLElement>('[data-publish-checking]').hidden = false;
-    for (const sel of ['[data-publish-errors]', '[data-publish-warnings]', '[data-publish-clear]']) $<HTMLElement>(sel).hidden = true;
+    for (const sel of ['[data-publish-errors]', '[data-publish-warnings]', '[data-publish-clear]', '[data-publish-partway]']) $<HTMLElement>(sel).hidden = true;
     const res = await post(`/items/${run.item.id}/check`, { with: [...run.with] });
     if (current !== run) return;
     const check = res.ok ? ((await res.json()) as Check) : { errors: [t('admin.error.generic')], warnings: [], companions: [] };
@@ -69,6 +71,10 @@ export function publishDialog(opts: { known(id: number): Publishable | undefined
     list('[data-publish-errors]', check.errors);
     list('[data-publish-warnings]', check.warnings);
     $<HTMLElement>('[data-publish-clear]').hidden = check.errors.length + check.warnings.length > 0;
+    const partway = $<HTMLElement>('[data-publish-partway]');
+    const lines = (check.partway ?? []).filter((p) => p.learners > 0).map((p) => t(p.learners === 1 ? 'admin.publish.partway1' : 'admin.publish.partway', { n: String(p.learners), title: p.title }));
+    partway.hidden = lines.length === 0;
+    partway.textContent = lines.join(' ');
     const comp = $<HTMLElement>('[data-publish-companions]');
     const ticked = [...run.with].map((id) => opts.known(id) ?? check.companions.find((c) => c.id === id)).filter((c): c is Publishable => Boolean(c));
     const unique = [...new Map([...check.companions, ...ticked].map((c) => [c.id, c])).values()];
