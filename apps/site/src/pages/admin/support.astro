@@ -1,0 +1,127 @@
+---
+/** Support (spec #139, ticket #163): contact messages, New, Replied or Closed. Admins only. */
+import { t } from '@hwdojo/shared';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout title={t('admin.section.support')} crumbs={[{ label: t('admin.title'), href: '/admin' }, { label: t('admin.section.support') }]} section="support">
+  <h1 class="large-title">{t('admin.section.support')}</h1>
+  <p class="card gate" role="status" data-gate hidden></p>
+  <section class="card" data-admin hidden aria-labelledby="inbox-h">
+    <h2 id="inbox-h" class="visually-hidden">{t('admin.support.inbox')}</h2>
+    <div class="toolbar">
+      <div class="seg" role="group" aria-label={t('admin.support.filter')}>
+        {
+          (['new', 'replied', 'closed', 'all'] as const).map((k) => (
+            <button type="button" data-state={k} aria-pressed={k === 'new' ? 'true' : 'false'}>
+              {t(`admin.support.state.${k}`)}
+            </button>
+          ))
+        }
+      </div>
+      <button class="button" type="button" data-delete disabled>{t('admin.support.deleteSpam')}</button>
+    </div>
+    <p class="status" role="status" data-support-status></p>
+    <div class="scroll" tabindex="0" role="region" aria-labelledby="inbox-h">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col"><span class="visually-hidden">{t('admin.support.select')}</span></th>
+            <th scope="col">{t('admin.support.col.from')}</th>
+            <th scope="col">{t('admin.support.col.message')}</th>
+            <th scope="col">{t('admin.support.col.state')}</th>
+            <th scope="col">{t('admin.support.col.when')}</th>
+          </tr>
+        </thead>
+        <tbody data-messages aria-busy="true"></tbody>
+      </table>
+    </div>
+  </section>
+  <dialog class="card" data-delete-dialog aria-labelledby="delete-h">
+    <form method="dialog" class="dialog-form">
+      <h2 id="delete-h">{t('admin.support.deleteTitle')}</h2>
+      <p class="hint" data-delete-lede></p>
+      <label for="delete-reason">{t('admin.reason')}</label>
+      <input id="delete-reason" maxlength="500" aria-describedby="delete-error" data-delete-reason />
+      <p class="error" id="delete-error" role="alert" data-delete-error></p>
+      <div class="dialog-actions">
+        <button class="button" value="cancel" formnovalidate>{t('admin.cancel')}</button>
+        <button class="button primary" value="confirm" data-delete-go>{t('admin.support.deleteGo')}</button>
+      </div>
+    </form>
+  </dialog>
+</AdminLayout>
+
+<script>
+  import '../../scripts/admin-support.ts';
+</script>
+
+<style>
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: center;
+    justify-content: space-between;
+    margin-block-end: 0.5rem;
+  }
+  .seg {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+  .seg button {
+    min-block-size: 2.25rem;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+  }
+  .seg button[aria-pressed='true'] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent, #fff);
+  }
+  .dialog-form {
+    display: grid;
+    gap: 0.5rem;
+    min-inline-size: min(26rem, 86vw);
+  }
+  .dialog-form h2 {
+    margin: 0;
+    font-size: var(--text-m);
+  }
+  .dialog-form input {
+    min-block-size: 2.5rem;
+    padding: 0.375rem 0.625rem;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+  }
+  .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+  .error {
+    margin: 0;
+    color: #9b1c15;
+  }
+  .error:empty {
+    display: none;
+  }
+  .hint {
+    margin: 0;
+    color: var(--muted);
+  }
+  tbody :global(.preview) {
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-s);
+    overflow-wrap: anywhere;
+  }
+</style>

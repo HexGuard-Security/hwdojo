@@ -92,6 +92,26 @@ if (viewer && (viewer.roles.includes('admin') || viewer.roles.includes('editor')
   });
 }
 
+/** "New messages" (#163): Support, for Admins; the sidebar badge counts them too. */
+if (viewer?.sections.includes('support')) {
+  const res = await fetch('/api/admin/support?state=new', { credentials: 'same-origin' }).catch(() => null);
+  const data = res?.ok ? ((await res.json()) as { messages: { id: number; email: string; topic: string }[]; newCount: number }) : null;
+  if (data) setBadge('support', data.newCount);
+  if (data?.newCount) {
+    const card = document.querySelector<HTMLElement>('[data-support-card]')!;
+    card.hidden = false;
+    card.querySelector('[data-count]')!.textContent = String(data.newCount);
+    card.querySelector('[data-list]')!.replaceChildren(
+      ...data.messages.slice(0, 5).map((m) => {
+        const li = document.createElement('li');
+        li.append(Object.assign(document.createElement('a'), { href: `/admin/support/view?id=${m.id}`, textContent: m.email }), Object.assign(document.createElement('span'), { className: 'why', textContent: m.topic }));
+        return li;
+      }),
+    );
+    document.querySelector<HTMLElement>('[data-overview-nothing]')!.hidden = true;
+  }
+}
+
 /** "Search & links" (#159): broken links and missing pages, for those who use that section. */
 if (viewer?.sections.includes('search')) {
   const get = async <T>(path: string): Promise<T | null> => {

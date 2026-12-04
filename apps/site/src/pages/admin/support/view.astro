@@ -1,0 +1,148 @@
+---
+/** One Support message (spec #139, ticket #163): the conversation, the sender's Account, earlier messages, Reply. */
+import { t } from '@hwdojo/shared';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout
+  title={t('admin.support.message')}
+  crumbs={[{ label: t('admin.title'), href: '/admin' }, { label: t('admin.section.support'), href: '/admin/support' }, { label: t('admin.support.message') }]}
+  section="support"
+>
+  <p class="card gate" role="status" data-gate hidden></p>
+  <div class="layout" data-admin hidden>
+    <div class="main">
+      <h1 class="large-title" data-heading></h1>
+      <p class="meta muted" data-meta></p>
+      <ol class="thread" data-thread></ol>
+      <form class="card reply" data-reply-form>
+        <label for="reply-body">{t('admin.support.replyLabel')}</label>
+        <textarea id="reply-body" rows="6" maxlength="10000" aria-describedby="reply-hint reply-error" data-reply-body></textarea>
+        <p class="hint" id="reply-hint">{t('admin.support.replyHint')}</p>
+        <p class="error" id="reply-error" role="alert" data-reply-error></p>
+        <div class="row">
+          <button class="button primary" type="submit" data-reply-send>{t('admin.support.send')}</button>
+          <button class="button" type="button" data-close>{t('admin.support.close')}</button>
+          <button class="button" type="button" data-reopen hidden>{t('admin.support.reopen')}</button>
+        </div>
+        <p class="status" role="status" data-reply-status></p>
+      </form>
+    </div>
+    <aside class="side">
+      <section class="card" aria-labelledby="account-h">
+        <h2 id="account-h">{t('admin.support.account')}</h2>
+        <div data-account></div>
+      </section>
+      <section class="card" aria-labelledby="earlier-h">
+        <h2 id="earlier-h">{t('admin.support.earlier')}</h2>
+        <ul class="earlier" data-earlier></ul>
+      </section>
+    </aside>
+  </div>
+</AdminLayout>
+
+<script>
+  import '../../../scripts/admin-support-view.ts';
+</script>
+
+<style>
+  .layout {
+    display: grid;
+    gap: 1rem;
+  }
+  @media (min-width: 64rem) {
+    .layout {
+      grid-template-columns: minmax(0, 1fr) 20rem;
+      align-items: start;
+    }
+  }
+  .main,
+  .side {
+    display: grid;
+    gap: 0.75rem;
+    min-inline-size: 0;
+  }
+  .meta {
+    margin: 0;
+    font-size: var(--text-s);
+  }
+  .thread {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .thread :global(li) {
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+  }
+  .thread :global(.who) {
+    margin: 0 0 0.375rem;
+    color: var(--muted);
+    font-size: var(--text-s);
+  }
+  .thread :global(.body) {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .thread :global(li.ours) {
+    border-color: var(--accent);
+  }
+  .reply {
+    display: grid;
+    gap: 0.375rem;
+  }
+  .reply textarea {
+    inline-size: 100%;
+    padding: 0.375rem 0.625rem;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  h2 {
+    margin: 0 0 0.375rem;
+    font-size: var(--text-m);
+  }
+  .hint,
+  .status {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--text-s);
+  }
+  .error {
+    margin: 0;
+    color: #9b1c15;
+  }
+  .error:empty {
+    display: none;
+  }
+  .earlier {
+    margin: 0;
+    padding-inline-start: 1rem;
+  }
+  .side :global(dl) {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.25rem 0.75rem;
+    margin: 0;
+    font-size: var(--text-s);
+  }
+  .side :global(dt) {
+    font-weight: 600;
+  }
+  .side :global(dd) {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+</style>

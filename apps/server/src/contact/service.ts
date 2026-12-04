@@ -1,5 +1,5 @@
 import { type Clock, CONTACT_TOPICS, type ContactTopic, systemClock } from '@hwdojo/shared';
-import { and, count, eq, gte, lt } from 'drizzle-orm';
+import { and, count, eq, gte, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db.ts';
 import type { Mailer } from '../email/mailer.ts';
 import { contactForwardEmail } from '../email/templates.ts';
@@ -40,7 +40,7 @@ export class Contact {
 
     const [row] = await this.db
       .insert(contactMessages)
-      .values({ email, topic: input.topic, message: input.message, userId: input.account?.id ?? null, createdAt: now })
+      .values({ email, topic: input.topic, message: input.message, userId: input.account?.id ?? null, createdAt: now, state: 'new', lastActivityAt: now })
       .returning({ id: contactMessages.id });
     const rendered = await contactForwardEmail({
       from: email,
@@ -54,11 +54,11 @@ export class Contact {
   }
 }
 
-/** Retention: contact messages older than 12 months are deleted. Returns how many. */
+/** Retention: conversations (a message and its replies) go 12 months after their last activity (#163). Returns how many. */
 export async function deleteOldContactMessages(db: Db, now: Date): Promise<number> {
   const cutoff = new Date(now);
   cutoff.setUTCMonth(cutoff.getUTCMonth() - RETENTION_MONTHS);
-  const deleted = await db.delete(contactMessages).where(lt(contactMessages.createdAt, cutoff)).returning({ id: contactMessages.id });
+  const deleted = await db.delete(contactMessages).where(lt(sql`coalesce(${contactMessages.lastActivityAt}, ${contactMessages.createdAt})`, cutoff)).returning({ id: contactMessages.id });
   return deleted.length;
 }
 

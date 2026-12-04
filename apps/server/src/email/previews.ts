@@ -1,5 +1,5 @@
 import { CODE_MINUTES } from '../auth/auth.ts';
-import { legalChangeEmail, passEndingSoonEmail, passEndsTodayEmail, accountDeletedEmail, contactForwardEmail, emailChangeCodeEmail, emailChangedEmail, passGrantedEmail, passRevokedEmail, purchaseConfirmationEmail, type RenderedEmail, reviewAskedEmail, signInCodeEmail } from './templates.ts';
+import { legalChangeEmail, passEndingSoonEmail, passEndsTodayEmail, accountDeletedEmail, contactForwardEmail, emailChangeCodeEmail, emailChangedEmail, passGrantedEmail, passRevokedEmail, purchaseConfirmationEmail, type RenderedEmail, reviewAskedEmail, signInCodeEmail, supportReplyEmail } from './templates.ts';
 
 /**
  * Every email template with sample data: previewed at /dev/emails in the dev
@@ -20,6 +20,7 @@ export const EMAIL_PREVIEWS: Record<string, () => Promise<RenderedEmail>> = {
   'pass-ends-today': () => passEndsTodayEmail({ endsOn: '1 Dec 2026', accountUrl: 'https://hwdojo.com/account', pricingUrl: 'https://hwdojo.com/pricing' }),
   'legal-change': () => legalChangeEmail({ policy: 'Terms of Service', effective: '15 Jan 2027', summary: 'Passes can now be bought in EUR, and the Refund Policy covers EUR payments.', url: 'https://hwdojo.com/legal/terms/2027-01-15' }),
   'review-asked': () => reviewAskedEmail({ title: 'Reading a UART banner', by: 'Asha', url: 'https://hwdojo.com/admin/content/edit?id=42', message: 'Is the baud-rate table right?' }),
+  'support-reply': () => supportReplyEmail({ body: 'Thanks for writing. The baud rate the Lab expects is 115200: set it on the UART adapter before you open the console.', original: 'The uart-console Lab says my baud rate is wrong.\nWhat am I missing?', sentAt: '4 Dec 2026', topic: 'Labs and Lessons' }),
   contact: () =>
     contactForwardEmail({
       from: 'learner@example.com',

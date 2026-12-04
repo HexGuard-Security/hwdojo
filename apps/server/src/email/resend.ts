@@ -10,7 +10,7 @@ export function resendMailer(apiKey: string): Mailer {
   return {
     async send(email: Email) {
       const { error } = await resend.emails.send({
-        from: FROM,
+        from: email.from ?? FROM,
         replyTo: email.replyTo ?? REPLY_TO,
         to: email.to,
         subject: email.subject,

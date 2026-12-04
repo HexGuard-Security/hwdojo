@@ -39,7 +39,7 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { id: 'search', label: 'admin.section.search', href: '/admin/search', group: 'content', roles: ['admin', 'editor'], ready: true },
   { id: 'releases', label: 'admin.section.releases', href: '/admin/releases', group: 'content', roles: ['admin', 'editor'], ready: true },
   { id: 'campaigns', label: 'admin.section.campaigns', href: '/admin/campaigns', group: 'people', roles: ['admin'], ready: false },
-  { id: 'support', label: 'admin.section.support', href: '/admin/support', group: 'people', roles: ['admin'], ready: false },
+  { id: 'support', label: 'admin.section.support', href: '/admin/support', group: 'people', roles: ['admin'], ready: true },
   { id: 'accounts', label: 'admin.section.accounts', href: '/admin/accounts', group: 'people', roles: ['admin'], ready: true },
   { id: 'payments', label: 'admin.section.payments', href: '/admin/payments', group: 'business', roles: ['admin'], ready: false },
   { id: 'settings', label: 'admin.section.settings', href: '/admin/settings', group: 'business', roles: ['admin'], ready: true },

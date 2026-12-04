@@ -16,6 +16,7 @@ import type { Schedules } from '../content/schedules.ts';
 import type { SitePagesAdmin } from '../content/site-pages.ts';
 import type { RedirectsAdmin } from '../content/redirects.ts';
 import type { LinkChecker } from '../content/link-check.ts';
+import { STATES, type Support } from '../support/service.ts';
 import type { SearchConsole } from '../search-console/service.ts';
 import type { PricingSettingsAdmin } from '../settings/pricing.ts';
 import type { SiteNoticeAdmin } from '../settings/notice.ts';
@@ -71,6 +72,8 @@ export function adminRoutes(
     searchConsole?: SearchConsole;
     /** Settings (#164): Pass prices and checkout, and the server's settings shown read-only. */
     settings?: { pricing: PricingSettingsAdmin; notice: SiteNoticeAdmin; server: () => { name: string; value: string; source: string }[] };
+    /** The Support inbox (#163): Admin-only. */
+    support?: Support;
     /** Ask for review and comments (#151). */
     reviews?: ContentReviews;
   },
@@ -107,6 +110,8 @@ export function adminRoutes(
   app.use('/content', section('content'));
   app.use('/content/*', section('content'));
   app.use('/releases', section('releases'));
+  app.use('/support', section('support'));
+  app.use('/support/*', section('support'));
   app.use('/settings', section('settings'));
   app.use('/settings/*', section('settings'));
   app.use('/releases/*', section('releases'));
@@ -575,6 +580,42 @@ export function adminRoutes(
       if (!parsed.success || !id) return c.json({ code: 'BAD_REQUEST', message: parsed.error?.issues[0]?.message }, 400);
       const error = await releases.requestRollback(id, c.get('viewer').id, parsed.data.reason);
       return error ? c.json({ code: error }, error === 'NOT_FOUND' ? 404 : 409) : c.json({ ok: true }, 202);
+    });
+  }
+
+  // ---- The Support inbox (#163): Admin-only ----
+  const support = opts.support;
+  if (support) {
+    const supportId = (raw: string) => {
+      const n = Number(raw);
+      return Number.isSafeInteger(n) && n > 0 ? n : null;
+    };
+    app.get('/support', async (c) => {
+      const state = c.req.query('state') ?? 'new';
+      return c.json({ messages: await support.list(state === 'all' || (STATES as readonly string[]).includes(state) ? (state as 'all') : 'new'), newCount: await support.newCount() });
+    });
+    app.get('/support/:id{[0-9]+}', async (c) => {
+      const id = supportId(c.req.param('id'));
+      const m = id ? await support.get(id) : null;
+      return m ? c.json(m) : c.json({ code: 'NOT_FOUND' }, 404);
+    });
+    app.post('/support/:id{[0-9]+}/reply', async (c) => {
+      const id = supportId(c.req.param('id'));
+      const parsed = z.object({ body: z.string().max(12_000) }).safeParse(await c.req.json().catch(() => null));
+      if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+      const result = await support.reply(id, parsed.data.body, c.get('viewer').id);
+      return typeof result === 'string' ? c.json({ code: result }, result === 'NOT_FOUND' ? 404 : result === 'SEND_FAILED' ? 502 : 400) : c.json(result, 201);
+    });
+    app.post('/support/:id{[0-9]+}/state', async (c) => {
+      const id = supportId(c.req.param('id'));
+      const parsed = z.object({ state: z.enum(STATES) }).safeParse(await c.req.json().catch(() => null));
+      if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+      return (await support.setState(id, parsed.data.state)) ? c.json({ code: 'NOT_FOUND' }, 404) : c.json({ ok: true });
+    });
+    app.post('/support/delete', async (c) => {
+      const parsed = z.object({ ids: z.array(z.number().int().positive()).min(1).max(200), reason }).safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+      return c.json({ deleted: await support.remove(parsed.data.ids, c.get('viewer').id, parsed.data.reason) });
     });
   }
 

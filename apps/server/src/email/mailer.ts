@@ -8,6 +8,8 @@ export interface Email {
   kind: string;
   /** Defaults to support@hwdojo.com. The contact form sets the sender here. */
   replyTo?: string;
+  /** The sender, when not the default no-reply address (Support replies, #163). */
+  from?: string;
 }
 
 export interface Mailer {

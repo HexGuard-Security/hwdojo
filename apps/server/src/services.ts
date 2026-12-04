@@ -19,6 +19,7 @@ import { accountRoutes } from './account/routes.ts';
 import { AccountService } from './account/service.ts';
 import { noticeActive } from '@hwdojo/content';
 import { adminRoutes } from './admin/routes.ts';
+import { Support } from './support/service.ts';
 import { PricingSettingsAdmin } from './settings/pricing.ts';
 import { SiteNoticeAdmin } from './settings/notice.ts';
 import { authoringRoutes } from './authoring/routes.ts';
@@ -103,6 +104,7 @@ export async function createServices(
     routing: { INR: route(config.payments.INR), USD: route(config.payments.USD) },
   });
 
+  const adminService = new Admin(database.db, clock, { passes, mailer, paidLabs: manifest.labs.filter((l) => l.access === 'paid').map((l) => l.slug) });
   const deps: Omit<AppDeps, 'staticDir'> = {
     database,
     clock,
@@ -122,7 +124,9 @@ export async function createServices(
       counting,
     }),
     counting,
-    admin: adminRoutes(new Admin(database.db, clock, { passes, mailer, paidLabs: manifest.labs.filter((l) => l.access === 'paid').map((l) => l.slug) }), {
+    admin: adminRoutes(adminService, {
+      // The Support inbox (#163).
+      support: new Support(database.db, clock, mailer, adminService),
       clock,
       origin: config.baseUrl,
       report: new MetricsReport(database.db, manifest, clock),

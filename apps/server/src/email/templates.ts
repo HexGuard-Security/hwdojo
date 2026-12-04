@@ -257,3 +257,20 @@ export function reviewAskedEmail(p: { title: string; by: string; url: string; me
     footer: 'You get this because you’re a Reviewer or Admin on hwdojo.',
   });
 }
+
+/** A Support reply (#163): the Admin's answer, then the message it answers, quoted. Replies go back to support@. */
+export async function supportReplyEmail(p: { body: string; original: string; sentAt: string; topic: string }): Promise<RenderedEmail> {
+  const subject = `Re: your message to hwdojo (${p.topic})`;
+  const quoted = p.original.split('\n').map((l) => `> ${l}`).join('\n');
+  const html = await frame({
+    preview: p.body.slice(0, 80),
+    heading: 'A reply from hwdojo support',
+    children: [
+      h(Section, null, h(Text, { style: { ...styles.text, whiteSpace: 'pre-wrap' }, className: 't' }, p.body)),
+      muted(`You wrote on ${p.sentAt}:`),
+      h(Section, null, h(Text, { style: { ...styles.muted, whiteSpace: 'pre-wrap', borderLeft: '3px solid #d0d7dd', paddingLeft: '12px' }, className: 'm' }, p.original)),
+      muted('Reply to this email to answer.'),
+    ],
+  });
+  return { subject, text: ['A reply from hwdojo support', '', p.body, '', `You wrote on ${p.sentAt}:`, quoted, '', 'Reply to this email to answer.'].join('\n'), html };
+}

@@ -333,8 +333,27 @@ export const contactMessages = pgTable(
     /** The signed-in Account that sent it, if any. */
     userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
+    /** Support (#163): new, replied or closed. */
+    state: text('state').notNull().default('new'),
+    /** The last message or reply in the conversation: it's deleted 12 months after this. */
+    lastActivityAt: timestamp('last_activity_at', { withTimezone: true }),
   },
   (t) => [index('contact_messages_email_created_idx').on(t.email, t.createdAt), index('contact_messages_created_idx').on(t.createdAt)],
+);
+
+/** Support replies (#163): what an Admin sent, kept with the message it answers. */
+export const supportReplies = pgTable(
+  'support_replies',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    messageId: bigint('message_id', { mode: 'number' })
+      .notNull()
+      .references(() => contactMessages.id, { onDelete: 'cascade' }),
+    authorId: text('author_id').references(() => users.id, { onDelete: 'set null' }),
+    body: text('body').notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('support_replies_message_idx').on(t.messageId)],
 );
 
 // ---- Metrics (aggregates only: no Account id, IP, user agent or identifier) ----
