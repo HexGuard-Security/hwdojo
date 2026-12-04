@@ -357,6 +357,8 @@ Canonical tags are always absolute on `https://hwdojo.com`.
 
 **Terms version:** a new Account records the effective date of the newest Terms file in its build.
 
+**Drafts waiting for review:** a new version that isn't ready to schedule lives in `docs/legal/` (for example `privacy-draft.md`, the Privacy Policy for marketing email, #172), never in `content/legal/`, where the newest file would at once be shown as the version in effect. Its first comment says how to schedule it.
+
 **A material change:**
 1. Add the new dated version, with an effective date at least 30 days away, and release it.
 2. Dry run, which counts the recipients: `node apps/server/src/legal/send-notice.ts --page terms --effective <date> --summary "<what changes>"`, run with the environment's settings, like `ops/make-admin.sh`.
