@@ -121,9 +121,18 @@ export function adminRoutes(
   app.use('/releases', section('releases'));
   app.use('/releases/*', section('releases'));
 
-  app.get('/me', (c) => {
+  app.get('/me', async (c) => {
     const roles = parseRoles(c.get('viewer').role);
-    return c.json({ id: c.get('viewer').id, roles, sections: sectionsFor(roles) });
+    return c.json({ id: c.get('viewer').id, roles, sections: sectionsFor(roles), authorName: await admin.authorName(c.get('viewer').id) });
+  });
+
+  // The public name on Articles an Editor or Admin writes (#155). Never an email address.
+  app.post('/me/author-name', async (c) => {
+    if (!canEditContent(parseRoles(c.get('viewer').role))) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
+    const parsed = z.object({ name: z.string().trim().min(2, 'Use at least 2 characters').max(80).refine((n) => !n.includes('@'), 'An author name can’t be an email address') }).safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+    await admin.setAuthorName(c.get('viewer').id, parsed.data.name);
+    return c.json({ authorName: parsed.data.name });
   });
 
   app.get('/accounts', async (c) => {
@@ -213,7 +222,7 @@ export function adminRoutes(
   if (releases && content) {
     app.get('/content/items', async (c) => c.json({ items: await content.list(c.get('viewer').id) }));
 
-    const createBody = z.object({ kind: z.enum(['path', 'lesson']), title: z.string(), pathSlug: z.string().optional(), slug: z.string().optional() });
+    const createBody = z.object({ kind: z.enum(['path', 'lesson', 'article']), title: z.string(), pathSlug: z.string().optional(), slug: z.string().optional() });
     app.post('/content/items', async (c) => {
       if (!editorOnly(c)) return c.json({ code: 'EDITOR_REQUIRED' }, 403);
       const parsed = createBody.safeParse(await c.req.json().catch(() => null));
@@ -282,6 +291,10 @@ export function adminRoutes(
           searchTitle: z.string().trim().max(200).nullable(),
           searchDescription: z.string().trim().max(500).nullable(),
           hideFromSearch: z.boolean(),
+          // Articles (#155): a cover image next to it, its alt text, and up to 8 related pages.
+          cover: z.string().regex(/^\.\/[^/]+$/).max(200).nullable(),
+          coverAlt: z.string().trim().max(300).nullable(),
+          related: z.array(z.string().regex(/^(lesson:[a-z0-9-]+\/[a-z0-9-]+|path:[a-z0-9-]+|lab:[a-z0-9-]+|article:[a-z0-9-]+)$/)).max(8),
         })
         .partial()
         .optional(),

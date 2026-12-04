@@ -1,11 +1,12 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { type ContentSet, type ContentSource, filesSource, LEVELS, Problems, type SourceLesson, type SourceMedia, type SourcePath, splitFrontmatter } from '@hwdojo/content';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { type ContentSet, type ContentSource, type SourceArticle, filesSource, LEVELS, Problems, type SourceLesson, type SourceMedia, type SourcePath, splitFrontmatter } from '@hwdojo/content';
+import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { parse, stringify } from 'yaml';
 import type { Db } from '../db.ts';
-import { contentItems, contentRevisions, publishedUrls, redirects } from '../schema.ts';
+import { contentItems, contentRevisions, publishedUrls, redirects, users } from '../schema.ts';
+import { urlOf } from './moves.ts';
 import { MediaStore, mediaDirFor, type MediaType, sniff } from './media.ts';
 import { sitePagesYaml } from './site-pages.ts';
 
@@ -105,6 +106,43 @@ export async function postgresSource(db: Db, contentDir: string, set: ContentSet
     });
   }
 
+  // Articles (#155): the byline is the writer's public author name (never an email), and the date
+  // is the first Publish. A Draft left out of this build is handed over as a bare stub (no words),
+  // so a link to it reads "is a Draft" rather than "does not exist".
+  const articleItems = items.filter((i) => i.kind === 'article');
+  const creators = [...new Set(articleItems.map((i) => i.createdBy).filter((x): x is string => Boolean(x)))];
+  const authorNames = new Map(creators.length ? (await db.select({ id: users.id, authorName: users.authorName }).from(users).where(inArray(users.id, creators))).map((u) => [u.id, u.authorName]) : []);
+  const firstPublished = new Map(
+    articleItems.length
+      ? (
+          await db
+            .select({ itemId: contentRevisions.itemId, at: sql`min(${contentRevisions.publishedAt})`.mapWith(contentRevisions.publishedAt) })
+            .from(contentRevisions)
+            .where(and(inArray(contentRevisions.itemId, articleItems.map((i) => i.id)), isNotNull(contentRevisions.publishedAt)))
+            .groupBy(contentRevisions.itemId)
+        ).map((r) => [r.itemId, r.at as Date | null])
+      : [],
+  );
+  const articles: SourceArticle[] = [];
+  for (const article of articleItems) {
+    const rev = revisionFor(article, revisions, set);
+    if (!rev) {
+      articles.push({ slug: article.slug, withheld: true, doc: { name: `article:${article.slug}`, text: '' }, media: { dir: mediaRoot, files: [] }, updatedAt: null });
+      continue;
+    }
+    const fields = { ...(rev.fields as Fields) };
+    const author = (article.createdBy ? authorNames.get(article.createdBy) : null)?.trim();
+    if (author) fields.author = author;
+    const first = firstPublished.get(article.id);
+    if (!fields.published && first && article.state !== 'draft') fields.published = first.toISOString();
+    articles.push({
+      slug: article.slug,
+      doc: { name: `article:${article.slug}`, text: `---\n${stringify({ ...fields, status: article.state })}---\n${rev.body}` },
+      media: mediaOf(`articles/${article.slug}`, rev),
+      updatedAt: rev.contentUpdatedAt?.toISOString() ?? null,
+    });
+  }
+
   // The catalogue: listed Paths by Level, in catalogue order.
   const catalogue = Object.fromEntries(LEVELS.map((l) => [l, [] as string[]]));
   // Retired Paths leave the catalogue (retiring in the admin can't edit it, #144).
@@ -121,6 +159,7 @@ export async function postgresSource(db: Db, contentDir: string, set: ContentSet
   return {
     catalogues: () => [{ name: 'catalogue', text: stringify(catalogue) }],
     paths: () => paths,
+    articles: () => articles,
     labs: (problems) => files.labs(problems),
     pricing: () => files.pricing(),
     // Redirects live in Postgres (#158); every address that has been live must stay live or redirect.
@@ -151,6 +190,7 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
   const problems = new Problems();
   const source = filesSource(contentDir, set);
   const sourcePaths = source.paths(problems);
+  const sourceArticles = source.articles?.(problems) ?? [];
   const catalogues = source.catalogues(problems);
   if (problems.errors.length) throw new Error(`content files have problems:\n${problems.errors.map((p) => `${p.file}: ${p.message}`).join('\n')}`);
 
@@ -175,7 +215,7 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
       }
       return out;
     };
-    const importItem = async (kind: 'path' | 'lesson', pathSlug: string, slug: string, docText: string, extra: { checkpoint: string | null; media: SourceMedia; updatedAt: string | null; fixture: boolean; position: number | null }) => {
+    const importItem = async (kind: 'path' | 'lesson' | 'article', pathSlug: string, slug: string, docText: string, extra: { checkpoint: string | null; media: SourceMedia; updatedAt: string | null; fixture: boolean; position: number | null }) => {
       const split = splitFrontmatter(docText);
       if (!split) throw new Error(`${kind} ${pathSlug}/${slug} has no frontmatter`);
       const { status, ...fields } = split.data as Fields & { status: string };
@@ -197,7 +237,7 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
           stable(current.media) === stable(media);
         if (same) return;
         if (!existing.fixture) {
-          report.differs.push(kind === 'path' ? `/paths/${slug}` : `/paths/${pathSlug}/${slug}`);
+          report.differs.push(urlOf({ kind, pathSlug, slug }));
           return;
         }
         // Fixtures follow their files: a new Published (or working, for a Draft) Revision.
@@ -243,6 +283,9 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
         await importItem('lesson', path.slug, lesson.slug, lesson.doc.text, { checkpoint: lesson.checkpoint?.text ?? null, media: lesson.media, updatedAt: lesson.updatedAt, fixture, position: null });
       }
     }
+    for (const article of sourceArticles) {
+      await importItem('article', '', article.slug, article.doc.text, { checkpoint: null, media: article.media, updatedAt: article.updatedAt, fixture: article.doc.name.startsWith('fixtures/'), position: null });
+    }
     // Redirects and the addresses that have been live move to Postgres too; the files' are taken once.
     for (const r of fileRedirects) {
       const added = await tx
@@ -262,17 +305,17 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
  * may appear in what the build produced. (Published items' unpublished changes are never read
  * by a build at all: the source hands over Published Revisions only.) Returns problems found.
  */
-export async function draftLeaks(db: Db, result: { content: { paths: { title: string }[]; lessons: { title: string }[] }; manifest: { urls: string[] } }, mediaOut?: string): Promise<string[]> {
+export async function draftLeaks(db: Db, result: { content: { paths: { title: string }[]; lessons: { title: string }[]; articles?: { title: string }[] }; manifest: { urls: string[] } }, mediaOut?: string): Promise<string[]> {
   const drafts = await db
     .select({ kind: contentItems.kind, pathSlug: contentItems.pathSlug, slug: contentItems.slug, fields: contentRevisions.fields })
     .from(contentItems)
     .leftJoin(contentRevisions, eq(contentRevisions.id, contentItems.workingRevisionId))
     .where(eq(contentItems.state, 'draft'));
   const built = new Set(result.manifest.urls);
-  const titles = new Set([...result.content.paths, ...result.content.lessons].map((p) => p.title));
+  const titles = new Set([...result.content.paths, ...result.content.lessons, ...(result.content.articles ?? [])].map((p) => p.title));
   const out: string[] = [];
   for (const d of drafts) {
-    const url = d.kind === 'path' ? `/paths/${d.slug}` : `/paths/${d.pathSlug}/${d.slug}`;
+    const url = urlOf(d);
     if (built.has(url)) out.push(`Draft ${d.kind} ${url} is in a production build`);
     const title = (d.fields as Fields | null)?.title;
     if (typeof title === 'string' && titles.has(title)) out.push(`the Draft ${d.kind} title "${title}" is in a production build`);

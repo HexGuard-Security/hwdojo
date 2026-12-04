@@ -1,10 +1,14 @@
-import type { LessonPage, PathPage } from '@hwdojo/content';
+import type { ArticlePage, LessonPage, PathPage } from '@hwdojo/content';
 
 /**
  * What the server hands the Exact preview routes (#146) as Astro locals: the item as Publish would
  * build it right now, or why it can't be built.
  */
-export type Preview = { kind: 'lesson'; lesson: LessonPage; path: PathPage | undefined } | { kind: 'path'; path: PathPage } | { kind: 'problems'; title: string; problems: string[] };
+export type Preview =
+  | { kind: 'lesson'; lesson: LessonPage; path: PathPage | undefined }
+  | { kind: 'path'; path: PathPage }
+  | { kind: 'article'; article: ArticlePage }
+  | { kind: 'problems'; title: string; problems: string[] };
 export const previewOf = (locals: unknown): Preview | undefined => (locals as { preview?: Preview }).preview;
 
 /**
@@ -15,5 +19,6 @@ export function pagePath(locals: unknown, url: URL): string {
   const preview = previewOf(locals);
   if (preview?.kind === 'lesson') return preview.lesson.url;
   if (preview?.kind === 'path') return preview.path.url;
+  if (preview?.kind === 'article') return preview.article.url;
   return url.pathname;
 }

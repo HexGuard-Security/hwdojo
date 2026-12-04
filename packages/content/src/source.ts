@@ -21,6 +21,8 @@ export interface ContentSource {
   paths(problems: Problems): SourcePath[];
   /** Every Lab, whatever its status. */
   labs(problems: Problems): SourceLab[];
+  /** Every Article, whatever its status (#155); none if the source has no Articles yet. */
+  articles?(problems: Problems): SourceArticle[];
   pricing(): SourceText | null;
   redirects(): SourceText | null;
   /** The site's own pages' search fields (#157); none means every page uses its defaults. */
@@ -59,6 +61,15 @@ export interface SourcePath {
    * Lessons out of production builds entirely). They count as existing, so a Path may list them.
    */
   otherLessons?: string[];
+  media: SourceMedia;
+  updatedAt: string | null;
+}
+
+export interface SourceArticle {
+  slug: string;
+  /** Held by the source but not handed over (a Draft a Postgres build leaves out): it exists, so links to it are "a Draft", but it's never built. */
+  withheld?: boolean;
+  doc: SourceText;
   media: SourceMedia;
   updatedAt: string | null;
 }
@@ -159,6 +170,23 @@ export function filesSource(contentDir: string, contentSet: ContentSet): Content
             });
           }
           out.push({ slug: pathSlug, doc: text(file), lessons, media: mediaIn(dir), updatedAt: gitUpdated(dir) });
+        }
+      }
+      return out;
+    },
+
+    articles(problems) {
+      const out: SourceArticle[] = [];
+      for (const root of roots) {
+        for (const articleSlug of listDirs(join(root, 'articles'))) {
+          const dir = join(root, 'articles', articleSlug);
+          const file = join(dir, 'index.md');
+          if (!SLUG.test(articleSlug)) problems.error(rel(dir), 'folder name must be lowercase words joined by hyphens');
+          if (!existsSync(file)) {
+            problems.error(rel(dir), 'missing index.md');
+            continue;
+          }
+          out.push({ slug: articleSlug, doc: text(file), media: mediaIn(dir), updatedAt: gitUpdated(dir) });
         }
       }
       return out;

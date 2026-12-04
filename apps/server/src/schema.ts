@@ -36,6 +36,8 @@ export const users = pgTable('users', {
   passReminders: boolean('pass_reminders').notNull().default(true),
   termsVersion: text('terms_version'),
   termsAcceptedAt: timestamp('terms_accepted_at', { withTimezone: true }),
+  /** An Editor's or Admin's public name on Articles they write (#155); bylines never show an email. */
+  authorName: text('author_name'),
 });
 
 export const sessions = pgTable(
@@ -414,7 +416,7 @@ export const contentItems = pgTable(
   },
   (t) => [
     uniqueIndex('content_items_kind_path_slug_idx').on(t.kind, t.pathSlug, t.slug),
-    check('content_items_kind', sql`${t.kind} in ('path', 'lesson')`),
+    check('content_items_kind', sql`${t.kind} in ('path', 'lesson', 'article')`),
     check('content_items_state', sql`${t.state} in ('draft', 'published', 'retired')`),
   ],
 );

@@ -104,7 +104,7 @@ describe('Site pages in Search & links', { timeout: 60_000 }, () => {
   it('a saved change joins the pending content Release and that build shows it; empty goes back to the default', async () => {
     const { db, clock, releases, build } = await setup();
     const site = new SitePagesAdmin(db, clock, releases);
-    expect((await site.list()).map((p) => p.page)).toEqual(['home', 'paths', 'labs', 'pricing']);
+    expect((await site.list()).map((p) => p.page)).toEqual(['home', 'paths', 'labs', 'articles', 'pricing']);
     expect((await build()).sitePages).toEqual({});
 
     const { releaseId } = await site.save('paths', { title: 'Hardware hacking Paths · hwdojo', description: null }, 'priya');

@@ -14,7 +14,7 @@ import { fill, messages } from './session.ts';
  */
 interface Item {
   id: number;
-  kind: 'path' | 'lesson';
+  kind: 'path' | 'lesson' | 'article';
   url: string;
   state: 'draft' | 'published' | 'retired';
   hasChanges: boolean;
@@ -24,7 +24,18 @@ interface Item {
   everPublished: boolean;
   /** Publish at… (#150): when the unpublished changes publish by themselves. */
   scheduledAt: string | null;
-  fields: { title: string | null; summary: string | null; minutes?: number | null; searchTitle: string | null; searchDescription: string | null; hideFromSearch: boolean | null };
+  fields: {
+    title: string | null;
+    summary: string | null;
+    minutes?: number | null;
+    searchTitle: string | null;
+    searchDescription: string | null;
+    hideFromSearch: boolean | null;
+    /** Articles (#155). */
+    cover?: string | null;
+    coverAlt?: string | null;
+    related?: string[];
+  };
   /** A Lesson's Path title, for its default search title. */
   pathTitle: string | null;
   body: string;
@@ -71,6 +82,8 @@ async function open(first: Item) {
   const field = (name: string) => fieldEls.find((f) => f.dataset.field === name)!;
   let media = new Map(item.media.map((m) => [m.file, m.sha256]));
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  /** Redraws an Article's cover and Related fields when editability changes (set once they exist). */
+  let redrawArticle: (() => void) | undefined;
 
   // ---- Ask for review and comments (#151): beside the page, in the same side column as Search & sharing ----
   const loadThread = async (): Promise<Thread | null> => {
@@ -249,6 +262,7 @@ async function open(first: Item) {
     hide.disabled = !editable();
     $<HTMLElement>('[data-keys-hint]').hidden = !editable();
     drawReview();
+    redrawArticle?.();
   };
 
   field('title').value = item.fields.title ?? '';
@@ -272,6 +286,118 @@ async function open(first: Item) {
   // Shown only now, with its fields filled and the lock settled, so nothing typed is overwritten.
   page.hidden = false;
 
+  // ---- Articles (#155): a cover from the media library, and the Related list ----
+  let cover: string | null = item.fields.cover ?? null;
+  let related: string[] = [...(item.fields.related ?? [])];
+  const coverAlt = $<HTMLInputElement>('[data-cover-alt]');
+  const relatedTitles = new Map<string, { title: string; kind: string }>();
+  if (item.kind === 'article') {
+    $<HTMLElement>('[data-article-fields]').hidden = false;
+    coverAlt.value = item.fields.coverAlt ?? '';
+    const li = (...children: (Node | string)[]) => {
+      const node = document.createElement('li');
+      node.append(...children);
+      return node;
+    };
+    const span = (className: string, text: string) => Object.assign(document.createElement('span'), { className, textContent: text });
+    const findLinks = async (q: string) => {
+      const r = await api(`/links?q=${encodeURIComponent(q)}`).catch(() => null);
+      return r?.ok ? ((await r.json()) as { links: { ref: string; title: string; kind: string }[] }).links : [];
+    };
+    const drawCover = () => {
+      const sha = cover ? media.get(cover.replace(/^\.\//, '')) : undefined;
+      $<HTMLElement>('[data-cover-preview]').replaceChildren(...(sha ? [Object.assign(document.createElement('img'), { src: `/api/admin/content/images/${sha}`, alt: '' })] : []));
+      $<HTMLButtonElement>('[data-cover-choose]').disabled = !editable();
+      $<HTMLButtonElement>('[data-cover-remove]').hidden = !cover || !editable();
+      coverAlt.readOnly = !editable();
+      coverAlt.required = Boolean(cover);
+    };
+    const drawRelated = () => {
+      const list = $<HTMLElement>('[data-related-list]');
+      list.replaceChildren(
+        ...(related.length
+          ? related.map((ref) => {
+              const known = relatedTitles.get(ref);
+              const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'button small', textContent: t('admin.content.remove') });
+              remove.setAttribute('aria-label', t('admin.article.relatedRemove', { title: known?.title ?? ref }));
+              remove.hidden = !editable();
+              remove.addEventListener('click', () => {
+                related = related.filter((r) => r !== ref);
+                drawRelated();
+                changed();
+              });
+              return li(span('', known?.title ?? ref), span('kind', known ? t(`admin.content.one.${known.kind}`) : ''), remove);
+            })
+          : [li(span('hint', t('admin.article.relatedNone')))]),
+      );
+      $<HTMLInputElement>('[data-related-search]').disabled = !editable();
+    };
+    redrawArticle = () => {
+      drawCover();
+      drawRelated();
+    };
+    // Titles for what's already related, from the same search the Link dialog uses.
+    void Promise.all(related.map(async (ref) => (await findLinks(ref.split(/[:/]/).pop() ?? '')).find((l) => l.ref === ref))).then((found) => {
+      for (const l of found) if (l) relatedTitles.set(l.ref, { title: l.title, kind: l.kind });
+      drawRelated();
+    });
+    const search = $<HTMLInputElement>('[data-related-search]');
+    const results = $<HTMLElement>('[data-related-results]');
+    let searchTimer: ReturnType<typeof setTimeout> | undefined;
+    search.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(async () => {
+        const q = search.value.trim();
+        if (!q) return results.replaceChildren();
+        const self = `article:${item.slug}`;
+        const links = (await findLinks(q)).filter((l) => l.ref !== self && !related.includes(l.ref)).slice(0, 8);
+        results.replaceChildren(
+          ...links.map((l) => {
+            const add = Object.assign(document.createElement('button'), { type: 'button', className: 'button small', textContent: t('admin.content.add') });
+            add.setAttribute('aria-label', `${t('admin.content.add')}: ${l.title}`);
+            add.addEventListener('click', () => {
+              if (related.length >= 8) {
+                status.textContent = t('admin.article.relatedFull');
+                return;
+              }
+              related = [...related, l.ref];
+              relatedTitles.set(l.ref, { title: l.title, kind: l.kind });
+              search.value = '';
+              results.replaceChildren();
+              drawRelated();
+              changed();
+              search.focus();
+            });
+            return li(span('', l.title), span('kind', t(`admin.content.one.${l.kind}`)), add);
+          }),
+        );
+      }, 200);
+    });
+    $<HTMLButtonElement>('[data-cover-choose]').addEventListener('click', async () => {
+      const image = await library.pick();
+      if (!image) return;
+      const res = await postJson(`/items/${item.id}/media`, { sha256: image.sha256 }).catch(() => null);
+      if (!res?.ok) {
+        status.textContent = t('admin.media.error.failed');
+        return;
+      }
+      const placed = (await res.json()) as { file: string; sha256: string; alt: string };
+      media.set(placed.file, placed.sha256);
+      cover = `./${placed.file}`;
+      if (!coverAlt.value.trim() && placed.alt) coverAlt.value = placed.alt;
+      drawCover();
+      changed();
+    });
+    $<HTMLButtonElement>('[data-cover-remove]').addEventListener('click', () => {
+      cover = null;
+      coverAlt.value = '';
+      drawCover();
+      changed();
+    });
+    coverAlt.addEventListener('input', () => changed());
+    redrawArticle();
+  }
+
   // ---- saving ----
   let dirty = false;
   let checkpointDirty = false;
@@ -288,6 +414,7 @@ async function open(first: Item) {
     if (title) out.title = title;
     const minutes = Number(field('minutes').value);
     if (item.kind === 'lesson' && Number.isInteger(minutes) && minutes > 0) out.minutes = minutes;
+    if (item.kind === 'article') Object.assign(out, { cover, coverAlt: coverAlt.value.trim() || null, related });
     const overrides = search?.value();
     if (overrides) Object.assign(out, { searchTitle: overrides.title, searchDescription: overrides.description, hideFromSearch: hide.checked });
     return out;
@@ -560,7 +687,7 @@ async function open(first: Item) {
     $('[data-address-prefix]').textContent = item.url.slice(0, item.url.length - item.slug.length);
     const warning = $<HTMLElement>('[data-address-warning]');
     warning.hidden = !item.everPublished;
-    warning.textContent = t(item.kind === 'path' ? 'admin.address.warningPath' : 'admin.address.warning', { url: item.url });
+    warning.textContent = t(item.kind === 'path' ? 'admin.address.warningPath' : item.kind === 'article' ? 'admin.address.warningArticle' : 'admin.address.warning', { url: item.url });
     addressDialog.returnValue = '';
     addressDialog.showModal();
     newSlug.select();

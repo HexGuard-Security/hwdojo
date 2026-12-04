@@ -161,7 +161,7 @@ export class RedirectsAdmin {
       for (const r of under) await tx.update(redirects).set({ to: newUrl + r.to.slice(oldUrl.length), updatedAt: now }).where(eq(redirects.from, r.from));
       await tx.delete(redirects).where(sql`${redirects.from} = ${redirects.to}`);
 
-      if (item.publishedRevisionId !== null) {
+      if (item.publishedRevisionId !== null && item.kind !== 'article') {
         await tx.insert(contentMoves).values({ kind: item.kind, fromPath: item.pathSlug, fromSlug: item.slug, toPath: item.pathSlug, toSlug: slug, createdAt: now });
       }
       return { url: newUrl, redirects: moves.length, live: item.publishedRevisionId !== null };
@@ -215,12 +215,23 @@ async function rewriteReferences(tx: Tx, item: typeof contentItems.$inferSelect,
           [new RegExp(`\\bpath:${esc(item.slug)}${end}`, 'g'), `path:${slug}`],
           [new RegExp(`\\blesson:${esc(item.slug)}/`, 'g'), `lesson:${slug}/`],
         ]
-      : [[new RegExp(`\\blesson:${esc(item.pathSlug)}/${esc(item.slug)}${end}`, 'g'), `lesson:${item.pathSlug}/${slug}`]];
-  const needle = item.kind === 'path' ? `%:${item.slug}%` : `%lesson:${item.pathSlug}/${item.slug}%`;
+      : item.kind === 'article'
+        ? [[new RegExp(`\\barticle:${esc(item.slug)}${end}`, 'g'), `article:${slug}`]]
+        : [[new RegExp(`\\blesson:${esc(item.pathSlug)}/${esc(item.slug)}${end}`, 'g'), `lesson:${item.pathSlug}/${slug}`]];
+  const needle = item.kind === 'path' ? `%:${item.slug}%` : item.kind === 'article' ? `%article:${item.slug}%` : `%lesson:${item.pathSlug}/${item.slug}%`;
+  const rewrite = (text: string) => rules.reduce((b, [re, to]) => b.replace(re, to), text);
   const revs = await tx.select({ id: contentRevisions.id, body: contentRevisions.body }).from(contentRevisions).where(like(contentRevisions.body, needle));
   for (const r of revs) {
-    const body = rules.reduce((b, [re, to]) => b.replace(re, to), r.body);
+    const body = rewrite(r.body);
     if (body !== r.body) await tx.update(contentRevisions).set({ body }).where(eq(contentRevisions.id, r.id));
+  }
+  // An Article's Related list (#155) holds references too.
+  const withRelated = await tx.select({ id: contentRevisions.id, fields: contentRevisions.fields }).from(contentRevisions).where(like(sql`${contentRevisions.fields}->>'related'`, needle));
+  for (const r of withRelated) {
+    const fields = r.fields as Fields;
+    if (!Array.isArray(fields.related)) continue;
+    const related = (fields.related as unknown[]).map((x) => (typeof x === 'string' ? rewrite(x) : x));
+    await tx.update(contentRevisions).set({ fields: { ...fields, related } }).where(eq(contentRevisions.id, r.id));
   }
   if (item.kind === 'lesson') {
     // The Path's Modules list it by slug, in every Revision.

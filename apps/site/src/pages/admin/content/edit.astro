@@ -83,6 +83,28 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
       <label for="f-summary">{t('admin.editor.fieldSummary')}</label>
       <textarea id="f-summary" rows="2" maxlength="400" aria-describedby="f-summary-hint" data-field="summary"></textarea>
       <p class="hint" id="f-summary-hint"><span>{t('admin.editor.summaryHint')}</span> <span data-summary-count></span></p>
+      <div class="article-fields" data-article-fields hidden>
+        <fieldset class="cover-field">
+          <legend>{t('admin.article.cover')}</legend>
+          <div class="cover-preview" data-cover-preview></div>
+          <div class="row">
+            <button class="button" type="button" data-cover-choose>{t('admin.article.coverChoose')}</button>
+            <button class="button" type="button" data-cover-remove hidden>{t('admin.article.coverRemove')}</button>
+          </div>
+          <label for="f-cover-alt">{t('admin.article.coverAlt')}</label>
+          <input id="f-cover-alt" maxlength="300" aria-describedby="f-cover-alt-hint" data-cover-alt />
+          <p class="hint" id="f-cover-alt-hint" data-cover-alt-hint>{t('admin.article.coverAltHint')}</p>
+        </fieldset>
+        <fieldset class="related-field">
+          <legend>{t('admin.article.related')}</legend>
+          <p class="hint">{t('admin.article.relatedHint')}</p>
+          <ul class="related-list" data-related-list></ul>
+          <label for="related-search">{t('admin.article.relatedAdd')}</label>
+          <input id="related-search" type="search" autocomplete="off" aria-describedby="related-results-label" data-related-search />
+          <p class="visually-hidden" id="related-results-label">{t('admin.article.relatedResults')}</p>
+          <ul class="related-results" aria-labelledby="related-results-label" data-related-results></ul>
+        </fieldset>
+      </div>
       <div data-minutes-row hidden>
         <label for="f-minutes">{t('admin.editor.fieldMinutes')}</label>
         <input id="f-minutes" type="number" min="1" max="600" inputmode="numeric" data-field="minutes" />
@@ -248,6 +270,54 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
       max-block-size: calc(100vh - 2rem);
       overflow-y: auto;
     }
+  }
+  .article-fields {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .article-fields fieldset {
+    display: grid;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    min-inline-size: 0;
+  }
+  .article-fields legend {
+    padding-inline: 0.25rem;
+    font-weight: 600;
+  }
+  .article-fields .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .cover-preview :global(img) {
+    display: block;
+    max-inline-size: 100%;
+    max-block-size: 12rem;
+    border-radius: var(--radius-m);
+  }
+  .related-list,
+  .related-results {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .related-list :global(li),
+  .related-results :global(li) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    justify-content: space-between;
+  }
+  .related-list :global(.kind),
+  .related-results :global(.kind) {
+    color: var(--muted);
+    font-size: var(--text-s);
   }
   .media-dialog {
     inline-size: min(60rem, calc(100vw - 2rem));

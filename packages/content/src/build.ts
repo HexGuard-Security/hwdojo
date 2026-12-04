@@ -7,6 +7,8 @@ import { splitFrontmatter } from './frontmatter.ts';
 import { type LinkResolution, type LinkScheme, renderMarkdown } from './markdown.ts';
 import type { MediaOutput } from './media.ts';
 import {
+  type ArticlePage,
+  articleUrl,
   type ContentSet,
   type GradedQuestion,
   type ItemSummary,
@@ -39,6 +41,8 @@ import { loadHex } from '@hwdojo/bench';
 import { encodedPlaceholder, encodingFor, findAll, flagLength, REAL_LOOKING_FLAG } from '@hwdojo/shared/flags';
 import { build as esbuild } from 'esbuild';
 import {
+  type ArticleFrontmatter,
+  articleFrontmatter,
   catalogueSchema,
   checkpointSchema,
   pricingSchema,
@@ -237,7 +241,7 @@ export function readingMinutes(html: string): number {
 }
 
 /** Pages outside the content files that a redirect may point at. */
-export const STATIC_URLS = ['/', '/paths', '/labs', '/pricing', '/contact'];
+export const STATIC_URLS = ['/', '/paths', '/labs', '/articles', '/pricing', '/contact'];
 const URL_SHAPE = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*\/?)*$/;
 
 /**
@@ -434,6 +438,20 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
 
   const visible = (status: string) => status !== 'draft' || includeDrafts;
 
+  // ---- Articles (#155) ----
+  const articles = new Map<string, { slug: string; file: string; fm: ArticleFrontmatter; body: string; media: SourceMedia; updatedAt: string | null }>();
+  const sourceArticles = source.articles?.(problems) ?? [];
+  for (const sa of sourceArticles) {
+    if (sa.withheld) continue;
+    if (articles.has(sa.slug)) {
+      problems.error(sa.doc.name, `an Article named "${sa.slug}" already exists`);
+      continue;
+    }
+    const loaded = readValidated(sa.doc, articleFrontmatter, problems);
+    if (!loaded || !visible(loaded.fm.status)) continue;
+    articles.set(sa.slug, { slug: sa.slug, file: sa.doc.name, ...loaded, media: sa.media, updatedAt: sa.updatedAt });
+  }
+
   // ---- catalogue rules ----
   const seenInCatalogue = new Map<string, Level>();
   for (const level of LEVELS) {
@@ -508,8 +526,14 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
   // ---- links ----
   const isDraft = (status: string) => status === 'draft';
   const resolverFor = (sourceStatus: string) => (scheme: LinkScheme, target: string): LinkResolution => {
-    // Articles (#155) aren't built yet, so an article: link names something that doesn't exist yet.
-    if (scheme === 'article') return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(target) ? { error: `Article "${target}" does not exist` } : { error: 'use article:<article>' };
+    if (scheme === 'article') {
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(target)) return { error: 'use article:<article>' };
+      const article = articles.get(target);
+      // A Draft the source holds but a production build leaves out is a Draft, not missing.
+      if (!article) return { error: sourceArticles.some((a) => a.slug === target) ? `Article "${target}" is a Draft` : `Article "${target}" does not exist` };
+      if (isDraft(article.fm.status) && !isDraft(sourceStatus)) return { error: `Article "${target}" is a Draft` };
+      return { url: articleUrl(target) };
+    }
     if (scheme === 'lab') {
       const lab = labs.get(target);
       if (!lab) return { error: `Lab "${target}" does not exist` };
@@ -688,6 +712,48 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
     });
   }
 
+  // ---- Articles ----
+  const titleOf = (scheme: string, target: string): string | null => {
+    if (scheme === 'article') return articles.get(target)?.fm.title ?? null;
+    if (scheme === 'path') return paths.get(target)?.fm.title ?? null;
+    if (scheme === 'lab') return labs.get(target)?.fm.title ?? null;
+    const [p, l] = target.split('/');
+    return paths.get(p ?? '')?.lessons.get(l ?? '')?.fm.title ?? null;
+  };
+  const articlePages: ArticlePage[] = [];
+  for (const article of articles.values()) {
+    const refs = new Set<string>();
+    const html = await render(article.body, article.file, article.media.dir, article.fm.status, refs);
+    const { cover, coverAlt } = article.fm;
+    const coverHtml = cover && coverAlt ? (await render(`![${coverAlt.replace(/([[\]\\])/g, '\\$1')}](${cover})`, article.file, article.media.dir, article.fm.status, refs)).replace(/^<p>([\s\S]*)<\/p>\s*$/, '$1') : null;
+    checkUnreferencedMedia(article.media, refs);
+    const related: ArticlePage['related'] = [];
+    for (const ref of article.fm.related) {
+      const scheme = ref.slice(0, ref.indexOf(':')) as LinkScheme;
+      const target = ref.slice(ref.indexOf(':') + 1);
+      const resolved = resolverFor(article.fm.status)(scheme, target);
+      if ('error' in resolved) problems.error(article.file, `related: ${resolved.error}`);
+      else if (target === article.slug && scheme === 'article') problems.error(article.file, 'related: an Article can’t be related to itself');
+      else related.push({ kind: scheme, title: titleOf(scheme, target) ?? target, url: resolved.url });
+    }
+    articlePages.push({
+      slug: article.slug,
+      title: article.fm.title,
+      summary: article.fm.summary,
+      status: article.fm.status,
+      url: articleUrl(article.slug),
+      html,
+      coverHtml,
+      related,
+      author: article.fm.author ?? 'hwdojo',
+      publishedAt: article.fm.status === 'draft' ? null : article.fm.published ? new Date(article.fm.published).toISOString() : article.updatedAt,
+      updatedAt: article.updatedAt,
+      readingMinutes: readingMinutes(html),
+      search: searchOf(article.fm, defaultSearchTitle(article.fm.title)),
+    });
+  }
+  articlePages.sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '') || a.title.localeCompare(b.title));
+
   // ---- pricing ----
   let pricing: Pricing = { placeholder: true, plans: [] };
   const pricingDoc = source.pricing();
@@ -717,7 +783,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
   for (const p of placeholders) problems.warn(p.split(':')[0] ?? 'legal', `still has a placeholder to fill in before launch: ${p.split(': ').slice(1).join(': ')}`);
 
   // ---- URLs: redirects, and nothing from the last Release may disappear (ADR 0005) ----
-  const urls = [...pathPages.map((p) => p.url), ...lessonPages.map((l) => l.url), ...labPages.map((l) => l.url)].sort();
+  const urls = [...pathPages.map((p) => p.url), ...lessonPages.map((l) => l.url), ...labPages.map((l) => l.url), ...articlePages.map((a) => a.url)].sort();
   const redirects = loadRedirects(source.redirects(), new Set(urls), problems);
   if (contentSet === 'production') {
     const live = new Set([...urls, ...redirects.map((r) => r.from)]);
@@ -748,6 +814,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
     paths: pathPages,
     lessons: lessonPages,
     labs: labPages,
+    articles: articlePages,
     pricing,
     sitePages,
   };

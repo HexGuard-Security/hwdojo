@@ -10,7 +10,7 @@ import { fill, messages } from './session.ts';
  */
 interface Item {
   id: number;
-  kind: 'path' | 'lesson' | 'lab';
+  kind: 'path' | 'lesson' | 'lab' | 'article';
   slug: string;
   url: string;
   title: string;
@@ -70,7 +70,7 @@ if ('viewer' in lookup && lookup.viewer.sections.includes('content')) {
     const rows = items.filter((i) => (kind === 'all' || i.kind === kind) && i.title.toLowerCase().includes(filter));
     body.setAttribute('aria-busy', 'false');
     if (rows.length === 0) {
-      body.replaceChildren(el('tr', {}, el('td', { colSpan: 5, className: 'muted', textContent: t(kind === 'article' || kind === 'term' ? 'admin.content.noneArticles' : 'admin.content.none') })));
+      body.replaceChildren(el('tr', {}, el('td', { colSpan: 5, className: 'muted', textContent: t(kind === 'article' ? 'admin.content.noneArticles' : kind === 'term' ? 'admin.content.noneTerms' : 'admin.content.none') })));
       return;
     }
     body.replaceChildren(

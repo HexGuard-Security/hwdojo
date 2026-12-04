@@ -41,6 +41,16 @@ export class Admin {
     return this.extra;
   }
 
+  /** The viewer's public author name for Article bylines (#155), or null if not set yet. */
+  async authorName(userId: string): Promise<string | null> {
+    const [u] = await this.db.select({ authorName: users.authorName }).from(users).where(eq(users.id, userId));
+    return u?.authorName ?? null;
+  }
+
+  async setAuthorName(userId: string, name: string): Promise<void> {
+    await this.db.update(users).set({ authorName: name.trim() }).where(eq(users.id, userId));
+  }
+
   async search(q: string) {
     const rows = await this.db
       .select({ id: users.id, email: users.email, name: users.name, role: users.role, banned: users.banned })

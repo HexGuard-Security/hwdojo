@@ -5,6 +5,7 @@
  * which checks the viewer first); it is never built as a file.
  */
 import { t } from '@hwdojo/shared';
+import ArticleView from '../../../../components/ArticleView.astro';
 import LessonView from '../../../../components/LessonView.astro';
 import PathView from '../../../../components/PathView.astro';
 import AppLayout from '../../../../layouts/AppLayout.astro';
@@ -17,6 +18,7 @@ if (!preview) return new Response(null, { status: 404 });
 
 {preview.kind === 'lesson' && <LessonView lesson={preview.lesson} path={preview.path} preview />}
 {preview.kind === 'path' && <PathView path={preview.path} preview />}
+{preview.kind === 'article' && <ArticleView article={preview.article} preview />}
 {
   preview.kind === 'problems' && (
     <AppLayout title={`${preview.title} · hwdojo`} crumbs={[]} noindex>

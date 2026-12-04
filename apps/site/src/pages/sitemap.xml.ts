@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { content } from '../content.ts';
+import { content, listedArticles } from '../content.ts';
 
 /**
  * The sitemap: indexable pages only (ADR 0005). Published content, never Drafts or
@@ -16,6 +16,9 @@ export const GET: APIRoute = () => {
     ...content.paths.filter((p) => p.status === 'published' && !p.search.hidden).map((p) => ({ loc: p.url, lastmod: p.updatedAt })),
     ...content.lessons.filter((l) => l.status === 'published' && !l.search.hidden).map((l) => ({ loc: l.url, lastmod: l.updatedAt })),
     ...content.labs.filter((l) => l.status === 'published').map((l) => ({ loc: l.url, lastmod: l.updatedAt })),
+    // Articles (#155): the listing once there's something in it, and each Published one.
+    ...(listedArticles().length ? [{ loc: '/articles', lastmod: listedArticles()[0]?.publishedAt ?? null }] : []),
+    ...listedArticles().filter((a) => !a.search.hidden).map((a) => ({ loc: a.url, lastmod: a.updatedAt ?? a.publishedAt })),
   ];
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',

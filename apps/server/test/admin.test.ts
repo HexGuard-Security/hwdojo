@@ -37,7 +37,7 @@ describe('who may use /api/admin', () => {
     const forbidden = await learner.browser.fetch('/api/admin/me');
     expect(forbidden.status).toBe(403);
     expect(await forbidden.json()).toEqual({ code: 'ADMIN_REQUIRED' });
-    expect(await (await admin.browser.fetch('/api/admin/me')).json()).toEqual({ id: admin.id, roles: ['admin'], sections: ['overview', 'content', 'search', 'releases', 'campaigns', 'support', 'accounts', 'payments', 'settings', 'metrics'] });
+    expect(await (await admin.browser.fetch('/api/admin/me')).json()).toEqual({ id: admin.id, roles: ['admin'], sections: ['overview', 'content', 'search', 'releases', 'campaigns', 'support', 'accounts', 'payments', 'settings', 'metrics'], authorName: null });
   });
 
   it('an Admin whose sign-in is older than 12 hours must sign in again', async () => {

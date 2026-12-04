@@ -130,7 +130,7 @@ export async function createServices(
       missingPages: (days) => counting.missingPages(days),
       reviews: new ContentReviews(database.db, clock, mailer, config.baseUrl),
       // Live addresses besides content items: the site's own pages and the Labs (#158).
-      redirects: new RedirectsAdmin(database.db, clock, new Releases(database.db, clock), ['/', '/paths', '/labs', '/pricing', '/contact', ...manifest.urls.filter((u) => u.startsWith('/labs/'))]),
+      redirects: new RedirectsAdmin(database.db, clock, new Releases(database.db, clock), ['/', '/paths', '/labs', '/articles', '/pricing', '/contact', ...manifest.urls.filter((u) => u.startsWith('/labs/'))]),
       locks: new ContentLocks(database.db, clock, { quietMs: config.lockQuietMs }),
       // Exact preview (#146): the site's server bundle, built next to the static pages; framed by the admin only.
       preview: previewRenderer(

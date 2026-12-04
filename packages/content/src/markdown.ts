@@ -131,7 +131,7 @@ function rehypeHwdojoLinksAndMedia(ctx: RenderContext) {
       }
       ctx.referencedMedia.add(file);
       if (sourceTooLarge(file)) {
-        ctx.error(`Image ${src} is larger than 2 MB: resize or compress the source`);
+        ctx.error(`Image ${src} is larger than 10 MB: resize or compress the source`);
         continue;
       }
       parent.children[index] = (await renderImage(file, alt, ctx.media)) as ElementContent;

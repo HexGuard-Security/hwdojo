@@ -6,7 +6,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
 import { siteSearchDefaults } from '../../lib/site-search.ts';
 import '../../styles/admin-search.css';
 
-const urls = { home: '/', paths: '/paths', labs: '/labs', pricing: '/pricing' } as const;
+const urls = { home: '/', paths: '/paths', labs: '/labs', articles: '/articles', pricing: '/pricing' } as const;
 ---
 
 <AdminLayout title={t('admin.search.heading')} crumbs={[{ label: t('admin.title'), href: '/admin' }, { label: t('admin.search.heading') }]} section="search">

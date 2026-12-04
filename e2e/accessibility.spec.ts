@@ -23,6 +23,8 @@ const templates = [
   '/labs/swd-dump/bench',
   '/labs/swd-patch',
   '/labs/swd-patch/bench',
+  '/articles',
+  '/articles/reading-uart-banners',
   '/sign-in',
   '/pricing',
   '/admin',

@@ -76,6 +76,22 @@ if (viewer && (writes || reviews)) {
   if (shown > 0) document.querySelector<HTMLElement>('[data-overview-nothing]')!.hidden = true;
 }
 
+/** "Your author name" (#155): the byline on Articles an Editor or Admin writes. */
+if (viewer && (viewer.roles.includes('admin') || viewer.roles.includes('editor'))) {
+  const card = document.querySelector<HTMLElement>('[data-author-card]')!;
+  const input = card.querySelector<HTMLInputElement>('[data-author-name]')!;
+  const status = card.querySelector<HTMLElement>('[data-author-status]')!;
+  card.hidden = false;
+  input.value = viewer.authorName ?? '';
+  status.textContent = viewer.authorName ? '' : (s['admin.author.unset'] ?? '');
+  card.querySelector<HTMLFormElement>('[data-author-form]')!.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const res = await fetch('/api/admin/me/author-name', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: input.value }) }).catch(() => null);
+    const body = res ? ((await res.json().catch(() => ({}))) as { message?: string }) : {};
+    status.textContent = res?.ok ? (s['admin.author.saved'] ?? '') : (body.message ?? s['admin.error.generic'] ?? '');
+  });
+}
+
 /** "Search & links" (#159): broken links and missing pages, for those who use that section. */
 if (viewer?.sections.includes('search')) {
   const get = async <T>(path: string): Promise<T | null> => {

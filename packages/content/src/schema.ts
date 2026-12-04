@@ -50,10 +50,33 @@ export const lessonFrontmatter = z
   })
   .strict();
 
+/** A reference to another page, as links store them (`lesson:p/l`, `path:p`, `lab:l`, `article:a`). */
+const reference = z.string().regex(/^(lesson:[a-z0-9-]+\/[a-z0-9-]+|path:[a-z0-9-]+|lab:[a-z0-9-]+|article:[a-z0-9-]+)$/, 'must be lesson:<path>/<lesson>, path:<path>, lab:<lab> or article:<article>');
+
+/**
+ * Articles (spec #139, ticket #155). `author` and `published` are filled in by the source (from the
+ * author's public name and the first Publish); in the content files they're written by hand.
+ */
+export const articleFrontmatter = z
+  .object({
+    ...searchFields,
+    title: z.string().min(1),
+    summary: z.string().min(1),
+    status,
+    cover: z.string().regex(/^\.\/[^/]+$/, 'must be a file next to the Article, like ./cover.png').optional(),
+    coverAlt: z.string().trim().min(1).max(300).optional(),
+    related: z.array(reference).max(8).default([]),
+    author: z.string().trim().min(1).max(80).optional(),
+    published: z.iso.date().or(z.iso.datetime()).optional(),
+  })
+  .strict()
+  .refine((a) => !a.cover || a.coverAlt, { message: 'a cover needs coverAlt (what the image shows)', path: ['coverAlt'] });
+export type ArticleFrontmatter = z.infer<typeof articleFrontmatter>;
+
 /** The site's own pages' search fields (content/site-pages.yaml, or Postgres). */
 export const sitePagesSchema = z
   .partialRecord(
-    z.enum(['home', 'paths', 'labs', 'pricing']),
+    z.enum(['home', 'paths', 'labs', 'articles', 'pricing']),
     z.object({ title: z.string().trim().min(1).max(200).optional(), description: z.string().trim().min(1).max(500).optional() }).strict(),
   )
   .default({});

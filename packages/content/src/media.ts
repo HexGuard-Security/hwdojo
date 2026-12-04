@@ -5,7 +5,8 @@ import type { Element } from 'hast';
 import { h } from 'hastscript';
 import sharp from 'sharp';
 
-export const MAX_SOURCE_BYTES = 2 * 1024 * 1024;
+/** The media library takes uploads up to 10 MB (#153), so a source image may be that big. */
+export const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
 const RASTER = new Set(['.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif']);
 const WIDTHS = [480, 960, 1440, 1920];
 

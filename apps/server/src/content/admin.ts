@@ -9,6 +9,7 @@ import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import type { Db } from '../db.ts';
 import { contentComments, contentItems, contentRevisions, releaseItems, releases, users } from '../schema.ts';
 import { MAX_UPLOAD_BYTES, MediaStore, mediaDirFor, type UploadError } from './media.ts';
+import { urlOf } from './moves.ts';
 import type { Preview } from './preview.ts';
 import { type Overlay, postgresSource } from './store.ts';
 
@@ -20,7 +21,6 @@ import { type Overlay, postgresSource } from './store.ts';
 
 type Fields = Record<string, unknown>;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const urlOf = (i: { kind: string; slug: string; pathSlug: string }) => (i.kind === 'path' ? `/paths/${i.slug}` : `/paths/${i.pathSlug}/${i.slug}`);
 export const slugify = (title: string) =>
   title
     .toLowerCase()
@@ -82,11 +82,14 @@ function editableCheckpoint(text: string | null): { checkpoint: EditableCheckpoi
 }
 /** The fields the editor writes; the rest (a Path's Modules, a Lesson's Lab) keep their values. */
 const SEARCH = ['searchTitle', 'searchDescription', 'hideFromSearch'] as const;
-const EDITABLE = { path: ['title', 'summary', ...SEARCH], lesson: ['title', 'summary', 'minutes', ...SEARCH] } as const;
+const EDITABLE = { path: ['title', 'summary', ...SEARCH], lesson: ['title', 'summary', 'minutes', ...SEARCH], article: ['title', 'summary', 'cover', 'coverAlt', 'related', ...SEARCH] } as const;
+/** Fields that go back to unset when emptied: search overrides, and an Article's cover. */
+const CLEARABLE = [...SEARCH, 'cover', 'coverAlt'] as const;
+type Kind = keyof typeof EDITABLE;
 /** Merges the editor's fields; a search override set empty (or the switch off) is removed, so the page uses its default. */
 function mergeFields(fields: Fields, patch: Fields): Fields {
   const out = { ...fields, ...patch };
-  for (const k of SEARCH) if (out[k] === null || out[k] === '' || out[k] === false) delete out[k];
+  for (const k of CLEARABLE) if (out[k] === null || out[k] === '' || out[k] === false) delete out[k];
   return out;
 }
 /** Uploads (#153): checked by `processUpload`; the request body may be this big. */
@@ -177,7 +180,7 @@ export class ContentAdmin {
       const title = String((latest?.fields as Fields | undefined)?.title ?? i.slug);
       return {
         id: i.id,
-        kind: i.kind as 'path' | 'lesson' | 'lab',
+        kind: i.kind as 'path' | 'lesson' | 'article' | 'lab',
         slug: i.slug,
         url: urlOf(i),
         title,
@@ -234,7 +237,7 @@ export class ContentAdmin {
     const fields = (rev?.fields ?? {}) as Fields;
     return {
       id: item.id,
-      kind: item.kind as 'path' | 'lesson',
+      kind: item.kind as Kind,
       slug: item.slug,
       pathSlug: item.pathSlug,
       url: urlOf(item),
@@ -244,7 +247,7 @@ export class ContentAdmin {
       everPublished: item.publishedRevisionId !== null,
       publishing: await this.publishing(id),
       scheduledAt: (item.workingRevisionId ? rev?.publishAt?.toISOString() : null) ?? null,
-      fields: Object.fromEntries(EDITABLE[item.kind as 'path' | 'lesson'].map((k) => [k, fields[k] ?? null])),
+      fields: Object.fromEntries(EDITABLE[item.kind as Kind].map((k) => [k, fields[k] ?? (k === 'related' ? [] : null)])),
       /** A Lesson's Path title, for its default search title (#157). */
       pathTitle: item.kind === 'lesson' ? await this.pathTitle(item.pathSlug) : null,
       body: rev?.body ?? '',
@@ -287,7 +290,7 @@ export class ContentAdmin {
       if (input.checkpoint !== undefined && item.kind !== 'lesson') return 'NOT_A_LESSON';
       const checkpoint = input.checkpoint === undefined ? {} : { checkpoint: checkpointYaml(input.checkpoint) };
       const now = this.clock.now();
-      const allowed = EDITABLE[item.kind as 'path' | 'lesson'] as readonly string[];
+      const allowed = EDITABLE[item.kind as Kind] as readonly string[];
       const patch = Object.fromEntries(Object.entries(input.fields ?? {}).filter(([k]) => allowed.includes(k)));
       if (item.workingRevisionId) {
         const [rev] = await tx.select().from(contentRevisions).where(eq(contentRevisions.id, item.workingRevisionId));
@@ -359,7 +362,7 @@ export class ContentAdmin {
       .filter((i) => i.state !== 'retired' && (!q || i.title.toLowerCase().includes(q) || i.slug.includes(q)))
       .slice(0, 20)
       .map((i) => ({
-        ref: i.kind === 'path' ? `path:${i.slug}` : i.kind === 'lab' ? `lab:${i.slug}` : `lesson:${i.url.split('/')[2]}/${i.slug}`,
+        ref: i.kind === 'path' ? `path:${i.slug}` : i.kind === 'lab' ? `lab:${i.slug}` : i.kind === 'article' ? `article:${i.slug}` : `lesson:${i.url.split('/')[2]}/${i.slug}`,
         title: i.title,
         kind: i.kind,
         path: i.path,
@@ -417,6 +420,8 @@ export class ContentAdmin {
       if (item.kind === 'path' && path) return { key, mediaDir, preview: { kind: 'path', path } };
       const lesson = built.content.lessons.find((l) => l.pathSlug === item.pathSlug && l.slug === item.slug);
       if (item.kind === 'lesson' && lesson) return { key, mediaDir, preview: { kind: 'lesson', lesson, path } };
+      const article = built.content.articles.find((a) => a.slug === item.slug);
+      if (item.kind === 'article' && article) return { key, mediaDir, preview: { kind: 'article', article } };
       return { key, mediaDir, preview: { kind: 'problems', title, problems: ['This page isn’t part of the site build: its Path may be a Draft or Retired.'] } };
     } catch (e) {
       if (!(e instanceof ContentBuildError)) throw e;
@@ -425,7 +430,7 @@ export class ContentAdmin {
   }
 
   /** Starts a Draft Path or Lesson; its words come with the editor (#145). */
-  async createDraft(input: { kind: 'path' | 'lesson'; title: string; pathSlug?: string | undefined; slug?: string | undefined }, actorId: string): Promise<{ id: number; url: string } | CreateError> {
+  async createDraft(input: { kind: 'path' | 'lesson' | 'article'; title: string; pathSlug?: string | undefined; slug?: string | undefined }, actorId: string): Promise<{ id: number; url: string } | CreateError> {
     const title = input.title.trim();
     if (!title || title.length > 120) return 'BAD_TITLE';
     const slug = input.slug?.trim() || slugify(title);
@@ -440,7 +445,7 @@ export class ContentAdmin {
       if (taken) return 'SLUG_TAKEN';
       const now = this.clock.now();
       const [item] = await tx.insert(contentItems).values({ kind: input.kind, pathSlug, slug, state: 'draft', createdBy: actorId, createdAt: now, updatedAt: now }).returning();
-      const fields: Fields = input.kind === 'path' ? { title, level: 'CHH', summary: '', modules: [] } : { title, summary: '', minutes: 5 };
+      const fields: Fields = input.kind === 'path' ? { title, level: 'CHH', summary: '', modules: [] } : input.kind === 'article' ? { title, summary: '', related: [] } : { title, summary: '', minutes: 5 };
       const [rev] = await tx.insert(contentRevisions).values({ itemId: item!.id, status: 'working', fields, body: '', authorId: actorId, createdAt: now }).returning();
       await tx.update(contentItems).set({ workingRevisionId: rev!.id }).where(eq(contentItems.id, item!.id));
       return { id: item!.id, url: urlOf(item!) };
@@ -501,13 +506,17 @@ export async function publishCheck(db: Db, contentDir: string, itemIds: number[]
 
   // Search-result warnings (#157), from what the pages will actually show: overrides, else defaults.
   const warnings: string[] = [];
-  const pages = [...(built?.content.paths ?? []).map((p) => ({ key: `path:${p.slug}`, title: p.title, search: p.search })), ...(built?.content.lessons ?? []).map((l) => ({ key: `lesson:${l.pathSlug}/${l.slug}`, title: l.title, search: l.search }))];
+  const pages = [
+    ...(built?.content.paths ?? []).map((p) => ({ key: `path:${p.slug}`, title: p.title, search: p.search })),
+    ...(built?.content.lessons ?? []).map((l) => ({ key: `lesson:${l.pathSlug}/${l.slug}`, title: l.title, search: l.search })),
+    ...(built?.content.articles ?? []).map((a) => ({ key: `article:${a.slug}`, title: a.title, search: a.search })),
+  ];
   const revIds = items.map((i) => i.workingRevisionId).filter((x): x is number => x !== null);
   const revs = new Map((revIds.length ? await db.select().from(contentRevisions).where(inArray(contentRevisions.id, revIds)) : []).map((r) => [r.id, r]));
   for (const item of items) {
     const rev = item.workingRevisionId ? revs.get(item.workingRevisionId) : undefined;
     if (!rev) continue;
-    const key = item.kind === 'path' ? `path:${item.slug}` : `lesson:${item.pathSlug}/${item.slug}`;
+    const key = item.kind === 'path' ? `path:${item.slug}` : item.kind === 'article' ? `article:${item.slug}` : `lesson:${item.pathSlug}/${item.slug}`;
     const f = rev.fields as Fields;
     const name = String(f.title ?? item.slug);
     // Without a build (it failed), judge from the fields themselves.

@@ -1,0 +1,12 @@
+---
+import ArticleView from '../../components/ArticleView.astro';
+import { content } from '../../content.ts';
+
+export function getStaticPaths() {
+  return content.articles.map((article) => ({ params: { article: article.slug }, props: { article } }));
+}
+
+const { article } = Astro.props;
+---
+
+<ArticleView article={article} />

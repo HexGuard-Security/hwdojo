@@ -324,9 +324,9 @@ describe('the build fails on', () => {
     ['a Markdown image without alt text', validTree({ 'paths/p/lessons/a/index.md': lessonMd('![](./i.svg)'), 'paths/p/lessons/a/i.svg': svg }), 'Image ./i.svg needs alt text'],
     ['an image that does not exist', validTree({ 'paths/p/lessons/a/index.md': lessonMd('![A pin](./gone.png)') }), 'Image ./gone.png does not exist'],
     [
-      'a source image over 2 MB',
-      validTree({ 'paths/p/lessons/a/index.md': lessonMd('![Big](./big.png)'), 'paths/p/lessons/a/big.png': Buffer.alloc(2 * 1024 * 1024 + 1) }),
-      'Image ./big.png is larger than 2 MB',
+      'a source image over 10 MB',
+      validTree({ 'paths/p/lessons/a/index.md': lessonMd('![Big](./big.png)'), 'paths/p/lessons/a/big.png': Buffer.alloc(10 * 1024 * 1024 + 1) }),
+      'Image ./big.png is larger than 10 MB',
     ],
     ['unreferenced media', validTree({ 'paths/p/lessons/a/stray.svg': svg }), 'paths/p/lessons/a/stray.svg: media file is not referenced'],
     [

@@ -6,6 +6,8 @@ export interface AdminViewer {
   roles: ('admin' | 'editor' | 'reviewer')[];
   /** Sections this viewer may use, in sidebar order. */
   sections: string[];
+  /** Public byline on Articles (#155), or null. */
+  authorName: string | null;
 }
 type Lookup = { viewer: AdminViewer } | { code: string };
 
