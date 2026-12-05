@@ -37,6 +37,25 @@ export const saveBody = z.object({
       // Glossary terms (#156): other names and a one- or two-sentence definition.
       aka: z.array(z.string().trim().min(1).max(80)).max(8),
       definition: z.string().trim().max(320),
+      // A Path's Modules: each a slug, a title and its Lessons and Labs in order. Whether every Item
+      // exists (and may be listed) is the Publish check's job, as for the content files.
+      modules: z
+        .array(
+          z
+            .object({
+              slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(60),
+              title: z.string().trim().min(1).max(120),
+              items: z
+                .array(z.union([z.object({ lesson: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80), optional: z.boolean().optional() }).strict(), z.object({ lab: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80), optional: z.boolean().optional() }).strict()]))
+                .min(1)
+                .max(60),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(40)
+        // Stored as the files write it: "optional" only when it's true.
+        .transform((mods) => mods.map((m) => ({ ...m, items: m.items.map((i) => (i.optional ? i : Object.fromEntries(Object.entries(i).filter(([k]) => k !== 'optional')))) }))),
     })
     .partial()
     .optional(),

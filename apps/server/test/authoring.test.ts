@@ -9,7 +9,7 @@ import { ContentHistory } from '../src/content/history.ts';
 import { ContentLocks } from '../src/content/locks.ts';
 import { MAX_WAIT_MS, Releases } from '../src/content/releases.ts';
 import { importContent } from '../src/content/store.ts';
-import { adminActions, agentTokens, contentItems, users } from '../src/schema.ts';
+import { adminActions, agentTokens, contentItems, contentRevisions, users } from '../src/schema.ts';
 import { authApp } from './auth-harness.ts';
 import { tree, validTree } from './content-tree.ts';
 import { useTestDatabase } from './test-database.ts';
@@ -107,6 +107,36 @@ describe('authoring as the Agent', { timeout: 60_000 }, () => {
     await goLive();
     const history = (await new ContentHistory(db, clock).list(a!.id))!;
     expect(history[0]).toMatchObject({ kind: 'live', by: 'Agent', note: 'Clearer intro' });
+  });
+
+  it('a Path’s Modules can be edited: a new Lesson goes live once its Path lists it; unknown Items and bad shapes are refused', async () => {
+    const { db, call, goLive } = await setup();
+    const created = await call('/items', { json: { kind: 'lesson', title: 'Reading a UART banner', pathSlug: 'p' } });
+    const { id } = (await created.json()) as { id: number };
+    await call(`/items/${id}/save`, { json: { body: 'What a board prints.\n', fields: { summary: 'What a board prints at power-on.', minutes: 6 } } });
+    const [path] = await db.select().from(contentItems).where(eq(contentItems.kind, 'path'));
+    const [newLesson] = await db.select().from(contentItems).where(eq(contentItems.id, id));
+
+    expect((await call(`/items/${path!.id}/save`, { json: { fields: { modules: [] } } })).status).toBe(400);
+    expect((await call(`/items/${path!.id}/save`, { json: { fields: { modules: [{ slug: 'Bad Slug', title: 'X', items: [{ lesson: 'a' }] }] } } })).status).toBe(400);
+
+    // An Item that doesn't exist: saved, but the Publish check refuses it, as it would the file.
+    await call(`/items/${path!.id}/save`, { json: { fields: { modules: [{ slug: 'basics', title: 'Basics', items: [{ lesson: 'a' }, { lesson: 'b' }, { lesson: 'ghost' }] }] } } });
+    const refused = (await (await call(`/items/${path!.id}/check`, { json: {} })).json()) as { errors: string[] };
+    expect(refused.errors.join('\n')).toContain('Lesson "ghost" does not exist');
+
+    await call(`/items/${path!.id}/save`, { json: { fields: { modules: [{ slug: 'basics', title: 'Basics', items: [{ lesson: 'a' }, { lesson: 'b', optional: false }] }, { slug: 'more', title: 'More', items: [{ lesson: newLesson!.slug }] }] } } });
+    expect((await call(`/items/${path!.id}/publish`, { json: { note: 'A Module for the new Lesson' } })).status).toBe(202);
+    await goLive();
+    expect((await call(`/items/${id}/publish`, { json: { note: 'First go' } })).status).toBe(202);
+    await goLive();
+    const [live] = await db.select().from(contentRevisions).where(eq(contentRevisions.id, (await db.select().from(contentItems).where(eq(contentItems.id, path!.id)))[0]!.publishedRevisionId!));
+    // Stored as the files write it: "optional" only when it's true.
+    expect((live!.fields as { modules: unknown }).modules).toEqual([
+      { slug: 'basics', title: 'Basics', items: [{ lesson: 'a' }, { lesson: 'b' }] },
+      { slug: 'more', title: 'More', items: [{ lesson: newLesson!.slug }] },
+    ]);
+    expect((await db.select().from(contentItems).where(eq(contentItems.id, id)))[0]!.state).toBe('published');
   });
 
   it('the same validations and permissions as an Editor: bad input refused, no Admin actions, an Editor’s lock respected', async () => {

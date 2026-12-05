@@ -81,9 +81,9 @@ function editableCheckpoint(text: string | null): { checkpoint: EditableCheckpoi
   }
   return { checkpoint: null, checkpointText: text };
 }
-/** The fields the editor writes; the rest (a Path's Modules, a Lesson's Lab) keep their values. */
+/** The fields the editor writes; the rest (a Path's Level, a Lesson's Lab) keep their values. */
 const SEARCH = ['searchTitle', 'searchDescription', 'hideFromSearch'] as const;
-const EDITABLE = { path: ['title', 'summary', ...SEARCH], lesson: ['title', 'summary', 'minutes', ...SEARCH], article: ['title', 'summary', 'cover', 'coverAlt', 'related', ...SEARCH], term: ['title', 'aka', 'definition', 'related', ...SEARCH], lab: ['title', 'summary', 'minutes', 'learn', 'steps'] } as const;
+const EDITABLE = { path: ['title', 'summary', 'modules', ...SEARCH], lesson: ['title', 'summary', 'minutes', ...SEARCH], article: ['title', 'summary', 'cover', 'coverAlt', 'related', ...SEARCH], term: ['title', 'aka', 'definition', 'related', ...SEARCH], lab: ['title', 'summary', 'minutes', 'learn', 'steps'] } as const;
 /** Fields that go back to unset when emptied: search overrides, and an Article's cover. */
 const CLEARABLE = [...SEARCH, 'cover', 'coverAlt'] as const;
 type Kind = keyof typeof EDITABLE;
