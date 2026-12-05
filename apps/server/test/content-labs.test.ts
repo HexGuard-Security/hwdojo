@@ -57,7 +57,7 @@ describe('Labs in the admin', { timeout: 120_000 }, () => {
   it('today’s Lab text is imported once and listed as editable; the package’s Steps come in package order', async () => {
     const { db, content, idOf } = await setup();
     const labs = (await content.list('ed-1')).filter((i) => i.kind === 'lab');
-    expect(labs.map((l) => l.slug).sort()).toEqual(['blink-serial', 'dump-to-login', 'spi-flash-dump', 'swd-dump', 'swd-patch', 'uart-console']);
+    expect(labs.map((l) => l.slug).sort()).toEqual(['blink-serial', 'dump-to-login', 'i2c-eeprom', 'spi-flash-dump', 'swd-dump', 'swd-patch', 'uart-console']);
     expect(labs.every((l) => !l.readOnly && l.url.startsWith('/labs/'))).toBe(true);
     expect((await importContent(db, REPO_CONTENT, 'production', NOW)).imported).toBe(0);
 

@@ -1,4 +1,5 @@
-import { BasePeripheral, GPIOPinState, RP2040 } from 'rp2040js';
+import { BasePeripheral, GPIOPinState, I2CMode, RP2040 } from 'rp2040js';
+import type { I2cBus } from '../i2c.ts';
 import type { BoardEngine, EngineListener } from './engine.ts';
 import { bootromB1 } from './rp2040-bootrom.ts';
 
@@ -189,7 +190,7 @@ export class Rp2040Board implements BoardEngine, DebugPort {
    * the probe's writes land in it, so they outlive a target reset, as on a real
    * chip.
    */
-  constructor(id: string, flash: Uint8Array, emit: EngineListener, opts: { onTx?(byte: number, cycle: number): void } = {}) {
+  constructor(id: string, flash: Uint8Array, emit: EngineListener, opts: { onTx?(byte: number, cycle: number): void; i2c?: I2cBus } = {}) {
     this.id = id;
     const mcu = new RP2040();
     mcu.logger = { debug() {}, info() {}, warn() {}, error() {} } as unknown as RP2040['logger'];
@@ -210,6 +211,22 @@ export class Rp2040Board implements BoardEngine, DebugPort {
     // UART0 (GP0 TX, GP1 RX): each byte the firmware sends goes to the Tools with the cycle it left at.
     const uart = mcu.uart[0];
     if (uart && opts.onTx) uart.onByte = (byte: number) => opts.onTx?.(byte, mcu.core.cycles);
+    // I2C0: the board's bus (an EEPROM on the keypad), answered at once, transaction by transaction.
+    const i2c = mcu.i2c[0];
+    const bus = opts.i2c;
+    if (i2c && bus) {
+      i2c.onStart = (repeated) => {
+        bus.start(repeated);
+        i2c.completeStart();
+      };
+      i2c.onConnect = (address, mode) => i2c.completeConnect(bus.connect(address, mode === I2CMode.Read));
+      i2c.onWriteByte = (value) => i2c.completeWrite(bus.write(value));
+      i2c.onReadByte = (ack) => i2c.completeRead(bus.read(ack));
+      i2c.onStop = () => {
+        bus.stop();
+        i2c.completeStop();
+      };
+    }
     mcu.gpio[LED_PIN]?.addListener(() => {
       const on = mcu.gpio[LED_PIN]?.value === GPIOPinState.High;
       if (on !== this.led) {

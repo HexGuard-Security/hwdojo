@@ -1,6 +1,7 @@
 import type { DebugPort } from './engines/rp2040.ts';
 import type { BenchEvent } from './protocol.ts';
 import { BAUD_RATES, type BoardInfo, type PadSignal, TOOLS } from './registry.ts';
+import { I2cAdapter, type I2cBus } from './i2c.ts';
 import { type SpiChip, SpiProgrammer } from './spi.ts';
 import { SwdProbe } from './swd.ts';
 import { type Edge, frameEdges, measure, receive } from './uart.ts';
@@ -16,6 +17,8 @@ export interface ToolTarget {
   debugPort?(): DebugPort | null;
   /** The Board's SPI flash chip, as a programmer on a test clip reaches it. */
   spiFlash?(): SpiChip | null;
+  /** The Board's I2C bus (its devices and the traffic on it). */
+  i2cBus?(): I2cBus | null;
 }
 
 const MAX_EDGES = 50_000;
@@ -30,6 +33,7 @@ export class ToolRack {
   private engine: ToolTarget;
   private probe: SwdProbe | null = null;
   private programmer: SpiProgrammer | null = null;
+  private i2c: I2cAdapter | null = null;
   private readonly resetTarget: (halt: boolean) => void;
   /** The board's processor is held in reset by the programmer's RST lead. */
   private heldInReset = false;
@@ -63,6 +67,16 @@ export class ToolRack {
         emit,
         millis: () => this.engine.millis(),
         file,
+      });
+    }
+    if (board.tools.includes('i2c-adapter')) {
+      this.i2c = new I2cAdapter({
+        tool: 'i2c-adapter',
+        bus: () => this.engine.i2cBus?.() ?? null,
+        devices: () => this.engine.i2cBus?.()?.devices ?? [],
+        wiredOk: () => this.lead('i2c-adapter', 'GND') === 'gnd' && this.lead('i2c-adapter', 'SDA') === 'i2c-sda' && this.lead('i2c-adapter', 'SCL') === 'i2c-scl',
+        emit,
+        millis: () => this.engine.millis(),
       });
     }
     if (board.tools.includes('swd-probe')) {
@@ -101,6 +115,7 @@ export class ToolRack {
     this.emit({ type: 'wired', tool, lead, pad, at: this.engine.millis() });
     if (tool === 'multimeter') this.readMeter();
     this.probe?.wiringChanged();
+    if (tool === 'i2c-adapter') this.i2c?.wiringChanged();
     // The programmer's RST lead on the reset pad holds the processor in reset (it stops); taking
     // it off releases reset, and the board boots again.
     const held = this.lead('spi-programmer', 'RST') === 'reset' && this.lead('spi-programmer', 'GND') === 'gnd';
@@ -139,6 +154,10 @@ export class ToolRack {
     }
     if (tool === 'spi-programmer') {
       for (const line of text.split('\n')) this.programmer?.command(line);
+      return;
+    }
+    if (tool === 'i2c-adapter') {
+      for (const line of text.split('\n')) this.i2c?.command(line);
       return;
     }
     if (tool !== 'uart-adapter') return;

@@ -1,5 +1,6 @@
 import { AvrBoard } from './engines/avr.ts';
 import { FlashChip, Rp2040Board, flashWith } from './engines/rp2040.ts';
+import { Eeprom24c02, I2cBus } from './i2c.ts';
 import { loadBin, loadHex } from './hex.ts';
 import type { BoardEngine } from './engines/engine.ts';
 import type { BenchCommand, BenchEvent } from './protocol.ts';
@@ -43,9 +44,13 @@ export class BenchCore {
           const flash = flashWith(Uint8Array.from(atob(command.firmware.data), (c) => c.charCodeAt(0)));
           // The same chip, as an SPI flash programmer on a test clip reaches it.
           const clipped = new FlashChip(flash);
+          // A board with an I2C bus has a settings EEPROM: it starts blank and, like the flash, keeps
+          // its bytes across target resets (the firmware writes its factory defaults on first boot).
+          const eeprom = board.pads.some((p) => p.signal === 'i2c-sda') ? new Eeprom24c02(new Uint8Array(256).fill(0xff)) : null;
+          const bus = eeprom ? new I2cBus([eeprom]) : null;
           let rack: ToolRack | null = null;
           const build = () => {
-            const b = new Rp2040Board(board.id, flash, emit, { onTx: (byte, cycle) => rack?.onDeviceTx(byte, cycle) });
+            const b = new Rp2040Board(board.id, flash, emit, { onTx: (byte, cycle) => rack?.onDeviceTx(byte, cycle), ...(bus ? { i2c: bus } : {}) });
             return {
               id: b.id,
               frequency: b.frequency,
@@ -56,6 +61,7 @@ export class BenchCore {
               writeRx: (bytes: number[]) => b.writeRx(bytes),
               debugPort: () => b,
               spiFlash: () => clipped,
+              i2cBus: () => bus,
             };
           };
           let current = build();

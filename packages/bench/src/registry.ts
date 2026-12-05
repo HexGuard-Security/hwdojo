@@ -5,7 +5,7 @@
  */
 
 /** What a pad carries electrically. */
-export type PadSignal = 'gnd' | 'vcc' | 'uart-tx' | 'uart-rx' | 'swdio' | 'swclk' | 'nc' | 'spi-cs' | 'spi-clk' | 'spi-mosi' | 'spi-miso' | 'reset';
+export type PadSignal = 'gnd' | 'vcc' | 'uart-tx' | 'uart-rx' | 'swdio' | 'swclk' | 'nc' | 'spi-cs' | 'spi-clk' | 'spi-mosi' | 'spi-miso' | 'reset' | 'i2c-sda' | 'i2c-scl';
 
 export interface PadInfo {
   id: string;
@@ -101,6 +101,30 @@ export const BOARDS: Record<string, BoardInfo> = {
     ],
     usbSerial: false,
   },
+  'hwdojo-keypad': {
+    id: 'hwdojo-keypad',
+    name: 'hwdojo-keypad door access keypad',
+    engine: 'rp2040js',
+    mcu: 'RP2040',
+    tools: ['i2c-adapter', 'multimeter', 'uart-adapter'],
+    // The settings EEPROM U2 (a 24C02 in an 8-pin SOIC): A0–A2 and WP tied to ground (address
+    // 0x50, writable), then the console header, in no guessable order.
+    pads: [
+      { id: 'U2-1', signal: 'gnd' },
+      { id: 'U2-2', signal: 'gnd' },
+      { id: 'U2-3', signal: 'gnd' },
+      { id: 'U2-4', signal: 'gnd' },
+      { id: 'U2-5', signal: 'i2c-sda' },
+      { id: 'U2-6', signal: 'i2c-scl' },
+      { id: 'U2-7', signal: 'gnd' },
+      { id: 'U2-8', signal: 'vcc' },
+      { id: 'J1', signal: 'uart-tx' },
+      { id: 'J2', signal: 'vcc' },
+      { id: 'J3', signal: 'uart-rx' },
+      { id: 'J4', signal: 'gnd' },
+    ],
+    usbSerial: false,
+  },
 };
 
 export interface ToolInfo {
@@ -119,6 +143,8 @@ export const TOOLS: Record<string, ToolInfo> = {
   'swd-probe': { id: 'swd-probe', name: 'SWD probe', leads: ['GND', 'SWDIO', 'SWCLK'], console: true },
   // A CH341A-style programmer on an SOIC-8 test clip, driven with flashrom-style commands. RST is a
   // spare lead to hold the board's processor in reset while reading.
+  // A USB I2C adapter (Bus Pirate, or i2c-tools on a small Linux board) with a bus sniffer.
+  'i2c-adapter': { id: 'i2c-adapter', name: 'I2C adapter', leads: ['GND', 'SDA', 'SCL'], console: true },
   'spi-programmer': { id: 'spi-programmer', name: 'SPI flash programmer', leads: ['GND', 'VCC', 'CS', 'CLK', 'MOSI', 'MISO', 'RST'], console: true },
 };
 

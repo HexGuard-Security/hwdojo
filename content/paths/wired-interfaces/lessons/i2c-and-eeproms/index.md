@@ -93,6 +93,10 @@ Two cautions apply when the chip stays on the board:
 
 Before you change anything, **read the whole chip and keep the dump**. A wrong byte in a settings EEPROM can stop a device from booting, and your dump is the only way back.
 
+## Try it on the Bench
+
+[Unlock a keypad through its settings EEPROM](lab:i2c-eeprom) gives you a door keypad with a 24C02 next to its processor, a multimeter and an I2C adapter. Find the chip's pins, sniff the firmware reading its settings, dump the EEPROM, and change the one byte that puts the keypad into service mode.
+
 ## Recap
 
 - I2C is a shared two-wire bus: SCL (clock) and SDA (data), open-drain with pull-up resistors, idle high.

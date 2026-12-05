@@ -64,6 +64,10 @@ export function setUpTools(opts: {
     });
   }
   document.querySelector('[data-capture]')?.addEventListener('click', () => send({ type: 'capture', tool: 'logic-analyzer' }));
+  // The I2C adapter's buttons type the same commands as its console.
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-i2c]')) {
+    button.addEventListener('click', () => send({ type: 'tool-input', tool: 'i2c-adapter', text: button.dataset.i2c ?? '' }));
+  }
 
   // ---- Dragging a lead handle onto a pad. ----
   let dragLine: SVGLineElement | null = null;

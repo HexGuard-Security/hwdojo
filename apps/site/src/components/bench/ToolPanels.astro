@@ -154,6 +154,33 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
       )
     }
     {
+      has('i2c-adapter') && (
+        <div class="tool">
+          <h3>{TOOLS['i2c-adapter']?.name}</h3>
+          {TOOLS['i2c-adapter']?.leads.map((lead) => (
+            <label class="field">
+              {`${TOOLS['i2c-adapter']?.name} ${lead}`}
+              <select data-lead={`i2c-adapter:${lead}`}>
+                <option value="">{t('tools.notConnected')}</option>
+                {pads.map((p) => (
+                  <option value={p.id}>{p.id}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <div class="swd-buttons">
+            <button class="button" type="button" data-i2c="i2cdetect -y 1">
+              {t('tools.i2cScan')}
+            </button>
+            <button class="button" type="button" data-i2c="sniff">
+              {t('tools.i2cSniff')}
+            </button>
+          </div>
+          <p class="muted small">{t('tools.i2cMore')}</p>
+        </div>
+      )
+    }
+    {
       has('spi-programmer') && (
         <div class="tool">
           <h3>{TOOLS['spi-programmer']?.name}</h3>
@@ -180,7 +207,7 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
         </div>
       )
     }
-    {!has('multimeter') && !has('logic-analyzer') && !has('swd-probe') && !has('spi-programmer') && <p class="muted">{t('tools.noneHere')}</p>}
+    {!has('multimeter') && !has('logic-analyzer') && !has('swd-probe') && !has('spi-programmer') && !has('i2c-adapter') && <p class="muted">{t('tools.noneHere')}</p>}
   </section>
 
   <section role="tabpanel" id="panel-flash" aria-labelledby="seg-flash" class="panel" hidden>
