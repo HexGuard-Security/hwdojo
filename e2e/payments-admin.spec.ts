@@ -35,7 +35,7 @@ test('Refund… on a paid Purchase shows the window and, with no provider connec
   // A paid INR Purchase through the fake provider (which has no refunds, as Razorpay and Paddle don't yet).
   const buyer = `buyer-${Date.now()}@test.hwdojo.com`;
   const url = new URL(process.env.TEST_DATABASE_URL ?? '');
-  url.pathname = '/hwdojo_e2e';
+  url.pathname = `/${process.env.E2E_DB ?? 'hwdojo_e2e'}`;
   const id = `pur_e2e${Date.now()}`;
   execFileSync('psql', [url.toString(), '-qc', `insert into users (id, name, email, email_verified, created_at, updated_at) values ('${id}_u', 'Buyer', '${buyer}', true, now(), now()); insert into purchases (id, user_id, plan, months, currency, amount_minor, provider, provider_ref, status, created_at, paid_at) values ('${id}', '${id}_u', '3m', 3, 'INR', 149900, 'fake', 'fake_ref', 'paid', now(), now())`], { stdio: 'pipe' });
 

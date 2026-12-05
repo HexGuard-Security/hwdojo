@@ -12,20 +12,18 @@ permissions:
 
 jobs:
   checks:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_PASSWORD: postgres
-        # Same port as the dev/test cluster on the box.
-        ports: ['5433:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s --health-timeout 5s --health-retries 10
+    # Our own box (ops/install-ci-runner.sh): free and unlimited, as the unprivileged hwdojo-ci user,
+    # never the deploy runner. Only pull requests from this repository run here, never a fork's.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, hwdojo-ci]
+    timeout-minutes: 25
     env:
-      TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5433/postgres
+      # The dev/test cluster on the box (:5433), through its socket, as hwdojo-ci.
+      TEST_DATABASE_URL: postgres://hwdojo-ci@localhost/postgres?host=/var/run/postgresql&port=5433
+      # Names and a port of CI's own, so CI never collides with a local run on the same box.
+      TEST_TEMPLATE_DB: hwdojo_ci_template
+      E2E_DB: hwdojo_ci_e2e
+      E2E_PORT: '4191'
       ASTRO_TELEMETRY_DISABLED: '1'
     steps:
       # Full history: "Updated" dates and sitemap lastmod come from each content folder's last commit.
@@ -38,6 +36,15 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Content-only pull requests (content/ and docs/) skip the browser suite: every content check
+      # (the build, Drafts, Postgres equivalence, editor round-trip) runs in the content and
+      # integration suites. Anything else runs everything.
+      - name: What changed
+        id: scope
+        run: |
+          changed=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD)
+          echo "$changed"
+          if echo "$changed" | grep -qvE '^(content|docs)/'; then echo "e2e=true" >>"$GITHUB_OUTPUT"; else echo "e2e=false" >>"$GITHUB_OUTPUT"; fi
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test:unit
@@ -48,8 +55,11 @@ jobs:
         run: CONTENT_SET=production pnpm build
       - name: Release scan (no Draft or Fixture pages, no mail sink)
         run: node packages/content/src/release-scan-cli.ts
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+      # Browsers are kept in the runner's home between runs; the system libraries are already on the box.
+      - if: steps.scope.outputs.e2e == 'true'
+        run: pnpm exec playwright install chromium
+      - if: steps.scope.outputs.e2e == 'true'
+        run: pnpm test:e2e
       - uses: actions/upload-artifact@v5
         if: failure()
         with:

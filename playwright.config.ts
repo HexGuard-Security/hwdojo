@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // Not 4173/4174: those belong to production and staging on the box.
-const port = 4190;
+// CI on the shared box sets its own port and database (E2E_PORT, E2E_DB), so it never collides with a local run.
+const port = Number(process.env.E2E_PORT ?? 4190);
 const baseURL = `http://127.0.0.1:${port}`;
 
 /** With the dev/test Postgres cluster available, the e2e server gets its own fresh database. */
@@ -9,7 +10,7 @@ function e2eDatabaseUrl(): string | undefined {
   const admin = process.env.TEST_DATABASE_URL;
   if (!admin) return undefined;
   const url = new URL(admin);
-  url.pathname = '/hwdojo_e2e';
+  url.pathname = `/${process.env.E2E_DB ?? 'hwdojo_e2e'}`;
   return url.toString();
 }
 const databaseUrl = e2eDatabaseUrl();

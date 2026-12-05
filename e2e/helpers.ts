@@ -96,7 +96,7 @@ export function makeAdmin(email: string) {
     return;
   }
   const url = new URL(process.env.TEST_DATABASE_URL ?? '');
-  url.pathname = '/hwdojo_e2e';
+  url.pathname = `/${process.env.E2E_DB ?? 'hwdojo_e2e'}`;
   execFileSync('node', ['apps/server/src/admin/make-admin.ts', email], {
     env: { ...process.env, APP_ENV: 'test', DATABASE_URL: url.toString(), MAIL_TRANSPORT: 'sink' },
     stdio: 'pipe',
@@ -106,7 +106,7 @@ export function makeAdmin(email: string) {
 /** Records a code Release going live, as ops/deploy.sh does after its health check. */
 export function recordCodeRelease(sha: string) {
   const url = new URL(process.env.TEST_DATABASE_URL ?? '');
-  url.pathname = '/hwdojo_e2e';
+  url.pathname = `/${process.env.E2E_DB ?? 'hwdojo_e2e'}`;
   execFileSync('node', ['apps/server/src/content/release-worker.ts', 'record-code', '--sha', sha, '--dir', `/srv/hwdojo/e2e/releases/${sha}`], {
     env: { ...process.env, DATABASE_URL: url.toString() },
     stdio: 'pipe',
@@ -116,7 +116,7 @@ export function recordCodeRelease(sha: string) {
 /** Lets pending content Releases go live, as the worker does after a successful build (e2e has no worker). */
 export function releaseContent(opts: { schedules?: boolean } = {}) {
   const url = new URL(process.env.TEST_DATABASE_URL ?? '');
-  url.pathname = '/hwdojo_e2e';
+  url.pathname = `/${process.env.E2E_DB ?? 'hwdojo_e2e'}`;
   execFileSync('node', ['apps/server/test/e2e-release-live.ts', ...(opts.schedules ? ['--schedules'] : [])], { env: { ...process.env, DATABASE_URL: url.toString() }, stdio: 'pipe' });
 }
 
@@ -186,7 +186,7 @@ export async function deleteAccount(page: Page) {
 /** Local e2e only: gives an Account 30 days of Pass time straight in the e2e database (a Grant). */
 export function givePass(email: string) {
   const url = new URL(process.env.TEST_DATABASE_URL ?? '');
-  url.pathname = '/hwdojo_e2e';
+  url.pathname = `/${process.env.E2E_DB ?? 'hwdojo_e2e'}`;
   execFileSync(
     'psql',
     [url.toString(), '-qc', `insert into pass_entries (user_id, source, days, acquired_at) select id, 'grant', 30, now() from users where email = '${email.replace(/'/g, "''")}'`],

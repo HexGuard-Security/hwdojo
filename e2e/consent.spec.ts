@@ -14,7 +14,7 @@ const unsubscribeQuery = (userId: string) => {
 };
 const userIdOf = (email: string) => {
   const url = new URL(process.env.TEST_DATABASE_URL ?? '');
-  url.pathname = '/hwdojo_e2e';
+  url.pathname = `/${process.env.E2E_DB ?? 'hwdojo_e2e'}`;
   return execFileSync('psql', [url.toString(), '-Atc', `select id from users where email = '${email.replace(/'/g, "''")}'`]).toString().trim();
 };
 

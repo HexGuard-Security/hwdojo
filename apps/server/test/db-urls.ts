@@ -1,4 +1,5 @@
-export const TEMPLATE_DB = 'hwdojo_test_template';
+/** CI on the shared box sets its own (TEST_TEMPLATE_DB), so it never collides with a local run. */
+export const TEMPLATE_DB = process.env.TEST_TEMPLATE_DB ?? 'hwdojo_test_template';
 
 /** Connection URL with rights to create databases on the dev/test cluster (:5433). */
 export function adminUrl(): string {

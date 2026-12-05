@@ -11,7 +11,7 @@ test.describe.configure({ timeout: 120_000 });
 
 const dbEnv = () => {
   const url = new URL(process.env.TEST_DATABASE_URL ?? '');
-  url.pathname = '/hwdojo_e2e';
+  url.pathname = `/${process.env.E2E_DB ?? 'hwdojo_e2e'}`;
   return { ...process.env, APP_ENV: 'test', DATABASE_URL: url.toString(), MAIL_TRANSPORT: 'sink' };
 };
 
