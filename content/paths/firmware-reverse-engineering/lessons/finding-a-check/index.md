@@ -72,6 +72,10 @@ Before you type a recovered PIN into a real device:
 - **Simulate the check**: a few lines of Python reproducing the loop, fed your answer, should take the success path.
 - Remember the lockout counter.
 
+## Try it on the Bench
+
+[Reverse a door lock's PIN](lab:reverse-the-pin) gives you a door lock that asks for a six-digit PIN and locks you out after five wrong tries. Dump its firmware over SWD, find the check in your disassembler, undo what hides the PIN, and open the door.
+
 ## Recap
 
 - A check is a branch: find the visible outcome, follow it back to the condition, identify its inputs.

@@ -73,6 +73,10 @@ Whatever the route:
 
 Patching your own device's firmware is generally lawful for research and repair in many places, but laws on circumventing protection measures vary. Read [Legal and ethical ground rules](lesson:getting-started/legal-and-ethics) again, and never distribute patches that defeat protections on products you don't own the rights to.
 
+## Try it on the Bench
+
+[Patch a door lock's PIN check](lab:patch-the-check) gives you a door lock whose PIN can't be worked out at all. Find the branch that decides, NOP it in the Dump viewer, write the firmware back with flash write_image, and open the door with any PIN.
+
 ## Recap
 
 - Patch as few bytes as possible: invert a branch (a one-byte change in Thumb), make it unconditional, NOP it, or make the check function always return success.
