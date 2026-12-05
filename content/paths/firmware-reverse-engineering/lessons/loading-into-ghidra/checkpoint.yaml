@@ -1,0 +1,41 @@
+questions:
+  - id: base
+    kind: single
+    prompt: You dumped all of an STM32's internal flash from its start. What base address do you give the raw import?
+    options:
+      - { id: stm32, text: "0x08000000, where STM32 flash is mapped" }
+      - { id: zero, text: "0x00000000, because the file starts at offset 0" }
+      - { id: sram, text: "0x20000000" }
+      - { id: rp, text: "0x10000000" }
+    answer: stm32
+    explanation: The base is where the bytes live in the chip's memory map, which the datasheet gives. STM32 flash is at 0x08000000; 0x10000000 is the RP2040's.
+  - id: reset
+    kind: single
+    prompt: Which entry of a Cortex-M vector table tells you where execution starts?
+    options:
+      - { id: second, text: "The second word, the reset handler" }
+      - { id: first, text: "The first word" }
+      - { id: last, text: "The last word" }
+      - { id: none, text: "None: execution always starts at the base address" }
+    answer: second
+    explanation: The first word is the initial stack pointer; the second is the reset handler's address, with its low bit set for Thumb.
+  - id: rp2040
+    kind: single
+    prompt: Where is the firmware's vector table in an RP2040 flash image?
+    options:
+      - { id: x100, text: "At 0x10000100, after 256 bytes of boot2" }
+      - { id: x0, text: "At 0x10000000" }
+      - { id: sram, text: "At 0x20000000" }
+      - { id: end, text: "At the end of the image" }
+    answer: x100
+    explanation: The RP2040's boot ROM first runs boot2, the first 256 bytes of flash. The firmware's own vector table comes right after it.
+  - id: wrong-base
+    kind: single
+    prompt: Strings appear in the right places, but no code refers to any of them. What is the most likely mistake?
+    options:
+      - { id: base, text: "The base address is wrong, so pointers to the strings don't match" }
+      - { id: lang, text: "The strings are encrypted" }
+      - { id: endian, text: "The firmware has no strings" }
+      - { id: fine, text: "Nothing: strings are never referenced" }
+    answer: base
+    explanation: Code refers to a string by its absolute address. Load the image at the wrong base and those addresses point somewhere else, so no references are found.

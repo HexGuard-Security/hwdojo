@@ -1,0 +1,41 @@
+questions:
+  - id: xor-undo
+    kind: single
+    prompt: "A check compares (typed[i] ^ 0x37) with table[i]. table holds 03 0F 05 01. What PIN does it want?"
+    options:
+      - { id: right, text: "4826 (each byte of the table XOR 0x37)" }
+      - { id: table, text: "The table itself, 03 0F 05 01" }
+      - { id: hash, text: "It can't be recovered: XOR is one-way" }
+      - { id: add, text: "Each byte plus 0x37" }
+    answer: right
+    explanation: "XOR is its own inverse, so expected[i] = table[i] ^ 0x37: 0x03^0x37 = 0x34 '4', 0x0F^0x37 = 0x38 '8', 0x05^0x37 = 0x32 '2', 0x01^0x37 = 0x36 '6'."
+  - id: start
+    kind: single
+    prompt: Where is the best place to start looking for a PIN check in an unfamiliar firmware?
+    options:
+      - { id: outcome, text: "At a visible outcome, such as the Wrong PIN message, then work back to the condition" }
+      - { id: first, text: "At the first function in flash" }
+      - { id: random, text: "At the largest function" }
+      - { id: vectors, text: "At the interrupt handlers" }
+    answer: outcome
+    explanation: The outcome is easy to find through string or hardware references, and the decision sits just before it.
+  - id: brute
+    kind: single
+    prompt: A four-digit PIN goes through arithmetic you can't easily invert before being compared. What's a practical way to find it?
+    options:
+      - { id: brute, text: "Reproduce the arithmetic in a short script and try all 10,000 PINs" }
+      - { id: device, text: "Try PINs on the device until one works" }
+      - { id: give-up, text: "Give up: it can't be recovered" }
+      - { id: strings, text: "Run strings on the image" }
+    answer: brute
+    explanation: With only 10,000 possibilities, testing each against a copy of the logic takes moments, and doesn't trip the device's lockout counter.
+  - id: signed
+    kind: single
+    prompt: The check uses bgt rather than bhi after the comparison. Why does that matter?
+    options:
+      - { id: signed, text: "bgt compares as signed numbers, so a value with the top bit set counts as negative" }
+      - { id: same, text: "It doesn't: they're the same branch" }
+      - { id: equal, text: "bgt branches on equality" }
+      - { id: slower, text: "bgt is slower" }
+    answer: signed
+    explanation: bgt, bge, blt and ble are signed comparisons; bhi, bcs, blo and bls are unsigned. Misreading which one is used gives the wrong answer for large values.
