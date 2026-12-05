@@ -1,1 +1,1 @@
-Fixture content: exercises the platform on staging and in tests. Never Published, never in a production build.
+Fixture content: the test suites' own content (unit, content, integration and e2e, in the test set). Never on staging or production: an import there removes any Fixture items left from earlier builds.

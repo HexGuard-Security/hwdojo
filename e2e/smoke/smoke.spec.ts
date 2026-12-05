@@ -17,7 +17,8 @@ test('staging is never indexed', async ({ request }) => {
   expect(await (await request.get('/robots.txt')).text()).toContain('Disallow: /');
 });
 
-for (const path of ['/', '/paths', '/paths/fixture-firmware', '/paths/fixture-firmware/spi-flash-basics', '/labs', '/sign-in']) {
+// Real, Published content only: staging has no Fixtures (they're the test suites' own content).
+for (const path of ['/', '/paths', '/paths/getting-started', '/paths/getting-started/measuring-with-a-multimeter', '/labs', '/sign-in']) {
   test(`${path} renders with no serious accessibility problems`, async ({ page }) => {
     const res = await page.goto(path);
     expect(res?.status()).toBe(200);
@@ -27,14 +28,14 @@ for (const path of ['/', '/paths', '/paths/fixture-firmware', '/paths/fixture-fi
 }
 
 test('a new Learner signs in by email code and answers a Checkpoint', async ({ page }) => {
-  const email = await signIn(page, '/paths/fixture-firmware/spi-flash-basics');
+  const email = await signIn(page, '/paths/getting-started/measuring-with-a-multimeter');
   // The sign-in code email, as the mail sink holds it, is in the restyled frame.
   expectEmailFrame((await sinkEmail(page, email, 'sign-in-code')).html);
   const checkpoint = page.getByRole('region', { name: 'Checkpoint' });
-  await checkpoint.getByLabel('Your answer').fill('0x9F');
-  await checkpoint.getByRole('radio', { name: 'CS' }).check();
-  await checkpoint.getByRole('checkbox', { name: 'DI' }).check();
-  await checkpoint.getByRole('checkbox', { name: 'DO' }).check();
+  await checkpoint.getByRole('radio', { name: "The supply pin, which you shouldn't connect to your adapter" }).check();
+  await checkpoint.getByRole('radio', { name: 'Unplug the board, then use continuity mode' }).check();
+  await checkpoint.getByRole('radio', { name: "It's probably a data line, such as the device's serial TX" }).check();
+  await checkpoint.getByRole('radio', { name: 'That the red lead is back in the VΩ jack, not a current jack' }).check();
   await checkpoint.getByRole('button', { name: 'Check Answers' }).click();
   await expect(page.getByText('Checkpoint passed. This Lesson is complete.')).toBeVisible();
 });
@@ -58,7 +59,7 @@ test('a Paid Lab is refused without a Pass, and no firmware is sent', async ({ p
   page.on('response', (r) => {
     if (/\/api\/labs\/[^/]+\/bench$/.test(new URL(r.url()).pathname)) firmware.push(String(r.status()));
   });
-  await signIn(page, '/labs/fixture-paid-lab/bench');
+  await signIn(page, '/labs/swd-dump/bench');
   await expect(page.locator('[data-overlay]').getByText('This Lab needs a Pass. Reading about it is free.')).toBeVisible();
   expect(firmware).toEqual(['403']);
 });
@@ -67,7 +68,7 @@ test('a Paid Lab opens after an Admin Grant through /admin, and a page view is c
   const learnerContext = await browser.newContext();
   const learner = await learnerContext.newPage();
   await learner.setViewportSize({ width: 1440, height: 900 });
-  const learnerEmail = await signIn(learner, '/labs/fixture-paid-lab/bench');
+  const learnerEmail = await signIn(learner, '/labs/swd-dump/bench');
   await expect(learner.locator('[data-overlay]').getByText('This Lab needs a Pass. Reading about it is free.')).toBeVisible();
 
   const adminContext = await browser.newContext();

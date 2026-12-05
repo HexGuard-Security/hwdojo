@@ -1,6 +1,7 @@
 /**
- * Deletes test-domain Accounts older than 7 days (left behind by smoke runs that
- * failed before cleaning up). Staging and test only. Run by a systemd timer.
+ * Deletes test-domain Accounts (smoke runs' and e2e runs' throwaway Learners), so the admin's
+ * Account list holds real people. Staging and test only. The daily timer removes any older than
+ * 7 days; ops/smoke.sh runs it right after the staging smoke suite with CLEANUP_OLDER_THAN_MINUTES=0.
  */
 import { and, like, lt } from 'drizzle-orm';
 import { loadConfig } from '../config.ts';
@@ -14,7 +15,8 @@ if (config.appEnv === 'production') {
   process.exit(1);
 }
 const database = createDatabase(config.databaseUrl);
-const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+const minutes = Number(process.env.CLEANUP_OLDER_THAN_MINUTES ?? 7 * 24 * 60);
+const cutoff = new Date(Date.now() - (Number.isFinite(minutes) && minutes >= 0 ? minutes : 7 * 24 * 60) * 60 * 1000);
 const deleted = await database.db
   .delete(users)
   .where(and(like(users.email, `%@${TEST_EMAIL_DOMAIN}`), lt(users.createdAt, cutoff)))

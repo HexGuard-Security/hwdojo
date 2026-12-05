@@ -120,12 +120,13 @@ export function readPublishedUrls(contentDir: string): string[] {
 }
 
 /**
- * The content files in git: `content/`, plus `content/fixtures/` for every set but production.
+ * The content files in git: `content/`, plus `content/fixtures/` for the test set only (the suites'
+ * own content; staging shows only real content, so its admin stays clean).
  * Folder names, missing files and media listings are this source's business; it reports
  * problems about them under paths relative to the content directory.
  */
 export function filesSource(contentDir: string, contentSet: ContentSet, opts: { withholdDrafts?: boolean } = {}): ContentSource {
-  const roots = contentSet === 'production' ? [contentDir] : [contentDir, join(contentDir, 'fixtures')];
+  const roots = contentSet === 'test' ? [contentDir, join(contentDir, 'fixtures')] : [contentDir];
   /**
    * withholdDrafts: build as Postgres does (store.ts). Real Drafts, outside fixtures/, are never
    * built in any set: they're reviewed in the admin's preview. A Draft Path is left out (and off the

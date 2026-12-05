@@ -5,7 +5,7 @@ import { type ContentSet, type ContentSource, type SourceArticle, filesSource, L
 import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { parse, stringify } from 'yaml';
 import type { Db } from '../db.ts';
-import { contentItems, contentRevisions, publishedUrls, redirects, users } from '../schema.ts';
+import { contentItems, contentRevisions, publishedUrls, redirects, releaseItems, users } from '../schema.ts';
 import { labTextOf, labWithText } from './labs.ts';
 import { urlOf } from './moves.ts';
 import { MediaStore, mediaDirFor, type MediaType, sniff } from './media.ts';
@@ -35,7 +35,8 @@ const documentOf = (state: string, rev: Revision) => `---\n${stringify({ ...(rev
  * (#146), so an unfinished one can't break a Release.
  */
 function revisionFor(item: Item, revisions: Map<number, Revision>, set: ContentSet): Revision | null {
-  if (item.fixture && set === 'production') return null;
+  // Fixtures exist for the test suites only: never built on staging or production.
+  if (item.fixture && set !== 'test') return null;
   if (item.state === 'draft') return set === 'production' || !item.fixture || !item.workingRevisionId ? null : (revisions.get(item.workingRevisionId) ?? null);
   return item.publishedRevisionId ? (revisions.get(item.publishedRevisionId) ?? null) : null;
 }
@@ -216,6 +217,8 @@ export interface ImportReport {
   skipped: number;
   /** Fixture items brought back in line with their files (they stay files by design). */
   fixturesSynced: number;
+  /** Fixture items removed because this set has none (staging, production): they were the suites' content. */
+  fixturesRemoved?: number;
   /** Items whose files differ from what's in Postgres: content is edited in the admin now, so git edits aren't taken. */
   differs: string[];
   /** Redirects from content/redirects.yaml not yet in Postgres (#158); those already there are left alone. */
@@ -382,6 +385,20 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
       report.redirects += added.length;
     }
     if (fileUrls.length) await tx.insert(publishedUrls).values(fileUrls.map((url) => ({ url, firstLiveAt: now }))).onConflictDoNothing();
+    // Fixtures belong to the test set: anywhere else (staging, where earlier builds imported them),
+    // they're removed with everything that hangs off them, and their addresses are forgotten.
+    if (set !== 'test') {
+      const fixtures = await tx.select().from(contentItems).where(eq(contentItems.fixture, true));
+      if (fixtures.length) {
+        const ids = fixtures.map((f) => f.id);
+        await tx.update(contentItems).set({ workingRevisionId: null, publishedRevisionId: null }).where(inArray(contentItems.id, ids));
+        await tx.delete(releaseItems).where(inArray(releaseItems.itemId, ids));
+        await tx.delete(contentItems).where(inArray(contentItems.id, ids));
+        const urls = fixtures.map((f) => urlOf({ kind: f.kind, pathSlug: f.pathSlug, slug: f.slug }));
+        await tx.delete(publishedUrls).where(inArray(publishedUrls.url, urls));
+        report.fixturesRemoved = fixtures.length;
+      }
+    }
   });
   return report;
 }

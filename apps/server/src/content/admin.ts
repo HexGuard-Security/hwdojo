@@ -241,7 +241,7 @@ export class ContentAdmin {
    * its Steps in package order with their text (the Revision's, else the package's own).
    */
   private labDetails(slug: string, fields: Fields) {
-    const lab = filesSource(this.contentDir, 'staging').labs(new Problems()).find((l) => l.slug === slug);
+    const lab = filesSource(this.contentDir, 'test').labs(new Problems()).find((l) => l.slug === slug);
     const fromFiles = lab ? labTextOf(lab) : null;
     const saved = new Map(((fields.steps as LabStepText[] | undefined) ?? []).map((st) => [st.slug, st]));
     const filed = new Map(((fromFiles?.fields.steps as LabStepText[] | undefined) ?? []).map((st) => [st.slug, st]));
@@ -416,7 +416,7 @@ export class ContentAdmin {
   private async buildPreview(item: typeof contentItems.$inferSelect): Promise<PreviewBuild> {
     const overlay: Overlay = new Map();
     if (item.workingRevisionId) overlay.set(item.id, { revisionId: item.workingRevisionId, state: item.state === 'draft' ? 'published' : item.state });
-    const set = item.fixture ? 'staging' : 'production';
+    const set = item.fixture ? 'test' : 'production';
     const key = randomBytes(12).toString('hex');
     const mediaDir = mkdtempSync(join(tmpdir(), 'hwdojo-preview-'));
     const title = String(((await this.get(item.id))?.fields.title as string | null) ?? item.slug);
@@ -504,8 +504,8 @@ export async function publishCheck(db: Db, contentDir: string, itemIds: number[]
   const media = mkdtempSync(join(tmpdir(), 'hwdojo-publish-check-'));
   let built: Awaited<ReturnType<typeof buildContent>> | null = null;
   try {
-    // Fixtures are only ever built outside production, so a Fixture is checked in the staging build.
-    const set = items.some((i) => i.fixture) ? 'staging' : 'production';
+    // Fixtures are only ever built in the test set, so a Fixture is checked there.
+    const set = items.some((i) => i.fixture) ? 'test' : 'production';
     built = await buildContent({ contentDir, contentSet: set, media: { dir: media, urlPrefix: '/media' }, source: await postgresSource(db, contentDir, set, overlay) });
   } catch (e) {
     if (!(e instanceof ContentBuildError)) throw e;

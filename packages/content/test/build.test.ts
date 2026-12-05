@@ -128,8 +128,13 @@ describe('content sets and status', () => {
     expect(manifest.contentSet).toBe('production');
   });
 
-  it('staging and test include Fixtures and Drafts', async () => {
+  it('staging leaves out Fixtures (they are the test suites’ own content)', async () => {
     const { content } = await build(tree(files), 'staging');
+    expect(content.paths.map((p) => p.slug).sort()).toEqual(['p', 'wip']);
+  });
+
+  it('test includes Fixtures and Drafts', async () => {
+    const { content } = await build(tree(files), 'test');
     expect(content.paths.map((p) => p.slug).sort()).toEqual(['fx', 'p', 'wip']);
     // One certification: every Path is in CHH, the real ones first, then the Fixtures.
     expect(content.catalogue.map((c) => [c.level, c.paths.map((p) => p.slug)])).toEqual([['CHH', ['p', 'wip', 'fx']]]);

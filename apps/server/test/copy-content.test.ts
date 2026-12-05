@@ -58,7 +58,8 @@ describe('copying production’s content to staging', { timeout: 120_000 }, () =
 
     // Staging: its Fixtures, and some older real content that the copy replaces.
     const s = staging.current.db;
-    await importContent(s, tree(validTree({ 'fixtures/paths/fx/path.md': '---\ntitle: Fixture Path\nlevel: CHH\nsummary: S.\nstatus: published\nmodules:\n  - slug: m\n    title: M\n    items:\n      - lesson: f\n---\nIntro.\n', 'fixtures/paths/fx/lessons/f/index.md': lessonMd('Fixture.', { title: 'Fixture Lesson' }), 'paths/p/lessons/stale/index.md': lessonMd('Stale.', { title: 'Stale' }) })), 'staging', NOW);
+    // (Seeded through the test set: staging no longer imports Fixtures, but the copy must leave any it finds.)
+    await importContent(s, tree(validTree({ 'fixtures/paths/fx/path.md': '---\ntitle: Fixture Path\nlevel: CHH\nsummary: S.\nstatus: published\nmodules:\n  - slug: m\n    title: M\n    items:\n      - lesson: f\n---\nIntro.\n', 'fixtures/paths/fx/lessons/f/index.md': lessonMd('Fixture.', { title: 'Fixture Lesson' }), 'paths/p/lessons/stale/index.md': lessonMd('Stale.', { title: 'Stale' }) })), 'test', NOW);
 
     const report = await copyContent(p, s, { fromMedia: prodMedia, toMedia: stagingMedia, now: NOW });
     expect(report).toMatchObject({ items: 4, media: 1, files: 1, redirects: 1 });
@@ -89,11 +90,15 @@ describe('copying production’s content to staging', { timeout: 120_000 }, () =
     expect((await s.select().from(redirects)).length).toBe(1);
   });
 
-  it('Fixtures are imported into staging and test databases, never production', async () => {
+  it('Fixtures are imported into test databases only; a staging import removes any left from earlier builds', async () => {
     const files = validTree({ 'fixtures/paths/fx/path.md': '---\ntitle: Fixture Path\nlevel: CHH\nsummary: S.\nstatus: draft\nmodules:\n  - slug: m\n    title: M\n    items:\n      - lesson: f\n---\nIntro.\n', 'fixtures/paths/fx/lessons/f/index.md': lessonMd('Fixture.', { status: 'draft' }) });
     await importContent(prod.current.db, tree(files), 'production', NOW);
     expect(await prod.current.db.select().from(contentItems).where(eq(contentItems.fixture, true))).toEqual([]);
-    await importContent(staging.current.db, tree(files), 'staging', NOW);
+    // Earlier builds put Fixtures into staging; the next staging import takes them out, addresses and all.
+    await importContent(staging.current.db, tree(files), 'test', NOW);
     expect((await staging.current.db.select().from(contentItems).where(eq(contentItems.fixture, true))).map((i) => i.slug).sort()).toEqual(['f', 'fx']);
+    expect(await importContent(staging.current.db, tree(files), 'staging', NOW)).toMatchObject({ fixturesRemoved: 2 });
+    expect(await staging.current.db.select().from(contentItems).where(eq(contentItems.fixture, true))).toEqual([]);
+    expect(await importContent(staging.current.db, tree(files), 'staging', NOW)).not.toHaveProperty('fixturesRemoved');
   });
 });

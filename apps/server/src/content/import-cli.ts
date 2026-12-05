@@ -19,7 +19,7 @@ if (!['production', 'staging', 'test'].includes(set) || !process.env.DATABASE_UR
 const database = createDatabase(process.env.DATABASE_URL);
 try {
   const report = await importContent(database.db, resolve(import.meta.dirname, '../../../../content'), set, new Date());
-  console.log(`imported ${report.imported} item(s); ${report.skipped} already in the database; ${report.fixturesSynced} Fixture item(s) synced from their files; ${report.redirects} redirect(s)`);
+  console.log(`imported ${report.imported} item(s); ${report.skipped} already in the database; ${report.fixturesSynced} Fixture item(s) synced from their files; ${report.redirects} redirect(s)${report.fixturesRemoved ? `; removed ${report.fixturesRemoved} Fixture item(s), which only the test suites use` : ''}`);
   if (report.differs.length) {
     console.warn(
       `warning: ${report.differs.length} item(s) differ from the content files and were left as they are in Postgres (edit content in the admin now):\n${report.differs.map((u) => `  ${u}`).join('\n')}`,

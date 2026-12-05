@@ -54,7 +54,7 @@ describe("today's content, through Postgres", { timeout: 120_000 }, () => {
     const term = (title: string, status: string, related = '') => `---\ntitle: ${title}\ndefinition: A short definition.\nstatus: ${status}\n${related}---\nBody.\n`;
     // Before: a published Fixture term "uart".
     const before = tree(validTree({ 'fixtures/glossary/uart/index.md': term('UART', 'published') }));
-    await importContent(db, before, 'staging', NOW);
+    await importContent(db, before, 'test', NOW);
     // After: the Fixture is renamed, and a real Draft "uart" links to another real Draft.
     const after = tree(
       validTree({
@@ -63,14 +63,14 @@ describe("today's content, through Postgres", { timeout: 120_000 }, () => {
         'glossary/baud-rate/index.md': term('Baud rate', 'draft'),
       }),
     );
-    const report = await importContent(db, after, 'staging', NOW);
+    const report = await importContent(db, after, 'test', NOW);
     expect(report).toMatchObject({ imported: 3, differs: [] });
     const [uart] = await db.select().from(contentItems).where(eq(contentItems.slug, 'uart'));
     expect(uart).toMatchObject({ fixture: false, state: 'draft', publishedRevisionId: null });
-    // The staging build from Postgres succeeds: the real Drafts aren't built, the renamed Fixture is.
-    const built = await buildContent({ contentDir: after, contentSet: 'staging', media: { dir: mkdtempSync(join(tmpdir(), 'hwdojo-media-')), urlPrefix: '/media' }, source: await postgresSource(db, after, 'staging') });
+    // The test build from Postgres succeeds: the real Drafts aren't built, the renamed Fixture is.
+    const built = await buildContent({ contentDir: after, contentSet: 'test', media: { dir: mkdtempSync(join(tmpdir(), 'hwdojo-media-')), urlPrefix: '/media' }, source: await postgresSource(db, after, 'test') });
     expect(built.content.terms.map((t) => t.slug)).toEqual(['fixture-uart']);
-    expect(await importContent(db, after, 'staging', NOW)).toMatchObject({ imported: 0, fixturesSynced: 0, differs: [] });
+    expect(await importContent(db, after, 'test', NOW)).toMatchObject({ imported: 0, fixturesSynced: 0, differs: [] });
   });
 
   it('imports Paths, Lessons, Checkpoints and media once: running it again changes nothing', async () => {
@@ -127,7 +127,7 @@ describe('Drafts and unpublished changes', { timeout: 60_000 }, () => {
     });
   const root = () => tree(draftFiles());
 
-  it('no build contains a real Draft Path or Lesson; staging builds Fixture Drafts only', async () => {
+  it('no build contains a real Draft Path or Lesson; only the test set builds Fixture Drafts', async () => {
     const dir = tree({
       ...draftFiles(),
       'fixtures/catalogue.yaml': 'CHH:\n  - fx\n',
@@ -135,16 +135,16 @@ describe('Drafts and unpublished changes', { timeout: 60_000 }, () => {
       'fixtures/paths/fx/lessons/fxp/index.md': lessonMd('Fixture published.', { title: 'Fixture Published Lesson' }),
       'fixtures/paths/fx/lessons/fxd/index.md': lessonMd('Fixture draft.', { title: 'Fixture Draft Lesson', status: 'draft' }),
     });
-    await importContent(database.current.db, dir, 'staging', NOW);
+    await importContent(database.current.db, dir, 'test', NOW);
     const media = () => ({ dir: mkdtempSync(join(tmpdir(), 'm-')), urlPrefix: '/media' });
-    for (const set of ['production', 'staging'] as const) {
+    for (const set of ['production', 'staging', 'test'] as const) {
       const built = await buildContent({ contentDir: dir, contentSet: set, media: media(), source: await postgresSource(database.current.db, dir, set) });
       const json = JSON.stringify(built.content);
       expect(json, set).not.toContain('Secret Lesson');
       expect(json, set).not.toContain('Unreleased material');
       expect(json, set).not.toContain('Draft Path Lesson');
       expect(built.manifest.urls, set).not.toContain('/paths/p/secret');
-      expect(built.manifest.urls.includes('/paths/fx/fxd'), set).toBe(set === 'staging');
+      expect(built.manifest.urls.includes('/paths/fx/fxd'), set).toBe(set === 'test');
       if (set === 'production') expect(await draftLeaks(database.current.db, built)).toEqual([]);
     }
   });
