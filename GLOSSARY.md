@@ -28,9 +28,9 @@ A role on an Account that can preview Draft content on staging. Previewing is no
 
 ## Learning
 
-**Level**:
-The difficulty tier of a Path: CHH (Certified Hardware Hacker), CHHP (Professional), CHHE (Expert). A property of a Path, not a container of Paths.
-_Avoid_: Tier, grade, track
+**Certification**:
+CHH, Certified Hardware Hacker: hwdojo's one certification. Every Path counts towards it; there are no separate tiers.
+_Avoid_: Level, tier, grade, track
 
 **Path**:
 An ordered sequence of Modules that takes a Learner from one capability to another. The order of Paths, Modules and Items is a suggestion, never a gate: everything is open from the start, and only a Paid Lab's Bench locks.

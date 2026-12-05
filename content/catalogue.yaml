@@ -1,7 +1,6 @@
-# Path order on the Paths page, grouped by Level.
+# Path order on the Paths page. hwdojo has one certification, CHH (Certified Hardware Hacker):
+# every Path counts towards it.
 CHH:
   - getting-started
   - wired-interfaces
   - firmware-analysis
-CHHP: []
-CHHE: []

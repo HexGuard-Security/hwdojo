@@ -35,15 +35,11 @@ export const en = {
   'landing.capture.rateValue': '115 200 baud',
 
   'paths.title': 'Paths',
-  'paths.description': 'Structured Paths through hardware hacking, grouped by Level.',
+  'paths.description': 'Structured Paths through hardware hacking, all towards one certification: CHH.',
+  'paths.certificationLede': 'One certification, every Path: each one you finish counts towards becoming a Certified Hardware Hacker.',
   'paths.empty': 'The first Paths are being written. Check back soon.',
-  'paths.levelEmpty': 'No Paths at this Level yet.',
-  'paths.filter': 'Filter by Level',
-  'paths.filterAll': 'All Levels',
   'paths.counts': '{modules, plural, one {# Module} other {# Modules}} · {items, plural, one {# Item} other {# Items}}',
   'paths.level.CHH': 'CHH · Certified Hardware Hacker',
-  'paths.level.CHHP': 'CHHP · Professional',
-  'paths.level.CHHE': 'CHHE · Expert',
 
   'path.module': 'Module {number}: {title}',
   'item.lesson': 'Lesson',
@@ -90,7 +86,7 @@ export const en = {
   'retired.term': 'This Glossary term is retired. It stays here for reference, but it is no longer listed.',
   'retired.article': 'This Article is retired. It stays here for reference, but it is no longer listed.',
 
-  'landing.pathsByLevel': 'Paths by Level',
+  'landing.paths': 'The Paths',
   'articles.title': 'Articles',
   'articles.description': 'Guides on hardware hacking: reading boards, finding debug ports and getting to the firmware.',
   'articles.none': 'No Articles yet.',

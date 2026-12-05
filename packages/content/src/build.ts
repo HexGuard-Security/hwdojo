@@ -365,7 +365,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
   const rel = (file: string) => relative(contentDir, file);
 
   // ---- load ----
-  const catalogue: Record<Level, string[]> = { CHH: [], CHHP: [], CHHE: [] };
+  const catalogue: Record<Level, string[]> = { CHH: [] };
   const paths = new Map<string, LoadedPath>();
 
   for (const doc of source.catalogues(problems)) {

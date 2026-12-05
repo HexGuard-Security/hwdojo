@@ -7,8 +7,9 @@ import { content } from '../../content.ts';
 import AppLayout from '../../layouts/AppLayout.astro';
 import '../../styles/lists.css';
 
-const levels = content.catalogue;
-const hasPaths = levels.some((l) => l.paths.length > 0);
+// One certification, CHH: every Path counts towards it.
+const paths = content.catalogue.flatMap((l) => l.paths);
+const hasPaths = paths.length > 0;
 const search = siteSearch('paths');
 ---
 
@@ -18,78 +19,41 @@ const search = siteSearch('paths');
     !hasPaths ? (
       <p class="card muted">{t('paths.empty')}</p>
     ) : (
-      <>
-        <nav class="filter" aria-label={t('paths.filter')} data-level-filter>
-          <a href="/paths" data-level="">
-            {t('paths.filterAll')}
-          </a>
-          {levels.map((l) => (
-            <a href={`/paths?level=${l.level.toLowerCase()}`} data-level={l.level.toLowerCase()}>
-              {l.level}
-            </a>
+      <section aria-labelledby="h-chh">
+        <h2 class="group-heading" id="h-chh">
+          {t('paths.level.CHH')}
+        </h2>
+        <p class="muted lede">{t('paths.certificationLede')}</p>
+        <ul class="grouped">
+          {paths.map((p) => (
+            <li>
+              <a class="path-row" href={p.url}>
+                <span class="tile">
+                  <Icon name="paths" />
+                </span>
+                <span class="text">
+                  <span class="title">
+                    {p.title} <StatusBadge status={p.status} />
+                  </span>
+                  <small>{p.summary}</small>
+                  <small>{t('paths.counts', { modules: p.moduleCount, items: p.itemCount })}</small>
+                </span>
+                <span class="chevron" aria-hidden="true">
+                  ›
+                </span>
+              </a>
+            </li>
           ))}
-        </nav>
-        {levels.map((l) => (
-          <section id={l.level.toLowerCase()} data-level-section={l.level.toLowerCase()} aria-labelledby={`h-${l.level}`}>
-            <h2 class="group-heading" id={`h-${l.level}`}>
-              {t(`paths.level.${l.level}`)}
-            </h2>
-            {l.paths.length === 0 ? (
-              <p class="card muted">{t('paths.levelEmpty')}</p>
-            ) : (
-              <ul class="grouped">
-                {l.paths.map((p) => (
-                  <li>
-                    <a class="path-row" href={p.url}>
-                      <span class="tile">
-                        <Icon name="paths" />
-                      </span>
-                      <span class="text">
-                        <span class="title">
-                          {p.title} <StatusBadge status={p.status} />
-                        </span>
-                        <small>{p.summary}</small>
-                        <small>{t('paths.counts', { modules: p.moduleCount, items: p.itemCount })}</small>
-                      </span>
-                      <span class="chevron" aria-hidden="true">
-                        ›
-                      </span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        ))}
-      </>
+        </ul>
+      </section>
     )
   }
-  <script is:inline src="/scripts/level-filter.js" defer></script>
 </AppLayout>
 
 <style>
-  .filter {
-    display: inline-flex;
-    justify-self: start;
-    flex-wrap: wrap;
-    gap: 0.125rem;
-    padding: 0.125rem;
-    border-radius: var(--radius-m);
-    background: var(--side);
-  }
-  .filter a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 2.25rem;
-    padding: 0.25rem 0.875rem;
-    border-radius: var(--radius-s);
-    font-size: var(--text-s);
-    text-decoration: none;
-  }
-  .filter a[aria-current='true'] {
-    background: var(--surface);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
-    font-weight: 600;
+  .lede {
+    margin: 0 0 0.75rem;
+    max-inline-size: 60ch;
   }
   .path-row {
     display: flex;

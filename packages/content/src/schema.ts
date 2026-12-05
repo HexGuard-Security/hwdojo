@@ -10,8 +10,6 @@ const status = z.enum(['draft', 'published', 'retired']);
 export const catalogueSchema = z
   .object({
     CHH: z.array(slug).default([]),
-    CHHP: z.array(slug).default([]),
-    CHHE: z.array(slug).default([]),
   })
   .strict();
 
@@ -31,7 +29,7 @@ export const pathFrontmatter = z
   .object({
     ...searchFields,
     title: z.string().min(1),
-    level: z.enum(['CHH', 'CHHP', 'CHHE']),
+    level: z.enum(['CHH']),
     summary: z.string().min(1),
     status,
     modules: z

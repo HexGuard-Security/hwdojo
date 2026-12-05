@@ -114,8 +114,8 @@ describe('content sets and status', () => {
     'catalogue.yaml': 'CHH:\n  - p\n  - wip\n',
     'paths/wip/path.md': pathMd({ status: 'draft', modules: oneModule('x') }),
     'paths/wip/lessons/x/index.md': lessonMd('X.', { status: 'draft' }),
-    'fixtures/catalogue.yaml': 'CHHP:\n  - fx\n',
-    'fixtures/paths/fx/path.md': pathMd({ level: 'CHHP', modules: oneModule('y') }),
+    'fixtures/catalogue.yaml': 'CHH:\n  - fx\n',
+    'fixtures/paths/fx/path.md': pathMd({ modules: oneModule('y') }),
     'fixtures/paths/fx/lessons/y/index.md': lessonMd('Y.'),
   });
 
@@ -131,11 +131,8 @@ describe('content sets and status', () => {
   it('staging and test include Fixtures and Drafts', async () => {
     const { content } = await build(tree(files), 'staging');
     expect(content.paths.map((p) => p.slug).sort()).toEqual(['fx', 'p', 'wip']);
-    expect(content.catalogue.map((c) => [c.level, c.paths.map((p) => p.slug)])).toEqual([
-      ['CHH', ['p', 'wip']],
-      ['CHHP', ['fx']],
-      ['CHHE', []],
-    ]);
+    // One certification: every Path is in CHH, the real ones first, then the Fixtures.
+    expect(content.catalogue.map((c) => [c.level, c.paths.map((p) => p.slug)])).toEqual([['CHH', ['p', 'wip', 'fx']]]);
     const items = content.paths.find((p) => p.slug === 'p')?.modules[0]?.items;
     expect(items?.map((i) => [i.slug, i.status])).toEqual([
       ['a', 'published'],
@@ -304,7 +301,8 @@ describe('the build fails on', () => {
     ['invalid frontmatter', validTree({ 'paths/p/lessons/a/index.md': '---\ntitle: X\nsummary: S\nstatus: published\n---\nBody' }), 'paths/p/lessons/a/index.md: minutes'],
     ['a Published Path missing from the catalogue', validTree({ 'catalogue.yaml': 'CHH: []\n' }), 'paths/p/path.md: Published Path is missing from catalogue.yaml'],
     ['a catalogue entry for a Path that does not exist', validTree({ 'catalogue.yaml': 'CHH:\n  - p\n  - ghost\n' }), 'catalogue.yaml: Path "ghost" does not exist'],
-    ['a Path listed under the wrong Level', validTree({ 'catalogue.yaml': 'CHHP:\n  - p\n' }), 'listed under CHHP but its level is CHH'],
+    ['a catalogue key other than the one certification', validTree({ 'catalogue.yaml': 'CHHP:\n  - p\n' }), 'catalogue.yaml'],
+    ['a Path at a level that no longer exists', validTree({ 'paths/p/path.md': pathMd({ level: 'CHHP', modules: oneModule('a', 'b') }) }), 'level'],
     ['a Path listed twice', validTree({ 'catalogue.yaml': 'CHH:\n  - p\n  - p\n' }), 'Path "p" is listed more than once'],
     ['a Lesson in no Module', validTree({ 'paths/p/lessons/z/index.md': lessonMd() }), 'paths/p/lessons/z/index.md: Lesson is not listed in any Module'],
     ['a Lesson listed twice', validTree({ 'paths/p/path.md': pathMd({ modules: oneModule('a', 'b', 'a') }) }), 'Lesson is listed more than once'],

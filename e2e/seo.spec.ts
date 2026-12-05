@@ -16,7 +16,7 @@ test('a Lesson has an absolute canonical URL, its own OG image, breadcrumbs and 
 test('a Path is a Course and the landing page names the Organization and WebSite', async ({ page }) => {
   await page.goto('/paths/fixture-firmware');
   const course = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((s) => JSON.parse(s) as Record<string, unknown>).find((d) => d['@type'] === 'Course');
-  expect(course).toMatchObject({ isAccessibleForFree: true, educationalLevel: 'Professional', url: 'https://hwdojo.com/paths/fixture-firmware' });
+  expect(course).toMatchObject({ isAccessibleForFree: true, educationalLevel: 'Certified Hardware Hacker', url: 'https://hwdojo.com/paths/fixture-firmware' });
   await page.goto('/');
   const types = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((s) => (JSON.parse(s) as { '@type': string })['@type']);
   expect(types).toEqual(['Organization', 'WebSite']);

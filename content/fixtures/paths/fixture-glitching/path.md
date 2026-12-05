@@ -1,7 +1,7 @@
 ---
 title: Fixture Fault Injection
-level: CHHE
-summary: Fixture Path at CHHE.
+level: CHH
+summary: Fixture Path about fault injection.
 status: published
 modules:
   - slug: glitching

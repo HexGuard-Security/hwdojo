@@ -31,7 +31,7 @@ test.describe('the scope capture hero', () => {
     await expect(page.getByRole('link', { name: 'Try the First Lab' })).toHaveAttribute('href', '/labs');
     await expect(page.getByRole('heading', { name: 'Practise' })).toHaveCount(0);
     await expect(page.getByText('UART Console · Bench')).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Paths by Level' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'The Paths' })).toBeVisible();
   });
 });
 

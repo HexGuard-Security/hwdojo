@@ -2,8 +2,9 @@
 
 export type ContentSet = 'production' | 'staging' | 'test';
 export type Status = 'draft' | 'published' | 'retired';
-export type Level = 'CHH' | 'CHHP' | 'CHHE';
-export const LEVELS: readonly Level[] = ['CHH', 'CHHP', 'CHHE'];
+/** hwdojo has one certification, CHH (Certified Hardware Hacker): every Path counts towards it. */
+export type Level = 'CHH';
+export const LEVELS: readonly Level[] = ['CHH'];
 
 interface ItemBase {
   slug: string;

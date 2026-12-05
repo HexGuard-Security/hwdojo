@@ -1,6 +1,6 @@
 ---
 title: What is a glitch?
-summary: Fixture Lesson at CHHE.
+summary: Fixture Lesson about fault injection.
 minutes: 7
 status: published
 ---

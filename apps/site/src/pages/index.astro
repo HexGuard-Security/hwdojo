@@ -42,14 +42,13 @@ const hasGlossary = listedTerms().length > 0;
       catalogue.length > 0 && (
         <section aria-labelledby="levels-heading">
           <h2 id="levels-heading" class="group-heading">
-            {t('landing.pathsByLevel')}
+            {t('landing.paths')}
           </h2>
           <ul class="grouped">
             {catalogue.flatMap((l) =>
               l.paths.map((p) => (
                 <li>
                   <a class="level-row" href={p.url}>
-                    <span class="level-badge">{l.level}</span>
                     <span class="level-text">
                       {p.title}
                       <small class="muted">{p.summary}</small>

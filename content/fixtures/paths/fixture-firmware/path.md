@@ -1,7 +1,7 @@
 ---
 title: Fixture Firmware Extraction
-level: CHHP
-summary: Fixture Path at CHHP with two Modules, an optional Item, a Draft Lesson and a Retired Lesson.
+level: CHH
+summary: Fixture Path with two Modules, an optional Item, a Draft Lesson and a Retired Lesson.
 status: published
 modules:
   - slug: finding-firmware

@@ -3,21 +3,13 @@ import { expect, test } from '@playwright/test';
 // These run against the `test` content set, which includes the Fixture content.
 
 test.describe('Paths catalogue', () => {
-  test('groups Paths by Level', async ({ page }) => {
+  test('lists every Path under the one certification, with no Level filter', async ({ page }) => {
     await page.goto('/paths');
-    await expect(page.getByRole('heading', { level: 2, name: 'CHHP · Professional' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'CHH · Certified Hardware Hacker' })).toBeVisible();
     await expect(page.getByRole('link', { name: /Fixture Firmware Extraction/ })).toHaveAttribute('href', '/paths/fixture-firmware');
     await expect(page.getByRole('link', { name: /Fixture Fault Injection/ })).toBeVisible();
-  });
-
-  test('filters by Level from the query string', async ({ page }) => {
-    await page.goto('/paths?level=chhe');
-    await expect(page.getByRole('link', { name: /Fixture Fault Injection/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Fixture Firmware Extraction/ })).toBeHidden();
-    const filter = page.getByRole('navigation', { name: 'Filter by Level' });
-    await expect(filter.getByRole('link', { name: 'CHHE' })).toHaveAttribute('aria-current', 'true');
-    await filter.getByRole('link', { name: 'All Levels' }).click();
-    await expect(page.getByRole('link', { name: /Fixture Firmware Extraction/ })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Filter by Level' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(1);
   });
 });
 
