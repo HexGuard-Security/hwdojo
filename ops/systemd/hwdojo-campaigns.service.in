@@ -1,0 +1,19 @@
+[Unit]
+Description=hwdojo (@ENV@): send due and queued Campaigns
+After=postgresql@18-main.service
+# Production has no release until launch day.
+ConditionPathExists=/srv/hwdojo/@ENV@/current
+
+[Service]
+# Own journal, kept 30 days (/etc/systemd/journald@hwdojo.conf): journalctl --namespace=hwdojo -u <unit>
+LogNamespace=hwdojo
+Type=oneshot
+User=hwdojo-@ENV@
+Group=hwdojo-@ENV@
+EnvironmentFile=/etc/hwdojo/@ENV@.env
+WorkingDirectory=/srv/hwdojo/@ENV@/current
+ExecStart=/opt/node-26/bin/node apps/server/src/jobs/campaigns.ts
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true

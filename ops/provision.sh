@@ -196,6 +196,9 @@ if [ -n "$SECRETS" ]; then
     fill "$ETC/$env.deploy.env" PUBLIC_TURNSTILE_SITE_KEY "$(get TURNSTILE_SITE_KEY)"
     fill "$ETC/$env.env" MAIL_STAGING_ALLOWLIST "$(get MAIL_STAGING_ALLOWLIST)"
     fill "$ETC/$env.env" RESEND_WEBHOOK_SECRET "$(get "RESEND_WEBHOOK_SECRET_$(echo "$env" | tr a-z A-Z)")"
+    # Campaigns (#170): the second Resend account, one key for both environments, a webhook each.
+    fill "$ETC/$env.env" MARKETING_RESEND_API_KEY "$(get MARKETING_RESEND_API_KEY)"
+    fill "$ETC/$env.env" MARKETING_RESEND_WEBHOOK_SECRET "$(get "MARKETING_RESEND_WEBHOOK_SECRET_$(echo "$env" | tr a-z A-Z)")"
     fill "$ETC/$env.env" HEALTHCHECKS_PASS_REMINDERS_URL "$(get "HEALTHCHECKS_PASS_REMINDERS_URL_$(echo "$env" | tr a-z A-Z)")"
     # One Sentry project for both environments, told apart by their environment tag.
     fill "$ETC/$env.env" SENTRY_DSN "$(get SENTRY_DSN)"
@@ -231,12 +234,14 @@ for env in "${ENVS[@]}"; do
   sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-search-console.timer.in" >"/etc/systemd/system/hwdojo-$env-search-console.timer"
   sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-content-release.service.in" >"/etc/systemd/system/hwdojo-$env-content-release.service"
   sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-content-release.timer.in" >"/etc/systemd/system/hwdojo-$env-content-release.timer"
+  sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-campaigns.service.in" >"/etc/systemd/system/hwdojo-$env-campaigns.service"
+  sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-campaigns.timer.in" >"/etc/systemd/system/hwdojo-$env-campaigns.timer"
 done
 systemctl daemon-reload
 systemctl enable hwdojo-staging.service >/dev/null  # started by the first deploy
 systemctl enable --now hwdojo-staging-cleanup.timer >/dev/null
 # Retention runs in every environment (a no-op until that environment has a release).
-for env in "${ENVS[@]}"; do systemctl enable --now "hwdojo-$env-retention.timer" "hwdojo-$env-reminders.timer" "hwdojo-$env-link-check.timer" "hwdojo-$env-search-console.timer" "hwdojo-$env-content-release.timer" >/dev/null; done
+for env in "${ENVS[@]}"; do systemctl enable --now "hwdojo-$env-retention.timer" "hwdojo-$env-reminders.timer" "hwdojo-$env-link-check.timer" "hwdojo-$env-search-console.timer" "hwdojo-$env-content-release.timer" "hwdojo-$env-campaigns.timer" >/dev/null; done
 systemctl enable --now hwdojo-reboot-check.timer >/dev/null
 
 # Browser dependencies for the smoke suite (run by the deploy user).

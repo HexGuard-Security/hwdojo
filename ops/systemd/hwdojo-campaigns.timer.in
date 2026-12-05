@@ -1,0 +1,10 @@
+[Unit]
+Description=Campaigns for hwdojo (@ENV@): send due and queued ones every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

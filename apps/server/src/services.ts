@@ -21,6 +21,7 @@ import { AccountService } from './account/service.ts';
 import { noticeActive } from '@hwdojo/content';
 import { adminRoutes } from './admin/routes.ts';
 import { MarketingConsent } from './marketing/consent.ts';
+import { marketingWebhookRoutes } from './marketing/webhook.ts';
 import { marketingRoutes } from './marketing/routes.ts';
 import { Support } from './support/service.ts';
 import { EmailProblems } from './support/email-problems.ts';
@@ -202,6 +203,7 @@ export async function createServices(
     }),
     contact: contactRoutes({ contact: new Contact(database.db, mailer, clock), turnstile, origin: config.baseUrl, now: () => clock.now().getTime(), accountOf }),
     ...(config.mail.resendWebhookSecret ? { resendWebhook: resendWebhookRoutes({ db: database.db, secret: config.mail.resendWebhookSecret }) } : {}),
+    ...(config.marketing?.webhookSecret ? { marketingWebhook: marketingWebhookRoutes({ db: database.db, clock, consent, secret: config.marketing.webhookSecret }) } : {}),
     emailPreviews: config.appEnv === 'development' || config.appEnv === 'test',
     payments: paymentRoutes({ payments, passes, origin: config.baseUrl, accountOf, ...(fakeSecret ? { fake: { secret: fakeSecret } } : {}) }),
   };

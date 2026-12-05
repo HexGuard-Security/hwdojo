@@ -227,6 +227,8 @@ export interface ServerManifest {
   urls: string[];
   /** Effective date of the Terms in this build: what a new Account records as accepted. */
   termsVersion: string | null;
+  /** The seller's name and postal address, for the footer of every Campaign (#170). */
+  sellerAddress?: string;
   /** content/redirects.yaml: renamed URLs, served as 301s. */
   redirects: { from: string; to: string }[];
   /** Every Path in this build with its Items in order (metrics' drop-off and the admin content view). */

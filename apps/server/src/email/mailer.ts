@@ -10,6 +10,10 @@ export interface Email {
   replyTo?: string;
   /** The sender, when not the default no-reply address (Support replies, #163). */
   from?: string;
+  /** Extra headers: Campaigns carry List-Unsubscribe and List-Unsubscribe-Post (#170). */
+  headers?: Record<string, string>;
+  /** Sent at most once per key, even when retried (Resend keeps keys for 24 hours; #170). */
+  idempotencyKey?: string;
 }
 
 /** What happened to a send: the provider's email id when it went out, or why it didn't. */

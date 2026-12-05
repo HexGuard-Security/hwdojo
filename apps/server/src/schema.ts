@@ -36,6 +36,8 @@ export const users = pgTable('users', {
   passReminders: boolean('pass_reminders').notNull().default(true),
   termsVersion: text('terms_version'),
   termsAcceptedAt: timestamp('terms_accepted_at', { withTimezone: true }),
+  /** Campaigns stop to this address after a hard bounce (#170), until it's confirmed again (a sign-in code). */
+  marketingBouncedAt: timestamp('marketing_bounced_at', { withTimezone: true }),
   /** Product news and new Labs (Campaigns, #169): off until the Learner says yes. */
   marketingConsent: boolean('marketing_consent').notNull().default(false),
   /** An Editor's or Admin's public name on Articles they write (#155); bylines never show an email. */
@@ -399,6 +401,49 @@ export const consentHistory = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
   (t) => [index('consent_history_user_idx').on(t.userId, t.createdAt)],
+);
+
+/**
+ * Campaigns (spec #139, tickets #170 and #171): product news and new Labs, to opted-in Accounts.
+ * draft → scheduled → sending → sent, or stopped / cancelled.
+ */
+export const campaigns = pgTable('campaigns', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  subject: text('subject').notNull(),
+  preview: text('preview').notNull().default(''),
+  /** The body as the block editor writes it (email-safe Markdown). */
+  body: text('body').notNull().default(''),
+  /** Who gets it: everyone opted in, or a fixed group (#171). */
+  audience: jsonb('audience').$type<Record<string, unknown>>().notNull().default({ kind: 'everyone' }),
+  state: text('state').notNull().default('draft'),
+  scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
+  startedAt: timestamp('started_at', { withTimezone: true }),
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
+  createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/**
+ * The send queue (#170): one row per Account per Campaign, so nobody gets a Campaign twice. Rows
+ * are claimed before sending and sent with an idempotency key, so a restart resumes without
+ * duplicates.
+ */
+export const campaignSends = pgTable(
+  'campaign_sends',
+  {
+    campaignId: bigint('campaign_id', { mode: 'number' })
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** queued, claimed, sent, skipped (unsubscribed or bounced meanwhile, or the send stopped) or failed. */
+    status: text('status').notNull(),
+    providerId: text('provider_id'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.campaignId, t.userId] }), index('campaign_sends_status_idx').on(t.campaignId, t.status)],
 );
 
 // ---- Metrics (aggregates only: no Account id, IP, user agent or identifier) ----

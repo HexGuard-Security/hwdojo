@@ -24,7 +24,7 @@ Staging is `https://staging.hwdojo.com` on the `hwdojo` tunnel, behind Cloudflar
 
 ## Common tasks
 
-- **Provision or repair the box:** `sudo ops/provision.sh [--secrets <env file with TURNSTILE_SECRET_KEY, TURNSTILE_SITE_KEY, RESEND_API_KEY, MAIL_STAGING_ALLOWLIST, RESEND_WEBHOOK_SECRET_STAGING, RESEND_WEBHOOK_SECRET_PROD, HEALTHCHECKS_PASS_REMINDERS_URL_STAGING, HEALTHCHECKS_PASS_REMINDERS_URL_PROD>]`. It never overwrites existing settings or touches `/usr/bin/node`, and never restarts other services.
+- **Provision or repair the box:** `sudo ops/provision.sh [--secrets <env file with TURNSTILE_SECRET_KEY, TURNSTILE_SITE_KEY, RESEND_API_KEY, MAIL_STAGING_ALLOWLIST, RESEND_WEBHOOK_SECRET_STAGING, RESEND_WEBHOOK_SECRET_PROD, MARKETING_RESEND_API_KEY, MARKETING_RESEND_WEBHOOK_SECRET_STAGING, MARKETING_RESEND_WEBHOOK_SECRET_PROD, HEALTHCHECKS_PASS_REMINDERS_URL_STAGING, HEALTHCHECKS_PASS_REMINDERS_URL_PROD>]`. It never overwrites existing settings or touches `/usr/bin/node`, and never restarts other services.
 - **Deploy:** merging to `main` runs `.github/workflows/deploy-staging.yml` on the runner, which runs `ops/deploy.sh staging` and then `ops/smoke.sh staging`. By hand: `sudo -u hwdojo-deploy -H bash -lc 'cd <checkout> && ops/deploy.sh staging'`.
 - **Roll back one release:** `sudo -u hwdojo-deploy -H ops/rollback.sh staging|prod` flips `current` back to `previous` and restarts. Code only: migrations are expand-then-contract. It goes back one step; to go further, release an older tag.
 - **Empty staging's data:** `sudo -u hwdojo-deploy -H ops/reset-staging.sh` (asks for confirmation).
@@ -265,6 +265,30 @@ DNS records for the sending subdomain, as Resend's domain page lists them:
 - Its signing secret (`whsec_…`) goes in `RESEND_WEBHOOK_SECRET` in `/etc/hwdojo/<env>.env`. The route exists only when that is set.
 - On staging, `/api/webhooks/*` already bypasses Access.
 - A hard bounce or complaint marks the Account "email undeliverable", which the admin Account page shows. Only sign-in codes are sent to it until the Learner signs in with a code again.
+
+**Campaigns** (#170) go through a **second Resend account**, sending from `news.hwdojo.com`, so complaints about product news can never hurt the reputation of sign-in codes and Receipts.
+
+- **Queue:** the `hwdojo-<env>-campaigns` timer runs `apps/server/src/jobs/campaigns.ts` every minute. It starts due Campaigns and sends the queue (`campaign_sends`, one row per Account per Campaign) in batches of 100.
+- **No duplicates:** each row is claimed before sending and every email has the idempotency key `campaign-<id>-<account>`. If a sender dies mid-batch, its claimed rows are retried after 10 minutes with the same keys, and Resend sends each key once.
+- **Stop sending:** whatever is still queued is skipped. People who unsubscribe or bounce after being queued are skipped too.
+- **Every Campaign** carries `List-Unsubscribe` (one-click POST to `/api/marketing/unsubscribe?u=…&s=…`), `List-Unsubscribe-Post`, a visible Unsubscribe link, and the seller's address from `content/legal/seller.yaml`. It has no tracking pixel and its links aren't rewritten.
+- **The marketing webhook** is `https://<host>/api/webhooks/resend-news`, for `email.bounced`, `email.complained` and `email.delivered`.
+  - A complaint unsubscribes the Account and adds `complaint` to its consent history.
+  - A hard bounce sets `users.marketing_bounced_at`. That stops Campaigns to the address until the Learner signs in with an emailed code again.
+  - Neither touches the transactional "email undeliverable" mark.
+- **Until it's set up:** with no `MARKETING_RESEND_API_KEY`, the job logs "not configured" and sends nothing. In test, Campaigns go to the mail sink. On staging they follow the same allowlist as other mail.
+
+**Owner checklist: the marketing Resend account** (once):
+1. Create a second Resend account (or team) for marketing, separate from the transactional one.
+2. Add the domain `news.hwdojo.com` there. In Cloudflare DNS, add the records Resend shows: the DKIM `TXT`, plus the `send.news` `MX` and SPF `TXT` for the return path. Wait for Resend to show the domain **Verified**.
+3. Add a DMARC record for the subdomain if the root policy shouldn't apply: `_dmarc.news` `TXT` `v=DMARC1; p=quarantine; rua=mailto:dmarc@hwdojo.com`.
+4. Create an API key with **sending access** for `news.hwdojo.com` only. Store it as `MARKETING_RESEND_API_KEY` in `~/.config/hwdojo/secrets.env`.
+5. Create two webhooks:
+   - `https://hwdojo.com/api/webhooks/resend-news` and `https://staging.hwdojo.com/api/webhooks/resend-news`;
+   - events `email.bounced`, `email.complained` and `email.delivered`;
+   - store their secrets as `MARKETING_RESEND_WEBHOOK_SECRET_PROD` and `MARKETING_RESEND_WEBHOOK_SECRET_STAGING`.
+6. When no deploy is running, run `sudo ops/provision.sh --secrets ~/.config/hwdojo/secrets.env`, then restart each environment's service so the webhook route appears.
+7. Check the plan's **daily sending cap** and tell the Campaigns screen (#171).
 
 **Template previews:** in the dev server (`pnpm dev`), open `/dev/emails`. They are also on in test, and never on staging or production. Every template has to be listed in `apps/server/src/email/previews.ts`, and the snapshot tests check each one's subject, text and HTML.
 

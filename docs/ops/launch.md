@@ -10,6 +10,7 @@ Until launch, `hwdojo.com` is served by the placeholder (`hwdojo-placeholder`, a
   - [ ] `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`, with `https://hwdojo.com` callbacks. Without them, sign-in offers the email code only.
   - [ ] `RESEND_WEBHOOK_SECRET`: a Resend webhook for `https://hwdojo.com/api/webhooks/resend` (`email.bounced`, `email.complained`).
   - [ ] `HEALTHCHECKS_PASS_REMINDERS_URL` (with #56).
+  - [ ] `MARKETING_RESEND_API_KEY` and `MARKETING_RESEND_WEBHOOK_SECRET`, from the marketing Resend account (runbook, "Owner checklist: the marketing Resend account"). Without them, no Campaign is sent.
   - [ ] `PAYMENTS_INR` / `PAYMENTS_USD` stay unset (off) until a provider is approved and built (#47, #48).
 - [ ] **Content and pages:** the lawyer's review of Terms, Privacy and Refunds, every legal placeholder filled (the production build warns about each), real prices in `content/pricing.yaml` with `placeholder: false`.
 - [ ] **Backups** running for production before real Learners sign up, and one box-rebuild rehearsal done ([backups.md](backups.md)).

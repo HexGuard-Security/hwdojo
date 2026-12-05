@@ -55,6 +55,9 @@ export interface AppDeps {
   /** /api/webhooks/resend: bounces and complaints (mounted only when its signing secret is set). */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   resendWebhook?: Hono<any, BlankSchema, '/'>;
+  /** /api/webhooks/resend-news: the marketing account's complaints and bounces (#170; only when its secret is set). */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
+  marketingWebhook?: Hono<any, BlankSchema, '/'>;
   /** Aggregate page-view counting for HTML pages served (no identifiers). */
   counting?: { pageView(request: Request, path: string): Promise<void>; notFound?(request: Request, path: string): Promise<void> };
   /** Development and test only: /dev/emails previews every email template. */
@@ -87,7 +90,7 @@ async function withNotice(res: Response, text: string | null): Promise<Response>
   return new Response(filled, { status: res.status, headers });
 }
 
-export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, authoring, marketing, account, siteNotice, contact, resendWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
+export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, authoring, marketing, account, siteNotice, contact, resendWebhook, marketingWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
   const contentSecurityPolicy = sitePolicy(errorReportingOrigin);
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const errorPage = readFileSync(join(staticDir, '500.html'), 'utf8');
@@ -153,6 +156,7 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
   if (account) app.route('/api/account', account);
   // Before the payments sub-app, whose /webhooks/:provider would otherwise claim "resend".
   if (resendWebhook) app.route('/api/webhooks/resend', resendWebhook);
+  if (marketingWebhook) app.route('/api/webhooks/resend-news', marketingWebhook);
   if (payments) app.route('/api', payments);
 
   if (testSink) {

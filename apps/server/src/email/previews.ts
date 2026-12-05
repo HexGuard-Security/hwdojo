@@ -1,5 +1,5 @@
 import { CODE_MINUTES } from '../auth/auth.ts';
-import { legalChangeEmail, passEndingSoonEmail, passEndsTodayEmail, accountDeletedEmail, contactForwardEmail, emailChangeCodeEmail, emailChangedEmail, passGrantedEmail, passRevokedEmail, purchaseConfirmationEmail, type RenderedEmail, reviewAskedEmail, signInCodeEmail, supportReplyEmail } from './templates.ts';
+import { legalChangeEmail, passEndingSoonEmail, passEndsTodayEmail, accountDeletedEmail, contactForwardEmail, emailChangeCodeEmail, emailChangedEmail, passGrantedEmail, passRevokedEmail, purchaseConfirmationEmail, type RenderedEmail, reviewAskedEmail, signInCodeEmail, supportReplyEmail, campaignEmail } from './templates.ts';
 
 /**
  * Every email template with sample data: previewed at /dev/emails in the dev
@@ -7,6 +7,14 @@ import { legalChangeEmail, passEndingSoonEmail, passEndsTodayEmail, accountDelet
  */
 export const EMAIL_PREVIEWS: Record<string, () => Promise<RenderedEmail>> = {
   'sign-in-code': () => signInCodeEmail('482913', CODE_MINUTES),
+  campaign: () =>
+    campaignEmail({
+      subject: 'New Lab: dump firmware over SWD',
+      preview: 'Attach to a real STM32 in the browser and read its flash.',
+      body: 'The SWD Lab is live: attach to a real STM32 in your browser, halt the core and read its flash.\n\nIt takes about 40 minutes and is part of the Embedded Basics Path.',
+      unsubscribeUrl: 'https://hwdojo.com/unsubscribe?u=sample&s=sample',
+      address: 'Hexguard Security (OPC) Private Limited, Bengaluru, Karnataka, India',
+    }),
   'purchase-confirmation-inr': () => purchaseConfirmationEmail({ months: 6, currency: 'INR', amountMinor: 249900, endsOn: '1 June 2027' }),
   'purchase-confirmation-usd': () => purchaseConfirmationEmail({ months: 12, currency: 'USD', amountMinor: 4900, endsOn: '1 December 2027' }),
   'pass-granted': () => passGrantedEmail({ months: 1, days: 14, endsOn: '15 January 2027' }),

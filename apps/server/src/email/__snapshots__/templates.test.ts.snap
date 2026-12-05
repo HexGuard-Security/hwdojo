@@ -20,6 +20,29 @@ You’re welcome back any time: signing in again starts a new Account.
 Questions? Reply to this email."
 `;
 
+exports[`email templates > campaign > html 1`] = `
+"<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/><meta name="color-scheme" content="light dark"/><meta name="supported-color-schemes" content="light dark"/><style>:root{color-scheme:light dark;supported-color-schemes:light dark}
+@media (prefers-color-scheme: dark){
+.b,.b>table,.b>table>tbody>tr>td{background:#000000!important;color:#e8eef2!important}
+.card{background:#0e1316!important;box-shadow:0 1px 0 #222b31!important}
+.t,.brand{color:#e8eef2!important}.m{color:#a2b0ba!important}.code{background:#10261b!important;color:#e8eef2!important}}</style></head><body class="b" style="background-color:#d9e0e5;margin:0;padding:0"><!--$--><!--html--><!--head--><div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0" data-skip-in-text="true">Attach to a real STM32 in the browser and read its flash.<div> ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿</div></div><!--body--><table border="0" width="100%" cellPadding="0" cellSpacing="0" role="presentation" align="center"><tbody><tr><td style="background-color:#d9e0e5;font-family:&#x27;Atkinson Hyperlegible Next&#x27;, &#x27;Atkinson Hyperlegible&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, Roboto, Helvetica, Arial, sans-serif;color:#16212a;margin:0;padding:32px 12px"><table align="center" width="100%" class="card" border="0" cellPadding="0" cellSpacing="0" role="presentation" style="max-width:480px;background-color:#ffffff;border-radius:16px;padding:28px;box-shadow:0 1px 0 #bcc7cf"><tbody><tr style="width:100%"><td><p class="brand" style="font-size:17px;line-height:20px;margin:0 0 20px;font-weight:700;color:#16212a;margin-top:0;margin-right:0;margin-bottom:20px;margin-left:0"><img srcSet="https://hwdojo.com/email/logo.png 1x, https://hwdojo.com/email/logo@2x.png 2x" alt="" height="20" src="https://hwdojo.com/email/logo@2x.png" style="display:inline-block;outline:none;border:0;text-decoration:none;vertical-align:-4px;margin-right:8px" width="20"/>hwdojo</p><h1 class="t" style="font-size:22px;line-height:1.25;margin:0 0 12px;color:#16212a">New Lab: dump firmware over SWD</h1><p class="t" style="font-size:17px;line-height:1.5;margin:0 0 12px;color:#16212a;white-space:pre-wrap;margin-top:0;margin-right:0;margin-bottom:12px;margin-left:0">The SWD Lab is live: attach to a real STM32 in your browser, halt the core and read its flash.</p><p class="t" style="font-size:17px;line-height:1.5;margin:0 0 12px;color:#16212a;white-space:pre-wrap;margin-top:0;margin-right:0;margin-bottom:12px;margin-left:0">It takes about 40 minutes and is part of the Embedded Basics Path.</p><table align="center" width="100%" border="0" cellPadding="0" cellSpacing="0" role="presentation" style="border-top:1px solid #d0d7dd;margin-top:20px;padding-top:12px"><tbody><tr><td><p class="m" style="font-size:15px;line-height:1.5;color:#46535e;margin:0;margin-top:0;margin-bottom:0;margin-left:0;margin-right:0">You get this because you said yes to product news and new Labs from hwdojo.</p><p class="m" style="font-size:15px;line-height:1.5;color:#46535e;margin:0;margin-top:0;margin-bottom:0;margin-left:0;margin-right:0">Hexguard Security (OPC) Private Limited, Bengaluru, Karnataka, India</p><p class="m" style="font-size:15px;line-height:1.5;color:#46535e;margin:0;margin-top:0;margin-bottom:0;margin-left:0;margin-right:0"><a href="https://hwdojo.com/unsubscribe?u=sample&amp;s=sample" style="color:#46535e">Unsubscribe</a></p></td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table><!--/$--></body></html>"
+`;
+
+exports[`email templates > campaign > subject 1`] = `"New Lab: dump firmware over SWD"`;
+
+exports[`email templates > campaign > text 1`] = `
+"New Lab: dump firmware over SWD
+
+The SWD Lab is live: attach to a real STM32 in your browser, halt the core and read its flash.
+
+It takes about 40 minutes and is part of the Embedded Basics Path.
+
+--
+You get this because you said yes to product news and new Labs from hwdojo.
+Hexguard Security (OPC) Private Limited, Bengaluru, Karnataka, India
+Unsubscribe: https://hwdojo.com/unsubscribe?u=sample&s=sample"
+`;
+
 exports[`email templates > contact > html 1`] = `
 "<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/><meta name="color-scheme" content="light dark"/><meta name="supported-color-schemes" content="light dark"/><style>:root{color-scheme:light dark;supported-color-schemes:light dark}
 @media (prefers-color-scheme: dark){

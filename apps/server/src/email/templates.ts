@@ -274,3 +274,22 @@ export async function supportReplyEmail(p: { body: string; original: string; sen
   });
   return { subject, text: ['A reply from hwdojo support', '', p.body, '', `You wrote on ${p.sentAt}:`, quoted, '', 'Reply to this email to answer.'].join('\n'), html };
 }
+
+/**
+ * A Campaign (#170, #171): product news and new Labs. The body is plain paragraphs here (the block
+ * editor's richer blocks arrive with #171); the footer always carries why it came, the seller's
+ * address and a visible Unsubscribe link. No tracking pixel, and links are never rewritten.
+ */
+export async function campaignEmail(p: { subject: string; preview: string; body: string; unsubscribeUrl: string; address: string }): Promise<RenderedEmail> {
+  const paragraphs = p.body.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean);
+  const why = 'You get this because you said yes to product news and new Labs from hwdojo.';
+  const html = await frame({
+    preview: p.preview || paragraphs[0]?.slice(0, 90) || p.subject,
+    heading: p.subject,
+    children: [
+      ...paragraphs.map((t) => h(Text, { style: { ...styles.text, whiteSpace: 'pre-wrap' }, className: 't' }, t)),
+      h(Section, { style: { borderTop: '1px solid #d0d7dd', marginTop: '20px', paddingTop: '12px' } }, muted(why), muted(p.address), h(Text, { style: styles.muted, className: 'm' }, h('a', { href: p.unsubscribeUrl, style: { color: '#46535e' } }, 'Unsubscribe'))),
+    ],
+  });
+  return { subject: p.subject, text: [p.subject, '', ...paragraphs.flatMap((t) => [t, '']), '--', why, p.address, `Unsubscribe: ${p.unsubscribeUrl}`].join('\n'), html };
+}
