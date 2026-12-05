@@ -16,7 +16,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
         {/* Enabled by the script once it handles the search (no native-submit race). */}
         <button class="button primary" type="submit" disabled data-search-button>{t('admin.searchButton')}</button>
       </form>
-      <ul class="results" aria-label={t('admin.results')} data-results></ul>
+      <ul class="results" aria-label={t('admin.results')} data-paginate data-results></ul>
     </section>
 
     <section aria-labelledby="account-h" class="card account" data-account-view hidden>
@@ -35,28 +35,28 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
         <button class="button" type="submit" disabled data-grant-button>{t('admin.grant')}</button>
       </form>
       <h4>{t('admin.passHistory')}</h4>
-      <ul data-pass-history></ul>
+      <ul data-paginate data-pass-history></ul>
 
       <h3>{t('admin.flags')}</h3>
       <ul data-account-flags></ul>
       <h3>{t('admin.sharing')}</h3>
-      <ul data-account-sharing></ul>
+      <ul data-paginate data-account-sharing></ul>
 
       <h3>{t('admin.history')}</h3>
-      <ul data-account-audit></ul>
+      <ul data-paginate data-account-audit></ul>
       <h3>{t('admin.email.record')}</h3>
       <p class="muted small">{t('admin.email.recordLede')}</p>
-      <ul data-account-emails></ul>
+      <ul data-paginate data-account-emails></ul>
     </section>
 
     <section aria-labelledby="sharing-h" class="card">
       <h2 id="sharing-h">{t('admin.sharing')}</h2>
-      <ul data-sharing aria-busy="true"><li class="ph-row" aria-hidden="true"><span class="ph"></span></li><li class="ph-row" aria-hidden="true"><span class="ph"></span></li></ul>
+      <ul data-paginate data-sharing aria-busy="true"><li class="ph-row" aria-hidden="true"><span class="ph"></span></li><li class="ph-row" aria-hidden="true"><span class="ph"></span></li></ul>
     </section>
 
     <section aria-labelledby="recent-h" class="card">
       <h2 id="recent-h">{t('admin.recent')}</h2>
-      <ul data-recent aria-busy="true"><li class="ph-row" aria-hidden="true"><span class="ph"></span></li><li class="ph-row" aria-hidden="true"><span class="ph"></span></li></ul>
+      <ul data-paginate data-recent aria-busy="true"><li class="ph-row" aria-hidden="true"><span class="ph"></span></li><li class="ph-row" aria-hidden="true"><span class="ph"></span></li></ul>
     </section>
   </div>
 

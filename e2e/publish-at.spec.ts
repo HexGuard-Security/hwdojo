@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { makeAdmin, needsDatabase, releaseContent, signIn } from './helpers.ts';
+import { makeAdmin, needsDatabase, releaseContent, signIn, contentRow } from './helpers.ts';
 
 // Publish at… (spec #139, ticket #150).
 test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
@@ -59,6 +59,8 @@ test('schedule a Publish, see it on the list and Overview, cancel it, schedule a
 
   // …and in the Content list, where it can be cancelled.
   await page.goto('/admin/content');
+  // The list is paginated: find the row by its title first.
+  await contentRow(page, title);
   const row = page.locator(`tr[data-item="${id}"]`);
   await expect(row).toContainText('Publishes');
   await row.getByRole('button', { name: 'Cancel schedule' }).click();

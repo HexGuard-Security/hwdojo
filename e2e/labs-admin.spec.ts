@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { giveRole, makeAdmin, needsDatabase, releaseContent, signIn } from './helpers.ts';
+import { giveRole, makeAdmin, needsDatabase, releaseContent, signIn, contentRow } from './helpers.ts';
 
 // Labs in the admin (spec #139, ticket #152).
 test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
@@ -11,7 +11,7 @@ test('an Admin edits a Lab’s text and Steps (not which Steps exist), and chang
   await signIn(page, '/admin/content', email);
   await expect(page.locator('[data-items]')).toHaveAttribute('aria-busy', 'false');
   await page.getByRole('button', { name: 'Labs', exact: true }).click();
-  const row = page.locator('[data-items] tr').filter({ hasText: 'Fixture Paid Lab' });
+  const row = await contentRow(page, 'Fixture Paid Lab');
   await row.getByRole('link', { name: 'Edit' }).click();
   await expect(page.locator('.hw-doc')).toHaveAttribute('contenteditable', 'true');
   const id = Number(new URL(page.url()).searchParams.get('id'));
@@ -70,7 +70,7 @@ test('an Editor sees the Lab but can’t change free or paid', async ({ browser 
   await signIn(editor, '/admin/content', editorEmail);
   await expect(editor.locator('[data-items]')).toHaveAttribute('aria-busy', 'false');
   await editor.getByRole('button', { name: 'Labs', exact: true }).click();
-  await editor.locator('[data-items] tr').filter({ hasText: 'Fixture Paid Lab' }).getByRole('link', { name: 'Edit' }).click();
+  await (await contentRow(editor, 'Fixture Paid Lab')).getByRole('link', { name: 'Edit' }).click();
   await expect(editor.getByRole('region', { name: 'Steps' })).toBeVisible();
   await expect(editor.getByRole('button', { name: 'Change free or paid…' })).toBeHidden();
   const id = Number(new URL(editor.url()).searchParams.get('id'));

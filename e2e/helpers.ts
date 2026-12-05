@@ -193,3 +193,13 @@ export function givePass(email: string) {
     { stdio: 'pipe' },
   );
 }
+
+/**
+ * A row of the admin's content list, found as a person would on a long, paginated list: by typing
+ * its title into "Filter by title" first.
+ */
+export async function contentRow(page: Page, title: string): Promise<Locator> {
+  await expect(page.locator('[data-items]')).toHaveAttribute('aria-busy', 'false');
+  await page.getByPlaceholder('Filter by title').fill(title);
+  return page.locator('[data-items] tr').filter({ has: page.getByText(title, { exact: true }) });
+}

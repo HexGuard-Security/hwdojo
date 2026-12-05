@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { makeAdmin, needsDatabase, signIn } from './helpers.ts';
+import { makeAdmin, needsDatabase, signIn, contentRow } from './helpers.ts';
 
 // The admin's Content list (spec #139, ticket #144).
 test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
@@ -28,14 +28,16 @@ test('an Editor sees every item with its state, starts a Draft, and deletes it; 
 
   const items = editor.locator('[data-items]');
   await expect(items).toHaveAttribute('aria-busy', 'false');
-  const row = (page: Page, title: string) => page.locator('[data-items] tr').filter({ has: page.getByText(title, { exact: true }) });
-  await expect(row(editor, 'Reading a datasheet').getByText('Published', { exact: true })).toBeVisible();
-  await expect(row(editor, 'Old tools').getByText('Retired', { exact: true })).toBeVisible();
-  await expect(row(editor, 'Draft notes').getByText('Draft', { exact: true })).toBeVisible();
+  // The list is long and paginated: each row is found by its title, as a person would.
+  const row = (page: Page, title: string) => contentRow(page, title);
+  await expect((await row(editor, 'Reading a datasheet')).getByText('Published', { exact: true })).toBeVisible();
+  await expect((await row(editor, 'Old tools')).getByText('Retired', { exact: true })).toBeVisible();
+  await expect((await row(editor, 'Draft notes')).getByText('Draft', { exact: true })).toBeVisible();
+  await editor.getByPlaceholder('Filter by title').fill('');
 
   // Filters.
   await editor.getByRole('button', { name: 'Paths', exact: true }).click();
-  await expect(row(editor, 'Reading a datasheet')).toHaveCount(0);
+  await expect(editor.locator('[data-items] tr').filter({ has: editor.getByText('Reading a datasheet', { exact: true }) })).toHaveCount(0);
   await editor.getByRole('button', { name: 'Articles', exact: true }).click();
   await expect(editor.locator('[data-items]')).toContainText('Reading UART boot banners');
   await editor.getByRole('button', { name: 'Glossary', exact: true }).click();
@@ -51,7 +53,7 @@ test('an Editor sees every item with its state, starts a Draft, and deletes it; 
   await dialog.getByLabel('Title').fill('Logic level shifting');
   await dialog.getByRole('button', { name: 'Create Draft' }).click();
   await expect(editor.getByText('Draft “Logic level shifting” created.', { exact: false })).toBeVisible();
-  const created = row(editor, 'Logic level shifting');
+  const created = await row(editor, 'Logic level shifting');
   await expect(created.getByText('Draft', { exact: true })).toBeVisible();
   await created.getByRole('button', { name: 'Delete…' }).click();
   await editor.getByRole('dialog', { name: 'Delete the Draft “Logic level shifting”?' }).getByRole('button', { name: 'Confirm' }).click();
@@ -60,7 +62,7 @@ test('an Editor sees every item with its state, starts a Draft, and deletes it; 
 
   // The Reviewer reads only.
   await expect(reviewer.locator('[data-items]')).toHaveAttribute('aria-busy', 'false');
-  await expect(row(reviewer, 'Reading a datasheet').getByRole('link', { name: 'View', exact: true })).toBeVisible();
+  await expect((await row(reviewer, 'Reading a datasheet')).getByRole('link', { name: 'View', exact: true })).toBeVisible();
   await expect(reviewer.getByRole('button', { name: /Publish…|Delete…|Retire…|New…/ })).toHaveCount(0);
 });
 
@@ -76,7 +78,7 @@ test('Publish checks a production build first and refuses what would break it', 
   await create.getByLabel('Title').fill(title);
   await create.getByLabel('Path').selectOption({ label: 'Getting started' });
   await create.getByRole('button', { name: 'Create Draft' }).click();
-  const row = page.locator('[data-items] tr').filter({ has: page.getByText(title, { exact: true }) });
+  const row = await contentRow(page, title);
   await row.getByRole('button', { name: 'Publish…' }).click();
   const dialog = page.getByRole('dialog', { name: `Publish “${title}”` });
   await expect(dialog.getByText('Publish is blocked until these are fixed:')).toBeVisible({ timeout: 60_000 });

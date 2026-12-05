@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { makeAdmin, needsDatabase, signIn } from './helpers.ts';
+import { makeAdmin, needsDatabase, signIn, contentRow } from './helpers.ts';
 
 // Articles (spec #139, ticket #155).
 test('Articles are listed and read: byline, dates, cover, Related, structured data, card and sitemap; Drafts never appear', async ({ page, request }) => {
@@ -66,7 +66,7 @@ test.describe('in the admin', () => {
     await dialog.getByLabel('Title').fill(title);
     await dialog.getByRole('button', { name: 'Create Draft' }).click();
     await expect(dialog).toBeHidden();
-    const row = page.locator('[data-items] tr').filter({ hasText: title });
+    const row = await contentRow(page, title);
     await expect(row).toContainText('Article');
     await row.getByRole('link', { name: 'Edit' }).click();
     await expect(page.locator('.hw-doc')).toHaveAttribute('contenteditable', 'true');

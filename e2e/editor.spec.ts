@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { makeAdmin, needsDatabase, signIn } from './helpers.ts';
+import { makeAdmin, needsDatabase, signIn, contentRow } from './helpers.ts';
 
 // The block editor (spec #139, ticket #145).
 test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
@@ -12,8 +12,7 @@ async function openEditor(page: Page, title: string) {
   const email = await signIn(page, '/');
   makeAdmin(email);
   await signIn(page, '/admin/content', email);
-  await expect(page.locator('[data-items]')).toHaveAttribute('aria-busy', 'false');
-  await page.locator('[data-items] tr').filter({ has: page.getByText(title, { exact: true }) }).getByRole('link', { name: 'Edit' }).click();
+  await (await contentRow(page, title)).getByRole('link', { name: 'Edit' }).click();
   await expect(page.locator('.hw-doc')).toBeVisible();
   return Number(new URL(page.url()).searchParams.get('id'));
 }

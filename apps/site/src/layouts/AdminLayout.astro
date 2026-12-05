@@ -61,6 +61,26 @@ const strings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWi
   import '../scripts/admin-shell.ts';
 </script>
 
+<style is:global>
+  /* The admin's pager (scripts/admin-pager.ts), drawn under any list longer than a page. */
+  .admin-page .pager {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    justify-content: flex-end;
+    margin-block: 0.5rem 0;
+  }
+  .admin-page .pager[hidden] {
+    display: none;
+  }
+  .admin-page .pager-status {
+    color: var(--muted);
+    font-size: var(--text-s);
+    font-variant-numeric: tabular-nums;
+  }
+</style>
+
 <style>
   .admin-shell {
     display: grid;

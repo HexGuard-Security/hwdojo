@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { makeAdmin, needsDatabase, signIn } from './helpers.ts';
+import { makeAdmin, needsDatabase, signIn, contentRow } from './helpers.ts';
 
 // Glossary terms (spec #139, ticket #156).
 test('the Glossary lists terms A to Z by letter; a term shows its definition, other names, Used in and Related', async ({ page, request }) => {
@@ -50,7 +50,7 @@ test.describe('in the admin', () => {
     const title = `Logic analyzer ${Date.now().toString(36)}`;
     await dialog.getByLabel('Title').fill(title);
     await dialog.getByRole('button', { name: 'Create Draft' }).click();
-    const row = page.locator('[data-items] tr').filter({ hasText: title });
+    const row = await contentRow(page, title);
     await expect(row).toContainText('Glossary term');
     await row.getByRole('link', { name: 'Edit' }).click();
     await expect(page.locator('.hw-doc')).toHaveAttribute('contenteditable', 'true');

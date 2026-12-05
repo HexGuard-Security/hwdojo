@@ -1,4 +1,8 @@
 import { adminViewer } from './admin-gate.ts';
+import { paginateAdminLists } from './admin-pager.ts';
+
+// Long lists page 25 rows at a time, on every admin page.
+paginateAdminLists();
 
 /** The admin sidebar shows only the sections this viewer may use; the rest stay hidden. */
 const result = await adminViewer();
