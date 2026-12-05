@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { parse } from 'yaml';
+import { splitFrontmatter } from './frontmatter.ts';
 import { isMediaFile } from './media.ts';
 import type { ContentSet } from './model.ts';
 import type { Problems } from './problems.ts';
@@ -122,8 +124,20 @@ export function readPublishedUrls(contentDir: string): string[] {
  * Folder names, missing files and media listings are this source's business; it reports
  * problems about them under paths relative to the content directory.
  */
-export function filesSource(contentDir: string, contentSet: ContentSet): ContentSource {
+export function filesSource(contentDir: string, contentSet: ContentSet, opts: { withholdDrafts?: boolean } = {}): ContentSource {
   const roots = contentSet === 'production' ? [contentDir] : [contentDir, join(contentDir, 'fixtures')];
+  /**
+   * withholdDrafts: build as Postgres does (store.ts). Real Drafts, outside fixtures/, are never
+   * built in any set: they're reviewed in the admin's preview. A Draft Path is left out (and off the
+   * catalogue), a Draft Lesson becomes an "other" Lesson of its Path, and a Draft Article or Term a
+   * bare stub. Importing reads them all, so this is off by default.
+   */
+  const withheld = (root: string, file: string) => {
+    if (!opts.withholdDrafts || root !== contentDir || !existsSync(file)) return false;
+    const data = splitFrontmatter(readFileSync(file, 'utf8'))?.data as { status?: unknown } | undefined;
+    return data?.status === 'draft';
+  };
+  const draftPaths = new Set(listDirs(join(contentDir, 'paths')).filter((slug) => withheld(contentDir, join(contentDir, 'paths', slug, 'path.md'))));
   const rel = (file: string) => relative(contentDir, file);
   const text = (file: string): SourceText => ({ name: rel(file), text: readFileSync(file, 'utf8') });
   const optional = (file: string) => (existsSync(file) ? text(file) : null);
@@ -146,6 +160,10 @@ export function filesSource(contentDir: string, contentSet: ContentSet): Content
           problems.error(rel(dir), 'missing index.md');
           continue;
         }
+        if (withheld(root, file)) {
+          out.push({ slug: docSlug, withheld: true, doc: { name: rel(file), text: '' }, media: { dir, files: [] }, updatedAt: null });
+          continue;
+        }
         out.push({ slug: docSlug, doc: text(file), media: mediaIn(dir), updatedAt: gitUpdated(dir) });
       }
     }
@@ -157,7 +175,11 @@ export function filesSource(contentDir: string, contentSet: ContentSet): Content
       const out: SourceText[] = [];
       for (const root of roots) {
         const file = join(root, 'catalogue.yaml');
-        if (existsSync(file)) out.push(text(file));
+        if (existsSync(file) && root === contentDir && draftPaths.size) {
+          const listed = (parse(readFileSync(file, 'utf8')) ?? {}) as Record<string, unknown>;
+          const kept = Object.fromEntries(Object.entries(listed).map(([level, slugs]) => [level, Array.isArray(slugs) ? slugs.filter((s) => !draftPaths.has(String(s))) : slugs]));
+          out.push({ name: rel(file), text: JSON.stringify(kept) });
+        } else if (existsSync(file)) out.push(text(file));
         else if (root === contentDir) problems.error('catalogue.yaml', 'missing');
       }
       return out;
@@ -174,13 +196,19 @@ export function filesSource(contentDir: string, contentSet: ContentSet): Content
             problems.error(rel(dir), 'missing path.md');
             continue;
           }
+          if (root === contentDir && draftPaths.has(pathSlug)) continue;
           const lessons: SourceLesson[] = [];
+          const otherLessons: string[] = [];
           for (const lessonSlug of listDirs(join(dir, 'lessons'))) {
             const ldir = join(dir, 'lessons', lessonSlug);
             const lfile = join(ldir, 'index.md');
             if (!SLUG.test(lessonSlug)) problems.error(rel(ldir), 'folder name must be lowercase words joined by hyphens');
             if (!existsSync(lfile)) {
               problems.error(rel(ldir), 'missing index.md');
+              continue;
+            }
+            if (withheld(root, lfile)) {
+              otherLessons.push(lessonSlug);
               continue;
             }
             lessons.push({
@@ -191,7 +219,7 @@ export function filesSource(contentDir: string, contentSet: ContentSet): Content
               updatedAt: gitUpdated(ldir),
             });
           }
-          out.push({ slug: pathSlug, doc: text(file), lessons, media: mediaIn(dir), updatedAt: gitUpdated(dir) });
+          out.push({ slug: pathSlug, doc: text(file), lessons, ...(otherLessons.length ? { otherLessons } : {}), media: mediaIn(dir), updatedAt: gitUpdated(dir) });
         }
       }
       return out;

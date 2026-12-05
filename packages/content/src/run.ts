@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { buildContent, type BuildResult } from './build.ts';
 import type { ContentSet } from './model.ts';
 import { ContentBuildError } from './problems.ts';
-import type { ContentSource } from './source.ts';
+import { type ContentSource, filesSource } from './source.ts';
 
 const repo = resolve(import.meta.dirname, '../../..');
 
@@ -23,7 +23,8 @@ export async function runContentBuild(opts: { set: ContentSet; source?: ContentS
       contentDir: resolve(repo, 'content'),
       contentSet: opts.set,
       media: { dir: outputs.media, urlPrefix: '/media' },
-      ...(opts.source ? { source: opts.source } : {}),
+      // Built as the servers build from Postgres: real Drafts are reviewed in the admin, never built.
+      source: opts.source ?? filesSource(resolve(repo, 'content'), opts.set, { withholdDrafts: true }),
     });
     const refused = (await opts.check?.(result, { media: outputs.media })) ?? [];
     if (refused.length) {

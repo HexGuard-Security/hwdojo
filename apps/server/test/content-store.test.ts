@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { buildContent, type ContentSet, secretsOf } from '@hwdojo/content';
+import { buildContent, type ContentSet, filesSource, secretsOf } from '@hwdojo/content';
 import { eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { draftLeaks, importContent, postgresSource } from '../src/content/store.ts';
@@ -23,7 +23,7 @@ async function bothWays(contentDir: string, set: ContentSet) {
   const mediaDir = () => mkdtempSync(join(tmpdir(), 'hwdojo-media-'));
   const filesMedia = mediaDir();
   const dbMedia = mediaDir();
-  const files = await buildContent({ contentDir, contentSet: set, media: { dir: filesMedia, urlPrefix: '/media' } });
+  const files = await buildContent({ contentDir, contentSet: set, media: { dir: filesMedia, urlPrefix: '/media' }, source: filesSource(contentDir, set, { withholdDrafts: true }) });
   await importContent(database.current.db, contentDir, set, NOW);
   const fromDb = await buildContent({ contentDir, contentSet: set, media: { dir: dbMedia, urlPrefix: '/media' }, source: await postgresSource(database.current.db, contentDir, set) });
   return { files, fromDb, media: [readdirSync(filesMedia).sort(), readdirSync(dbMedia).sort()] };

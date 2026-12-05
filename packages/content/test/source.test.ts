@@ -33,6 +33,28 @@ function memorySource(docs: { catalogue: string; path: string; lessons: Record<s
 }
 
 describe('the content source', () => {
+  it('withholds real Drafts as Postgres does, but still builds fixture Drafts', async () => {
+    const root = tree(
+      validTree({
+        'paths/p/path.md': pathMd({ modules: `${oneModule('a', 'b')}\n  - slug: later\n    title: Later\n    items:\n      - lesson: c` }),
+        'paths/p/lessons/c/index.md': lessonMd('Coming.', { status: 'draft' }),
+        'paths/q/path.md': pathMd({ title: 'Q', status: 'draft', modules: oneModule('x') }).replace('slug: basics', 'slug: q-basics'),
+        'paths/q/lessons/x/index.md': lessonMd('X.', { status: 'draft' }),
+        'catalogue.yaml': 'CHH:\n  - p\n  - q\n',
+        'fixtures/paths/f/path.md': pathMd({ title: 'F', status: 'draft', modules: oneModule('y') }),
+        'fixtures/paths/f/lessons/y/index.md': lessonMd('Y.', { status: 'draft' }),
+        'fixtures/catalogue.yaml': 'CHH:\n  - f\n',
+      }),
+    );
+    const { content } = await buildWith(root, filesSource(root, 'test', { withholdDrafts: true }));
+    expect(content.paths.map((p) => p.slug).sort()).toEqual(['f', 'p']);
+    expect(content.paths.find((p) => p.slug === 'p')!.modules.map((m) => m.slug)).toEqual(['basics']);
+    expect(content.lessons.map((l) => l.slug)).not.toContain('c');
+    expect(content.lessons.map((l) => l.slug)).toContain('y');
+    // Without the option (the importer's view), the real Drafts are read.
+    expect((await buildWith(root, filesSource(root, 'test'))).content.lessons.map((l) => l.slug)).toEqual(expect.arrayContaining(['c', 'x']));
+  });
+
   it('is the files by default: an explicit files source builds the same content and manifest', async () => {
     const root = tree(validTree(labFiles('blink')));
     for (const set of ['test', 'production'] as const) {

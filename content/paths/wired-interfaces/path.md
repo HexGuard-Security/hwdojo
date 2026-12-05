@@ -9,6 +9,14 @@ modules:
     items:
       - lesson: uart-consoles
       - lab: uart-console
+  - slug: i2c
+    title: I2C and EEPROMs
+    items:
+      - lesson: i2c-and-eeproms
+  - slug: spi
+    title: SPI flash
+    items:
+      - lesson: spi-flash
   - slug: swd
     title: Debug ports
     items:

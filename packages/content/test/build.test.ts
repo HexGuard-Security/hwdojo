@@ -284,6 +284,15 @@ describe('Retired and Draft items in Modules (retiring in the admin can\'t edit 
     expect(warnings.map((w) => w.message)).toEqual(expect.arrayContaining(['Lesson "b" is Retired, so it is left out of its Module', 'Lab "old" is Retired, so it is left out of its Module']));
   });
 
+  it('leaves out a Module whose Items are all Drafts in production, and shows it in test', async () => {
+    const files = validTree({
+      'paths/p/path.md': pathMd({ modules: `${oneModule('a', 'b')}\n  - slug: later\n    title: Later\n    items:\n      - lesson: c` }),
+      'paths/p/lessons/c/index.md': lessonMd('Coming.', { status: 'draft' }),
+    });
+    expect((await build(tree(files), 'production')).content.paths[0]!.modules.map((m) => m.slug)).toEqual(['basics']);
+    expect((await build(tree(files), 'test')).content.paths[0]!.modules.map((m) => m.slug)).toEqual(['basics', 'later']);
+  });
+
   it('lets a Draft Lesson sit outside every Module (it is added when its Path is edited)', async () => {
     const { content } = await build(tree(validTree({ 'paths/p/lessons/new/index.md': lessonMd('New.', { status: 'draft' }) })), 'test');
     expect(content.lessons.map((l) => l.slug)).toContain('new');

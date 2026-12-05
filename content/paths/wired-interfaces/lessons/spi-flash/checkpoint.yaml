@@ -1,0 +1,51 @@
+questions:
+  - id: jedec
+    kind: single
+    prompt: Your programmer reports a JEDEC ID of EF 40 18. What does that tell you about the chip?
+    options:
+      - { id: winbond-16, text: "It's a Winbond chip with 16 MiB (128 Mbit)" }
+      - { id: macronix-8, text: "It's a Macronix chip with 8 MiB" }
+      - { id: nothing, text: "Nothing is answering on the bus" }
+      - { id: locked, text: "The chip is write-protected" }
+    answer: winbond-16
+    explanation: The first byte is the manufacturer (0xEF is Winbond) and the last is the capacity as a power of two (0x18 means 2²⁴ bytes, 16 MiB). An ID of all FF or all 00 would mean nothing is answering.
+  - id: hashes
+    kind: single
+    prompt: You read a chip in-circuit twice and the two dumps have different SHA-256 hashes. What is the most likely cause?
+    options:
+      - { id: backpower, text: "The board woke up from the programmer's power and its processor is using the bus" }
+      - { id: normal, text: "Flash reads always differ slightly; either dump will do" }
+      - { id: encrypted, text: "The firmware is encrypted" }
+      - { id: erased, text: "The chip erased itself during the read" }
+    answer: backpower
+    explanation: Powering the flash in-circuit also powers the board, and its processor may boot and drive the SPI lines. Hold it in reset, or take the chip off, and read until two dumps match. Encrypted contents still read the same every time.
+  - id: ff
+    kind: single
+    prompt: A dump has a 2 MB region where every byte is 0xFF. What is it most likely to be?
+    options:
+      - { id: erased, text: "Erased, unused space" }
+      - { id: encrypted, text: "Encrypted data" }
+      - { id: badread, text: "A sign the clip lost contact" }
+      - { id: code, text: "Compressed code" }
+    answer: erased
+    explanation: Erasing flash sets every bit to 1, so unused space reads as 0xFF. A lost contact could also give FF, which is why you compare two reads, but a single tidy block of FF in a dump that reads the same twice is normal free space.
+  - id: voltage
+    kind: single
+    prompt: Before clipping onto an unfamiliar flash chip, what should you check?
+    options:
+      - { id: volts, text: "Its operating voltage in the datasheet, because many newer chips are 1.8 V" }
+      - { id: baud, text: "Its baud rate" }
+      - { id: address, text: "Its I2C address" }
+      - { id: nothing, text: "Nothing: every SPI flash chip runs at 3.3 V" }
+    answer: volts
+    explanation: Putting 3.3 V on a 1.8 V part can damage it, and some cheap programmers put 5 V on the data lines. SPI has no baud rate or addresses; the chip-select line picks the chip.
+  - id: select
+    kind: single
+    prompt: Three SPI chips share SCLK, MOSI and MISO. How does the processor talk to just one of them?
+    options:
+      - { id: cs, text: "It pulls that chip's own CS# line low" }
+      - { id: addr, text: "It sends the chip's address first" }
+      - { id: ack, text: "It waits for the chip to acknowledge" }
+      - { id: speed, text: "It uses a different clock speed for each chip" }
+    answer: cs
+    explanation: SPI has no addresses or acknowledgements. Each chip has its own chip-select line, and only the chip whose CS# is low responds.

@@ -651,7 +651,9 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
           },
         ];
       }),
-    }));
+    }))
+      // A Module whose Items are all Drafts (in production) or Retired isn't shown at all.
+      .filter((m) => m.items.length > 0);
     const ordered = modules.flatMap((m) => m.items.map((item) => ({ item, module: m.title })));
     const itemCount = ordered.length;
 

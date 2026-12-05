@@ -44,7 +44,7 @@ describe('the Getting started Path', () => {
 });
 
 describe('the Wired interfaces Path', () => {
-  it('is Published at CHH after Getting started: a UART Module and an SWD Module, each a Lesson then its Labs', async () => {
+  it('is Published at CHH after Getting started: a UART Module and an SWD Module, each a Lesson then its Labs (Draft Modules left out)', async () => {
     const { content } = await built;
     expect(content.catalogue.find((c) => c.level === 'CHH')?.paths.map((p) => p.slug)).toEqual(['getting-started', 'wired-interfaces']);
     const path = content.paths.find((p) => p.slug === 'wired-interfaces');
