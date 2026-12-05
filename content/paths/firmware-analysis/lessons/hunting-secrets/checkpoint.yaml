@@ -1,0 +1,41 @@
+questions:
+  - id: hash-type
+    kind: single
+    prompt: "A line in /etc/shadow reads root:$1$Xc9a$k3...:18000:0:99999:7:::. Which algorithm is this hash?"
+    options:
+      - { id: md5, text: "MD5-crypt, which is old and fast to crack" }
+      - { id: sha512, text: "SHA-512 crypt" }
+      - { id: des, text: "DES crypt" }
+      - { id: plain, text: "It isn't a hash; it's the password itself" }
+    answer: md5
+    explanation: The $1$ prefix marks MD5-crypt. $6$ would be SHA-512 crypt, and DES crypt is 13 characters with no $ prefix.
+  - id: shared
+    kind: single
+    prompt: You find the same private key in the firmware update file for every model in a product line. Why is that more serious than a key generated on first boot?
+    options:
+      - { id: everyone, text: "Everyone with the firmware has the key for every unit, not just one device" }
+      - { id: longer, text: "Keys in updates are always shorter" }
+      - { id: cert, text: "It isn't more serious; private keys are public by design" }
+      - { id: encrypted, text: "A key in an update means the firmware is encrypted" }
+    answer: everyone
+    explanation: Anything in a firmware update is identical on every unit. A key generated on first boot is unique to that device, so leaking it affects only that device.
+  - id: cloud-token
+    kind: single
+    prompt: You find a token for the vendor's cloud API inside the firmware of a camera you own. What should you do with it?
+    options:
+      - { id: report, text: "Note it, don't use it against the vendor's servers, and report it through their security contact" }
+      - { id: test, text: "Use it to see which customers' data it can reach" }
+      - { id: publish, text: "Publish it so other owners can protect themselves" }
+      - { id: ignore, text: "Nothing: secrets in firmware are always fake" }
+    answer: report
+    explanation: Firmware being yours doesn't give you permission to access the vendor's systems. Using the token there would be unauthorised access. Report a shared secret like this privately so it can be fixed.
+  - id: commented
+    kind: single
+    prompt: "grep finds password=Adm1n!2019 in /etc/config/sample.conf.example. What's the right next step?"
+    options:
+      - { id: trace, text: "Check whether anything actually reads that file or uses the value before calling it a finding" }
+      - { id: report, text: "Report it immediately as a hardcoded root password" }
+      - { id: crack, text: "Run hashcat on it" }
+      - { id: delete, text: "Delete the file from the image" }
+    answer: trace
+    explanation: A sample or example file may never be used. Follow where a value is read and whether that code runs at boot before treating it as a real credential. It's plain text, so there's nothing to crack.

@@ -1,0 +1,36 @@
+questions:
+  - id: hsqs
+    kind: single
+    prompt: At offset 0x180000 in an image you see the bytes 68 73 71 73 ("hsqs"). What starts there?
+    options:
+      - { id: squashfs, text: "A SquashFS filesystem" }
+      - { id: uimage, text: "A U-Boot kernel image" }
+      - { id: gzip, text: "gzip compressed data" }
+      - { id: elf, text: "An ELF program" }
+    answer: squashfs
+    explanation: The bytes spell "hsqs", the little-endian SquashFS magic. A uImage header starts 27 05 19 56, gzip 1F 8B and ELF 7F 45 4C 46.
+  - id: encrypted
+    kind: single
+    prompt: binwalk finds no signatures in an image, strings shows nothing readable, and the entropy graph is flat near 1 from start to end. What is the most likely explanation?
+    options:
+      - { id: encrypted, text: "The image is encrypted" }
+      - { id: empty, text: "The flash chip is empty" }
+      - { id: text, text: "The image is mostly configuration text" }
+      - { id: code, text: "The image is uncompressed machine code" }
+    answer: encrypted
+    explanation: Compressed data is just as random, but it starts with recognisable headers and sits between other parts. Uniform high entropy with no signatures at all points to encryption. An empty chip has entropy near 0, and text and code sit lower.
+  - id: false-positive
+    kind: single
+    prompt: binwalk reports "gzip compressed data" in the middle of a region it has already identified as an XZ-compressed SquashFS. What should you think?
+    options:
+      - { id: noise, text: "Probably a false positive: two bytes matching by chance inside compressed data" }
+      - { id: nested, text: "The SquashFS must contain a gzip file at that exact spot" }
+      - { id: corrupt, text: "The image is corrupt" }
+      - { id: encrypted, text: "The SquashFS is encrypted" }
+    answer: noise
+    explanation: Short signatures like 1F 8B appear by chance in random-looking data. A hit inside a part that already accounts for those bytes, often with a nonsense size, is noise.
+  - id: carve
+    kind: short
+    prompt: You'll cut a part out with dd, using bs=1. binwalk lists the part at 0x40000. What decimal number goes after skip= ?
+    accepted: ["262144"]
+    explanation: 0x40000 is 4 × 65,536 = 262,144. With bs=1, skip counts bytes, so dd starts copying 262,144 bytes into the file.
