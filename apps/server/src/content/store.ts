@@ -279,6 +279,22 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
           current.body === split.body &&
           current.checkpoint === extra.checkpoint &&
           stable(current.media) === stable(media);
+        // A real content file now owns a slug a Fixture used to have (a renamed Fixture): the item
+        // becomes real, with the file's state and text, and is no longer built as a Fixture.
+        if (existing.fixture && !extra.fixture) {
+          const published = status !== 'draft';
+          const [rev] = await tx
+            .insert(contentRevisions)
+            .values({ itemId: existing.id, status: published ? 'published' : 'working', fields, body: split.body, checkpoint: extra.checkpoint, media, note: 'Imported from the content files (was a Fixture)', contentUpdatedAt: extra.updatedAt ? new Date(extra.updatedAt) : null, publishedAt: published ? now : null })
+            .returning({ id: contentRevisions.id });
+          await tx
+            .update(contentItems)
+            .set({ fixture: false, state: status, position: extra.position, ...(published ? { publishedRevisionId: rev!.id, workingRevisionId: null } : { publishedRevisionId: null, workingRevisionId: rev!.id }), updatedAt: now })
+            .where(eq(contentItems.id, existing.id));
+          report.skipped -= 1;
+          report.imported += 1;
+          return;
+        }
         if (same) return;
         if (!existing.fixture) {
           report.differs.push(urlOf({ kind, pathSlug, slug }));

@@ -49,6 +49,30 @@ describe("today's content, through Postgres", { timeout: 120_000 }, () => {
     expect(secrets.filter((s) => publicModel.includes(s.text)).map((s) => s.label)).toEqual([]);
   });
 
+  it('a real file that takes over a renamed Fixture’s slug makes the item real: a Draft, never built as a Fixture', async () => {
+    const db = database.current.db;
+    const term = (title: string, status: string, related = '') => `---\ntitle: ${title}\ndefinition: A short definition.\nstatus: ${status}\n${related}---\nBody.\n`;
+    // Before: a published Fixture term "uart".
+    const before = tree(validTree({ 'fixtures/glossary/uart/index.md': term('UART', 'published') }));
+    await importContent(db, before, 'staging', NOW);
+    // After: the Fixture is renamed, and a real Draft "uart" links to another real Draft.
+    const after = tree(
+      validTree({
+        'fixtures/glossary/fixture-uart/index.md': term('UART', 'published'),
+        'glossary/uart/index.md': term('UART', 'draft', 'related:\n  - term:baud-rate\n'),
+        'glossary/baud-rate/index.md': term('Baud rate', 'draft'),
+      }),
+    );
+    const report = await importContent(db, after, 'staging', NOW);
+    expect(report).toMatchObject({ imported: 3, differs: [] });
+    const [uart] = await db.select().from(contentItems).where(eq(contentItems.slug, 'uart'));
+    expect(uart).toMatchObject({ fixture: false, state: 'draft', publishedRevisionId: null });
+    // The staging build from Postgres succeeds: the real Drafts aren't built, the renamed Fixture is.
+    const built = await buildContent({ contentDir: after, contentSet: 'staging', media: { dir: mkdtempSync(join(tmpdir(), 'hwdojo-media-')), urlPrefix: '/media' }, source: await postgresSource(db, after, 'staging') });
+    expect(built.content.terms.map((t) => t.slug)).toEqual(['fixture-uart']);
+    expect(await importContent(db, after, 'staging', NOW)).toMatchObject({ imported: 0, fixturesSynced: 0, differs: [] });
+  });
+
   it('imports Paths, Lessons, Checkpoints and media once: running it again changes nothing', async () => {
     const db = database.current.db;
     const first = await importContent(db, REPO_CONTENT, 'test', NOW);
