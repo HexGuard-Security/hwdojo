@@ -17,7 +17,7 @@ This Lesson covers where to look, how to search, and how to judge what you find.
 Start in `/etc`:
 
 - **`/etc/passwd`** lists the user accounts. Each line is `name:password:UID:GID:comment:home:shell`. An `x` in the password field means the hash is in `/etc/shadow`. A hash right there, or an **empty** field, is worth noting at once.
-- **`/etc/shadow`** holds the password hashes. The prefix tells you the algorithm:
+- **`/etc/shadow`** holds the [password hashes](term:password-hash). The prefix tells you the algorithm:
 
 | Hash starts with | Algorithm | Notes |
 | --- | --- | --- |

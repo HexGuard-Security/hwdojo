@@ -41,7 +41,7 @@ test('an Editor sees every item with its state, starts a Draft, and deletes it; 
   await editor.getByRole('button', { name: 'Glossary', exact: true }).click();
   await expect(editor.locator('[data-items]')).toContainText('SPI flash');
   await editor.getByRole('button', { name: 'All', exact: true }).click();
-  await editor.getByPlaceholder('Filter by title').fill('datasheet');
+  await editor.getByPlaceholder('Filter by title').fill('reading a datasheet');
   await expect(editor.locator('[data-items] tr')).toHaveCount(1);
   await editor.getByPlaceholder('Filter by title').fill('');
 

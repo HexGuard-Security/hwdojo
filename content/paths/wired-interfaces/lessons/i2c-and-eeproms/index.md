@@ -8,7 +8,7 @@ status: draft
 
 A UART is a private line between two chips. **I2C** (say "I squared C") is a shared bus: one pair of wires that a processor uses to talk to many small chips on the same board. Temperature sensors, real-time clocks, power managers, touch controllers and battery gauges all sit on it.
 
-For a hardware hacker, the most interesting chip on an I2C bus is usually an **EEPROM**: a small memory, often 256 bytes to 64 KB, that keeps data when the power is off. Manufacturers store the things that must survive a firmware update there:
+For a hardware hacker, the most interesting chip on an I2C bus is usually an [EEPROM](term:eeprom): a small memory, often 256 bytes to 64 KB, that keeps data when the power is off. Manufacturers store the things that must survive a firmware update there:
 
 - Serial numbers, MAC addresses and calibration values.
 - Configuration: which features are enabled, which region the device is set to.
@@ -24,7 +24,7 @@ I2C uses two signals, plus ground:
 - **SCL**, the clock, driven by the chip in charge of the conversation (the **controller**, usually the main processor).
 - **SDA**, the data, which either side can drive.
 
-Every chip on the bus is connected to the same two wires. None of them ever drives a line high. Instead, each one can only pull a line **low** or let go of it, and a **pull-up resistor** (typically 2.2 kΩ to 10 kΩ) pulls the line back up to the supply when nobody holds it down. This is called **open-drain** signalling, and it is why two chips talking at once can't damage each other: the worst they can do is both pull low.
+Every chip on the bus is connected to the same two wires. None of them ever drives a line high. Instead, each one can only pull a line **low** or let go of it, and a [pull-up resistor](term:pull-up-resistor) (typically 2.2 kΩ to 10 kΩ) pulls the line back up to the supply when nobody holds it down. This is called [open-drain](term:open-drain) signalling, and it is why two chips talking at once can't damage each other: the worst they can do is both pull low.
 
 It also gives you your first clue on a board: an idle I2C bus sits **high**, with both lines at the supply voltage, and you will often find two resistors near the processor connecting them to it.
 
@@ -89,7 +89,7 @@ To **read and write** the chip yourself, use an I2C adapter: a USB tool such as 
 Two cautions apply when the chip stays on the board:
 
 - **The processor is on the same bus.** If the device is running, its processor may start its own transaction while yours is in flight, and both will be garbled. Work while the device is idle, or hold the processor in reset.
-- **Match the voltage.** Use an adapter set to the board's logic level, usually 3.3 V and sometimes 1.8 V.
+- **Match the voltage.** Use an adapter set to the board's [logic level](term:logic-level), usually 3.3 V and sometimes 1.8 V.
 
 Before you change anything, **read the whole chip and keep the dump**. A wrong byte in a settings EEPROM can stop a device from booting, and your dump is the only way back.
 

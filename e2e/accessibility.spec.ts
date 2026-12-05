@@ -26,7 +26,7 @@ const templates = [
   '/articles',
   '/articles/reading-uart-banners',
   '/glossary',
-  '/glossary/uart',
+  '/glossary/fixture-uart',
   '/sign-in',
   '/unsubscribe',
   '/pricing',

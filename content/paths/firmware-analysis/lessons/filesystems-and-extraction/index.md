@@ -22,7 +22,7 @@ Embedded devices use a small set of filesystems, chosen for the kind of flash th
 
 ## SquashFS: the common case
 
-Most Linux-based devices keep their root filesystem in **SquashFS**. It's read-only and compressed, which suits a product whose software only changes with a firmware update. Having carved it out (as in the previous Lesson) or found it inside binwalk's output, unpack it with:
+Most Linux-based devices keep their root filesystem in [SquashFS](term:squashfs). It's read-only and compressed, which suits a product whose software only changes with a firmware update. Having carved it out (as in the previous Lesson) or found it inside binwalk's output, unpack it with:
 
 ```
 unsquashfs -d rootfs rootfs.sqsh
@@ -34,7 +34,7 @@ SquashFS supports several compression methods: gzip, LZMA, XZ, LZO and Zstandard
 
 ## JFFS2: writable data on NOR
 
-**JFFS2** is a log-structured filesystem: it writes changes as a series of nodes rather than updating files in place. It's used for the parts of NOR flash that change while the device runs, such as saved settings, logs and user data. The Python tool **jefferson** extracts it:
+[JFFS2](term:jffs2) is a log-structured filesystem: it writes changes as a series of nodes rather than updating files in place. It's used for the parts of NOR flash that change while the device runs, such as saved settings, logs and user data. The Python tool **jefferson** extracts it:
 
 ```
 jefferson -d data data.jffs2
@@ -46,7 +46,7 @@ Because JFFS2 is a log, it may still contain **old versions** of files that were
 
 ## UBI and UBIFS: NAND devices
 
-Devices with **NAND** flash, which is larger and cheaper but less reliable than NOR, usually use **UBI**. UBI manages the raw flash, spreading writes evenly and stepping around bad blocks. It holds named **volumes**, and each volume holds a **UBIFS** filesystem (or sometimes a SquashFS image). The **ubi_reader** tools understand both layers:
+Devices with **NAND** flash, which is larger and cheaper but less reliable than NOR, usually use [UBI](term:ubi). UBI manages the raw flash, spreading writes evenly and stepping around bad blocks. It holds named **volumes**, and each volume holds a **UBIFS** filesystem (or sometimes a SquashFS image). The **ubi_reader** tools understand both layers:
 
 ```
 ubireader_display_info nand.bin        # list the volumes
@@ -67,7 +67,7 @@ Extract images inside a **virtual machine or container**, not on your main syste
 
 An unpacked root filesystem looks like a small Linux system:
 
-- **`/bin`, `/sbin`, `/usr/bin`**: programs. On small devices many of them are links to one program, **BusyBox**, which provides compact versions of the standard commands.
+- **`/bin`, `/sbin`, `/usr/bin`**: programs. On small devices many of them are links to one program, [BusyBox](term:busybox), which provides compact versions of the standard commands.
 - **`/etc`**: configuration, start-up scripts, the user list (`passwd`) and often password hashes (`shadow`).
 - **`/www`, `/web` or `/usr/share/www`**: the device's web interface, with its pages, scripts and CGI programs.
 - **`/lib`, `/usr/lib`**: shared libraries, whose file names carry version numbers.

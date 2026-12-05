@@ -8,7 +8,7 @@ status: draft
 
 A firmware image looks like one opaque blob, but it's almost always several separate pieces laid end to end. A typical image for a Linux-based router or camera holds, in order:
 
-1. **A bootloader**, such as U-Boot, which starts first and loads the rest.
+1. **A [bootloader](term:bootloader)**, such as [U-Boot](term:u-boot), which starts first and loads the rest.
 2. **Settings**: a small area holding the bootloader's environment and the device's configuration.
 3. **The kernel**, usually compressed, often wrapped in a small header that tells the bootloader how to load it.
 4. **The root filesystem**: the programs, scripts and configuration files, almost always compressed into a read-only format such as SquashFS.
@@ -20,7 +20,7 @@ Downloaded updates usually contain only the kernel and the root filesystem, some
 
 ## Magic bytes
 
-Most file formats start with a fixed sequence of bytes, called **magic bytes** or a signature, so software can recognise them. Firmware is no exception, and recognising a few signatures gets you a long way:
+Most file formats start with a fixed sequence of bytes, called [magic bytes](term:magic-bytes) or a signature, so software can recognise them. Firmware is no exception, and recognising a few signatures gets you a long way:
 
 | Bytes (hex) | What it is |
 | --- | --- |
@@ -38,7 +38,7 @@ Look at an image with a hex viewer such as `xxd image.bin | less` or `hexdump -C
 
 ## Letting binwalk look
 
-Searching by hand is slow. **binwalk** scans a file for hundreds of known signatures and lists each one it finds, with its offset:
+Searching by hand is slow. [binwalk](term:binwalk) scans a file for hundreds of known signatures and lists each one it finds, with its offset:
 
 ```
 $ binwalk router.bin
@@ -60,7 +60,7 @@ Two cautions:
 
 ## Entropy: compressed or encrypted?
 
-**Entropy** measures how unpredictable data is, on a scale from 0 (the same byte repeated) to 1 (every byte equally likely, like random noise). Different kinds of data have recognisable levels:
+[Entropy](term:entropy) measures how unpredictable data is, on a scale from 0 (the same byte repeated) to 1 (every byte equally likely, like random noise). Different kinds of data have recognisable levels:
 
 - **Empty space** (`FF` or `00` padding) sits at **0**.
 - **Text and configuration** sit low, because letters and spaces repeat.

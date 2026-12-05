@@ -13,23 +13,23 @@ test('the Glossary lists terms A to Z by letter; a term shows its definition, ot
   await expect(page).toHaveURL(/#u$/);
 
   await page.getByRole('region', { name: 'U' }).getByRole('link', { name: /UART/ }).click();
-  await expect(page).toHaveURL('/glossary/uart');
+  await expect(page).toHaveURL('/glossary/fixture-uart');
   await expect(page.getByRole('heading', { level: 1, name: 'UART' })).toBeVisible();
   await expect(page.getByText('Also known as serial console, TTL serial')).toBeVisible();
   await expect(page.getByText('A two-wire asynchronous serial link', { exact: false }).first()).toBeVisible();
   await expect(page.getByRole('region', { name: 'Used in' }).getByRole('link')).toHaveText([/Reading UART boot banners/]);
-  await expect(page.getByRole('region', { name: 'Related' }).getByRole('link', { name: /SPI flash/ })).toHaveAttribute('href', '/glossary/spi-flash');
+  await expect(page.getByRole('region', { name: 'Related' }).getByRole('link', { name: /SPI flash/ })).toHaveAttribute('href', '/glossary/fixture-spi-flash');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /^A two-wire asynchronous serial link/);
   const data = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((t) => JSON.parse(t) as Record<string, unknown>);
   expect(data.find((d) => d['@type'] === 'DefinedTerm')).toMatchObject({ name: 'UART', alternateName: ['serial console', 'TTL serial'], inDefinedTermSet: { '@type': 'DefinedTermSet' } });
-  expect((await request.get('/og/glossary/uart.png')).headers()['content-type']).toBe('image/png');
+  expect((await request.get('/og/glossary/fixture-uart.png')).headers()['content-type']).toBe('image/png');
 
   // The Lesson's link goes to the term.
   await page.goto('/paths/fixture-firmware/where-firmware-lives');
-  await expect(page.locator('main').getByRole('link', { name: 'SPI flash', exact: true })).toHaveAttribute('href', '/glossary/spi-flash');
+  await expect(page.locator('main').getByRole('link', { name: 'SPI flash', exact: true })).toHaveAttribute('href', '/glossary/fixture-spi-flash');
 
   const sitemap = await (await request.get('/sitemap.xml')).text();
-  expect(sitemap).toContain('<loc>https://hwdojo.com/glossary/uart</loc>');
+  expect(sitemap).toContain('<loc>https://hwdojo.com/glossary/fixture-uart</loc>');
   expect(sitemap).not.toContain('draft-term');
   await page.goto('/');
   await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Glossary' })).toHaveAttribute('href', '/glossary');

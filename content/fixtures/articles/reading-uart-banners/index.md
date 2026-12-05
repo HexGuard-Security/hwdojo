@@ -10,7 +10,7 @@ related:
   - lesson:fixture-firmware/where-firmware-lives
   - path:fixture-glitching
 ---
-Fixture Article. A boot banner is the first thing a board says on its serial console, usually over [UART](term:uart).
+Fixture Article. A boot banner is the first thing a board says on its serial console, usually over [UART](term:fixture-uart).
 
 ## What to look for
 

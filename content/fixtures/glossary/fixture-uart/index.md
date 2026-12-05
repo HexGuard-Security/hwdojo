@@ -7,6 +7,6 @@ definition: A two-wire asynchronous serial link, TX and RX plus ground, that mos
 status: published
 related:
   - lesson:fixture-firmware/where-firmware-lives
-  - term:spi-flash
+  - term:fixture-spi-flash
 ---
 Fixture term. Both ends must agree on the baud rate, usually 115200.

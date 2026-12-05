@@ -6,7 +6,7 @@ status: draft
 ---
 ## Where the firmware lives
 
-Most embedded devices keep their firmware outside the processor, in a separate **flash chip**. Routers, cameras, smart speakers and set-top boxes boot from it, and on many of them it's a small 8-pin chip that talks **SPI**. Read that chip and you have a copy of everything the device runs: the bootloader, the operating system, the applications, and often the configuration and secrets that ship with them.
+Most embedded devices keep their firmware outside the processor, in a separate [flash chip](term:spi-flash). Routers, cameras, smart speakers and set-top boxes boot from it, and on many of them it's a small 8-pin chip that talks **SPI**. Read that chip and you have a copy of everything the device runs: the bootloader, the operating system, the applications, and often the configuration and secrets that ship with them.
 
 That makes reading SPI flash one of the most useful skills in hardware hacking. It works whatever the firmware does: the console can be disabled and the debug port locked, and the flash still has to give its contents to whoever asks over SPI.
 
@@ -21,7 +21,7 @@ That makes reading SPI flash one of the most useful skills in hardware hacking. 
 | **MISO** | CIPO, DO, SO | Chip → controller | Data from the chip |
 | **CS#** | CS, SS, nCS | Controller → chip | Chip select: low means "you" |
 
-Unlike I2C, there are no addresses. Each chip has its own **chip-select** line, and only the chip whose CS# is held low listens. Data flows both ways at once, one bit per clock in each direction, and there's no acknowledgement: the controller simply clocks bits in and out. SPI is also fast. Flash chips are commonly clocked at tens of megahertz.
+Unlike I2C, there are no addresses. Each chip has its own [chip-select](term:chip-select) line, and only the chip whose CS# is held low listens. Data flows both ways at once, one bit per clock in each direction, and there's no acknowledgement: the controller simply clocks bits in and out. SPI is also fast. Flash chips are commonly clocked at tens of megahertz.
 
 The clock's idle level and which edge the data is read on vary between chips; together they're called the **SPI mode** (0 to 3). Flash chips almost always use mode 0 or mode 3, and flash tools pick it for you.
 
@@ -36,7 +36,7 @@ Almost all of them share the 8-pin pinout in the figure, so a single test clip f
 - **WP#** (write protect) and **HOLD#** are active low. On a board they are usually tied high and you can ignore them when reading.
 - On some parts pin 7 is **RESET#** instead of HOLD#. It also needs to be high.
 
-Once wired, a tool confirms the chip by asking it. Command **0x9F, Read JEDEC ID**, returns three bytes:
+Once wired, a tool confirms the chip by asking it. Command 0x9F, [Read JEDEC ID](term:jedec-id), returns three bytes:
 
 1. the **manufacturer** (0xEF for Winbond, 0xC2 for Macronix, 0xC8 for GigaDevice),
 2. the **memory type**,
@@ -58,7 +58,7 @@ Chips larger than 16 MiB need 4-byte addresses. Tools handle that, but it's the 
 
 ## Reading in-circuit
 
-The quickest way to read a chip is **in-circuit**: leave it soldered to the board and clip onto it with an 8-pin **SOIC test clip**, wired to a USB flash programmer. Popular choices are CH341A-based programmers, FT2232H boards, a Raspberry Pi's SPI pins, or a Bus Pirate. The open-source tool **flashrom** drives all of them:
+The quickest way to read a chip is **in-circuit**: leave it soldered to the board and clip onto it with an 8-pin [SOIC test clip](term:soic-clip), wired to a USB flash programmer. Popular choices are CH341A-based programmers, FT2232H boards, a Raspberry Pi's SPI pins, or a Bus Pirate. The open-source tool [flashrom](term:flashrom) drives all of them:
 
 ```
 flashrom -p ch341a_spi -r dump1.bin
@@ -68,7 +68,7 @@ sha256sum dump1.bin dump2.bin
 
 That is: detect the chip, read it, read it again, and check that both reads match.
 
-In-circuit reading has one big catch. The programmer has to power the flash chip through its VCC pin, and that pin is joined to the rest of the board's supply. So you are **back-powering the board**. Often the processor wakes up, starts booting from the very chip you're reading, and drives the same SPI lines. Two controllers fighting over a bus give you garbage. To avoid that:
+In-circuit reading has one big catch. The programmer has to power the flash chip through its VCC pin, and that pin is joined to the rest of the board's supply. So you are [back-powering](term:back-powering) the board. Often the processor wakes up, starts booting from the very chip you're reading, and drives the same SPI lines. Two controllers fighting over a bus give you garbage. To avoid that:
 
 - **Hold the processor in reset**, if you can find its reset line or a reset button.
 - **Read twice and compare.** Matching hashes are your evidence of a good dump. If they differ, the board is interfering.
@@ -78,7 +78,7 @@ Check the voltage, too. Most SPI flash runs at 3.3 V, but newer parts often run 
 
 ## Reading off the board
 
-When in-circuit reading won't work, take the chip off. With **hot air**, a SOIC-8 chip lifts off in under a minute. Put it in a socket or a SOIC adapter, and read it with nothing else in the way. This **chip-off** read is the most reliable. It costs a little soldering risk, and you'll need to solder the chip back if you want the device to work again.
+When in-circuit reading won't work, take the chip off. With **hot air**, a SOIC-8 chip lifts off in under a minute. Put it in a socket or a SOIC adapter, and read it with nothing else in the way. This [chip-off](term:chip-off) read is the most reliable. It costs a little soldering risk, and you'll need to solder the chip back if you want the device to work again.
 
 ## Making sense of the dump
 
@@ -93,7 +93,7 @@ The Firmware analysis Path picks up from here: splitting the image into its part
 
 ## NAND and eMMC
 
-Not every device uses SPI NOR. Larger devices store firmware on **NAND** flash or **eMMC**, which hold gigabytes and need different tools. Raw NAND has bad blocks and error-correcting codes in its dumps, and eMMC is read like an SD card. The method is the same idea: identify the chip, find its datasheet, read it, and verify the read. The tooling is a subject of its own.
+Not every device uses SPI NOR. Larger devices store firmware on [NAND](term:nand-flash) flash or [eMMC](term:emmc), which hold gigabytes and need different tools. Raw NAND has bad blocks and error-correcting codes in its dumps, and eMMC is read like an SD card. The method is the same idea: identify the chip, find its datasheet, read it, and verify the read. The tooling is a subject of its own.
 
 ## Recap
 

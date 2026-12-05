@@ -18,7 +18,7 @@ When the kernel has started, it runs one program: **init**. Everything else the 
 
 Where to look depends on the system:
 
-- **BusyBox init** reads **`/etc/inittab`**. Lines with `sysinit` run a start-up script, usually **`/etc/init.d/rcS`**. Lines with `askfirst` or `respawn` on a console device, such as `ttyS0::respawn:/bin/sh`, decide what the serial console gives you, sometimes a root shell with no login at all.
+- **BusyBox init** reads **`/etc/inittab`**. Lines with `sysinit` run a start-up script, usually [`/etc/init.d/rcS`](term:init-script). Lines with `askfirst` or `respawn` on a console device, such as `ttyS0::respawn:/bin/sh`, decide what the serial console gives you, sometimes a root shell with no login at all.
 - **`rcS`** typically runs every script in `/etc/init.d/` whose name starts with `S`, in order (`S10network`, `S50httpd`…), or runs commands directly.
 - **OpenWrt** uses `procd`: services are scripts in `/etc/init.d/`, and the ones enabled at boot are linked from `/etc/rc.d/`.
 - **systemd** systems keep unit files in `/etc/systemd/system/` and `/lib/systemd/system/`.
