@@ -80,7 +80,7 @@ const phoneActions = Astro.slots.has('actions') ? await Astro.slots.render('acti
   }
   .body {
     inline-size: 100%;
-    max-inline-size: 76rem;
+    max-inline-size: var(--page-max);
     margin-inline: auto;
   }
   .body.with-outline {
@@ -93,8 +93,8 @@ const phoneActions = Astro.slots.has('actions') ? await Astro.slots.render('acti
     align-content: start;
     gap: 1.75rem;
     min-inline-size: 0;
-    max-inline-size: 61.25rem;
-    padding: 1.75rem max(1rem, env(safe-area-inset-left)) 3rem max(1rem, env(safe-area-inset-right));
+    max-inline-size: var(--page-max);
+    padding: 1.75rem max(var(--page-gutter), env(safe-area-inset-left)) 3rem max(var(--page-gutter), env(safe-area-inset-right));
   }
   main:focus {
     outline: none;

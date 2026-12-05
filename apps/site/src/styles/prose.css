@@ -1,10 +1,12 @@
-/* Rendered Markdown (Lessons, Path intros). The reading column is ~680px at 17px. */
+/* Rendered Markdown (Lessons, Path intros). The page around it uses the full width; the reading
+   text itself keeps a comfortable line length. */
 .prose {
   display: grid;
   gap: 1rem;
 }
 
 .prose.reading {
+  max-inline-size: var(--reading-max);
   font-size: var(--text-l);
   line-height: 1.6;
 }

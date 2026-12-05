@@ -46,10 +46,10 @@ const current = sectionOf(pagePath(Astro.locals, Astro.url));
     display: flex;
     align-items: center;
     gap: 1rem;
-    max-inline-size: 76rem;
+    max-inline-size: var(--page-max);
     min-block-size: 3.5rem;
     margin-inline: auto;
-    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+    padding-inline: max(var(--page-gutter), env(safe-area-inset-left)) max(var(--page-gutter), env(safe-area-inset-right));
   }
   ul {
     display: flex;

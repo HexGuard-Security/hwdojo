@@ -158,7 +158,7 @@ p {
   border-block-end: 1px solid var(--line);
 }
 .site-notice p {
-  max-inline-size: 76rem;
+  max-inline-size: var(--page-max);
   margin: 0 auto;
 }
 
