@@ -315,7 +315,7 @@ if (root && wide) {
         toolNames: messages<string>('tool-names'),
       });
     }
-    if (document.querySelector('[data-swd-status]')) {
+    if (document.querySelector('[data-swd-status], [data-dump-viewer]')) {
       debug = setUpDebug({
         send: (command) => host.send(command),
         announce,

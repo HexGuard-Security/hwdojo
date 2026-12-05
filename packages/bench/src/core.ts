@@ -1,5 +1,5 @@
 import { AvrBoard } from './engines/avr.ts';
-import { Rp2040Board, flashWith } from './engines/rp2040.ts';
+import { FlashChip, Rp2040Board, flashWith } from './engines/rp2040.ts';
 import { loadBin, loadHex } from './hex.ts';
 import type { BoardEngine } from './engines/engine.ts';
 import type { BenchCommand, BenchEvent } from './protocol.ts';
@@ -41,6 +41,8 @@ export class BenchCore {
           // The flash chip's contents: the image, then whatever the SWD probe programs. A target
           // reset rebuilds the board around the same chip; a Bench reset boots a new core from the image.
           const flash = flashWith(Uint8Array.from(atob(command.firmware.data), (c) => c.charCodeAt(0)));
+          // The same chip, as an SPI flash programmer on a test clip reaches it.
+          const clipped = new FlashChip(flash);
           let rack: ToolRack | null = null;
           const build = () => {
             const b = new Rp2040Board(board.id, flash, emit, { onTx: (byte, cycle) => rack?.onDeviceTx(byte, cycle) });
@@ -53,6 +55,7 @@ export class BenchCore {
               uartBaud: () => b.uartBaud(),
               writeRx: (bytes: number[]) => b.writeRx(bytes),
               debugPort: () => b,
+              spiFlash: () => clipped,
             };
           };
           let current = build();
@@ -103,7 +106,7 @@ export class BenchCore {
         return;
       case 'add-file': {
         if (!this.engine || !/^[\w.-]{1,64}$/.test(command.name) || command.data.length > BenchCore.MAX_FILE) return;
-        if (command.source === 'swd-probe') return; // only the probe itself makes dumps
+        if (command.source === 'swd-probe' || command.source === 'spi-programmer') return; // only the Tools themselves make dumps
         const data = new Uint8Array(command.data);
         this.files.set(command.name, data);
         this.pending.push({ type: 'artifact', tool: command.source, name: command.name, address: command.address >>> 0, data, at: this.engine.millis() });

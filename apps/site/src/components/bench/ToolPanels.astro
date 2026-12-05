@@ -153,12 +153,39 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
         </div>
       )
     }
-    {!has('multimeter') && !has('logic-analyzer') && !has('swd-probe') && <p class="muted">{t('tools.noneHere')}</p>}
+    {
+      has('spi-programmer') && (
+        <div class="tool">
+          <h3>{TOOLS['spi-programmer']?.name}</h3>
+          {TOOLS['spi-programmer']?.leads.map((lead) => (
+            <label class="field">
+              {`${TOOLS['spi-programmer']?.name} ${lead}`}
+              <select data-lead={`spi-programmer:${lead}`}>
+                <option value="">{t('tools.notConnected')}</option>
+                {pads.map((p) => (
+                  <option value={p.id}>{p.id}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <div class="swd-buttons">
+            <button class="button" type="button" data-spi="probe">
+              {t('tools.spiDetect')}
+            </button>
+            <button class="button" type="button" data-spi="read">
+              {t('tools.spiRead')}
+            </button>
+          </div>
+          <p class="muted small">{t('tools.spiMore')}</p>
+        </div>
+      )
+    }
+    {!has('multimeter') && !has('logic-analyzer') && !has('swd-probe') && !has('spi-programmer') && <p class="muted">{t('tools.noneHere')}</p>}
   </section>
 
   <section role="tabpanel" id="panel-flash" aria-labelledby="seg-flash" class="panel" hidden>
     {
-      has('swd-probe') ? (
+      has('swd-probe') || has('spi-programmer') ? (
         <div class="dump-viewer" data-dump-viewer>
           <h3>{t('tools.dumpViewer')}</h3>
           <p class="muted small" data-dump-empty>
@@ -187,6 +214,16 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
                 {t('tools.dumpFind')}
               </button>
             </form>
+            <form class="dump-row" data-dump-xor>
+              <label for="dump-xor">{t('tools.dumpXor')}</label>
+              <input id="dump-xor" type="text" spellcheck="false" autocomplete="off" placeholder="0x00" aria-describedby="dump-xor-help" />
+              <button class="button" type="submit">
+                {t('tools.dumpXorApply')}
+              </button>
+            </form>
+            <p class="muted small" id="dump-xor-help">
+              {t('tools.dumpXorHelp')}
+            </p>
             <p class="muted small" role="status" data-dump-status />
             <pre class="hex" tabindex="0" role="region" aria-label={t('tools.dumpHex')} data-dump-hex />
             <div class="dump-row">

@@ -95,6 +95,16 @@ export function setUpDebug(opts: {
     if (resume) resume.disabled = !connected || !halted;
   };
 
+  // ---- The SPI flash programmer's buttons: the same commands as its console ----
+  let reads = 0;
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-spi]')) {
+    button.addEventListener('click', () => {
+      const read = button.dataset.spi === 'read';
+      if (read) reads += 1;
+      send({ type: 'tool-input', tool: 'spi-programmer', text: read ? `flashrom -p ch341a_spi -r dump${reads}.bin` : 'flashrom -p ch341a_spi' });
+    });
+  }
+
   // ---- Downloads ----
   const dumps: Dump[] = [];
   const toggle = $<HTMLButtonElement>('[data-downloads-toggle]');
@@ -143,6 +153,8 @@ export function setUpDebug(opts: {
   const stringList = $<HTMLElement>('[data-dump-strings]');
   let current: Dump | null = null;
   let offset = 0;
+  /** XOR key for the text column, strings and search (0: none), to read obfuscated data. */
+  let xorKey = 0;
   let mark: { from: number; to: number } | null = null;
   /** The bytes just patched, to mark when their file comes back from the Worker. */
   let pendingMark: { name: string; from: number; to: number } | null = null;
@@ -165,7 +177,7 @@ export function setUpDebug(opts: {
         const at = row + i;
         return mark && at >= mark.from && at < mark.to ? `[${s}]` : s;
       });
-      const ascii = bytes.map((b) => (b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : '.')).join('');
+      const ascii = bytes.map((raw) => raw ^ xorKey).map((b) => (b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : '.')).join('');
       line.textContent = `${hex(address + row)}  ${cells.join(' ').padEnd(16 * 3 - 1)}  ${ascii}\n`;
       if (mark && mark.from < row + 16 && mark.to > row) {
         const m = document.createElement('mark');
@@ -184,7 +196,7 @@ export function setUpDebug(opts: {
   };
   const renderStrings = () => {
     if (!current || !stringList) return;
-    const found = strings(current.data, current.address);
+    const found = strings(xorKey ? current.data.map((b) => b ^ xorKey) : current.data, current.address);
     stringList.replaceChildren(
       ...(found.length
         ? found.map((s) => {
@@ -247,7 +259,9 @@ export function setUpDebug(opts: {
     if (!current) return;
     const needle = ($<HTMLInputElement>('#dump-search')?.value ?? '').toLowerCase();
     if (!needle) return;
-    const haystack = String.fromCharCode(...current.data).toLowerCase();
+    let haystack = '';
+    for (let i = 0; i < current.data.length; i += 8192) haystack += String.fromCharCode(...current.data.subarray(i, i + 8192).map((b) => b ^ xorKey));
+    haystack = haystack.toLowerCase();
     let at = haystack.indexOf(needle, lastFind + 1);
     if (at < 0) at = haystack.indexOf(needle);
     lastFind = at;
@@ -259,6 +273,18 @@ export function setUpDebug(opts: {
     }
     if (viewStatus) viewStatus.textContent = text;
     announce(text);
+  });
+
+  // XOR: the text column, the strings and search read every byte XOR the key (the hex stays as stored).
+  $<HTMLFormElement>('[data-dump-xor]')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = ($<HTMLInputElement>('#dump-xor')?.value ?? '').trim();
+    const key = raw === '' ? 0 : /^(0x)?[0-9a-f]{1,2}$/i.test(raw) ? Number.parseInt(raw.replace(/^0x/i, ''), 16) : Number.NaN;
+    if (Number.isNaN(key)) return say(t('tools.dumpXorBad'));
+    xorKey = key;
+    renderHex();
+    renderStrings();
+    say(key ? t('tools.dumpXorOn', { key: `0x${key.toString(16).padStart(2, '0')}` }) : t('tools.dumpXorOff'));
   });
 
   // Open a file from the Learner's computer: it stays in this tab, like every Bench file.

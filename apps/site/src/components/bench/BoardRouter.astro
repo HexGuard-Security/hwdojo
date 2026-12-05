@@ -1,0 +1,143 @@
+---
+import type { PadInfo } from '@hwdojo/bench';
+/**
+ * The hwdojo-router: an RP2040 next to its SPI flash chip U3 (a W25Q16 in an 8-pin SOIC package,
+ * pin 1 by the dot), two Ethernet jacks, a status LED, the processor's reset test point TP1 and a
+ * four-pad console header J1–J4. U3's pins are pads a test clip's leads attach to. Pads are one tab
+ * stop; arrow keys move between them (roving focus, from the Bench script).
+ */
+interface Props {
+  pads: PadInfo[];
+}
+const { pads } = Astro.props;
+/** Where each pad sits: U3's pins in the standard SOIC layout (1–4 down the left, 5–8 up the right), then TP1 and the header. */
+const at = (id: string, i: number): { x: number; y: number; r: number; label: { x: number; y: number; anchor: string } } => {
+  const pin = /^U3-(\d)$/.exec(id);
+  if (pin) {
+    const n = Number(pin[1]);
+    const left = n <= 4;
+    const row = left ? n - 1 : 8 - n;
+    const x = left ? 202 : 298;
+    const y = 82 + row * 22;
+    return { x, y, r: 7, label: { x: left ? x - 12 : x + 12, y: y + 4, anchor: left ? 'end' : 'start' } };
+  }
+  if (id === 'TP1') return { x: 112, y: 210, r: 9, label: { x: 112, y: 236, anchor: 'middle' } };
+  const h = Number(/^J(\d)$/.exec(id)?.[1] ?? i);
+  return { x: 250 + (h - 1) * 38, y: 210, r: 10, label: { x: 250 + (h - 1) * 38, y: 240, anchor: 'middle' } };
+};
+---
+
+<svg class="board-router" viewBox="0 0 420 260" data-board="hwdojo-router" aria-labelledby="router-title">
+  <title id="router-title">hwdojo-router board</title>
+  <rect x="10" y="10" width="400" height="240" rx="14" class="pcb"></rect>
+  <rect x="40" y="56" width="92" height="92" rx="4" class="chip"></rect>
+  <text x="86" y="100" text-anchor="middle" class="chip-label">RP2040</text>
+  <text x="86" y="116" text-anchor="middle" class="chip-label small">B2</text>
+  <rect x="210" y="66" width="80" height="96" rx="4" class="chip"></rect>
+  <circle cx="222" cy="78" r="4" class="pin1"></circle>
+  <text x="250" y="114" text-anchor="middle" class="chip-label small">25Q16JV</text>
+  <text x="250" y="58" text-anchor="middle" class="silk small">U3</text>
+  <rect x="356" y="48" width="40" height="30" rx="3" class="jack"></rect>
+  <rect x="356" y="86" width="40" height="30" rx="3" class="jack"></rect>
+  <text x="376" y="130" text-anchor="middle" class="silk small">LAN</text>
+  <g data-led="STATUS">
+    <rect x="367" y="146" width="18" height="10" rx="2" class="led" data-led-body></rect>
+    <text x="376" y="172" class="silk small" text-anchor="middle">STATUS</text>
+  </g>
+  <text x="112" y="190" text-anchor="middle" class="silk small">RESET</text>
+  <rect x="226" y="194" width="168" height="34" rx="6" class="header"></rect>
+  <text x="232" y="188" class="silk small">CONSOLE</text>
+  <g role="group" aria-label="Pads: flash chip pins, reset test point and console header" data-pads>
+    {
+      pads.map((pad, i) => {
+        const p = at(pad.id, i);
+        return (
+          <g class="pad" data-pad={pad.id} role="button" tabindex={i === 0 ? 0 : -1} aria-label={`${pad.id}, pad, not connected`}>
+            <circle cx={p.x} cy={p.y} r={p.r} class="pad-copper" />
+            <text x={p.label.x} y={p.label.y} text-anchor={p.label.anchor} class="silk small">
+              {pad.id}
+            </text>
+          </g>
+        );
+      })
+    }
+  </g>
+  <text x="400" y="34" text-anchor="end" class="silk">hwdojo-router rev B</text>
+</svg>
+
+<style>
+  .board-router {
+    inline-size: min(100%, 34rem);
+    block-size: auto;
+  }
+  .pcb {
+    fill: #1e4a36;
+  }
+  .chip {
+    fill: #1b1c1f;
+  }
+  .connector {
+    fill: #1b1c1f;
+    stroke: #f4f1e6;
+    stroke-width: 1;
+  }
+  .jack {
+    fill: #c9cbd1;
+    stroke: #8a8d94;
+    stroke-width: 1;
+  }
+  .pin1 {
+    fill: #8a8d94;
+  }
+  .header {
+    fill: none;
+    stroke: #f4f1e6;
+    stroke-dasharray: 4 3;
+  }
+  .chip-label {
+    fill: #c9cbd1;
+    font: 11px ui-monospace, monospace;
+  }
+  .small {
+    font-size: 9px;
+  }
+  .silk {
+    fill: #f4f1e6;
+    font: 11px ui-monospace, monospace;
+  }
+  .pad {
+    cursor: pointer;
+    outline: none;
+  }
+  .pad-copper {
+    fill: #c8a15a;
+    stroke: #f4f1e6;
+    stroke-width: 1.5;
+  }
+  .pad:focus-visible .pad-copper,
+  .pad[data-drop='true'] .pad-copper {
+    stroke: #7d96f7;
+    stroke-width: 4;
+  }
+  .pad[data-connected='true'] .pad-copper {
+    fill: #e8c27a;
+  }
+  .led {
+    fill: #1f4a2a;
+    transition: fill 80ms linear;
+  }
+  .led[data-on='true'] {
+    fill: #46d37b;
+    filter: drop-shadow(0 0 6px #46d37b);
+  }
+  .led[data-blinking='true'][data-reduced='true'] {
+    fill: #3cb36a;
+    filter: none;
+    outline: 2px dashed #46d37b;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .led {
+      transition: none;
+    }
+  }
+</style>

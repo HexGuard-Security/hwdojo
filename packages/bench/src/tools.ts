@@ -1,6 +1,7 @@
 import type { DebugPort } from './engines/rp2040.ts';
 import type { BenchEvent } from './protocol.ts';
 import { BAUD_RATES, type BoardInfo, type PadSignal, TOOLS } from './registry.ts';
+import { type SpiChip, SpiProgrammer } from './spi.ts';
 import { SwdProbe } from './swd.ts';
 import { type Edge, frameEdges, measure, receive } from './uart.ts';
 
@@ -13,6 +14,8 @@ export interface ToolTarget {
   uartBaud?(): number;
   writeRx?(bytes: number[]): void;
   debugPort?(): DebugPort | null;
+  /** The Board's SPI flash chip, as a programmer on a test clip reaches it. */
+  spiFlash?(): SpiChip | null;
 }
 
 const MAX_EDGES = 50_000;
@@ -26,6 +29,10 @@ export class ToolRack {
   private board: BoardInfo;
   private engine: ToolTarget;
   private probe: SwdProbe | null = null;
+  private programmer: SpiProgrammer | null = null;
+  private readonly resetTarget: (halt: boolean) => void;
+  /** The board's processor is held in reset by the programmer's RST lead. */
+  private heldInReset = false;
   private emit: (e: BenchEvent) => void;
   /** tool → lead → pad id */
   private wiring = new Map<string, Map<string, string | null>>();
@@ -44,6 +51,20 @@ export class ToolRack {
     this.board = board;
     this.engine = engine;
     this.emit = emit;
+    this.resetTarget = resetTarget;
+    if (board.tools.includes('spi-programmer')) {
+      const on = (lead: string, signal: PadSignal) => this.lead('spi-programmer', lead) === signal;
+      this.programmer = new SpiProgrammer({
+        tool: 'spi-programmer',
+        chip: () => this.engine.spiFlash?.() ?? null,
+        // Every clip lead on its own pin: power, ground, chip select, clock and both data lines.
+        wiredOk: () => on('GND', 'gnd') && on('VCC', 'vcc') && on('CS', 'spi-cs') && on('CLK', 'spi-clk') && on('MOSI', 'spi-mosi') && on('MISO', 'spi-miso'),
+        resetHeld: () => this.heldInReset,
+        emit,
+        millis: () => this.engine.millis(),
+        file,
+      });
+    }
     if (board.tools.includes('swd-probe')) {
       this.probe = new SwdProbe({
         tool: 'swd-probe',
@@ -80,6 +101,13 @@ export class ToolRack {
     this.emit({ type: 'wired', tool, lead, pad, at: this.engine.millis() });
     if (tool === 'multimeter') this.readMeter();
     this.probe?.wiringChanged();
+    // The programmer's RST lead on the reset pad holds the processor in reset (it stops); taking
+    // it off releases reset, and the board boots again.
+    const held = this.lead('spi-programmer', 'RST') === 'reset' && this.lead('spi-programmer', 'GND') === 'gnd';
+    if (held !== this.heldInReset) {
+      this.heldInReset = held;
+      this.resetTarget(held);
+    }
   }
 
   set(tool: string, key: string, value: number): void {
@@ -109,6 +137,10 @@ export class ToolRack {
       for (const line of text.split('\n')) this.probe?.command(line);
       return;
     }
+    if (tool === 'spi-programmer') {
+      for (const line of text.split('\n')) this.programmer?.command(line);
+      return;
+    }
     if (tool !== 'uart-adapter') return;
     if (this.lead('uart-adapter', 'TX') !== 'uart-rx' || this.lead('uart-adapter', 'GND') !== 'gnd') return;
     const deviceBaud = this.engine.uartBaud?.() || 9600;
@@ -124,7 +156,8 @@ export class ToolRack {
     const v = this.lead('multimeter', 'V');
     if (!com || !v) return;
     // SWCLK is held low; SWDIO idles high; a pad that goes nowhere floats (no reading).
-    const level = (s: PadSignal) => (s === 'gnd' || s === 'swclk' ? 0 : 3.3);
+    // Ground, a clock held low and a reset pad held down read 0 V; everything else idles at 3.3 V.
+    const level = (s: PadSignal) => (s === 'gnd' || s === 'swclk' || s === 'spi-clk' || (s === 'reset' && this.heldInReset) ? 0 : 3.3);
     const floating = com === 'nc' || v === 'nc';
     const volts = !floating && (com === 'gnd' || v === 'gnd') ? level(v) - level(com) : null; // no ground on either lead: nothing to read against
     this.emit({ type: 'meter', tool: 'multimeter', volts: volts === null ? null : Math.round(volts * 100) / 100, at: this.engine.millis() });

@@ -5,6 +5,7 @@ import BrandMark from '../../../components/BrandMark.astro';
 import { BOARDS, TOOLS } from '@hwdojo/bench';
 import BoardCam from '../../../components/bench/BoardCam.astro';
 import BoardDoorLock from '../../../components/bench/BoardDoorLock.astro';
+import BoardRouter from '../../../components/bench/BoardRouter.astro';
 import BoardSecureGate from '../../../components/bench/BoardSecureGate.astro';
 import BoardUno from '../../../components/bench/BoardUno.astro';
 import ToolDock from '../../../components/bench/ToolDock.astro';
@@ -50,10 +51,10 @@ const board = BOARDS[lab.board.id]!;
 /** One console tab per text stream: the Board's own USB serial, and each Tool with a terminal. */
 const consoles = [
   ...(board.usbSerial ? [{ port: 'usb', label: t('bench.usbSerial'), input: false, prompt: '' }] : []),
-  ...lab.tools.filter((id) => TOOLS[id]?.console).map((id) => ({ port: id, label: TOOLS[id]?.name ?? id, input: true, prompt: id === 'swd-probe' ? t('tools.typeSwd') : t('tools.type') })),
+  ...lab.tools.filter((id) => TOOLS[id]?.console).map((id) => ({ port: id, label: TOOLS[id]?.name ?? id, input: true, prompt: id === 'swd-probe' ? t('tools.typeSwd') : id === 'spi-programmer' ? t('tools.typeSpi') : t('tools.type') })),
 ];
 /** Tools whose output becomes files (memory dumps) get the Downloads menu. */
-const makesFiles = lab.tools.includes('swd-probe');
+const makesFiles = lab.tools.includes('swd-probe') || lab.tools.includes('spi-programmer');
 /** The Board's own LED, named as on its silkscreen. */
 const boardLed = board.id === 'arduino-uno' ? 'L' : board.engine === 'rp2040js' ? 'STATUS' : null;
 // Tool strings as raw templates (the client fills them), so the page doesn't ship the catalogue.
@@ -123,6 +124,8 @@ const flagMessages = Object.fromEntries(
             <BoardSecureGate pads={board.pads} />
           ) : board.id === 'hwdojo-doorlock' ? (
             <BoardDoorLock pads={board.pads} />
+          ) : board.id === 'hwdojo-router' ? (
+            <BoardRouter pads={board.pads} />
           ) : (
             <BoardCam pads={board.pads} />
           )}

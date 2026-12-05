@@ -5,7 +5,7 @@
  */
 
 /** What a pad carries electrically. */
-export type PadSignal = 'gnd' | 'vcc' | 'uart-tx' | 'uart-rx' | 'swdio' | 'swclk' | 'nc';
+export type PadSignal = 'gnd' | 'vcc' | 'uart-tx' | 'uart-rx' | 'swdio' | 'swclk' | 'nc' | 'spi-cs' | 'spi-clk' | 'spi-mosi' | 'spi-miso' | 'reset';
 
 export interface PadInfo {
   id: string;
@@ -75,6 +75,32 @@ export const BOARDS: Record<string, BoardInfo> = {
     ],
     usbSerial: false,
   },
+  'hwdojo-router': {
+    id: 'hwdojo-router',
+    name: 'hwdojo-router home router',
+    engine: 'rp2040js',
+    mcu: 'RP2040',
+    tools: ['spi-programmer', 'multimeter', 'uart-adapter'],
+    // The SPI flash chip U3 in a SOIC-8 package: its pins in their datasheet order (pin 1 by the dot).
+    // WP# and HOLD# are tied high on the board. Then the processor's reset test point and a
+    // four-pad console header, in no guessable order.
+    pads: [
+      { id: 'U3-1', signal: 'spi-cs' },
+      { id: 'U3-2', signal: 'spi-miso' },
+      { id: 'U3-3', signal: 'vcc' },
+      { id: 'U3-4', signal: 'gnd' },
+      { id: 'U3-5', signal: 'spi-mosi' },
+      { id: 'U3-6', signal: 'spi-clk' },
+      { id: 'U3-7', signal: 'vcc' },
+      { id: 'U3-8', signal: 'vcc' },
+      { id: 'TP1', signal: 'reset' },
+      { id: 'J1', signal: 'uart-rx' },
+      { id: 'J2', signal: 'gnd' },
+      { id: 'J3', signal: 'uart-tx' },
+      { id: 'J4', signal: 'vcc' },
+    ],
+    usbSerial: false,
+  },
 };
 
 export interface ToolInfo {
@@ -91,6 +117,9 @@ export const TOOLS: Record<string, ToolInfo> = {
   multimeter: { id: 'multimeter', name: 'Multimeter', leads: ['COM', 'V'], console: false },
   'logic-analyzer': { id: 'logic-analyzer', name: 'Logic analyzer', leads: ['GND', 'CH0'], console: false },
   'swd-probe': { id: 'swd-probe', name: 'SWD probe', leads: ['GND', 'SWDIO', 'SWCLK'], console: true },
+  // A CH341A-style programmer on an SOIC-8 test clip, driven with flashrom-style commands. RST is a
+  // spare lead to hold the board's processor in reset while reading.
+  'spi-programmer': { id: 'spi-programmer', name: 'SPI flash programmer', leads: ['GND', 'VCC', 'CS', 'CLK', 'MOSI', 'MISO', 'RST'], console: true },
 };
 
 /** Baud rates the UART adapter offers. */

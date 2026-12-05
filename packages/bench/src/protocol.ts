@@ -29,7 +29,7 @@ export type BenchCommand =
   | { type: 'add-file'; name: string; source: FileSource; address: number; data: Uint8Array };
 
 /** Where a Bench file came from: a Tool's dump, a file the Learner opened, or a dump they patched. */
-export type FileSource = 'swd-probe' | 'opened' | 'patched';
+export type FileSource = 'swd-probe' | 'spi-programmer' | 'opened' | 'patched';
 
 export type BenchEvent =
   | { type: 'booted'; board: string; at: number }

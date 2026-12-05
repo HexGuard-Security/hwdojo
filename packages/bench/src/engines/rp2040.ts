@@ -40,8 +40,11 @@ export function flashWith(image: Uint8Array): Uint8Array {
  * status, JEDEC and unique ID. Firmware never writes its own flash; the SWD
  * probe programs it (Rp2040Board.programFlash).
  */
-class FlashChip {
+export class FlashChip {
   private readonly data: Uint8Array;
+  get size(): number {
+    return this.data.length;
+  }
   private selected = false;
   private cmd = -1;
   private addr = 0;

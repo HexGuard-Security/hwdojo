@@ -20,15 +20,28 @@ export interface BenchView {
   /**
    * The Bench's files: Tool dumps (`tool` is the Tool) and files the Learner added
    * (`opened` from their computer, `patched` in the Dump viewer). Where each starts,
-   * how big it is, and whether the Learner downloaded it.
+   * how big it is, whether the Learner downloaded it, and a fingerprint of its bytes (two files
+   * with the same fingerprint hold the same bytes, such as two matching flash reads).
    */
-  artifacts(): { name: string; tool: string; address: number; size: number; downloaded: boolean }[];
+  artifacts(): { name: string; tool: string; address: number; size: number; downloaded: boolean; fingerprint: string }[];
   /** What the SWD probe wrote to the target, in order: bus writes (`memory`) and flash programming. */
   writes(tool: string): { kind: 'memory' | 'flash'; address: number; size: number; file: string | null; verified: boolean }[];
   /** How many times the Learner reset the Bench. */
   readonly resets: number;
   /** Whether the Learner's Flag for this Lab has been accepted. */
   readonly flagAccepted: boolean;
+}
+
+/** A quick 64-bit FNV-1a of a file's bytes, as hex: equal files, equal fingerprints. */
+export function fingerprint(data: Uint8Array): string {
+  let a = 0x811c9dc5;
+  let b = 0x050c5d1f;
+  for (let i = 0; i < data.length; i++) {
+    a = Math.imul(a ^ data[i]!, 0x01000193) >>> 0;
+    b = Math.imul(b ^ data[i]!, 0x01000193) >>> 0;
+    b = (b + (a >>> 13)) >>> 0;
+  }
+  return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
 }
 
 /** A Check: a pure predicate over the BenchView. No timers, no state of its own. */
@@ -48,7 +61,7 @@ export class BenchState {
   private flag = false;
   private debugs = new Map<string, { connected: boolean; halted: boolean; idcode: number | null; connects: number; halts: number }>();
   private writeLog = new Map<string, { kind: 'memory' | 'flash'; address: number; size: number; file: string | null; verified: boolean }[]>();
-  private files: { name: string; tool: string; address: number; size: number; downloaded: boolean; data: Uint8Array }[] = [];
+  private files: { name: string; tool: string; address: number; size: number; downloaded: boolean; data: Uint8Array; fingerprint: string }[] = [];
 
   apply(events: BenchEvent[]): void {
     for (const e of events) {
@@ -73,7 +86,7 @@ export class BenchState {
         });
       } else if (e.type === 'artifact') {
         // A file of the same name replaces the earlier one, as saving over a file would.
-        this.files = [...this.files.filter((f) => f.name !== e.name), { name: e.name, tool: e.tool, address: e.address, size: e.data.length, downloaded: false, data: e.data }];
+        this.files = [...this.files.filter((f) => f.name !== e.name), { name: e.name, tool: e.tool, address: e.address, size: e.data.length, downloaded: false, data: e.data, fingerprint: fingerprint(e.data) }];
       } else if (e.type === 'write') {
         const { kind, address, size, file, verified } = e;
         this.writeLog.set(e.tool, [...(this.writeLog.get(e.tool) ?? []), { kind, address, size, file, verified }]);
@@ -132,7 +145,7 @@ export class BenchState {
       readings: (tool: string) => [...(meter.get(tool) ?? [])],
       captures: (tool: string) => (caps.get(tool) ?? []).map((c) => ({ ...c })),
       debug: (tool: string) => ({ ...(debugs.get(tool) ?? { connected: false, halted: false, idcode: null, connects: 0, halts: 0 }) }),
-      artifacts: () => files.map((f) => ({ name: f.name, tool: f.tool, address: f.address, size: f.size, downloaded: f.downloaded })),
+      artifacts: () => files.map((f) => ({ name: f.name, tool: f.tool, address: f.address, size: f.size, downloaded: f.downloaded, fingerprint: f.fingerprint })),
       writes: (tool: string) => (writeLog.get(tool) ?? []).map((w) => ({ ...w })),
       resets: this.resetCount,
       flagAccepted: this.flag,

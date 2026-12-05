@@ -95,6 +95,10 @@ The Firmware analysis Path picks up from here: splitting the image into its part
 
 Not every device uses SPI NOR. Larger devices store firmware on [NAND](term:nand-flash) flash or [eMMC](term:emmc), which hold gigabytes and need different tools. Raw NAND has bad blocks and error-correcting codes in its dumps, and eMMC is read like an SD card. The method is the same idea: identify the chip, find its datasheet, read it, and verify the read. The tooling is a subject of its own.
 
+## Try it on the Bench
+
+[Dump a router's SPI flash](lab:spi-flash-dump) puts a home router's flash chip in front of you, with a multimeter and a programmer on a test clip. Find the chip's power pins, clip on and identify it, then read it twice and see what back-powering does to the result. Fix it, get a dump you can trust, and decode the secret in its config partition.
+
 ## Recap
 
 - SPI uses four lines: SCLK, MOSI, MISO and CS#. There are no addresses: chip select picks the chip.
