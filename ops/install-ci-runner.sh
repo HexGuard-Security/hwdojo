@@ -21,6 +21,8 @@ fi
 log "Postgres role on the dev/test cluster (:5433)"
 sudo -u postgres psql -p 5433 -qAt -c "select 1 from pg_roles where rolname = '$CI_USER'" | grep -q 1 ||
   sudo -u postgres psql -p 5433 -q -c "create role \"$CI_USER\" login createdb"
+# DROP DATABASE … WITH (FORCE) must also end autovacuum workers in a test database: that needs pg_signal_backend.
+sudo -u postgres psql -p 5433 -q -c "grant pg_signal_backend to \"$CI_USER\""
 
 if [ ! -x "$dir/run.sh" ]; then
   version=$(curl -fsSL https://api.github.com/repos/actions/runner/releases/latest | sed -n 's/.*"tag_name": "v\([^"]*\)".*/\1/p')

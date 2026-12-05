@@ -93,6 +93,10 @@ Secrets from firmware can unlock real devices and real services that belong to o
 - Keep them out of public notes, screenshots and repositories.
 - If you find a shared secret that affects other people's devices, report it to the vendor through their security contact, as described in [Legal and ethical ground rules](lesson:getting-started/legal-and-ethics).
 
+## Try it on the Bench
+
+[From flash dump to console login](lab:dump-to-login) gives you a home router with a console that asks for a login. Dump its flash, unpack the root filesystem on your own machine, find the account a technician uses and where its password is set, then log in on the console.
+
 ## Recap
 
 - Start with `/etc/passwd` and `/etc/shadow`, start-up scripts, configuration files and PEM keys.

@@ -18,6 +18,7 @@ modules:
     items:
       - lesson: hunting-secrets
       - lesson: reading-what-you-found
+      - lab: dump-to-login
 ---
 Firmware is the software a device runs, and most of what a product does is decided there. This Path starts with a firmware image, whether downloaded, captured or read off a flash chip, and takes it apart: the headers and compressed parts, the filesystem inside, and finally the files that matter, where credentials, keys and forgotten debug services are found.
 
