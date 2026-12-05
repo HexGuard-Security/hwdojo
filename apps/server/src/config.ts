@@ -26,6 +26,8 @@ export interface Config {
   mail: { transport: MailTransport; resendApiKey?: string; stagingAllowlist: string[]; resendWebhookSecret?: string };
   /** Campaigns (#170): the second Resend account, sending from news.hwdojo.com. Absent until the owner sets it up. */
   marketing?: { resendApiKey: string; webhookSecret?: string };
+  /** Campaigns (#171): the Privacy Policy version covering marketing email (Send is off until it's in effect), and the plan's daily cap. */
+  campaigns: { privacyVersion: string | null; dailyCap: number | null };
   /** Absent only in test and development, where Turnstile is skipped. */
   turnstileSecret?: string;
   /** Version (effective date) of the Terms a new Account accepts. */
@@ -90,6 +92,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     serverManifest: resolve(env.SERVER_MANIFEST ?? resolve(import.meta.dirname, '../../../build/server-manifest.json')),
     contentDir: resolve(env.CONTENT_DIR ?? resolve(import.meta.dirname, '../../../content')),
     mediaDir: mediaDirFor(env),
+    campaigns: { privacyVersion: env.MARKETING_PRIVACY_VERSION ?? null, dailyCap: Number(env.MARKETING_DAILY_CAP) > 0 ? Number(env.MARKETING_DAILY_CAP) : null },
     ...(env.MARKETING_RESEND_API_KEY ? { marketing: { resendApiKey: env.MARKETING_RESEND_API_KEY, ...(env.MARKETING_RESEND_WEBHOOK_SECRET ? { webhookSecret: env.MARKETING_RESEND_WEBHOOK_SECRET } : {}) } } : {}),
     ...(appEnv === 'test' && env.CONTENT_LOCK_QUIET_MS ? { lockQuietMs: Number(env.CONTENT_LOCK_QUIET_MS) } : {}),
     baseUrl: env.BASE_URL ?? `http://127.0.0.1:${env.PORT ?? 4173}`,

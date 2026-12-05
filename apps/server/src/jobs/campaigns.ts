@@ -11,6 +11,7 @@ import { suppressUndeliverable } from '../email/deliverability.ts';
 import { createMarketingMailer } from '../email/index.ts';
 import { recordEmails } from '../email/record.ts';
 import { MarketingConsent } from '../marketing/consent.ts';
+import { campaignStack } from '../marketing/campaigns.ts';
 import { CampaignSender } from '../marketing/sender.ts';
 import { loadManifest } from '../services.ts';
 
@@ -23,7 +24,8 @@ try {
   } else {
     const manifest = loadManifest(config);
     const mailer = recordEmails(suppressUndeliverable(transport, database.db), database.db, systemClock);
-    const sender = new CampaignSender(database.db, systemClock, mailer, new MarketingConsent(database.db, systemClock, config.authSecret), { baseUrl: config.baseUrl, address: manifest.sellerAddress ?? 'hwdojo' });
+    const consent = new MarketingConsent(database.db, systemClock, config.authSecret);
+    const { sender } = campaignStack(database.db, systemClock, { mailer, consent, baseUrl: config.baseUrl, address: manifest.sellerAddress ?? 'hwdojo', ...config.campaigns }, CampaignSender);
     const result = await sender.run();
     if (result.started + result.sent + result.skipped + result.failed > 0) console.log(JSON.stringify({ msg: 'campaigns', ...result }));
     if (result.failed > 0) process.exitCode = 1;

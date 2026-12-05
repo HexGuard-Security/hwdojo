@@ -8,7 +8,7 @@ import { dailyCounters, pageViewsDaily } from '../schema.ts';
  * no Account id, IP, user agent or any identifier. Nothing here can be joined to
  * a person.
  */
-export type Metric = 'bench_open' | 'pass_offer_view' | 'not_found';
+export type Metric = 'bench_open' | 'pass_offer_view' | 'not_found' | 'campaign_visit';
 
 const BOT = /bot|crawl|spider|slurp|bingpreview|mediapartners|facebookexternalhit|embedly|quora link preview|whatsapp|telegram|discord|preview|lighthouse|pagespeed|gtmetrix|pingdom|uptime|monitor|curl|wget|python|httpie|go-http|java\/|okhttp|axios|node-fetch|undici|libwww|scrapy/i;
 
@@ -102,5 +102,8 @@ export class Counting {
         set: { views: sql`${pageViewsDaily.views} + 1` },
       });
     if (page === '/pricing') await this.increment('pass_offer_view', 'pricing');
+    // A visit from a Campaign's link (#171): counted per Campaign, never per person.
+    const campaign = new URL(request.url).searchParams.get('utm_campaign') ?? '';
+    if (/^campaign-\d{1,12}$/.test(campaign)) await this.increment('campaign_visit', campaign);
   }
 }

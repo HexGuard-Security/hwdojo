@@ -131,10 +131,23 @@ describe('sending a Campaign', () => {
     const clock = fixedClock(NOW);
     const s = sender(clock, p.mailer());
     const c = await campaign();
-    await database.current.db.update(campaigns).set({ state: 'scheduled', scheduledAt: new Date(NOW.getTime() + 60_000), audience: { kind: 'group', userIds: [id(1), id(2), id(10)] } }).where(eq(campaigns.id, c));
-    expect((await s.run()).started).toBe(0);
+    const grouped = new CampaignSender(database.current.db, clock, p.mailer(), new MarketingConsent(database.current.db, clock, 'test-secret'), { baseUrl: BASE, address: ADDRESS, audience: async () => [id(1), id(2), id(10)] });
+    await database.current.db.update(campaigns).set({ state: 'scheduled', scheduledAt: new Date(NOW.getTime() + 60_000), audience: { kind: 'joined', days: 7 } }).where(eq(campaigns.id, c));
+    expect((await grouped.run()).started).toBe(0);
     clock.advance(61_000);
-    expect(await s.run()).toMatchObject({ started: 1, sent: 2 });
+    expect(await grouped.run()).toMatchObject({ started: 1, sent: 2 });
+    expect(s).toBeTruthy();
+  });
+
+  it('a schedule missed by more than 6 hours waits for confirmation', async () => {
+    const p = provider();
+    const clock = fixedClock(NOW);
+    const s = sender(clock, p.mailer());
+    const c = await campaign();
+    await database.current.db.update(campaigns).set({ state: 'scheduled', scheduledAt: new Date(NOW.getTime() - 7 * 3600_000) }).where(eq(campaigns.id, c));
+    expect(await s.run()).toMatchObject({ started: 0, late: 1, sent: 0 });
+    expect((await database.current.db.select({ state: campaigns.state }).from(campaigns).where(eq(campaigns.id, c)))[0]!.state).toBe('waiting');
+    expect(await s.start(c)).toBe(207);
   });
 });
 

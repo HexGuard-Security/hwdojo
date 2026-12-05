@@ -2,6 +2,7 @@ import { Body, Container, Head, Heading, Html, Img, Preview, Section, Text } fro
 import { render } from '@react-email/render';
 import { type Currency, formatMoney } from '@hwdojo/shared';
 import { createElement as h, type ReactNode } from 'react';
+import { bodyText, type Inline, parseBody } from '../marketing/body.ts';
 
 /*
  * React Email templates, written with createElement because the server runs TypeScript directly
@@ -276,20 +277,33 @@ export async function supportReplyEmail(p: { body: string; original: string; sen
 }
 
 /**
- * A Campaign (#170, #171): product news and new Labs. The body is plain paragraphs here (the block
- * editor's richer blocks arrive with #171); the footer always carries why it came, the seller's
- * address and a visible Unsubscribe link. No tracking pixel, and links are never rewritten.
+ * A Campaign (#170, #171): product news and new Labs, in the one frame. The body is the editor's
+ * email-safe blocks (marketing/body.ts); the footer always carries why it came, the seller's address
+ * and a visible Unsubscribe link. No tracking pixel; only hwdojo links carry the Campaign tag.
  */
-export async function campaignEmail(p: { subject: string; preview: string; body: string; unsubscribeUrl: string; address: string }): Promise<RenderedEmail> {
-  const paragraphs = p.body.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean);
+export async function campaignEmail(p: { subject: string; preview: string; body: string; tag?: string; unsubscribeUrl: string; address: string }): Promise<RenderedEmail> {
+  const blocks = parseBody(p.body, p.tag ?? 'campaign');
   const why = 'You get this because you said yes to product news and new Labs from hwdojo.';
+  const parts = (list: Inline[]) =>
+    list.map((x, i) => {
+      const style = { fontWeight: x.bold ? 700 : undefined, fontStyle: x.italic ? 'italic' : undefined };
+      return x.href ? h('a', { key: i, href: x.href, style: { ...style, color: '#0b6b3a' } }, x.text) : x.bold || x.italic ? h('span', { key: i, style }, x.text) : x.text;
+    });
+  const nodes: ReactNode[] = blocks.map((b, i) => {
+    if (b.kind === 'heading') return h(Heading, { key: i, as: 'h2', style: { ...styles.heading, fontSize: '19px', margin: '20px 0 8px' }, className: 't' }, ...parts(b.parts));
+    if (b.kind === 'list') return h(b.ordered ? 'ol' : 'ul', { key: i, style: { ...styles.text, paddingLeft: '22px' }, className: 't' }, ...b.items.map((it, j) => h('li', { key: j, style: { margin: '0 0 4px' } }, ...parts(it))));
+    if (b.kind === 'button')
+      return h(Section, { key: i, style: { margin: '8px 0 16px' } }, h('a', { href: b.href, style: { display: 'inline-block', backgroundColor: '#0b6b3a', color: '#ffffff', fontWeight: 700, fontSize: '17px', lineHeight: '24px', padding: '12px 20px', borderRadius: '10px', textDecoration: 'none' } }, b.text));
+    return h(Text, { key: i, style: styles.text, className: 't' }, ...parts(b.parts));
+  });
+  const first = blocks.find((b) => b.kind === 'paragraph');
   const html = await frame({
-    preview: p.preview || paragraphs[0]?.slice(0, 90) || p.subject,
+    preview: p.preview || (first && first.kind === 'paragraph' ? first.parts.map((x) => x.text).join('').slice(0, 90) : '') || p.subject,
     heading: p.subject,
     children: [
-      ...paragraphs.map((t) => h(Text, { style: { ...styles.text, whiteSpace: 'pre-wrap' }, className: 't' }, t)),
+      ...nodes,
       h(Section, { style: { borderTop: '1px solid #d0d7dd', marginTop: '20px', paddingTop: '12px' } }, muted(why), muted(p.address), h(Text, { style: styles.muted, className: 'm' }, h('a', { href: p.unsubscribeUrl, style: { color: '#46535e' } }, 'Unsubscribe'))),
     ],
   });
-  return { subject: p.subject, text: [p.subject, '', ...paragraphs.flatMap((t) => [t, '']), '--', why, p.address, `Unsubscribe: ${p.unsubscribeUrl}`].join('\n'), html };
+  return { subject: p.subject, text: [p.subject, '', bodyText(blocks), '', '--', why, p.address, `Unsubscribe: ${p.unsubscribeUrl}`].join('\n'), html };
 }

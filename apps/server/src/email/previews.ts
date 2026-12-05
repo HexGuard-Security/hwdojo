@@ -11,7 +11,8 @@ export const EMAIL_PREVIEWS: Record<string, () => Promise<RenderedEmail>> = {
     campaignEmail({
       subject: 'New Lab: dump firmware over SWD',
       preview: 'Attach to a real STM32 in the browser and read its flash.',
-      body: 'The SWD Lab is live: attach to a real STM32 in your browser, halt the core and read its flash.\n\nIt takes about 40 minutes and is part of the Embedded Basics Path.',
+      body: 'The **SWD Lab** is live: attach to a real STM32 in your browser, halt the core and read its flash.\n\n## What you’ll do\n\n- Find the debug pads\n- Halt the core\n- Dump the flash\n\n**[Open the Lab](https://hwdojo.com/labs/swd-dump)**\n\nIt takes about 40 minutes and is part of the [Embedded Basics](https://hwdojo.com/paths/embedded-basics) Path.',
+      tag: 'campaign-1',
       unsubscribeUrl: 'https://hwdojo.com/unsubscribe?u=sample&s=sample',
       address: 'Hexguard Security (OPC) Private Limited, Bengaluru, Karnataka, India',
     }),

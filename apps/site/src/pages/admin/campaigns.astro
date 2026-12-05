@@ -1,0 +1,71 @@
+---
+/** Campaigns (spec #139, ticket #171): product news and new Labs to opted-in Accounts. Admins only. */
+import { t } from '@hwdojo/shared';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout title={t('admin.section.campaigns')} crumbs={[{ label: t('admin.title'), href: '/admin' }, { label: t('admin.section.campaigns') }]} section="campaigns">
+  <h1 class="large-title">{t('admin.section.campaigns')}</h1>
+  <p class="card gate" role="status" data-gate hidden></p>
+  <div class="stack" data-admin hidden>
+    <p class="card notice" role="note" data-privacy-off hidden>{t('admin.camp.privacyOff')}</p>
+    <form class="card new" data-new aria-labelledby="new-h">
+      <h2 id="new-h">{t('admin.camp.new')}</h2>
+      <label for="new-subject">{t('admin.camp.subject')}</label>
+      <div class="row">
+        <input id="new-subject" name="subject" maxlength="200" aria-describedby="new-error" />
+        <button class="button primary" type="submit">{t('admin.camp.create')}</button>
+      </div>
+      <p class="error" id="new-error" role="alert" data-new-error></p>
+    </form>
+    <section class="card" aria-labelledby="list-h">
+      <h2 id="list-h">{t('admin.camp.list')}</h2>
+      <div class="scroll" tabindex="0" role="region" aria-labelledby="list-h">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{t('admin.camp.subject')}</th>
+              <th scope="col">{t('admin.camp.col.state')}</th>
+              <th scope="col" class="num">{t('admin.camp.col.sent')}</th>
+              <th scope="col" class="num">{t('admin.camp.col.visits')}</th>
+              <th scope="col">{t('admin.camp.col.updated')}</th>
+            </tr>
+          </thead>
+          <tbody data-rows aria-busy="true"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</AdminLayout>
+
+<script>
+  import '../../scripts/admin-campaigns.ts';
+</script>
+
+<style>
+  .stack {
+    display: grid;
+    gap: 1rem;
+  }
+  .new h2,
+  section h2 {
+    margin: 0 0 0.5rem;
+    font-size: var(--text-m);
+  }
+  .new {
+    display: grid;
+    gap: 0.375rem;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .row input {
+    flex: 1 1 16rem;
+    min-inline-size: 0;
+  }
+  .num {
+    text-align: end;
+  }
+</style>

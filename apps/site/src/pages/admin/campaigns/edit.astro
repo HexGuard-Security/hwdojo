@@ -1,0 +1,247 @@
+---
+/**
+ * /admin/campaigns/edit?id=… (spec #139, ticket #171): write a Campaign in the block editor's
+ * email-safe blocks, choose who gets it (with a live count), check it (previews and a test send to
+ * yourself), then send now or schedule; stop during a send; read the results.
+ */
+import { t } from '@hwdojo/shared';
+import { content } from '../../../content.ts';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import '../../../styles/editor.css';
+const paths = content.paths.map((p) => ({ slug: p.slug, title: p.title }));
+---
+
+<AdminLayout
+  title={t('admin.camp.page')}
+  crumbs={[{ label: t('admin.title'), href: '/admin' }, { label: t('admin.section.campaigns'), href: '/admin/campaigns' }, { label: t('admin.camp.page') }]}
+  section="campaigns"
+>
+  <h1 class="large-title" data-title>{t('admin.camp.page')}</h1>
+  <p class="card gate" role="status" data-gate hidden></p>
+  <div class="stack" data-admin hidden>
+    <p class="card notice" role="note" data-notice hidden></p>
+    <p class="status" role="status" aria-live="polite" data-status></p>
+
+    <section class="card fields" aria-labelledby="write-h">
+      <h2 id="write-h">{t('admin.camp.write')}</h2>
+      <label for="c-subject">{t('admin.camp.subject')}</label>
+      <input id="c-subject" maxlength="200" data-field="subject" />
+      <label for="c-preview">{t('admin.camp.preview')}</label>
+      <input id="c-preview" maxlength="200" aria-describedby="c-preview-hint" data-field="preview" />
+      <p class="hint" id="c-preview-hint">{t('admin.camp.previewHint')}</p>
+      <p class="hint">{t('admin.camp.blocksHint')}</p>
+      <div class="editor-card" data-editor></div>
+    </section>
+
+    <section class="card" aria-labelledby="who-h">
+      <h2 id="who-h">{t('admin.camp.who')}</h2>
+      <div class="who">
+        <label for="c-audience">{t('admin.camp.audience')}</label>
+        <select id="c-audience" data-audience>
+          <option value="everyone">{t('admin.camp.aud.everyone')}</option>
+          <option value="pass">{t('admin.camp.aud.pass')}</option>
+          <option value="no-pass">{t('admin.camp.aud.no-pass')}</option>
+          <option value="path">{t('admin.camp.aud.path')}</option>
+          <option value="joined">{t('admin.camp.aud.joined')}</option>
+        </select>
+        <label for="c-path" data-path-row hidden>{t('admin.camp.path')}</label>
+        <select id="c-path" data-path data-path-row hidden>
+          {paths.map((p) => <option value={p.slug}>{p.title}</option>)}
+        </select>
+        <label for="c-days" data-days-row hidden>{t('admin.camp.days')}</label>
+        <input id="c-days" type="number" min="1" max="3650" value="30" inputmode="numeric" data-days data-days-row hidden />
+      </div>
+      <p class="count" data-count></p>
+      <p class="warning" role="note" data-cap hidden></p>
+    </section>
+
+    <section class="card" aria-labelledby="check-h">
+      <h2 id="check-h">{t('admin.camp.check')}</h2>
+      <div class="seg" role="group" aria-label={t('admin.camp.previewAs')}>
+        {
+          (['desktop', 'phone', 'dark', 'text'] as const).map((k) => (
+            <button type="button" data-view={k} aria-pressed={k === 'desktop' ? 'true' : 'false'}>
+              {t(`admin.camp.view.${k}`)}
+            </button>
+          ))
+        }
+      </div>
+      <div class="frame-wrap">
+        <iframe title={t('admin.camp.previewFrame')} sandbox="" data-frame></iframe>
+        <pre class="plain" data-plain hidden></pre>
+      </div>
+      <div class="row">
+        <button class="button" type="button" data-test>{t('admin.camp.test')}</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="send-h">
+      <h2 id="send-h">{t('admin.camp.sending')}</h2>
+      <p data-state-line></p>
+      <div class="row" data-draft-actions>
+        <button class="button primary" type="button" data-send>{t('admin.camp.sendNow')}</button>
+        <label for="c-at">{t('admin.camp.at')}</label>
+        <input id="c-at" type="datetime-local" data-at />
+        <button class="button" type="button" data-schedule>{t('admin.camp.schedule')}</button>
+        <button class="button" type="button" data-delete>{t('admin.camp.delete')}</button>
+      </div>
+      <div class="row">
+        <button class="button" type="button" data-cancel hidden>{t('admin.camp.cancel')}</button>
+        <button class="button" type="button" data-stop hidden>{t('admin.camp.stop')}</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="results-h">
+      <h2 id="results-h">{t('admin.camp.results')}</h2>
+      <dl class="results" data-results></dl>
+      <p class="hint" data-tag></p>
+    </section>
+  </div>
+
+  <dialog class="card" data-confirm aria-labelledby="confirm-h">
+    <form method="dialog" class="dialog-form">
+      <h2 id="confirm-h" data-confirm-title></h2>
+      <p class="hint" data-confirm-lede></p>
+      <div class="dialog-actions">
+        <button class="button" value="cancel" formnovalidate>{t('admin.cancel')}</button>
+        <button class="button primary" value="confirm" data-confirm-go></button>
+      </div>
+    </form>
+  </dialog>
+</AdminLayout>
+
+<script>
+  import '../../../scripts/admin-campaign-edit.ts';
+</script>
+
+<style>
+  .stack {
+    display: grid;
+    gap: 1rem;
+  }
+  section h2 {
+    margin: 0 0 0.5rem;
+    font-size: var(--text-m);
+  }
+  .fields {
+    display: grid;
+    gap: 0.375rem;
+  }
+  .fields input {
+    inline-size: 100%;
+  }
+  .editor-card {
+    min-inline-size: 0;
+    padding-inline-start: 4rem;
+    margin-block-start: 0.5rem;
+  }
+  .who {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 20rem);
+    gap: 0.5rem 0.75rem;
+    align-items: center;
+  }
+  .who [hidden] {
+    display: none;
+  }
+  .count {
+    font-weight: 600;
+  }
+  .warning {
+    color: var(--warning-fg, var(--fg));
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-block-start: 0.5rem;
+  }
+  .row [hidden] {
+    display: none;
+  }
+  .seg {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-block-end: 0.5rem;
+  }
+  .seg button {
+    min-block-size: 2.25rem;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+  }
+  .seg button[aria-pressed='true'] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent, #fff);
+  }
+  .frame-wrap {
+    display: grid;
+    justify-items: center;
+    padding: 0.75rem;
+    border-radius: var(--radius-m);
+    background: var(--tint);
+  }
+  iframe {
+    inline-size: 100%;
+    max-inline-size: 640px;
+    block-size: 36rem;
+    border: 0;
+    border-radius: var(--radius-m);
+    background: #fff;
+  }
+  iframe.phone {
+    max-inline-size: 375px;
+  }
+  .plain {
+    inline-size: 100%;
+    max-inline-size: 640px;
+    margin: 0;
+    white-space: pre-wrap;
+    font-size: var(--text-s);
+  }
+  .results {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+    gap: 0.75rem;
+    margin: 0;
+  }
+  .results div {
+    display: grid;
+  }
+  .results dt {
+    color: var(--muted);
+    font-size: var(--text-s);
+  }
+  .results dd {
+    margin: 0;
+    font-size: var(--text-l, 1.375rem);
+    font-variant-numeric: tabular-nums;
+  }
+  .dialog-form {
+    display: grid;
+    gap: 0.5rem;
+    min-inline-size: min(26rem, 86vw);
+  }
+  .dialog-form h2 {
+    margin: 0;
+  }
+  .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+  @media (max-width: 40rem) {
+    .who {
+      grid-template-columns: 1fr;
+    }
+    .editor-card {
+      padding-inline-start: 3.75rem;
+    }
+  }
+</style>

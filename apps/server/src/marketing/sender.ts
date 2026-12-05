@@ -9,10 +9,23 @@ import type { MarketingConsent } from './consent.ts';
 /** Campaigns come from the news. subdomain, through the second Resend account (#170). */
 export const NEWS_FROM = 'hwdojo <news@news.hwdojo.com>';
 export const BATCH_SIZE = 100;
+
+export interface SenderOptions {
+  baseUrl: string;
+  address: string;
+  /** A Campaign's audience → its Accounts (undefined: everyone eligible). Set by the Campaigns service. */
+  audience?: (audience: Record<string, unknown>) => Promise<string[] | undefined>;
+}
 /** A row claimed this long ago and never finished: its sender died mid-send. Retried with the same idempotency key. */
 export const STALE_CLAIM_MS = 10 * 60_000;
 
-export type CampaignState = 'draft' | 'scheduled' | 'sending' | 'sent' | 'stopped' | 'cancelled';
+/** A schedule missed by more than this waits for an Admin to confirm it (#171). */
+export const LATE_MS = 6 * 3600_000;
+
+export type CampaignState = 'draft' | 'scheduled' | 'waiting' | 'sending' | 'sent' | 'stopped';
+
+/** The tag on a Campaign's hwdojo links (utm_campaign), counted per Campaign. */
+export const campaignTag = (id: number) => `campaign-${id}`;
 
 /**
  * The Campaign send pipeline (spec #139, ticket #170): our own Postgres queue, one row per Account
@@ -26,8 +39,8 @@ export class CampaignSender {
   private readonly clock: Clock;
   private readonly mailer: Mailer;
   private readonly consent: MarketingConsent;
-  private readonly opts: { baseUrl: string; address: string };
-  constructor(db: Db, clock: Clock, mailer: Mailer, consent: MarketingConsent, opts: { baseUrl: string; address: string }) {
+  private readonly opts: SenderOptions;
+  constructor(db: Db, clock: Clock, mailer: Mailer, consent: MarketingConsent, opts: SenderOptions) {
     this.db = db;
     this.clock = clock;
     this.mailer = mailer;
@@ -37,7 +50,7 @@ export class CampaignSender {
 
   /** Who a Campaign may go to right now: opted in, address not bounced for Campaigns. */
   private eligible() {
-    return and(eq(users.marketingConsent, true), isNull(users.marketingBouncedAt));
+    return and(eq(users.marketingConsent, true), isNull(users.marketingBouncedAt), eq(users.emailUndeliverable, false));
   }
 
   /**
@@ -49,7 +62,7 @@ export class CampaignSender {
     return this.db.transaction(async (tx) => {
       const [c] = await tx.select({ state: campaigns.state }).from(campaigns).where(eq(campaigns.id, campaignId)).for('update');
       if (!c) return 'NOT_FOUND';
-      if (c.state !== 'draft' && c.state !== 'scheduled') return 'NOT_STARTABLE';
+      if (c.state !== 'draft' && c.state !== 'scheduled' && c.state !== 'waiting') return 'NOT_STARTABLE';
       const who = audience ? and(this.eligible(), inArray(users.id, audience.length ? audience : [''])) : this.eligible();
       const queued = await tx
         .insert(campaignSends)
@@ -110,7 +123,7 @@ export class CampaignSender {
     const ids = await this.claim(campaignId);
     if (ids.length) {
       const people = await this.db
-        .select({ id: users.id, email: users.email, consent: users.marketingConsent, bounced: users.marketingBouncedAt })
+        .select({ id: users.id, email: users.email, consent: users.marketingConsent, bounced: users.marketingBouncedAt, undeliverable: users.emailUndeliverable })
         .from(users)
         .where(inArray(users.id, ids))
         .orderBy(asc(users.id));
@@ -124,14 +137,14 @@ export class CampaignSender {
         }
         const p = byId.get(id);
         // Unsubscribed or bounced since it was queued (or the Account is gone).
-        if (!p || !p.consent || p.bounced) {
+        if (!p || !p.consent || p.bounced || p.undeliverable) {
           await this.finish(campaignId, id, 'skipped');
           result.skipped++;
           continue;
         }
         const query = this.consent.linkParams(id);
         const unsubscribeUrl = `${this.opts.baseUrl}/unsubscribe?${query}`;
-        const email = await campaignEmail({ subject: c.subject, preview: c.preview, body: c.body, unsubscribeUrl, address: this.opts.address });
+        const email = await campaignEmail({ subject: c.subject, preview: c.preview, body: c.body, tag: campaignTag(campaignId), unsubscribeUrl, address: this.opts.address });
         try {
           const sent = await this.mailer.send({
             ...email,
@@ -166,15 +179,21 @@ export class CampaignSender {
    * The job (every minute): starts Campaigns whose schedule has come, then sends every sending
    * Campaign's queue batch by batch until it's empty or `maxBatches` is reached.
    */
-  async run(maxBatches = 50): Promise<{ started: number; sent: number; skipped: number; failed: number }> {
-    const total = { started: 0, sent: 0, skipped: 0, failed: 0 };
+  async run(maxBatches = 50): Promise<{ started: number; late: number; sent: number; skipped: number; failed: number }> {
+    const total = { started: 0, late: 0, sent: 0, skipped: 0, failed: 0 };
     const now = this.clock.now();
     const due = await this.db
-      .select({ id: campaigns.id, audience: campaigns.audience })
+      .select({ id: campaigns.id, audience: campaigns.audience, scheduledAt: campaigns.scheduledAt })
       .from(campaigns)
       .where(and(eq(campaigns.state, 'scheduled'), sql`${campaigns.scheduledAt} <= ${now.toISOString()}::timestamptz`));
     for (const c of due) {
-      const ids = Array.isArray(c.audience.userIds) ? (c.audience.userIds as string[]) : undefined;
+      // Missed by hours (the box was down): an Admin confirms before it goes.
+      if (now.getTime() - c.scheduledAt!.getTime() > LATE_MS) {
+        await this.db.update(campaigns).set({ state: 'waiting', updatedAt: now }).where(and(eq(campaigns.id, c.id), eq(campaigns.state, 'scheduled')));
+        total.late++;
+        continue;
+      }
+      const ids = this.opts.audience ? await this.opts.audience(c.audience) : undefined;
       if (typeof (await this.start(c.id, ids)) === 'number') total.started++;
     }
     const sending = await this.db.select({ id: campaigns.id }).from(campaigns).where(eq(campaigns.state, 'sending')).orderBy(asc(campaigns.id));

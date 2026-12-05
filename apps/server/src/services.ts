@@ -12,7 +12,7 @@ import { contactRoutes } from './contact/routes.ts';
 import { Contact } from './contact/service.ts';
 import { resendWebhookRoutes, suppressUndeliverable } from './email/deliverability.ts';
 import { recordEmails } from './email/record.ts';
-import { createMailer, type Mailer } from './email/index.ts';
+import { createMailer, createMarketingMailer, type Mailer } from './email/index.ts';
 import { Counting } from './metrics/counting.ts';
 import { MetricsReport } from './metrics/report.ts';
 import { ingestOrigin, sentryReporter } from './monitoring.ts';
@@ -22,6 +22,8 @@ import { noticeActive } from '@hwdojo/content';
 import { adminRoutes } from './admin/routes.ts';
 import { MarketingConsent } from './marketing/consent.ts';
 import { marketingWebhookRoutes } from './marketing/webhook.ts';
+import { campaignStack } from './marketing/campaigns.ts';
+import { CampaignSender } from './marketing/sender.ts';
 import { marketingRoutes } from './marketing/routes.ts';
 import { Support } from './support/service.ts';
 import { EmailProblems } from './support/email-problems.ts';
@@ -114,6 +116,20 @@ export async function createServices(
 
   // Marketing consent (#169): the signing key comes from the auth secret, so links survive restarts.
   const consent = new MarketingConsent(database.db, clock, config.authSecret);
+  // Campaigns (#170, #171): their own transport (the marketing Resend account; the sink in test).
+  const marketingTransport = overrides.mailer ?? (await createMarketingMailer(config, database.db));
+  const { campaigns } = campaignStack(
+    database.db,
+    clock,
+    {
+      mailer: marketingTransport ? recordEmails(suppressUndeliverable(marketingTransport, database.db), database.db, clock) : null,
+      consent,
+      baseUrl: config.baseUrl,
+      address: manifest.sellerAddress ?? 'hwdojo',
+      ...config.campaigns,
+    },
+    CampaignSender,
+  );
   const adminService = new Admin(database.db, clock, { passes, mailer, paidLabs: manifest.labs.filter((l) => l.access === 'paid').map((l) => l.slug) });
   const deps: Omit<AppDeps, 'staticDir'> = {
     database,
@@ -137,6 +153,7 @@ export async function createServices(
     admin: adminRoutes(adminService, {
       // The Support inbox (#163).
       support: new Support(database.db, clock, mailer, adminService),
+      campaigns,
       emailProblems: new EmailProblems(database.db, clock),
       payments: new PaymentsReport(database.db, clock),
       refunds: new Refunds(database.db, clock, providers),
@@ -163,6 +180,9 @@ export async function createServices(
           { name: 'paymentsUSD', value: config.payments.USD, source: 'env' },
           { name: 'email', value: config.mail.transport, source: 'env' },
           { name: 'searchConsole', value: config.searchConsole ? 'set' : 'unset', source: 'env' },
+          { name: 'marketingEmail', value: config.marketing ? 'set' : 'unset', source: 'env' },
+          { name: 'marketingPrivacy', value: config.campaigns.privacyVersion ?? 'unset', source: 'env' },
+          { name: 'marketingCap', value: config.campaigns.dailyCap ? String(config.campaigns.dailyCap) : 'unset', source: 'env' },
           { name: 'errorReports', value: config.sentryDsn ? 'set' : 'unset', source: 'env' },
           { name: 'release', value: currentRelease().revision ?? 'unknown', source: 'deploy' },
         ],

@@ -278,6 +278,16 @@ DNS records for the sending subdomain, as Resend's domain page lists them:
   - Neither touches the transactional "email undeliverable" mark.
 - **Until it's set up:** with no `MARKETING_RESEND_API_KEY`, the job logs "not configured" and sends nothing. In test, Campaigns go to the mail sink. On staging they follow the same allowlist as other mail.
 
+**Writing and sending** (#171), in the admin under **Campaigns**, Admins only:
+- **Writing:** subject, preview line and the block editor's email-safe blocks. A button is a paragraph that's only a bold link.
+- **Recipients:** everyone opted in, Has a Pass, No Pass, Started a Path, or Joined in the last N days. The count is exactly who would get it now.
+- **Checking:** previews (Desktop, Phone, Dark, Plain text) and **Send test to me**, which adds "[Test]", isn't counted and works before the Privacy gate opens.
+- **Sending:** Send now or Schedule, cancellable until it starts. **Stop sending** works during a send. A schedule missed by more than 6 hours waits for an Admin to confirm it.
+- **Results:** sent, still to send, skipped, failed, and visits. Visits count page views from links tagged `utm_campaign=campaign-<id>`, never per person. Only hwdojo links get the tag.
+- **Settings** in `/etc/hwdojo/<env>.env`, shown read-only under Settings:
+  - `MARKETING_PRIVACY_VERSION`: the effective date of the Privacy Policy that covers marketing email (#172). Send and Schedule stay off until that date has come, and it's unset until the lawyer-reviewed policy is scheduled.
+  - `MARKETING_DAILY_CAP`: the marketing plan's daily sending cap. When set, the screen warns before a Campaign would go over it.
+
 **Owner checklist: the marketing Resend account** (once):
 1. Create a second Resend account (or team) for marketing, separate from the transactional one.
 2. Add the domain `news.hwdojo.com` there. In Cloudflare DNS, add the records Resend shows: the DKIM `TXT`, plus the `send.news` `MX` and SPF `TXT` for the return path. Wait for Resend to show the domain **Verified**.
@@ -288,7 +298,7 @@ DNS records for the sending subdomain, as Resend's domain page lists them:
    - events `email.bounced`, `email.complained` and `email.delivered`;
    - store their secrets as `MARKETING_RESEND_WEBHOOK_SECRET_PROD` and `MARKETING_RESEND_WEBHOOK_SECRET_STAGING`.
 6. When no deploy is running, run `sudo ops/provision.sh --secrets ~/.config/hwdojo/secrets.env`, then restart each environment's service so the webhook route appears.
-7. Check the plan's **daily sending cap** and tell the Campaigns screen (#171).
+7. Check the plan's **daily sending cap** and set it as `MARKETING_DAILY_CAP` in each environment's settings.
 
 **Template previews:** in the dev server (`pnpm dev`), open `/dev/emails`. They are also on in test, and never on staging or production. Every template has to be listed in `apps/server/src/email/previews.ts`, and the snapshot tests check each one's subject, text and HTML.
 

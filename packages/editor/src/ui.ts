@@ -46,6 +46,11 @@ export interface EditorOptions {
   announce(message: string): void;
   /** A message with an optional Undo action. */
   toast(message: string, action?: { label: string; run(): void }): void;
+  /**
+   * The blocks + can add, in order (default: all). Campaigns (#171) use the email-safe set:
+   * paragraph, heading, lists and `button`, a paragraph that is only a bold link.
+   */
+  blocks?: string[];
 }
 
 export interface HwdojoEditor {
@@ -272,6 +277,7 @@ export async function mountEditor(opts: EditorOptions): Promise<HwdojoEditor> {
       ordered_list: () => s.nodes.ordered_list!.create(null, s.nodes.list_item!.create(null, p())),
       table: () => editor.action((ctx) => createTable(ctx, 2, 2)),
       figure: () => s.nodes.figure!.create({ attributes: {} }),
+      button: () => s.nodes.paragraph!.create(null, s.text(t('editor.buttonText'), [s.marks.strong!.create(), s.marks.link!.create({ href: 'https://hwdojo.com/' })])),
       ...Object.fromEntries(CALLOUTS.map((k) => [k, () => s.nodes.callout!.create({ kind: k }, p())])),
     };
     const b = blocks(view.state.doc)[i];
@@ -363,7 +369,7 @@ export async function mountEditor(opts: EditorOptions): Promise<HwdojoEditor> {
     openMenu(
       anchor,
       t('editor.add'),
-      ['paragraph', 'heading', 'bullet_list', 'ordered_list', 'table', 'figure', ...CALLOUTS].map((type) => ({ label: t(`editor.block.${type}`), run: () => insertBelow(i, type) })),
+      (opts.blocks ?? ['paragraph', 'heading', 'bullet_list', 'ordered_list', 'table', 'figure', ...CALLOUTS]).map((type) => ({ label: t(`editor.block.${type}`), run: () => insertBelow(i, type) })),
     );
   grip.addEventListener('click', () => blockMenu(grip, gutterIndex));
   plus.addEventListener('click', () => addMenu(plus, gutterIndex));

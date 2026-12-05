@@ -18,6 +18,7 @@ import type { RedirectsAdmin } from '../content/redirects.ts';
 import type { LinkChecker } from '../content/link-check.ts';
 import { STATES, type Support } from '../support/service.ts';
 import type { EmailProblems } from '../support/email-problems.ts';
+import { type CampaignError, type Campaigns, audienceSchema } from '../marketing/campaigns.ts';
 import type { PaymentsReport } from '../payments/report.ts';
 import type { Refunds } from '../payments/refunds.ts';
 import type { SearchConsole } from '../search-console/service.ts';
@@ -25,7 +26,7 @@ import type { PricingSettingsAdmin } from '../settings/pricing.ts';
 import type { SiteNoticeAdmin } from '../settings/notice.ts';
 import { type ContentReviews, MAX_COMMENT } from '../content/reviews.ts';
 import { SITE_PAGES } from '@hwdojo/content/model';
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import { ROLES, parseRoles } from './roles.ts';
 import type { Admin, AdminError } from './service.ts';
 
@@ -85,6 +86,8 @@ export function adminRoutes(
     emailProblems?: EmailProblems;
     /** Ask for review and comments (#151). */
     reviews?: ContentReviews;
+    /** Campaigns (#171): Admin-only. */
+    campaigns?: Campaigns;
   },
 ) {
   const app = new Hono<Env>();
@@ -121,6 +124,8 @@ export function adminRoutes(
   app.use('/releases', section('releases'));
   app.use('/payments', section('payments'));
   app.use('/payments/*', section('payments'));
+  app.use('/campaigns', section('campaigns'));
+  app.use('/campaigns/*', section('campaigns'));
   app.use('/support', section('support'));
   app.use('/support/*', section('support'));
   app.use('/settings', section('settings'));
@@ -627,6 +632,86 @@ export function adminRoutes(
       const parsed = z.object({ ids: z.array(z.number().int().positive()).min(1).max(200), reason }).safeParse(await c.req.json().catch(() => null));
       if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
       return c.json({ deleted: await support.remove(parsed.data.ids, c.get('viewer').id, parsed.data.reason) });
+    });
+  }
+
+  // ---- Campaigns (#171): Admin-only ----
+  const campaignsSvc = opts.campaigns;
+  if (campaignsSvc) {
+    const cid = (raw: string) => {
+      const n = Number(raw);
+      return Number.isSafeInteger(n) && n > 0 ? n : null;
+    };
+    const codes: Record<CampaignError, 400 | 404 | 409 | 502 | 503> = {
+      NOT_FOUND: 404,
+      NOT_EDITABLE: 409,
+      NOT_ALLOWED_YET: 409,
+      NOT_CONFIGURED: 503,
+      EMPTY: 400,
+      IN_THE_PAST: 400,
+      NOT_STARTABLE: 409,
+      NOT_SCHEDULED: 409,
+      NOT_SENDING: 409,
+      SEND_FAILED: 502,
+    };
+    const answer = <T>(c: Context<Env>, r: CampaignError | T) => (typeof r === 'string' ? c.json({ code: r }, codes[r as CampaignError]) : c.json(r ?? { ok: true }));
+    app.get('/campaigns', async (c) => c.json({ campaigns: await campaignsSvc.list(), sendAllowed: campaignsSvc.sendAllowed() }));
+    app.post('/campaigns', async (c) => {
+      const parsed = z.object({ subject: z.string().trim().min(1).max(200) }).safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+      return c.json({ id: await campaignsSvc.create(c.get('viewer').id, parsed.data.subject) }, 201);
+    });
+    app.post('/campaigns/count', async (c) => {
+      const parsed = audienceSchema.safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+      return c.json({ count: (await campaignsSvc.recipients(parsed.data)).length });
+    });
+    app.get('/campaigns/:id{[0-9]+}', async (c) => {
+      const id = cid(c.req.param('id'));
+      const got = id ? await campaignsSvc.get(id) : null;
+      return got ? c.json(got) : c.json({ code: 'NOT_FOUND' }, 404);
+    });
+    app.get('/campaigns/:id{[0-9]+}/render', async (c) => {
+      const id = cid(c.req.param('id'));
+      const got = id ? await campaignsSvc.render(id) : null;
+      return got ? c.json(got) : c.json({ code: 'NOT_FOUND' }, 404);
+    });
+    app.post('/campaigns/:id{[0-9]+}', async (c) => {
+      const id = cid(c.req.param('id'));
+      const parsed = z
+        .object({ subject: z.string().trim().min(1).max(200).optional(), preview: z.string().max(200).optional(), body: z.string().max(50_000).optional(), audience: audienceSchema.optional() })
+        .strict()
+        .safeParse(await c.req.json().catch(() => null));
+      if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+      return answer(c, await campaignsSvc.update(id, parsed.data));
+    });
+    app.post('/campaigns/:id{[0-9]+}/test', async (c) => {
+      const id = cid(c.req.param('id'));
+      const me = await admin.account(c.get('viewer').id);
+      if (!id || !me) return c.json({ code: 'NOT_FOUND' }, 404);
+      return answer(c, await campaignsSvc.test(id, { id: c.get('viewer').id, email: me.email }));
+    });
+    app.post('/campaigns/:id{[0-9]+}/send', async (c) => {
+      const id = cid(c.req.param('id'));
+      return id ? answer(c, await campaignsSvc.sendNow(id, c.get('viewer').id)) : c.json({ code: 'NOT_FOUND' }, 404);
+    });
+    app.post('/campaigns/:id{[0-9]+}/schedule', async (c) => {
+      const id = cid(c.req.param('id'));
+      const parsed = z.object({ at: z.iso.datetime({ offset: true }) }).safeParse(await c.req.json().catch(() => null));
+      if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+      return answer(c, await campaignsSvc.schedule(id, new Date(parsed.data.at), c.get('viewer').id));
+    });
+    app.post('/campaigns/:id{[0-9]+}/cancel', async (c) => {
+      const id = cid(c.req.param('id'));
+      return id ? answer(c, await campaignsSvc.cancel(id, c.get('viewer').id)) : c.json({ code: 'NOT_FOUND' }, 404);
+    });
+    app.post('/campaigns/:id{[0-9]+}/stop', async (c) => {
+      const id = cid(c.req.param('id'));
+      return id ? answer(c, await campaignsSvc.stop(id, c.get('viewer').id)) : c.json({ code: 'NOT_FOUND' }, 404);
+    });
+    app.post('/campaigns/:id{[0-9]+}/delete', async (c) => {
+      const id = cid(c.req.param('id'));
+      return id ? answer(c, await campaignsSvc.remove(id)) : c.json({ code: 'NOT_FOUND' }, 404);
     });
   }
 
