@@ -11,6 +11,9 @@ playwright-report/
 # Content build outputs
 apps/site/src/generated/
 apps/site/public/media/
+# Open-source notices, generated at build (apps/site/scripts/notices.ts)
+apps/site/public/notices/
+apps/site/public/third-party-notices.txt
 # Media library originals in development and tests (#153)
 .media/
 build/

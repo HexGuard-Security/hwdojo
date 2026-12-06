@@ -33,3 +33,21 @@ test('security.txt points to security@, and the policies are in the sitemap', as
   const sitemap = await (await request.get('/sitemap.xml')).text();
   for (const path of ['/legal/terms', '/legal/privacy', '/legal/refunds', '/accessibility']) expect(sitemap).toContain(`<loc>https://hwdojo.com${path}</loc>`);
 });
+
+test('the open-source notices are cards, searchable by name and licence, each opening its licence in full', async ({ page }) => {
+  await page.goto('/open-source');
+  await expect(page.getByRole('heading', { level: 1, name: 'Open-source notices' })).toBeVisible();
+  const cards = page.locator('[data-notices] li:not([hidden])');
+  await expect(cards).toHaveCount(48);
+  await page.getByPlaceholder('Search components').fill('rp2040');
+  await expect(cards.filter({ hasText: 'rp2040js' })).toHaveCount(1);
+  await expect(cards.filter({ hasText: 'RP2040 boot ROM' })).toHaveCount(1);
+  await cards.filter({ hasText: 'RP2040 boot ROM' }).getByRole('link').click();
+  const dialog = page.getByRole('dialog', { name: 'RP2040 boot ROM' });
+  await expect(dialog).toContainText('mufplib');
+  await expect(dialog).toContainText('Redistribution and use in source and binary forms');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.getByPlaceholder('Search components').fill('');
+  await page.getByText('OFL-1.1', { exact: false }).first().click();
+  await expect(cards).toHaveCount(2);
+});

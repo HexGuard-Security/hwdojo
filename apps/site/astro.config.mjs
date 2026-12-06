@@ -11,4 +11,7 @@ export default defineConfig({
   site: 'https://hwdojo.com',
   trailingSlash: 'never',
   build: { format: 'directory', client: './', server: '../dist-server' },
+  // Never inline a script: the Content Security Policy allows only scripts from our own origin
+  // ('self', no 'unsafe-inline'), and Vite would inline any page script under 4 KB.
+  vite: { build: { assetsInlineLimit: 0 } },
 });

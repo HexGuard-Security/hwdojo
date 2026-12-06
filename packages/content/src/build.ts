@@ -247,7 +247,7 @@ export function readingMinutes(html: string): number {
 }
 
 /** Pages outside the content files that a redirect may point at. */
-export const STATIC_URLS = ['/', '/paths', '/labs', '/articles', '/glossary', '/pricing', '/contact'];
+export const STATIC_URLS = ['/', '/paths', '/labs', '/articles', '/glossary', '/pricing', '/contact', '/open-source'];
 const URL_SHAPE = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*\/?)*$/;
 
 /**
