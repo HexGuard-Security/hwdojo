@@ -61,9 +61,33 @@ export const sessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     impersonatedBy: text('impersonated_by'),
+    /** Signed in, but the authenticator code (two-step sign-in) isn't entered yet: not signed in until it is. */
+    mfaPending: boolean('mfa_pending').notNull().default(false),
   },
   (t) => [index('sessions_user_id_idx').on(t.userId)],
 );
+
+/**
+ * Two-step sign-in (an authenticator app, TOTP): one row per Account that has started setting it up.
+ * Secrets are encrypted with a key derived from the auth secret; backup codes are stored hashed.
+ */
+export const userMfa = pgTable('user_mfa', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  /** The secret in use, once turned on (AES-256-GCM: iv.tag.ciphertext, base64url). */
+  secret: text('secret'),
+  /** A secret being set up, until its first code is entered. */
+  pendingSecret: text('pending_secret'),
+  enabledAt: timestamp('enabled_at', { withTimezone: true }),
+  /** SHA-256 of each unused backup code. */
+  backupCodes: jsonb('backup_codes').$type<string[]>().notNull().default([]),
+  /** The last time step a code was accepted for: a code works once. */
+  lastStep: bigint('last_step', { mode: 'number' }).notNull().default(0),
+  failedAttempts: bigint('failed_attempts', { mode: 'number' }).notNull().default(0),
+  lockedUntil: timestamp('locked_until', { withTimezone: true }),
+  updatedAt: updatedAt(),
+});
 
 /** A sign-in method linked to an Account (Google, GitHub, or the email code). */
 export const accounts = pgTable(

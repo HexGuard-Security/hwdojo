@@ -1,3 +1,5 @@
+import type { Mfa, MfaError } from '../auth/mfa.ts';
+import type { RawSession } from '../auth/mfa-gate.ts';
 import type { Clock } from '@hwdojo/shared';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -22,9 +24,12 @@ const status: Record<AccountError, 400 | 401 | 404 | 409 | 429> = {
 };
 
 /** /api/account/{settings, email, email/confirm, export, delete, marketing}: the signed-in Learner's own Account. */
-export function accountRoutes(service: AccountService, opts: { clock: Clock; origin: string; meOf(request: Request): Promise<Me | null>; consent?: MarketingConsent }) {
+export function accountRoutes(
+  service: AccountService,
+  opts: { clock: Clock; origin: string; meOf(request: Request): Promise<Me | null>; consent?: MarketingConsent; mfa?: Mfa; rawSessionOf?: (request: Request) => Promise<RawSession | null> },
+) {
   const app = new Hono<Env>();
-  for (const path of ['/settings', '/email', '/email/confirm', '/export', '/delete', '/marketing']) {
+  for (const path of ['/settings', '/email', '/email/confirm', '/export', '/delete', '/marketing', '/mfa', '/mfa/setup', '/mfa/enable', '/mfa/backup-codes', '/mfa/disable']) {
     app.use(path, async (c, next) => {
       c.header('Cache-Control', 'no-store');
       if (c.req.method === 'POST' && c.req.header('origin') !== opts.origin) return c.json({ code: 'BAD_ORIGIN' }, 403);
@@ -60,6 +65,57 @@ export function accountRoutes(service: AccountService, opts: { clock: Clock; ori
       if (!parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
       const error = await consent.set(c.get('me').id, parsed.data.subscribed, parsed.data.method);
       return error ? c.json({ code: error }, error === 'NOT_FOUND' ? 404 : 409) : c.json(await consent.status(c.get('me').id));
+    });
+  }
+
+  // Two-step sign-in (an authenticator app): set up, turn on with the first code, new backup codes,
+  // turn off. Each change after setup needs a current code.
+  const mfa = opts.mfa;
+  const rawSessionOf = opts.rawSessionOf;
+  if (mfa && rawSessionOf) {
+    const mfaStatus: Record<MfaError, 400 | 404 | 409 | 429> = { NOT_SET_UP: 409, ALREADY_ON: 409, NOT_ON: 409, WRONG_CODE: 400, LOCKED: 429 };
+    const codeOf = async (c: { req: { json(): Promise<unknown> } }) => z.object({ code: z.string().trim().min(6).max(20) }).safeParse(await c.req.json().catch(() => null));
+    app.get('/mfa', async (c) => c.json(await mfa.status(c.get('me').id)));
+    app.post('/mfa/setup', async (c) => {
+      const result = await mfa.setup(c.get('me').id);
+      return typeof result === 'string' ? c.json({ code: result }, mfaStatus[result]) : c.json(result);
+    });
+    for (const [path, run] of [
+      ['/mfa/enable', (id: string, code: string) => mfa.enable(id, code)],
+      ['/mfa/backup-codes', (id: string, code: string) => mfa.regenerate(id, code)],
+      [
+        '/mfa/disable',
+        async (id: string, code: string) => {
+          const r = await mfa.disable(id, code);
+          return r === 'ok' ? { ok: true } : r;
+        },
+      ],
+    ] as const) {
+      app.post(path, async (c) => {
+        const parsed = await codeOf(c);
+        if (!parsed.success) return c.json({ code: 'WRONG_CODE' }, 400);
+        const result = await run(c.get('me').id, parsed.data.code);
+        return typeof result === 'string' ? c.json({ code: result }, mfaStatus[result]) : c.json(result);
+      });
+    }
+
+    // The second step of signing in: the session exists but is pending, so it isn't "me" yet.
+    app.use('/mfa/challenge', async (c, next) => {
+      c.header('Cache-Control', 'no-store');
+      if (c.req.method === 'POST' && c.req.header('origin') !== opts.origin) return c.json({ code: 'BAD_ORIGIN' }, 403);
+      await next();
+    });
+    app.get('/mfa/challenge', async (c) => {
+      const raw = await rawSessionOf(c.req.raw);
+      return c.json({ pending: Boolean(raw?.session.mfaPending) });
+    });
+    app.post('/mfa/challenge', async (c) => {
+      const raw = await rawSessionOf(c.req.raw);
+      if (!raw?.session.mfaPending) return c.json({ code: 'NOT_PENDING' }, 409);
+      const parsed = await codeOf(c);
+      if (!parsed.success) return c.json({ code: 'WRONG_CODE' }, 400);
+      const result = await mfa.completeSignIn(raw.user.id, raw.session.id, parsed.data.code);
+      return result === 'ok' ? c.json({ ok: true }) : c.json({ code: result }, mfaStatus[result]);
     });
   }
 

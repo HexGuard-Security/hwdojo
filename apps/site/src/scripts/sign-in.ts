@@ -9,7 +9,9 @@ type MessageKey =
   | 'signIn.error.turnstile'
   | 'signIn.error.tooMany'
   | 'signIn.error.disabled'
-  | 'signIn.error.oauth';
+  | 'signIn.error.oauth'
+  | 'signIn.error.twoStep'
+  | 'signIn.error.locked';
 const strings = messages<MessageKey>('sign-in-messages');
 const t = (key: MessageKey, values: Record<string, string> = {}) => fill(strings[key] ?? '', values);
 
@@ -27,6 +29,8 @@ const codeForm = document.querySelector<HTMLFormElement>('form[data-step="code"]
 const emailInput = document.querySelector<HTMLInputElement>('#email');
 const codeInput = document.querySelector<HTMLInputElement>('#code');
 const widget = document.querySelector('.cf-turnstile') ?? undefined;
+const twoStepForm = document.querySelector<HTMLFormElement>('form[data-step="two-step"]');
+const twoStepInput = document.querySelector<HTMLInputElement>('#two-step-code');
 let email = '';
 
 const say = (key: MessageKey | null, values?: Record<string, string>) => {
@@ -44,6 +48,44 @@ function errorKey(code: string | undefined, status: number): MessageKey {
   if (code === 'TOO_MANY_CODES' || status === 429) return 'signIn.error.tooMany';
   return 'signIn.error.generic';
 }
+
+/**
+ * Two-step sign-in: after the email code or Google/GitHub, an Account with an authenticator has a
+ * pending session; this step asks for the app's code (or a backup code) before going on.
+ */
+async function twoStepPending(): Promise<boolean> {
+  const res = await fetch('/api/account/mfa/challenge', { credentials: 'same-origin' }).catch(() => null);
+  return res?.ok ? ((await res.json()) as { pending: boolean }).pending : false;
+}
+function showTwoStep() {
+  for (const el of document.querySelectorAll<HTMLElement>('form[data-step="email"], form[data-step="code"], .providers, .divider')) el.hidden = true;
+  if (twoStepForm) twoStepForm.hidden = false;
+  twoStepInput?.focus();
+}
+void twoStepPending().then((pending) => pending && showTwoStep());
+
+twoStepForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const code = twoStepInput?.value.trim() ?? '';
+  if (code.length < 6) {
+    say('signIn.error.twoStep');
+    return;
+  }
+  busy(twoStepForm, true);
+  say('signIn.working');
+  const res = await fetch('/api/account/mfa/challenge', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) }).catch(() => null);
+  busy(twoStepForm, false);
+  if (res?.ok) {
+    location.assign(next);
+    return;
+  }
+  say(res?.status === 429 ? 'signIn.error.locked' : res && res.status < 500 ? 'signIn.error.twoStep' : 'signIn.error.generic');
+  twoStepInput?.select();
+});
+twoStepForm?.querySelector('[data-two-step-cancel]')?.addEventListener('click', async () => {
+  await authClient.signOut().catch(() => null);
+  location.assign(`/sign-in?next=${encodeURIComponent(next)}`);
+});
 
 if (params.get('error')) say(params.get('error') === 'banned' ? 'signIn.error.disabled' : 'signIn.error.oauth');
 
@@ -108,6 +150,11 @@ codeForm?.addEventListener('submit', async (event) => {
   busy(codeForm, false);
   if (error) {
     say(error.code === 'BANNED_USER' ? 'signIn.error.disabled' : 'signIn.error.code');
+    return;
+  }
+  if (await twoStepPending()) {
+    say(null);
+    showTwoStep();
     return;
   }
   location.assign(next);

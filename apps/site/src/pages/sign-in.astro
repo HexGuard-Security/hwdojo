@@ -18,6 +18,8 @@ const clientMessages = Object.fromEntries(
       'signIn.error.tooMany',
       'signIn.error.disabled',
       'signIn.error.oauth',
+      'signIn.error.twoStep',
+      'signIn.error.locked',
     ] as const
   ).map((k) => [k, t(k, { email: '{email}' })]),
 );
@@ -65,6 +67,14 @@ const [agreeBefore, agreeMiddle, agreeAfter] = t('signIn.agree', { terms: '\u000
         <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
         <button class="button primary" type="submit">{t('signIn.submit')}</button>
         <button class="link-button" type="button" data-restart>{t('signIn.differentEmail')}</button>
+      </form>
+
+      <form data-step="two-step" hidden novalidate>
+        <p>{t('signIn.twoStep')}</p>
+        <label for="two-step-code">{t('signIn.twoStepCode')}</label>
+        <input id="two-step-code" name="code" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20" required />
+        <button class="button primary" type="submit">{t('signIn.twoStepSubmit')}</button>
+        <button class="link-button" type="button" data-two-step-cancel>{t('signIn.twoStepCancel')}</button>
       </form>
 
       <p class="legal muted">

@@ -1,5 +1,6 @@
 import { type Clock, systemClock } from '@hwdojo/shared';
 import { betterAuth } from 'better-auth';
+import { eq } from 'drizzle-orm';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { createAuthMiddleware } from 'better-auth/api';
 import { admin, emailOTP } from 'better-auth/plugins';
@@ -8,7 +9,7 @@ import type { Db } from '../db.ts';
 import { clearMarketingBounce, markDeliverable } from '../email/deliverability.ts';
 import type { Mailer } from '../email/index.ts';
 import { signInCodeEmail } from '../email/templates.ts';
-import { accounts, sessions, users, verifications } from '../schema.ts';
+import { accounts, sessions, userMfa, users, verifications } from '../schema.ts';
 
 export const CODE_MINUTES = 10;
 const DAY = 24 * 60 * 60;
@@ -46,6 +47,10 @@ export function createAuth({ db, config, mailer, clock = systemClock }: AuthDeps
     session: {
       expiresIn: 30 * DAY,
       updateAge: DAY,
+      additionalFields: {
+        // Two-step sign-in: set when the Account has an authenticator; cleared by the code (auth/mfa.ts).
+        mfaPending: { type: 'boolean', required: false, defaultValue: false, input: false },
+      },
     },
     user: {
       additionalFields: {
@@ -78,8 +83,13 @@ export function createAuth({ db, config, mailer, clock = systemClock }: AuthDeps
       },
       session: {
         create: {
-          // Minimal Account data: no IP address or user agent kept with sessions.
-          before: async (session) => ({ data: { ...session, ipAddress: null, userAgent: null } }),
+          // Minimal Account data: no IP address or user agent kept with sessions. Every way in (an
+          // emailed code, Google, GitHub) creates a session here, so two-step sign-in can't be skipped:
+          // an Account with an authenticator gets a pending session until the code is entered.
+          before: async (session) => {
+            const [mfa] = await db.select({ on: userMfa.enabledAt }).from(userMfa).where(eq(userMfa.userId, session.userId));
+            return { data: { ...session, ipAddress: null, userAgent: null, mfaPending: Boolean(mfa?.on) } };
+          },
         },
       },
     },

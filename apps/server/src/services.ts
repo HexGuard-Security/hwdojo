@@ -5,6 +5,9 @@ import { type Clock, systemClock } from '@hwdojo/shared';
 import type { AppDeps } from './app.ts';
 import { createAuth } from './auth/auth.ts';
 import { sendCodeGuard } from './auth/guard.ts';
+import { Mfa } from './auth/mfa.ts';
+import { mfaGate, type RawSession } from './auth/mfa-gate.ts';
+import { every } from 'hono/combine';
 import { cloudflareTurnstile, skipTurnstile, type TurnstileVerifier } from './auth/turnstile.ts';
 import type { Config } from './config.ts';
 import type { Database } from './db.ts';
@@ -93,8 +96,15 @@ export async function createServices(
   // A new Account accepts the Terms in effect in this build (content/legal/terms/<date>.md).
   const auth = createAuth({ db: database.db, config: { ...config, termsVersion: manifest.termsVersion ?? config.termsVersion }, mailer, clock });
 
+  // A session waiting for its authenticator code (two-step sign-in) isn't signed in anywhere.
+  const rawSessionOf = async (request: Request) => (await auth.api.getSession({ headers: request.headers })) as RawSession | null;
+  const sessionOf = async (request: Request) => {
+    const session = await rawSessionOf(request);
+    return session && !session.session.mfaPending ? session : null;
+  };
+  const mfa = new Mfa(database.db, config.authSecret, clock);
   const accountOf = async (request: Request) => {
-    const session = await auth.api.getSession({ headers: request.headers });
+    const session = await sessionOf(request);
     return session ? { id: session.user.id, email: session.user.email } : null;
   };
   const userIdOf = async (request: Request) => (await accountOf(request))?.id ?? null;
@@ -137,7 +147,10 @@ export async function createServices(
     indexable: config.appEnv === 'production',
     redirects: manifest.redirects,
     ...(config.appEnv === 'production' ? { canonicalHost: new URL(config.baseUrl).hostname } : {}),
-    auth: { handler: (req) => auth.handler(req), guard: sendCodeGuard({ db: database.db, turnstile, clock, skipTurnstileForTestAddresses: config.appEnv !== 'production' }) },
+    auth: {
+      handler: (req) => auth.handler(req),
+      guard: every(mfaGate(rawSessionOf), sendCodeGuard({ db: database.db, turnstile, clock, skipTurnstileForTestAddresses: config.appEnv !== 'production' })),
+    },
     learning: learningRoutes(new Learning(database.db, manifest, clock), { userIdOf, origin: config.baseUrl }),
     labs: labRoutes(manifest, {
       db: database.db,
@@ -197,7 +210,7 @@ export async function createServices(
         policyHeader({ ...sitePolicy(config.sentryDsn ? ingestOrigin(config.sentryDsn) : undefined), frameAncestors: ["'self'"] }),
       ),
       async viewerOf(request) {
-        const session = await auth.api.getSession({ headers: request.headers });
+        const session = await sessionOf(request);
         if (!session) return null;
         return { id: session.user.id, role: (session.user as { role?: string | null }).role ?? null, sessionCreatedAt: new Date(session.session.createdAt) };
       },
@@ -216,8 +229,10 @@ export async function createServices(
       consent,
       clock,
       origin: config.baseUrl,
+      mfa,
+      rawSessionOf,
       async meOf(request) {
-        const session = await auth.api.getSession({ headers: request.headers });
+        const session = await sessionOf(request);
         return session ? { id: session.user.id, sessionCreatedAt: new Date(session.session.createdAt) } : null;
       },
     }),

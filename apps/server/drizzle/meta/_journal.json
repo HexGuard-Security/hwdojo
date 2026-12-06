@@ -239,6 +239,13 @@
       "when": 1796531161302,
       "tag": "0033_full_name",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796532414488,
+      "tag": "0034_two_step_sign_in",
+      "breakpoints": true
     }
   ]
 }

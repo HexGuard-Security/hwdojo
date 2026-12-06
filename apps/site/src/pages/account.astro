@@ -80,6 +80,46 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
         <p id="marketing-help" class="muted help">{t('account.marketingHelp')}</p>
         <p class="status" role="status" data-settings-status></p>
       </section>
+      <section class="card settings mfa" aria-labelledby="mfa-h" data-account data-mfa>
+        <h2 id="mfa-h">{t('account.mfa')}</h2>
+        <div data-mfa-off hidden>
+          <p class="muted help">{t('account.mfa.offHelp')}</p>
+          <div><button class="button" type="button" data-mfa-setup>{t('account.mfa.setUp')}</button></div>
+        </div>
+        <div class="mfa-setup" data-mfa-setup-panel hidden>
+          <p>{t('account.mfa.scan')}</p>
+          <div class="qr" data-mfa-qr></div>
+          <p class="muted help">{t('account.mfa.manual')} <code class="secret" data-mfa-secret></code></p>
+          <form class="row" data-mfa-enable novalidate>
+            <label for="mfa-first">{t('account.mfa.firstCode')}</label>
+            <input id="mfa-first" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
+            <button class="button primary" type="submit">{t('account.mfa.turnOn')}</button>
+            <button class="button" type="button" data-mfa-cancel>{t('account.mfa.cancel')}</button>
+          </form>
+        </div>
+        <div class="mfa-codes" data-mfa-codes-panel hidden>
+          <h3>{t('account.mfa.codesTitle')}</h3>
+          <p class="muted help">{t('account.mfa.codesHelp')}</p>
+          <ol class="codes" data-mfa-codes></ol>
+          <div class="code-actions">
+            <button class="button" type="button" data-mfa-download>{t('account.mfa.download')}</button>
+            <button class="button" type="button" data-mfa-copy>{t('account.mfa.copy')}</button>
+            <button class="button primary" type="button" data-mfa-done>{t('account.mfa.done')}</button>
+          </div>
+        </div>
+        <div data-mfa-on hidden>
+          <p data-mfa-summary></p>
+          <p class="muted help">{t('account.mfa.onHelp')}</p>
+          <form class="row" data-mfa-manage novalidate>
+            <label for="mfa-code">{t('account.mfa.code')}</label>
+            <input id="mfa-code" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20" />
+            <button class="button" type="submit" value="codes" data-mfa-action="codes">{t('account.mfa.newCodes')}</button>
+            <button class="button" type="submit" value="off" data-mfa-action="off">{t('account.mfa.turnOff')}</button>
+          </form>
+        </div>
+        <p class="status" role="status" data-mfa-status></p>
+      </section>
+
       <section class="card settings" aria-labelledby="fullname-h" data-account>
         <h2 id="fullname-h">{t('account.fullNameTitle')}</h2>
         <p id="fullname-help" class="muted help">{t('account.fullNameHelp')}</p>
@@ -225,6 +265,7 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
     void showPass();
     void showLearning();
     void import('../scripts/account-settings.ts').then((m) => m.start());
+    void import('../scripts/account-mfa.ts').then((m) => m.start(user.email));
     if (new URLSearchParams(location.search).get('purchase') === 'complete') {
       $('[data-purchased]')?.removeAttribute('hidden');
     }
@@ -405,6 +446,46 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
   .everywhere {
     display: grid;
     gap: 0.25rem;
+  }
+  .qr {
+    inline-size: 12rem;
+    padding: 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    background: #fff;
+  }
+  .qr :global(svg) {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+  }
+  .secret {
+    overflow-wrap: anywhere;
+    font-family: var(--font-mono, monospace);
+    letter-spacing: 0.05em;
+  }
+  .mfa-setup,
+  .mfa-codes {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .mfa-codes h3 {
+    font-size: var(--text-m);
+  }
+  .codes {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 0.25rem 2rem;
+    margin: 0;
+    padding: 0.75rem 1rem 0.75rem 2rem;
+    border-radius: var(--radius-m);
+    background: var(--side);
+    font-family: var(--font-mono, monospace);
+  }
+  .code-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
   .everywhere .button {
     justify-self: start;
