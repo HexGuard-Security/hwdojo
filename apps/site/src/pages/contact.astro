@@ -2,6 +2,13 @@
 import { CONTACT_MESSAGE_MAX, CONTACT_TOPICS, t } from '@hwdojo/shared';
 import AppLayout from '../layouts/AppLayout.astro';
 
+const teams = ['support', 'sales', 'marketing', 'security', 'privacy'] as const;
+const office = {
+  name: 'Hexguard Security (OPC) Private Limited',
+  lines: ['No 11, Mourya Layout', 'Vartur, Bengaluru 560087', 'Karnataka, India'],
+  cin: 'U62011KA2025OPC196911',
+};
+const mapQuery = encodeURIComponent('Mourya Layout, Vartur, Bengaluru 560087');
 const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
 const clientMessages = Object.fromEntries(
   (['contact.sending', 'contact.sent', 'contact.error.fields', 'contact.error.turnstile', 'contact.error.tooMany', 'contact.error.generic', 'contact.brokenLink'] as const).map(
@@ -11,9 +18,14 @@ const clientMessages = Object.fromEntries(
 ---
 
 <AppLayout title={`${t('contact.title')} · hwdojo`} description={t('contact.description')} crumbs={[{ label: t('contact.title') }]}>
-  <h1 class="large-title">{t('contact.title')}</h1>
-  <div class="card panel">
-    <p class="muted">{t('contact.lede')}</p>
+  <Fragment slot="header">
+    <h1 class="large-title">{t('contact.title')}</h1>
+    <p class="muted lead">{t('contact.lede')}</p>
+  </Fragment>
+
+  <div class="contact-grid">
+    <section class="card panel form-card" aria-labelledby="form-h">
+      <h2 id="form-h">{t('contact.formTitle')}</h2>
     <p class="status" role="status" aria-live="polite" data-status></p>
     <form data-contact novalidate>
       <label for="contact-email">{t('contact.email')}</label>
@@ -32,6 +44,64 @@ const clientMessages = Object.fromEntries(
       <button class="button primary" type="submit" disabled>{t('contact.send')}</button>
     </form>
     <p class="muted small">{t('contact.security')}</p>
+    </section>
+
+    <section class="card panel" aria-labelledby="teams-h">
+      <h2 id="teams-h">{t('contact.teams')}</h2>
+      <ul class="teams">
+        {
+          teams.map((team) => (
+            <li>
+              <span class="team-name">{t(`contact.team.${team}`)}</span>
+              <span class="muted team-for">{t(`contact.team.${team}For`)}</span>
+              <a href={`mailto:${team}@hwdojo.com`}>{`${team}@hwdojo.com`}</a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section class="card panel" aria-labelledby="phone-h">
+      <h2 id="phone-h">{t('contact.phoneTitle')}</h2>
+      {/* The number is never in the page: the script puts it together when asked, so scrapers don't find it. */}
+      <p class="phone" data-phone>
+        <button class="button" type="button" data-show-phone>{t('contact.showPhone')}</button>
+      </p>
+      <p class="hours"><strong>{t('contact.hours')}</strong></p>
+      <p class="muted small">{t('contact.hoursNote')}</p>
+    </section>
+
+    <section class="card panel office" aria-labelledby="office-h">
+      <h2 id="office-h">{t('contact.officeTitle')}</h2>
+      <address>
+        <strong>{office.name}</strong>
+        {office.lines.map((l) => <span>{l}</span>)}
+      </address>
+      <p class="muted small">{t('contact.cin')} {office.cin}</p>
+    </section>
+
+    <section class="card map-card" aria-labelledby="office-h">
+      <svg class="map" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label={t('contact.mapLabel')}>
+        <rect class="land" width="640" height="300" />
+        <path class="block" d="M30 30h120v70H30zM180 20h150v60H180zM40 140h100v120H40zM470 30h140v80H470zM480 190h130v90H480zM360 200h80v80h-80z" />
+        <path class="lake" d="M210 150c30-35 110-40 150-15 30 20 10 60-35 70-55 12-145 -10-115-55z" />
+        <path class="road major" d="M0 120C120 110 220 95 330 110s200 40 310 30" />
+        <path class="road major" d="M440 0c-15 90 -5 180 20 300" />
+        <path class="road" d="M160 0c10 80 0 180 -20 300M0 200c140 -15 260 -5 400 15M330 110 560 170" />
+        <text class="label water" x="268" y="178">Varthur Lake</text>
+        <g class="pin" transform="translate(452 128)">
+          <circle r="26" class="halo" />
+          <path d="M0 6c-9-11-14-18-14-25a14 14 0 0 1 28 0c0 7-5 14-14 25z" class="pin-body" />
+          <circle cy="-19" r="5" class="pin-dot" />
+        </g>
+        <text class="label place" x="480" y="125">hwdojo</text>
+        <text class="label" x="480" y="143">Mourya Layout, Vartur</text>
+      </svg>
+      <p class="map-links">
+        <a class="button" href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`} rel="noopener" target="_blank">{t('contact.openGoogle')}</a>
+        <a class="button" href={`https://www.openstreetmap.org/search?query=${mapQuery}`} rel="noopener" target="_blank">{t('contact.openOsm')}</a>
+      </p>
+    </section>
   </div>
   <script type="application/json" id="contact-messages" set:html={JSON.stringify(clientMessages)} />
   {siteKey && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
@@ -39,16 +109,146 @@ const clientMessages = Object.fromEntries(
 
 <script>
   import '../scripts/contact.ts';
+
+  // The phone number, put together only when asked for (not in the HTML, so scrapers miss it).
+  const code = [99, 108, 110, 110, 105, 99, 108, 108, 105, 108, 107, 99, 113];
+  document.querySelector('[data-show-phone]')?.addEventListener('click', () => {
+    const number = code.map((c) => String.fromCharCode(c ^ 0x5a)).reverse().join('');
+    const shown = `${number.slice(0, 3)} ${number.slice(3, 8)} ${number.slice(8)}`;
+    const link = Object.assign(document.createElement('a'), { href: `tel:${number}`, textContent: shown, className: 'phone-number' });
+    document.querySelector('[data-phone]')?.replaceChildren(link);
+    link.focus();
+  });
 </script>
 
 <style>
   .large-title {
     font-size: var(--text-xl);
   }
+  /* The form beside the team addresses; phone, office and map below. One column on phones. */
+  .contact-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+  }
+  @media (min-width: 60rem) {
+    .contact-grid {
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    }
+    .form-card {
+      grid-row: span 3;
+    }
+  }
   .panel {
     display: grid;
-    gap: 1rem;
-    max-inline-size: 36rem;
+    gap: 0.75rem;
+    align-content: start;
+  }
+  .panel h2 {
+    font-size: var(--text-l);
+  }
+  .teams {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .teams li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 1rem;
+    padding: 0.625rem 0;
+    border-block-start: 1px solid var(--line);
+  }
+  .teams li:first-child {
+    border-block-start: 0;
+    padding-block-start: 0;
+  }
+  .team-name {
+    font-weight: 600;
+  }
+  .team-for {
+    grid-column: 1;
+    font-size: var(--text-s);
+  }
+  .teams a {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    font-size: var(--text-s);
+  }
+  .phone :global(.phone-number) {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+  address {
+    display: grid;
+    gap: 0.125rem;
+    font-style: normal;
+  }
+  .map-card {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+  @media (min-width: 60rem) {
+    .map-card {
+      grid-column: 1 / -1;
+    }
+  }
+  .map {
+    inline-size: 100%;
+    block-size: clamp(14rem, 30vw, 20rem);
+    border-radius: var(--radius-m);
+  }
+  .map .land {
+    fill: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  }
+  .map .block {
+    fill: color-mix(in srgb, var(--fg) 5%, transparent);
+  }
+  .map .lake {
+    fill: color-mix(in srgb, #3b82c4 30%, var(--surface));
+  }
+  .map .road {
+    fill: none;
+    stroke: color-mix(in srgb, var(--fg) 16%, transparent);
+    stroke-width: 5;
+    stroke-linecap: round;
+  }
+  .map .road.major {
+    stroke: color-mix(in srgb, var(--accent) 30%, var(--surface));
+    stroke-width: 9;
+  }
+  .map .halo {
+    fill: color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+  .map .pin-body {
+    fill: var(--accent);
+  }
+  .map .pin-dot {
+    fill: var(--surface);
+  }
+  .map .label {
+    fill: var(--muted);
+    font-size: 13px;
+  }
+  .map .label.place {
+    fill: var(--fg);
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .map .label.water {
+    font-style: italic;
+  }
+  .map-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-inline: 0.25rem;
   }
   form {
     display: grid;

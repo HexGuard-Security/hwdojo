@@ -1,0 +1,98 @@
+---
+/**
+ * A long document (the legal policies, the accessibility statement): the shared page frame with the
+ * text on a card, and a rail with "On this page" and the other policies, so it uses the same width
+ * as every other page.
+ */
+import { t } from '@hwdojo/shared';
+import type { Crumb } from './Breadcrumbs.astro';
+import AppLayout from '../layouts/AppLayout.astro';
+import '../styles/page.css';
+import '../styles/prose.css';
+
+interface Props {
+  title: string;
+  /** The page title in the browser tab. */
+  pageTitle: string;
+  description: string;
+  crumbs: Crumb[];
+  html: string;
+  /** "Effective 1 Dec 2026" or similar, under the title. */
+  meta?: string;
+  noindex?: boolean;
+  /** This page's address, marked current in the policy list. */
+  current: string;
+}
+const { title, pageTitle, description, crumbs, html, meta, noindex = false, current } = Astro.props;
+const decode = (h: string) =>
+  h
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/g, "'")
+    .trim();
+const sections = [...html.matchAll(/<h2 id="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => ({ id: m[1]!, title: decode(m[2]!) }));
+const policies = [
+  { href: '/legal/terms', label: t('legal.terms') },
+  { href: '/legal/privacy', label: t('legal.privacy') },
+  { href: '/legal/refunds', label: t('legal.refunds') },
+  { href: '/accessibility', label: t('legal.accessibility') },
+  { href: '/contact', label: t('contact.title') },
+];
+---
+
+<AppLayout title={pageTitle} description={description} crumbs={crumbs} noindex={noindex} railOnPhone="hide">
+  <Fragment slot="header">
+    <h1 class="large-title">{title}</h1>
+    {meta && <p class="page-meta">{meta}</p>}
+    <slot name="notice" />
+  </Fragment>
+  <Fragment slot="rail">
+    {
+      sections.length > 1 && (
+        <nav class="rail-card" aria-labelledby="on-this-page" data-toc>
+          <h2 id="on-this-page">{t('lesson.onThisPage')}</h2>
+          <ul class="rail-links">
+            {sections.map((s) => (
+              <li>
+                <a href={`#${s.id}`}>{s.title}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )
+    }
+    <nav class="rail-card" aria-labelledby="policies-h">
+      <h2 id="policies-h">{t('legal.policies')}</h2>
+      <ul class="rail-links">
+        {
+          policies.map((p) => (
+            <li>
+              <a href={p.href} aria-current={current.startsWith(p.href) ? 'true' : undefined}>
+                {p.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </Fragment>
+  <article class="content-card document">
+    <div class="prose" set:html={html} />
+  </article>
+  <slot />
+</AppLayout>
+
+<script>
+  import '../scripts/on-this-page.ts';
+</script>
+
+<style>
+  /* Wider than a Lesson's column: a policy is consulted more than read straight through. */
+  .document :global(.prose) {
+    max-inline-size: 84ch;
+    line-height: 1.65;
+  }
+</style>

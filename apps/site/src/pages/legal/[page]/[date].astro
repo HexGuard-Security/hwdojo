@@ -2,8 +2,7 @@
 import { t } from '@hwdojo/shared';
 import { formatDate } from '@hwdojo/shared/format';
 import { content } from '../../../content.ts';
-import AppLayout from '../../../layouts/AppLayout.astro';
-import '../../../styles/prose.css';
+import DocumentView from '../../../components/DocumentView.astro';
 
 /** Every version of a policy at its effective date, readable for good. Not indexed: the current page is. */
 export function getStaticPaths() {
@@ -15,35 +14,17 @@ const { page, version, current } = Astro.props;
 const date = formatDate(new Date(version.effective));
 ---
 
-<AppLayout
-  title={`${page.title} (${date}) · hwdojo`}
+<DocumentView
+  title={page.title}
+  pageTitle={`${page.title} (${date}) · hwdojo`}
   description={page.description}
   crumbs={[{ label: page.title, href: page.url }, { label: date }]}
+  html={version.html}
+  current={page.url}
   noindex
 >
-  <article class="legal">
-    <header>
-      <h1 class="large-title">{page.title}</h1>
-      <p class="card note" role="note">
-        {current ? t('legal.versionCurrent') : t('legal.versionOld', { date })}
-        {!current && <a href={page.url}>{t('legal.readCurrent')}</a>}
-      </p>
-    </header>
-    <div class="prose reading" set:html={version.html} />
-  </article>
-</AppLayout>
-
-<style>
-  .legal {
-    display: grid;
-    gap: 1.25rem;
-  }
-  .large-title {
-    font-size: var(--text-xl);
-  }
-  .note {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-</style>
+  <p slot="notice" class="card note" role="note">
+    {current ? t('legal.versionCurrent') : t('legal.versionOld', { date })}
+    {!current && <a href={page.url}>{t('legal.readCurrent')}</a>}
+  </p>
+</DocumentView>
