@@ -80,4 +80,20 @@ describe('Glossary terms', () => {
   ])('fails on %s', async (_name, files, message) => {
     expect((await errorsOf(validTree(files))).join('\n')).toContain(message);
   });
+
+  it('a Published term may link a Lesson in a Draft Path: in production it shows as plain text and is left out of Related', async () => {
+    const files = validTree({
+      'catalogue.yaml': 'CHH:\n  - p\n  - wip\n',
+      'paths/wip/path.md': pathMd({ status: 'draft', modules: oneModule('x') }),
+      'paths/wip/lessons/x/index.md': lessonMd('X', { status: 'draft' }),
+      'glossary/uart/index.md': termMd({ related: '\n  - lesson:wip/x\n  - path:wip' }, 'See [the Lesson](lesson:wip/x).'),
+    });
+    const { content, warnings } = await build(tree(files), 'production');
+    const uart = content.terms.find((t) => t.slug === 'uart');
+    expect(uart?.related).toEqual([]);
+    expect(uart?.html).toContain('<span>the Lesson</span>');
+    expect(warnings.map((w) => w.message)).toEqual(expect.arrayContaining([expect.stringContaining('Lesson "wip/x" is a Draft'), expect.stringContaining('Path "wip" is a Draft')]));
+    // A Lesson in no Path at all is still an error.
+    expect(await errorsOf({ ...files, 'glossary/uart/index.md': termMd({ related: '\n  - lesson:nowhere/x' }) }, 'production')).toContainEqual(expect.stringContaining('does not exist'));
+  });
 });

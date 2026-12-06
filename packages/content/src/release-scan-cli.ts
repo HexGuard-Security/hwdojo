@@ -2,8 +2,10 @@
  * After a production build: fail unless it is a production content build with no trace of
  * staging-only material (ADR 0007).
  *   node packages/content/src/release-scan-cli.ts
- * Checks the server manifest's content set, then scans the static output for links to Draft
- * or Fixture pages (anything the staging set has that production doesn't) and the mail sink.
+ * Checks the server manifest's content set, then scans the static output for links to pages the
+ * content holds but this build didn't publish (Drafts, Fixtures) and the mail sink. What's Published
+ * is decided in Postgres (the admin), so the build's own manifest says which URLs are Published; the
+ * files' staging set says which pages exist at all.
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,10 +23,9 @@ if (manifest.contentSet !== 'production') {
 
 const media = mkdtempSync(join(tmpdir(), 'hwdojo-scan-media-'));
 try {
-  // Both sets are rebuilt from the content itself, so the scan never trusts the manifest's own URL list.
-  const urlsOf = async (contentSet: 'staging' | 'production') =>
-    (await buildContent({ contentDir: resolve(repo, 'content'), contentSet, media: { dir: join(media, contentSet), urlPrefix: '/media' } })).manifest.urls;
-  const unpublished = unpublishedUrls(await urlsOf('staging'), await urlsOf('production'));
+  // Every page the content files hold (Drafts and Fixtures included), less what this build published.
+  const staging = (await buildContent({ contentDir: resolve(repo, 'content'), contentSet: 'staging', media: { dir: join(media, 'staging'), urlPrefix: '/media' } })).manifest.urls;
+  const unpublished = unpublishedUrls(staging, manifest.urls);
   const problems = scanRelease(resolve(repo, 'apps/site/dist'), unpublished);
   if (problems.length) {
     console.error(`release scan: staging-only material in the production build:\n${problems.map((p) => `  ${p}`).join('\n')}`);

@@ -375,7 +375,13 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
   }
 
   const sourcePaths = source.paths(problems);
+  /** Draft Paths this build leaves out, with their Lessons: links to them are Drafts, not missing. */
+  const withheldPaths = new Map<string, Set<string>>();
   for (const sp of sourcePaths) {
+    if (sp.withheld) {
+      withheldPaths.set(sp.slug, new Set(sp.otherLessons ?? []));
+      continue;
+    }
     if (paths.has(sp.slug)) {
       problems.error(sp.doc.name, `a Path named "${sp.slug}" already exists`);
       continue;
@@ -575,6 +581,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
     }
     if (scheme === 'path') {
       const path = paths.get(target);
+      if (!path && withheldPaths.has(target)) return { unlinked: `Path "${target}" is a Draft: it shows as plain text until it’s published` };
       if (!path) return { error: `Path "${target}" does not exist` };
       if (isDraft(path.fm.status) && !isDraft(sourceStatus)) return { unlinked: `Path "${target}" is a Draft: it shows as plain text until it’s published` };
       return { url: pathUrl(target) };
@@ -584,6 +591,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
     const path = paths.get(pathSlug);
     const lesson = path?.lessons.get(lessonSlug);
     // A Lesson the source holds but didn't hand over (a Postgres build leaves Drafts out) is a Draft, not missing.
+    if (!path && withheldPaths.get(pathSlug)?.has(lessonSlug)) return { unlinked: `Lesson "${target}" is a Draft: it shows as plain text until it’s published` };
     if (path && !lesson && path.lessonSlugs.has(lessonSlug)) return { unlinked: `Lesson "${target}" is a Draft: it shows as plain text until it’s published` };
     if (!path || !lesson) return { error: `Lesson "${target}" does not exist` };
     if ((isDraft(lesson.fm.status) || isDraft(path.fm.status)) && !isDraft(sourceStatus)) return { unlinked: `Lesson "${target}" is a Draft: it shows as plain text until it’s published` };

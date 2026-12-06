@@ -60,6 +60,8 @@ export interface SourceLesson {
 
 export interface SourcePath {
   slug: string;
+  /** Held but not handed over (a Draft Path a production build leaves out): links to it, or to its Lessons, are "a Draft". */
+  withheld?: boolean;
   doc: SourceText;
   lessons: SourceLesson[];
   /**
@@ -197,7 +199,10 @@ export function filesSource(contentDir: string, contentSet: ContentSet, opts: { 
             problems.error(rel(dir), 'missing path.md');
             continue;
           }
-          if (root === contentDir && draftPaths.has(pathSlug)) continue;
+          if (root === contentDir && draftPaths.has(pathSlug)) {
+            out.push({ slug: pathSlug, withheld: true, doc: { name: rel(file), text: '' }, lessons: [], otherLessons: listDirs(join(dir, 'lessons')), media: { dir, files: [] }, updatedAt: null });
+            continue;
+          }
           const lessons: SourceLesson[] = [];
           const otherLessons: string[] = [];
           for (const lessonSlug of listDirs(join(dir, 'lessons'))) {

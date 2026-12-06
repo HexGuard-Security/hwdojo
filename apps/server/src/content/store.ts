@@ -81,7 +81,12 @@ export async function postgresSource(db: Db, contentDir: string, set: ContentSet
   const paths: SourcePath[] = [];
   for (const path of items.filter((i) => i.kind === 'path')) {
     const rev = revisionFor(path, revisions, set);
-    if (!rev) continue;
+    if (!rev) {
+      // A Draft Path a production build leaves out: it and its Lessons still exist, as Drafts.
+      const lessonSlugs = items.filter((i) => i.kind === 'lesson' && i.pathSlug === path.slug).map((i) => i.slug);
+      paths.push({ slug: path.slug, withheld: true, doc: { name: `path:${path.slug}`, text: '' }, lessons: [], otherLessons: lessonSlugs, media: { dir: mediaRoot, files: [] }, updatedAt: null });
+      continue;
+    }
     const lessons: SourceLesson[] = [];
     const otherLessons: string[] = [];
     for (const lesson of items.filter((i) => i.kind === 'lesson' && i.pathSlug === path.slug)) {
