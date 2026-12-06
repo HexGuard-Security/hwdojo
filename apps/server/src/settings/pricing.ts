@@ -44,10 +44,10 @@ export class PricingSettingsAdmin {
     this.set = opts.set;
   }
 
-  /** The setting this environment builds from: staging and test use their Fixture prices. */
+  /** The setting this environment builds from: only the test set uses the Fixtures' prices (as the content source does). */
   private async item() {
     const rows = await this.db.select().from(contentItems).where(and(eq(contentItems.kind, 'setting'), eq(contentItems.slug, 'pricing')));
-    return (this.set !== 'production' ? rows.find((r) => r.fixture) : undefined) ?? rows.find((r) => !r.fixture) ?? null;
+    return (this.set === 'test' ? rows.find((r) => r.fixture) : undefined) ?? rows.find((r) => !r.fixture) ?? null;
   }
 
   async get(): Promise<{ live: PricingSettings; pending: PricingSettings | null; scheduledAt: string | null; publishing: boolean } | 'NOT_SET_UP'> {
