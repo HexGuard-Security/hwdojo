@@ -28,6 +28,11 @@ export interface AppDeps {
   learning?: Hono<any, BlankSchema, '/'>;
   /** Whether this request comes from staff (any admin role): the /admin pages are a 404 to everyone else. */
   staffOf?: (request: Request) => Promise<boolean>;
+  /**
+   * Who may open a Lab's Bench page (#269): 'open', 'sign-in' (nobody signed in) or 'pass' (a Paid
+   * Lab and no current Pass). Unknown Labs are 'open', to fall through to the 404 page.
+   */
+  benchAccess?: (request: Request, lab: string) => Promise<'open' | 'sign-in' | 'pass'>;
   /** /api/admin: Admin-only, recent sign-in. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   admin?: Hono<any, BlankSchema, '/'>;
@@ -92,7 +97,7 @@ async function withNotice(res: Response, text: string | null): Promise<Response>
   return new Response(filled, { status: res.status, headers });
 }
 
-export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, staffOf, authoring, marketing, account, siteNotice, contact, resendWebhook, marketingWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
+export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, staffOf, benchAccess, authoring, marketing, account, siteNotice, contact, resendWebhook, marketingWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
   const contentSecurityPolicy = sitePolicy(errorReportingOrigin);
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const errorPage = readFileSync(join(staticDir, '500.html'), 'utf8');
@@ -160,6 +165,20 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
     };
     app.use('/admin', hideAdmin);
     app.use('/admin/*', hideAdmin);
+  }
+  // The Bench page opens only for those who can use it: signed out goes to sign-in and back, and a
+  // Paid Lab without a Pass goes to Pricing. The API behind it refuses them too.
+  if (benchAccess) {
+    const gateBench = async (c: Context, next: Next) => {
+      const lab = c.req.param('lab') ?? '';
+      const access = await benchAccess(c.req.raw, lab);
+      if (access === 'open') return next();
+      c.header('Cache-Control', 'no-store');
+      const bench = `/labs/${encodeURIComponent(lab)}/bench`;
+      return c.redirect(access === 'sign-in' ? `/sign-in?next=${encodeURIComponent(bench)}` : `/pricing?lab=${encodeURIComponent(lab)}`, 302);
+    };
+    app.use('/labs/:lab/bench', gateBench);
+    app.use('/labs/:lab/bench/', gateBench);
   }
   if (authoring) app.route('/api/authoring', authoring);
   if (marketing) app.route('/api/marketing', marketing);

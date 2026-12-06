@@ -22,9 +22,8 @@ test.describe('buying a Pass', () => {
 
   test('a Paid Lab asks for a Pass; buying one opens it', async ({ page }) => {
     await signIn(page, '/labs/fixture-paid-lab/bench');
-    await expect(page.locator('[data-overlay]').getByText('This Lab needs a Pass. Reading about it is free.')).toBeVisible();
-    await page.locator('[data-overlay]').getByRole('link', { name: 'See Pass Options' }).click();
-    await expect(page).toHaveURL(/\/pricing$/);
+    await expect(page).toHaveURL(/\/pricing\?lab=fixture-paid-lab$/);
+    await expect(page.getByText('That Lab’s Bench needs a Pass. Any Pass opens every Lab.')).toBeVisible();
 
     await page.getByRole('radio', { name: 'INR' }).check();
     await page.getByRole('region', { name: 'Pass options' }).getByRole('button', { name: 'Buy a 3-Month Pass' }).click();

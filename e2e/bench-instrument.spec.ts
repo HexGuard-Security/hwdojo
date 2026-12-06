@@ -1,8 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
+import { givePass, needsDatabase, signIn } from './helpers.ts';
 
 // The Bench's Instrument look (spec #95, ticket #103). Behaviour is covered by the Bench and per-Lab
 // specs, unchanged; this checks the look's promises.
 test.use({ viewport: { width: 1440, height: 900 } });
+// The Bench opens only for a signed-in Learner (with a Pass for Paid Labs), so each test is one.
+test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
+async function openBench(page: Page, lab: string) {
+  givePass(await signIn(page, '/'));
+  await page.goto(`/labs/${lab}/bench`);
+  await expect(page).toHaveURL(`/labs/${lab}/bench`);
+}
 
 /** Each launch board in its real solder-mask colour, whatever the mode. */
 const BOARDS: Record<string, string> = {
@@ -29,7 +37,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
     for (const [lab, pcb] of Object.entries(BOARDS)) {
       test(`${lab}: the board lies on the mat in its own colours`, async ({ page }) => {
-        await page.goto(`/labs/${lab}/bench`);
+        await openBench(page, lab);
         expect(await style(page, 'svg[data-board] .pcb', 'fill')).toBe(pcb);
         expect(await style(page, '.board-area', 'background-image')).toContain('radial-gradient');
         expect(await style(page, 'svg[data-board]', 'filter')).toContain('drop-shadow');
@@ -37,7 +45,7 @@ for (const scheme of ['light', 'dark'] as const) {
     }
 
     test('the console is a scope screen, dark in both modes: output on channel 1, typing on channel 2, both AA', async ({ page }) => {
-      await page.goto('/labs/uart-console/bench');
+      await openBench(page, 'uart-console');
       const screen = await style(page, '.console-area', 'background-color');
       const output = await style(page, '[data-terminal]', 'color');
       const field = await style(page, '[data-terminal-input] input', 'background-color');
@@ -66,7 +74,7 @@ const metStep = (page: Page) =>
   });
 
 test('a met Step lights its LED once, then holds a glow', async ({ page }) => {
-  await page.goto('/labs/blink-serial/bench');
+  await openBench(page, 'blink-serial');
   await metStep(page);
   const tick = page.locator('[data-test-tick]');
   expect(await tick.evaluate((el) => getComputedStyle(el).animationName)).toBe('led-on');
@@ -78,7 +86,7 @@ test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
   test('a met Step shows its tick without animation', async ({ page }) => {
-    await page.goto('/labs/blink-serial/bench');
+    await openBench(page, 'blink-serial');
     await metStep(page);
     const tick = page.locator('[data-test-tick]');
     expect(await tick.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');

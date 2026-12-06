@@ -62,7 +62,7 @@ test('an Admin grants a month of Pass time, and the Learner\'s Paid Lab opens', 
   const learnerContext = await browser.newContext();
   const learner = await learnerContext.newPage();
   const learnerEmail = await signIn(learner, '/labs/fixture-paid-lab/bench');
-  await expect(learner.locator('[data-overlay]').getByText('This Lab needs a Pass. Reading about it is free.')).toBeVisible();
+  await expect(learner).toHaveURL(/\/pricing\?lab=fixture-paid-lab$/);
 
   const adminContext = await browser.newContext();
   const admin = await adminContext.newPage();
@@ -74,7 +74,7 @@ test('an Admin grants a month of Pass time, and the Learner\'s Paid Lab opens', 
   await expect(history.getByRole('button', { name: 'Revoke Grant' })).toBeVisible();
   await expect(history).toContainText('Grant 1 month. “Workshop attendee”');
 
-  await learner.reload();
+  await learner.goto('/labs/fixture-paid-lab/bench');
   await expect(learner.getByRole('button', { name: 'Reset Bench' })).toBeEnabled();
 
   // Revoking takes it away again.
@@ -84,7 +84,7 @@ test('an Admin grants a month of Pass time, and the Learner\'s Paid Lab opens', 
   await dialog.getByRole('button', { name: 'Confirm' }).click();
   await expect(history.getByText(/Revoked /)).toBeVisible();
   await learner.reload();
-  await expect(learner.locator('[data-overlay]').getByText('This Lab needs a Pass. Reading about it is free.')).toBeVisible();
+  await expect(learner).toHaveURL(/\/pricing\?lab=fixture-paid-lab$/);
 
   await learnerContext.close();
   await adminContext.close();

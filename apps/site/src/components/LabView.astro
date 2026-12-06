@@ -69,6 +69,7 @@ const learningResource = {
       </div>
     </dl>
     <a class="button primary" href={lab.benchUrl}>{t('lab.open')}</a>
+    {lab.access === 'paid' && <p class="rail-note">{t('lab.needsPass')}</p>}
   </section>
 
   <div class="content-card intro">

@@ -29,6 +29,7 @@ const search = siteSearch('pricing');
     <h1 class="large-title">{t('pricing.title')}</h1>
     <p class="muted lead">{t('pricing.lede')}</p>
     {pricing.placeholder && <p class="note" role="note">{t('pricing.placeholder')}</p>}
+    <p class="note" role="note" data-lab-needs-pass hidden>{t('pricing.labNeedsPass')}</p>
     {!pricing.checkoutOpen && <p class="note" role="note" data-checkout-closed>{t('pricing.closed')}</p>}
   </Fragment>
 

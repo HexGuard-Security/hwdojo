@@ -4,6 +4,9 @@ type Currency = 'INR' | 'USD';
 const KEY = 'hwdojo.currency';
 const strings = messages<'unavailable' | 'failed'>('pricing-messages');
 const status = document.querySelector<HTMLElement>('[data-pricing-status]');
+// Sent here from a Paid Lab's Bench without a Pass: say why.
+const fromLab = new URLSearchParams(location.search).get('lab');
+if (fromLab) document.querySelector<HTMLElement>('[data-lab-needs-pass]')?.removeAttribute('hidden');
 const radios = [...document.querySelectorAll<HTMLInputElement>('input[name="currency"]')];
 const checked = () => (radios.find((r) => r.checked)?.value as Currency | undefined) ?? null;
 

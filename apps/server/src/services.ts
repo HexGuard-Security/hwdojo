@@ -165,6 +165,17 @@ export async function createServices(
       counting,
     }),
     counting,
+    benchAccess: async (request: Request, slug: string) => {
+      const lab = manifest.labs.find((l) => l.slug === slug);
+      if (!lab) return 'open';
+      const userId = await userIdOf(request);
+      if (!userId) return 'sign-in';
+      if (lab.access === 'paid' && !(await passes.hasPass(userId))) {
+        await counting.increment('pass_offer_view', `bench:${slug}`);
+        return 'pass';
+      }
+      return 'open';
+    },
     // The /admin pages are a 404 to anyone without a role (signed out included).
     staffOf: async (request: Request) => {
       const session = await sessionOf(request);

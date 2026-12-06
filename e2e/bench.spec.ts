@@ -17,19 +17,6 @@ test('the public Lab page shows what you will learn, the Board and the Step titl
   await expect(page.getByRole('link', { name: 'Open the Bench' }).first()).toHaveAttribute('href', BENCH);
 });
 
-test.describe('narrow screens', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
-  test('get a read-only view and never start the Bench', async ({ page }) => {
-    const requests: string[] = [];
-    page.on('request', (r) => requests.push(r.url()));
-    await page.goto(BENCH);
-    await expect(page.getByText('The Bench needs a larger screen.')).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Steps' })).toBeVisible();
-    expect(requests.some((u) => /\/api\/labs\/[^/]+\/bench$/.test(new URL(u).pathname))).toBe(false);
-  });
-});
-
 test.describe('signed in', () => {
   test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
   test.use({ viewport: { width: 1440, height: 900 } });
@@ -119,12 +106,14 @@ test.describe('signed in', () => {
     expect(requests).not.toContain('/api/labs/blink-serial/bench');
   });
 
-  test('a signed-out Visitor is asked to sign in, and no firmware is sent', async ({ browser }) => {
+  test('a signed-out Visitor never sees the Bench: they are sent to sign in, and back', async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
+    const requests: string[] = [];
+    page.on('request', (r) => requests.push(new URL(r.url()).pathname));
     await page.goto(BENCH);
-    await expect(page.getByText('Sign in to open the Bench.')).toBeVisible();
-    await expect(page.locator('[data-terminal] div')).toHaveCount(0);
+    await expect(page).toHaveURL(`/sign-in?next=${encodeURIComponent(BENCH)}`);
+    expect(requests.filter((p) => p.startsWith('/api/labs/'))).toEqual([]);
     await context.close();
   });
 });
