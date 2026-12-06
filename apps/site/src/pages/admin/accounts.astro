@@ -8,6 +8,16 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   <p class="card gate" role="status" data-gate hidden></p>
 
   <div class="admin" data-admin>
+    <section aria-labelledby="summary-h" class="summary-section">
+      <h2 id="summary-h">{t('admin.dir.summary')}</h2>
+      <p class="muted small">{t('admin.dir.summaryLede')}</p>
+      <dl class="tiles" data-dir-summary aria-busy="true">
+        {(['accounts', 'newThisWeek', 'verified', 'activePass', 'paying', 'disabled'] as const).map((k) => (
+          <div class="tile"><dt>{t(`admin.dir.${k}`)}</dt><dd data-dir-count={k}>–</dd></div>
+        ))}
+      </dl>
+    </section>
+
     <section aria-labelledby="search-h" class="card">
       <h2 id="search-h">{t('admin.search')}</h2>
       <form class="search" data-search>
@@ -47,6 +57,39 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       <h3>{t('admin.email.record')}</h3>
       <p class="muted small">{t('admin.email.recordLede')}</p>
       <ul data-paginate data-account-emails></ul>
+    </section>
+
+    <section aria-labelledby="dir-h" class="card">
+      <h2 id="dir-h">{t('admin.dir.list')}</h2>
+      <form class="dir-controls" data-dir-controls>
+        <label>{t('admin.dir.show')}
+          <select name="filter">
+            {(['all', 'pass', 'paid', 'grant', 'staff', 'disabled'] as const).map((f) => <option value={f}>{t(`admin.dir.filter.${f}`)}</option>)}
+          </select>
+        </label>
+        <label>{t('admin.dir.sort')}
+          <select name="sort">
+            {(['joined', 'seen', 'email'] as const).map((f) => <option value={f}>{t(`admin.dir.sort.${f}`)}</option>)}
+          </select>
+        </label>
+      </form>
+      <p class="muted small" role="status" data-dir-status></p>
+      <div class="scroll" tabindex="0" role="region" aria-labelledby="dir-h">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{t('admin.dir.col.email')}</th>
+              <th scope="col">{t('admin.dir.col.name')}</th>
+              <th scope="col">{t('admin.dir.col.joined')}</th>
+              <th scope="col">{t('admin.dir.col.seen')}</th>
+              <th scope="col">{t('admin.dir.col.pass')}</th>
+              <th scope="col">{t('admin.dir.col.paid')}</th>
+              <th scope="col">{t('admin.dir.col.roles')}</th>
+            </tr>
+          </thead>
+          <tbody data-dir-rows aria-busy="true"></tbody>
+        </table>
+      </div>
     </section>
 
     <section aria-labelledby="sharing-h" class="card">
@@ -89,6 +132,64 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     block-size: 0.875rem;
     border-radius: 0.375rem;
     background: color-mix(in srgb, var(--muted) 18%, transparent);
+  }
+  .summary-section {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .summary-section h2,
+  .summary-section p {
+    margin: 0;
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: 0.75rem;
+    margin: 0.5rem 0 0;
+  }
+  .tile {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.875rem 1rem;
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+  }
+  .tile dt {
+    font-size: var(--text-s);
+    color: var(--muted);
+  }
+  .tile dd {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .dir-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: end;
+  }
+  .dir-controls label {
+    display: grid;
+    gap: 0.25rem;
+    font-size: var(--text-s);
+  }
+  .dir-controls select {
+    min-block-size: 2.5rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+  }
+  .scroll {
+    overflow-x: auto;
+  }
+  .scroll :global(td) {
+    white-space: nowrap;
   }
   .large-title {
     font-size: var(--text-xl);

@@ -28,7 +28,7 @@ import { type ContentReviews, MAX_COMMENT } from '../content/reviews.ts';
 import { SITE_PAGES } from '@hwdojo/content/model';
 import type { Context, MiddlewareHandler } from 'hono';
 import { ROLES, parseRoles } from './roles.ts';
-import type { Admin, AdminError } from './service.ts';
+import { type Admin, type AdminError, DIRECTORY_FILTERS, DIRECTORY_SORTS, type DirectoryFilter, type DirectorySort } from './service.ts';
 
 export const RECENT_SIGN_IN_MS = 12 * 60 * 60 * 1000;
 
@@ -151,6 +151,14 @@ export function adminRoutes(
     const q = (c.req.query('email') ?? '').trim();
     if (q.length < 2) return c.json({ accounts: [] });
     return c.json({ accounts: await admin.search(q.slice(0, 200)) });
+  });
+
+  // The Accounts table and its summary counts (#281).
+  app.get('/accounts/directory', async (c) => {
+    const filter = c.req.query('filter') ?? 'all';
+    const sort = c.req.query('sort') ?? 'joined';
+    if (!(DIRECTORY_FILTERS as readonly string[]).includes(filter) || !(DIRECTORY_SORTS as readonly string[]).includes(sort)) return c.json({ code: 'BAD_REQUEST' }, 400);
+    return c.json(await admin.directory(filter as DirectoryFilter, sort as DirectorySort));
   });
 
   app.get('/accounts/:id', async (c) => {

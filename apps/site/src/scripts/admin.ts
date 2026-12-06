@@ -237,6 +237,65 @@ if (!viewer) {
   const searchButton = $<HTMLButtonElement>('[data-search-button]');
   if (searchButton) searchButton.disabled = false;
 
+  // The Accounts table and summary (#281): one request per filter or sort change.
+  interface DirRow {
+    id: string;
+    email: string;
+    name: string;
+    roles: string[];
+    disabled: boolean;
+    createdAt: string;
+    lastSeenAt: string | null;
+    pass: 'active' | 'ended' | 'none';
+    passEndsAt: string | null;
+    paid: boolean;
+  }
+  const dirForm = $<HTMLFormElement>('[data-dir-controls]');
+  const loadDirectory = async () => {
+    const rows = $<HTMLElement>('[data-dir-rows]');
+    const status = $('[data-dir-status]');
+    const data = dirForm ? new FormData(dirForm) : new FormData();
+    const q = new URLSearchParams({ filter: String(data.get('filter') ?? 'all'), sort: String(data.get('sort') ?? 'joined') });
+    const res = await api(`/accounts/directory?${q}`).catch(() => null);
+    rows?.setAttribute('aria-busy', 'false');
+    if (!res?.ok) {
+      if (status) status.textContent = t('admin.dir.error');
+      return;
+    }
+    const d = (await res.json()) as { summary: Record<string, number>; total: number; accounts: DirRow[] };
+    for (const el of document.querySelectorAll<HTMLElement>('[data-dir-count]')) el.textContent = (d.summary[el.dataset.dirCount ?? ''] ?? 0).toLocaleString();
+    $('[data-dir-summary]')?.setAttribute('aria-busy', 'false');
+    const day = (iso: string | null) => (iso ? formatDate(new Date(iso), tz) : t('admin.dir.never'));
+    const cell = (text: string) => Object.assign(document.createElement('td'), { textContent: text });
+    rows?.replaceChildren(
+      ...(d.accounts.length
+        ? d.accounts.map((a) => {
+            const tr = document.createElement('tr');
+            const link = Object.assign(document.createElement('a'), { href: `#account=${encodeURIComponent(a.id)}`, textContent: a.email });
+            const first = document.createElement('td');
+            first.append(link);
+            const pass = a.pass === 'none' ? t('admin.dir.pass.none') : t(`admin.dir.pass.${a.pass}`, { date: day(a.passEndsAt) });
+            const roles = [...a.roles.map((r) => t(`admin.role.${r}`)), ...(a.disabled ? [t('admin.disabled')] : [])].join(', ');
+            tr.append(first, cell(a.name), cell(day(a.createdAt)), cell(day(a.lastSeenAt)), cell(pass), cell(a.paid ? t('admin.dir.yes') : t('admin.dir.no')), cell(roles || '–'));
+            return tr;
+          })
+        : [(() => {
+            const tr = document.createElement('tr');
+            const td = cell(t('admin.dir.empty'));
+            td.colSpan = 7;
+            tr.append(td);
+            return tr;
+          })()]),
+    );
+    if (status) {
+      const v = { shown: d.accounts.length.toLocaleString(), total: d.total.toLocaleString() };
+      status.textContent = d.accounts.length < d.total ? t('admin.dir.countCapped', v) : t('admin.dir.count', v);
+    }
+  };
+  dirForm?.addEventListener('change', () => void loadDirectory());
+  dirForm?.addEventListener('submit', (e) => e.preventDefault());
+  void loadDirectory();
+
   const route = () => {
     const id = /account=([^&]+)/.exec(location.hash)?.[1];
     if (id) void showAccount(decodeURIComponent(id));

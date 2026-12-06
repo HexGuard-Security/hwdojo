@@ -4,9 +4,19 @@ import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../db.ts';
 import type { Mailer } from '../email/mailer.ts';
 import { passGrantedEmail, passRevokedEmail, twoStepResetEmail } from '../email/templates.ts';
+import { passEnd } from '../passes/ledger.ts';
 import type { Passes } from '../passes/service.ts';
+import { TEST_EMAIL_DOMAIN } from '../email/mailer.ts';
 import { accounts, adminActions, emailLog, flagAttempts, itemProgress, passEntries, purchases, sessions, sharingEvents, userMfa, users } from '../schema.ts';
 import { parseRoles, type Role, storeRoles } from './roles.ts';
+
+/** The Account table's filters and sorts (#281). */
+export const DIRECTORY_FILTERS = ['all', 'pass', 'paid', 'grant', 'staff', 'disabled'] as const;
+export type DirectoryFilter = (typeof DIRECTORY_FILTERS)[number];
+export const DIRECTORY_SORTS = ['joined', 'seen', 'email'] as const;
+export type DirectorySort = (typeof DIRECTORY_SORTS)[number];
+/** The most rows the table returns at once (the total is always exact). */
+export const DIRECTORY_LIMIT = 2000;
 
 export type AdminError = 'NOT_FOUND' | 'SELF_DISABLE' | 'SELF_DEMOTE' | 'LAST_ADMIN' | 'NO_CHANGE' | 'NOT_REVOCABLE' | 'SELF_RESET';
 
@@ -59,6 +69,71 @@ export class Admin {
       .orderBy(users.email)
       .limit(20);
     return rows.map((r) => ({ id: r.id, email: r.email, name: r.name, roles: parseRoles(r.role), disabled: r.banned === true }));
+  }
+
+  /**
+   * Every real Account (test-domain ones never count) with its Pass state, for the Accounts table
+   * (#281), and the summary counts over all of them. Pass state uses the ledger arithmetic.
+   */
+  async directory(filter: DirectoryFilter = 'all', sort: DirectorySort = 'joined') {
+    const now = this.clock.now();
+    const people = await this.db
+      .select({ id: users.id, email: users.email, name: users.name, role: users.role, banned: users.banned, verified: users.emailVerified, createdAt: users.createdAt })
+      .from(users)
+      .where(sql`${users.email} not like ${`%@${TEST_EMAIL_DOMAIN}`}`);
+    const seen = new Map(
+      (await this.db.select({ userId: sessions.userId, at: max(sessions.updatedAt) }).from(sessions).groupBy(sessions.userId)).map((r) => [r.userId, r.at]),
+    );
+    const entries = new Map<string, { acquiredAt: Date; months: number; days: number; cancelled: boolean }[]>();
+    for (const e of await this.db.select({ userId: passEntries.userId, acquiredAt: passEntries.acquiredAt, months: passEntries.months, days: passEntries.days, cancelledAt: passEntries.cancelledAt }).from(passEntries)) {
+      const list = entries.get(e.userId) ?? [];
+      list.push({ acquiredAt: e.acquiredAt, months: e.months, days: e.days, cancelled: e.cancelledAt !== null });
+      entries.set(e.userId, list);
+    }
+    const paying = new Set(
+      (await this.db.selectDistinct({ userId: purchases.userId }).from(purchases).where(eq(purchases.status, 'paid'))).map((r) => r.userId).filter((id): id is string => id !== null),
+    );
+    const rows = people.map((u) => {
+      const end = entries.has(u.id) ? passEnd(entries.get(u.id) ?? []) : null;
+      const roles = parseRoles(u.role);
+      return {
+        id: u.id,
+        email: u.email,
+        name: u.name,
+        roles,
+        disabled: u.banned === true,
+        verified: u.verified,
+        createdAt: u.createdAt.toISOString(),
+        lastSeenAt: seen.get(u.id)?.toISOString() ?? null,
+        pass: (end === null ? 'none' : end > now ? 'active' : 'ended') as 'none' | 'active' | 'ended',
+        passEndsAt: end?.toISOString() ?? null,
+        paid: paying.has(u.id),
+      };
+    });
+    const weekAgo = now.getTime() - 7 * 86_400_000;
+    const summary = {
+      accounts: rows.length,
+      newThisWeek: rows.filter((r) => Date.parse(r.createdAt) >= weekAgo).length,
+      verified: rows.filter((r) => r.verified).length,
+      activePass: rows.filter((r) => r.pass === 'active').length,
+      paying: rows.filter((r) => r.paid).length,
+      disabled: rows.filter((r) => r.disabled).length,
+    };
+    const keep: Record<DirectoryFilter, (r: (typeof rows)[number]) => boolean> = {
+      all: () => true,
+      pass: (r) => r.pass === 'active',
+      paid: (r) => r.paid,
+      grant: (r) => r.pass === 'active' && !r.paid,
+      staff: (r) => r.roles.length > 0,
+      disabled: (r) => r.disabled,
+    };
+    const order: Record<DirectorySort, (a: (typeof rows)[number], b: (typeof rows)[number]) => number> = {
+      joined: (a, b) => b.createdAt.localeCompare(a.createdAt) || a.email.localeCompare(b.email),
+      seen: (a, b) => (b.lastSeenAt ?? '').localeCompare(a.lastSeenAt ?? '') || a.email.localeCompare(b.email),
+      email: (a, b) => a.email.localeCompare(b.email),
+    };
+    const matching = rows.filter(keep[filter]).sort(order[sort]);
+    return { summary, total: matching.length, accounts: matching.slice(0, DIRECTORY_LIMIT) };
   }
 
   async account(id: string) {

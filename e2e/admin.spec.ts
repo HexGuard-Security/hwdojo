@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { expectPageViewCounted, grantThroughAdmin, makeAdmin, needsDatabase, signIn } from './helpers.ts';
+import { execFileSync } from 'node:child_process';
+import { expectPageViewCounted, givePass, grantThroughAdmin, makeAdmin, needsDatabase, signIn } from './helpers.ts';
 
 test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
 
@@ -115,4 +116,35 @@ test('an Admin reads the metrics tables, switches range, downloads a CSV, and se
   await expect(admin.getByRole('region', { name: 'Labs' }).getByRole('cell', { name: 'blink-serial', exact: true })).toBeVisible();
   await expect(admin.getByRole('region', { name: 'Paths' }).getByRole('row')).not.toHaveCount(1);
   await adminContext.close();
+});
+
+test('an Admin sees Account counts and browses every real Account, filtered and opened from the table', async ({ browser }) => {
+  // A real (non-test-domain) Learner with a Grant, straight in the e2e database.
+  const email = `table-${Date.now()}@example.com`;
+  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
+  url.pathname = `/${process.env.E2E_DB ?? 'hwdojo_e2e'}`;
+  execFileSync('psql', [url.toString(), '-qc', `insert into users (id, name, email, created_at, updated_at) values ('table-${Date.now()}', 'Table Learner', '${email}', now(), now())`], { stdio: 'pipe' });
+  givePass(email);
+
+  const context = await browser.newContext();
+  const admin = await context.newPage();
+  const adminEmail = await signIn(admin, '/');
+  makeAdmin(adminEmail);
+  await signIn(admin, '/admin', adminEmail);
+  await admin.goto('/admin/accounts');
+
+  const summary = admin.getByRole('region', { name: 'Accounts at a glance' });
+  await expect(summary.locator('[data-dir-count="activePass"]')).not.toHaveText('–');
+  expect(Number(await summary.locator('[data-dir-count="accounts"]').textContent())).toBeGreaterThanOrEqual(1);
+
+  const list = admin.getByRole('region', { name: 'All Accounts' }).first();
+  await admin.getByLabel('Show').selectOption('grant');
+  const row = admin.locator('[data-dir-rows] tr').filter({ hasText: email });
+  await expect(row).toContainText('Active until');
+  await expect(row).toContainText('No');
+  await expect(admin.locator('[data-dir-status]')).toContainText('Accounts');
+  await row.getByRole('link', { name: email }).click();
+  await expect(admin.getByRole('heading', { level: 2, name: email })).toBeVisible();
+  await expect(list).toBeVisible();
+  await context.close();
 });
