@@ -118,6 +118,7 @@ export function adminRoutes(
   app.use('/accounts/*', section('accounts'));
   app.use('/sharing', section('accounts'));
   app.use('/audit', section('accounts'));
+  app.use('/dashboard', section('metrics'));
   app.use('/metrics', section('metrics'));
   app.use('/metrics/*', section('metrics'));
   app.use('/content', section('content'));
@@ -219,6 +220,12 @@ export function adminRoutes(
     const days = rangeOf(c.req.query('days'));
     if (!opts.report || !days) return c.json({ code: days ? 'NOT_FOUND' : 'BAD_REQUEST' }, days ? 404 : 400);
     return c.json({ days, generatedAt: opts.clock.now().toISOString(), tables: await opts.report.tables(days) });
+  });
+  // The Overview dashboard (#282).
+  app.get('/dashboard', async (c) => {
+    const days = rangeOf(c.req.query('days'));
+    if (!opts.report || !days) return c.json({ code: days ? 'NOT_FOUND' : 'BAD_REQUEST' }, days ? 404 : 400);
+    return c.json(await opts.report.dashboard(days));
   });
   app.get('/metrics/:file{[a-z-]+\\.csv}', async (c) => {
     const days = rangeOf(c.req.query('days'));

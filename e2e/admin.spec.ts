@@ -148,3 +148,47 @@ test('an Admin sees Account counts and browses every real Account, filtered and 
   await expect(list).toBeVisible();
   await context.close();
 });
+
+test('an Admin sees the Overview dashboard: totals, daily charts, the world map and top lists; an Editor doesn’t', async ({ browser }) => {
+  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
+  url.pathname = `/${process.env.E2E_DB ?? 'hwdojo_e2e'}`;
+  const tag = Date.now();
+  const rows = [['IN', 0, 120], ['US', 1, 40], ['DE', 3, 12], ['GB', 5, 6], ['BR', 2, 3]]
+    .map(([c, ago, n]) => `(current_date - ${ago}, '/dash-${tag}', '', '', '${c}', 'desktop', ${n})`)
+    .join(', ');
+  execFileSync('psql', [url.toString(), '-qc', `insert into page_views_daily (day, path, referrer_host, utm_source, country, device, views) values ${rows}`], { stdio: 'pipe' });
+
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const admin = await context.newPage();
+  const adminEmail = await signIn(admin, '/');
+  makeAdmin(adminEmail);
+  await signIn(admin, '/admin', adminEmail);
+  const dash = admin.getByRole('region', { name: 'How hwdojo is doing' });
+  await expect(dash).toBeVisible();
+  await expect(dash.locator('[data-kpis]')).toHaveAttribute('aria-busy', 'false');
+  await expect(dash.getByText('Page views', { exact: true })).toBeVisible();
+  await expect(dash.locator('[data-ranked="countries"]')).toContainText('India');
+  await expect(dash.locator('[data-ranked="pages"]')).toContainText(`/dash-${tag}`);
+  await expect(dash.locator('[data-map] path').first()).toBeAttached();
+  await expect(dash.locator('[data-chart="views"] svg')).toBeAttached();
+  await dash.getByRole('radio', { name: '7 days' }).check();
+  await expect(dash.locator('[data-dash-status]')).toContainText('(UTC)');
+  await expect(dash.locator('[data-daily-table] tr')).toHaveCount(7);
+  if (process.env.DASH_SHOTS) {
+    await admin.screenshot({ path: `${process.env.DASH_SHOTS}/dash-light.png`, fullPage: true });
+    await admin.emulateMedia({ colorScheme: 'dark' });
+    await admin.screenshot({ path: `${process.env.DASH_SHOTS}/dash-dark.png`, fullPage: true });
+  }
+  await context.close();
+
+  // An Editor's Overview has no dashboard, and the API says no.
+  const editorContext = await browser.newContext();
+  const editor = await editorContext.newPage();
+  const editorEmail = await signIn(editor, '/');
+  execFileSync('psql', [url.toString(), '-qc', `update users set role = 'editor' where email = '${editorEmail}'`], { stdio: 'pipe' });
+  await signIn(editor, '/admin', editorEmail);
+  await expect(editor.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(editor.getByRole('region', { name: 'How hwdojo is doing' })).toBeHidden();
+  expect((await editor.request.get('/api/admin/dashboard?days=30')).status()).toBe(403);
+  await editorContext.close();
+});

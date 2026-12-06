@@ -30,7 +30,7 @@ export interface Notice {
   file: string;
   /** No licence file in the package: the card says so and links the licence's standard text. */
   missingText: boolean;
-  kind: 'package' | 'firmware' | 'font';
+  kind: 'package' | 'firmware' | 'font' | 'data';
 }
 
 interface PnpmPackage {
@@ -105,6 +105,21 @@ function byHand(): { notice: Notice; text: string }[] {
         kind: 'firmware',
       },
       text: boot,
+    },
+    {
+      notice: {
+        slug: 'world-atlas',
+        name: 'world-atlas (Natural Earth)',
+        version: '2.0.2',
+        license: 'ISC',
+        author: 'Michael Bostock',
+        homepage: 'https://github.com/topojson/world-atlas',
+        description: 'The country shapes on the admin Overview’s world map, from Natural Earth (public domain).',
+        file: '/notices/world-atlas.txt',
+        missingText: false,
+        kind: 'data',
+      },
+      text: readFileSync(join(site, 'notices', 'world-atlas.txt'), 'utf8'),
     },
     ...fonts.map((f) => ({
       notice: {

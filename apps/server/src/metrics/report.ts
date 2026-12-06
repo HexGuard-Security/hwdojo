@@ -3,6 +3,7 @@ import { type Clock, formatMoney } from '@hwdojo/shared';
 import { type SQL, sql } from 'drizzle-orm';
 import type { Db } from '../db.ts';
 import { TEST_EMAIL_DOMAIN } from '../email/mailer.ts';
+import { passEnd } from '../passes/ledger.ts';
 
 /** One fixed table on /admin/metrics. Cells are plain values, so the CSV is the same data. */
 export interface MetricsTable {
@@ -168,6 +169,80 @@ export class MetricsReport {
   }
 
   /** The read-only content view: the deployed Release and every Path and Lab with Learner counts. */
+  /**
+   * The admin Overview dashboard (#282): the range's totals against the period before it, daily
+   * series, and where readers come from. All aggregate: page views carry no identifier, so these
+   * are views, never visitors. Test-domain Accounts never count.
+   */
+  async dashboard(days: Range) {
+    const now = this.clock.now();
+    const dayMs = 86_400_000;
+    const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    const from = today - (days - 1) * dayMs;
+    const prevFrom = from - days * dayMs;
+    const [cur, prev] = [
+      { a: iso(from), b: iso(today), t0: new Date(from).toISOString(), t1: now.toISOString() },
+      { a: iso(prevFrom), b: iso(from - dayMs), t0: new Date(prevFrom).toISOString(), t1: new Date(from).toISOString() },
+    ];
+    const notTest = sql`email not like ${`%@${TEST_EMAIL_DOMAIN}`}`;
+    const one = async (query: SQL) => Number((await this.rows<{ n: string | null }>(query))[0]?.n ?? 0);
+    const totals = async (r: typeof cur) => ({
+      views: await one(sql`select coalesce(sum(views), 0) as n from page_views_daily where day between ${r.a}::date and ${r.b}::date`),
+      signUps: await one(sql`select count(*) as n from users where ${notTest} and created_at >= ${r.t0}::timestamptz and created_at < ${r.t1}::timestamptz`),
+      sales: await one(sql`select count(*) as n from purchases p where p.status = 'paid' and p.paid_at >= ${r.t0}::timestamptz and p.paid_at < ${r.t1}::timestamptz and (p.user_id is null or ${real(sql`p.user_id`)})`),
+      benchOpens: await one(sql`select coalesce(sum(count), 0) as n from daily_counters where metric = 'bench_open' and day between ${r.a}::date and ${r.b}::date`),
+    });
+    const revenue = (
+      await this.rows<{ currency: 'INR' | 'USD'; amount: string }>(sql`
+        select currency, sum(amount_minor) as amount from purchases p
+         where p.status = 'paid' and p.paid_at >= ${cur.t0}::timestamptz and (p.user_id is null or ${real(sql`p.user_id`)})
+         group by currency order by currency`)
+    ).map((r) => ({ currency: r.currency, amountMinor: Number(r.amount), formatted: formatMoney(Number(r.amount), r.currency) }));
+
+    // Active Passes now, by the ledger arithmetic.
+    const entries = await this.rows<{ user_id: string; acquired_at: string; months: string; days: string; cancelled_at: string | null }>(sql`
+      select e.user_id, e.acquired_at, e.months, e.days, e.cancelled_at from pass_entries e where ${real(sql`e.user_id`)}`);
+    const byUser = new Map<string, { acquiredAt: Date; months: number; days: number; cancelled: boolean }[]>();
+    for (const e of entries) {
+      const list = byUser.get(e.user_id) ?? [];
+      list.push({ acquiredAt: new Date(e.acquired_at), months: Number(e.months), days: Number(e.days), cancelled: e.cancelled_at !== null });
+      byUser.set(e.user_id, list);
+    }
+    const activePasses = [...byUser.values()].filter((list) => (passEnd(list)?.getTime() ?? 0) > now.getTime()).length;
+
+    const daily = await this.rows<{ day: string; views: string; sign_ups: string }>(sql`
+      select to_char(d, 'YYYY-MM-DD') as day,
+             (select coalesce(sum(v.views), 0) from page_views_daily v where v.day = d::date) as views,
+             (select count(*) from users u where u.email not like ${`%@${TEST_EMAIL_DOMAIN}`}
+                and u.created_at >= d and u.created_at < d + interval '1 day') as sign_ups
+        from generate_series(${cur.a}::date::timestamp, ${cur.b}::date::timestamp, interval '1 day') as d
+       order by d`);
+    const top = async (column: SQL, limit: number) =>
+      (
+        await this.rows<{ key: string; n: string }>(sql`
+          select ${column} as key, sum(views) as n from page_views_daily
+           where day between ${cur.a}::date and ${cur.b}::date
+           group by 1 order by 2 desc, 1 limit ${limit}`)
+      ).map((r) => ({ key: r.key, views: Number(r.n) }));
+
+    return {
+      days,
+      from: cur.a,
+      to: cur.b,
+      generatedAt: now.toISOString(),
+      current: await totals(cur),
+      previous: await totals(prev),
+      revenue,
+      activePasses,
+      daily: daily.map((d) => ({ day: d.day, views: Number(d.views), signUps: Number(d.sign_ups) })),
+      countries: await top(sql`country`, 250),
+      pages: await top(sql`path`, 8),
+      referrers: await top(sql`referrer_host`, 8),
+      devices: await top(sql`device`, 3),
+    };
+  }
+
   async content(release: { revision: string | null; name: string | null }) {
     const paths = [];
     for (const path of this.manifest.paths) {

@@ -17,7 +17,7 @@ interface Notice {
   description: string | null;
   file: string;
   missingText: boolean;
-  kind: 'package' | 'firmware' | 'font';
+  kind: 'package' | 'firmware' | 'font' | 'data';
 }
 const list = notices as Notice[];
 // Licence filters, most common first.
@@ -65,7 +65,7 @@ const messages = Object.fromEntries((['notices.shown', 'notices.loading', 'notic
             </span>
             {n.description && <span class="desc">{n.description}</span>}
             <span class="meta">
-              {[n.version && `v${n.version}`, n.author, n.kind === 'firmware' ? t('notices.firmware') : n.kind === 'font' ? t('notices.font') : '', n.missingText ? t('notices.noFile') : ''].filter(Boolean).join(' · ')}
+              {[n.version && `v${n.version}`, n.author, n.kind === 'firmware' ? t('notices.firmware') : n.kind === 'font' ? t('notices.font') : n.kind === 'data' ? t('notices.data') : '', n.missingText ? t('notices.noFile') : ''].filter(Boolean).join(' · ')}
             </span>
           </a>
         </li>

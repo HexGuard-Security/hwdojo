@@ -13,6 +13,11 @@ if (viewer) {
   }
 }
 
+// The metrics dashboard (#282), for those who may read metrics (Admins).
+if (viewer?.sections.includes('metrics')) {
+  void import('./admin-dashboard.ts').then((m) => m.startDashboard(s));
+}
+
 /**
  * "Publish failed" and "Your drafts" (#144), "Scheduled" (#150) and "Review asked" (#151) for those
  * who write content (Editors and Admins); "Waiting for your review" (#151) for Reviewers.
