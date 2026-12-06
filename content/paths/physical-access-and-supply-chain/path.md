@@ -16,6 +16,7 @@ modules:
       - lesson: hardware-implants
       - lesson: supply-chain-attacks
       - lesson: verifying-hardware
+      - lab: verify-the-firmware
 ---
 Security people say that an attacker with physical access has already won. It's only partly true, and the details matter. This Path looks at what physical access really gives, how well-designed devices make it slower, louder or useless, and the harder case: attacks on hardware before it arrives, through implants, tampered shipments and counterfeit parts.
 

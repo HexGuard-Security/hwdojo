@@ -35,6 +35,10 @@ Better devices can prove things about themselves:
 - Keep it as it is: photograph, record IDs, dump memories, before changing anything.
 - Report it to the vendor or the seller, with your evidence.
 
+## Try it on the Bench
+
+[Is this the firmware the vendor shipped?](lab:verify-the-firmware) gives you a router bought from a reseller. Read its flash cleanly, check each partition against the vendor's hashes, and find the file someone added.
+
 ## Recap
 
 - Verification compares what you have with a reference, published information, or a signed statement from the device.

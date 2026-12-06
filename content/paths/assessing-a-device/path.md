@@ -16,6 +16,7 @@ modules:
       - lesson: keeping-evidence
       - lesson: writing-the-report
       - lesson: coordinated-disclosure
+      - lab: assess-a-keypad
 ---
 Finding a debug port is a skill. Telling a manufacturer what it means for their customers, in a way they act on, is a job. This Path covers the parts of a hardware assessment that aren't on the bench: agreeing what's in scope, working out which threats matter, planning tests so nothing important is skipped, keeping evidence anyone can check, writing a report, and disclosing vulnerabilities responsibly.
 

@@ -40,6 +40,10 @@ Explain the rating in a sentence. Don't inflate (it erodes trust) or play down (
 
 Note the defences that worked: readout protection that held, a properly signed update. It shows the testing was thorough and tells the vendor what to keep.
 
+## Try it on the Bench
+
+[Assess a door keypad end to end](lab:assess-a-keypad) is a retest of a vendor's fix. Confirm the version, keep evidence, show what the fix stops and what it doesn't, and you'll have a finding to write up in the format above.
+
 ## Recap
 
 - Write for deciders first (a one-page summary), then for engineers (reproducible findings).
