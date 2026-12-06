@@ -47,6 +47,10 @@ The cryptography is rarely the weak part. The implementation around it is:
 - Does a one-byte change to the firmware still boot? If yes, there's no verification at all.
 - Is there a recovery or update mode that accepts images, and does it check them the same way?
 
+## Try it on the Bench
+
+[Get past a door lock's secure boot](lab:skip-the-signature) gives you a door lock whose bootloader checks an RSA signature on the application. Patch the application and watch the bootloader refuse it, then change the bootloader itself, which nothing verifies.
+
 ## Recap
 
 - Secure boot runs only signed code: the device checks a signature with a public key it trusts.

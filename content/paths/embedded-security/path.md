@@ -9,6 +9,7 @@ modules:
     title: Trust at boot
     items:
       - lesson: secure-boot
+      - lab: skip-the-signature
       - lesson: debug-lockdown
   - slug: protecting-a-running-device
     title: Protecting a running device
