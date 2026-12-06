@@ -10,6 +10,7 @@ import { ogUrl } from '../lib/og.ts';
 import { absolute, organization } from '../lib/seo.ts';
 import '../styles/prose.css';
 import '../styles/lists.css';
+import '../styles/page.css';
 
 interface Props {
   article: ArticlePage;
@@ -31,6 +32,16 @@ const techArticle = {
   ...(article.publishedAt ? { datePublished: article.publishedAt } : {}),
   ...(article.updatedAt ? { dateModified: article.updatedAt } : {}),
 };
+const decode = (h: string) =>
+  h
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/g, "'")
+    .trim();
+const sections = [...article.html.matchAll(/<h2 id="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => ({ id: m[1]!, title: decode(m[2]!) }));
 const updated = article.updatedAt && article.publishedAt && article.updatedAt.slice(0, 10) > article.publishedAt.slice(0, 10) ? article.updatedAt : null;
 ---
 
@@ -42,64 +53,63 @@ const updated = article.updatedAt && article.publishedAt && article.updatedAt.sl
   ogImage={ogUrl(article.url)}
   ogType="article"
   structuredData={[techArticle]}
+  railOnPhone="hide"
 >
-  <article class="article">
+  <Fragment slot="header">
     {article.status === 'retired' && <RetiredBanner kind="article" />}
-    <header class="head">
-      <h1 class="title">{article.title} <StatusBadge status={article.status} /></h1>
-      <p class="lede muted">{article.summary}</p>
-      <p class="byline">
-        <span class="author">{t('articles.by', { author: article.author })}</span>
-        {article.publishedAt && <span><time datetime={article.publishedAt}>{formatDate(new Date(article.publishedAt))}</time></span>}
-        {updated && <span>{t('content.updated', { date: formatDate(new Date(updated)) })}</span>}
-        <span>{t('articles.reading', { minutes: article.readingMinutes })}</span>
-      </p>
-    </header>
+    <span class="level-badge">{t('articles.badge')}</span>
+    <h1 class="large-title">{article.title} <StatusBadge status={article.status} /></h1>
+    <p class="muted lead">{article.summary}</p>
+    <p class="byline">
+      <span class="author">{t('articles.by', { author: article.author })}</span>
+      {article.publishedAt && <span><time datetime={article.publishedAt}>{formatDate(new Date(article.publishedAt))}</time></span>}
+      {updated && <span>{t('content.updated', { date: formatDate(new Date(updated)) })}</span>}
+      <span>{t('articles.reading', { minutes: article.readingMinutes })}</span>
+    </p>
+  </Fragment>
+  {
+    sections.length > 1 && (
+      <nav slot="rail" class="rail-card" aria-labelledby="on-this-page" data-toc>
+        <h2 id="on-this-page">{t('lesson.onThisPage')}</h2>
+        <ul class="rail-links">
+          {sections.map((s) => (
+            <li>
+              <a href={`#${s.id}`}>{s.title}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    )
+  }
+  <article class="content-card article">
     {article.coverHtml && <div class="cover" set:html={article.coverHtml} />}
-    <div class="prose reading" set:html={article.html} />
-    {
-      article.related.length > 0 && (
-        <section class="related" aria-labelledby="related-h">
-          <h2 id="related-h" class="group-heading">{t('articles.related')}</h2>
-          <ul class="grouped">
-            {article.related.map((r) => (
-              <li>
-                <a class="related-row" href={r.url}>
-                  <span class="kind">{t(`articles.kind.${r.kind}`)}</span>
-                  <span class="related-title">{r.title}</span>
-                  <span aria-hidden="true">›</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )
-    }
+    <div class="prose" set:html={article.html} />
   </article>
+  {
+    article.related.length > 0 && (
+      <section class="related" aria-labelledby="related-h">
+        <h2 id="related-h" class="group-heading">{t('articles.related')}</h2>
+        <ul class="grouped">
+          {article.related.map((r) => (
+            <li>
+              <a class="related-row" href={r.url}>
+                <span class="kind">{t(`articles.kind.${r.kind}`)}</span>
+                <span class="related-title">{r.title}</span>
+                <span aria-hidden="true">›</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
 </AppLayout>
 
+<script>
+  import '../scripts/on-this-page.ts';
+</script>
+
 <style>
-  .article {
-    display: grid;
-    gap: 1.25rem;
-    max-inline-size: 42.5rem;
-  }
-  .head {
-    display: grid;
-    gap: 0.5rem;
-  }
-  .title {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    font-size: var(--text-xl);
-    letter-spacing: -0.01em;
-  }
-  .lede {
-    margin: 0;
-    font-size: 1.125rem;
-  }
   .byline {
     display: flex;
     flex-wrap: wrap;
@@ -112,14 +122,29 @@ const updated = article.updatedAt && article.publishedAt && article.updatedAt.sl
     color: var(--fg);
     font-weight: 600;
   }
+  .article {
+    display: grid;
+    gap: 1.5rem;
+  }
+  /* The cover runs edge to edge across the top of the card. */
+  .cover {
+    margin: calc(-1 * clamp(1.25rem, 3vw, 2.25rem)) calc(-1 * clamp(1.25rem, 3vw, 2.25rem)) 0;
+    overflow: hidden;
+    border-start-start-radius: var(--radius-l);
+    border-start-end-radius: var(--radius-l);
+    border-block-end: 1px solid var(--line);
+  }
   .cover :global(img) {
     display: block;
     inline-size: 100%;
     block-size: auto;
-    border-radius: 0.75rem;
+    max-block-size: 26rem;
+    object-fit: cover;
   }
-  .related {
-    margin-block-start: 1rem;
+  .article :global(.prose) {
+    max-inline-size: 84ch;
+    font-size: var(--text-l);
+    line-height: 1.65;
   }
   .related-row {
     display: flex;
@@ -137,9 +162,5 @@ const updated = article.updatedAt && article.publishedAt && article.updatedAt.sl
     min-inline-size: 4rem;
     color: var(--muted);
     font-size: var(--text-s);
-  }
-  .related-title {
-    flex: 1;
-    min-inline-size: 0;
   }
 </style>

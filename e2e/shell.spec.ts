@@ -8,17 +8,16 @@ const topBar = (page: Page) => page.getByRole('banner');
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('every page has the one top bar with Paths, Labs and Pricing, and one footer with the legal links', async ({ page }) => {
+  test('every page has the one top bar with Paths, Labs, Articles and Pricing, and one footer with the legal links', async ({ page }) => {
     for (const path of templates) {
       await page.goto(path);
       await expect(topBar(page), path).toHaveCount(1);
       const sections = topBar(page).getByRole('navigation', { name: 'Main' });
-      for (const name of ['Paths', 'Labs', 'Pricing']) await expect(sections.getByRole('link', { name }), `${path} ${name}`).toBeVisible();
+      for (const name of ['Paths', 'Labs', 'Articles', 'Pricing']) await expect(sections.getByRole('link', { name }), `${path} ${name}`).toBeVisible();
       await expect(topBar(page).getByRole('link', { name: 'hwdojo' })).toHaveAttribute('href', '/');
       // Legal links live only in the footer.
       await expect(page.getByRole('navigation', { name: 'Legal and help' }), path).toHaveCount(1);
       await expect(page.getByRole('contentinfo').getByRole('navigation', { name: 'Legal and help' }), path).toBeVisible();
-      await expect(page.getByRole('contentinfo'), path).toContainText('Hexguard Security (OPC) Private Limited');
     }
   });
 
@@ -27,7 +26,7 @@ test.describe('desktop', () => {
       await page.goto(path);
       const sections = topBar(page).getByRole('navigation', { name: 'Main' });
       await expect(sections.getByRole('link', { name: current }), path).toHaveAttribute('aria-current', 'page');
-      for (const other of ['Paths', 'Labs', 'Pricing'].filter((n) => n !== current)) {
+      for (const other of ['Paths', 'Labs', 'Articles', 'Pricing'].filter((n) => n !== current)) {
         await expect(sections.getByRole('link', { name: other }), path).not.toHaveAttribute('aria-current', 'page');
       }
     }
@@ -83,11 +82,11 @@ test.describe('desktop', () => {
   test('keyboard order runs skip link, logo, sections, then the page', async ({ page }) => {
     await page.goto('/paths');
     const order: string[] = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       await page.keyboard.press('Tab');
       order.push(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim() ?? ''));
     }
-    expect(order.slice(0, 5)).toEqual(['Skip to content', 'hwdojo', 'Paths', 'Labs', 'Pricing']);
+    expect(order.slice(0, 6)).toEqual(['Skip to content', 'hwdojo', 'Paths', 'Labs', 'Articles', 'Pricing']);
   });
 });
 

@@ -1,5 +1,4 @@
 ---
-import { t } from '@hwdojo/shared';
 import Base from '../layouts/Base.astro';
 import Footer from '../components/Footer.astro';
 import TabBar from '../components/TabBar.astro';
@@ -8,11 +7,29 @@ import ScopeCapture from '../components/ScopeCapture.astro';
 import { content, listedArticles, listedTerms } from '../content.ts';
 import { siteSearch } from '../lib/site-search.ts';
 import { ORIGIN, organization } from '../lib/seo.ts';
+import { TOOLS } from '@hwdojo/bench/registry';
+import { formatMoney, t, type MessageKey } from '@hwdojo/shared';
+import ArticleCard from '../components/ArticleCard.astro';
+import Icon from '../components/Icon.astro';
+import PathCard from '../components/PathCard.astro';
 import '../styles/lists.css';
 
 const search = siteSearch('home');
 const catalogue = content.catalogue.filter((l) => l.paths.length > 0);
 const latest = listedArticles().slice(0, 3);
+const paths = catalogue.flatMap((l) => l.paths).filter((p) => p.status === 'published');
+const lessonCount = content.lessons.filter((l) => l.status === 'published').length;
+const labCount = content.labs.filter((l) => l.status === 'published').length;
+const firstPath = paths[0];
+const tools = ['uart-adapter', 'multimeter', 'logic-analyzer', 'swd-probe', 'spi-programmer', 'i2c-adapter'].flatMap((id) => (TOOLS[id] ? [TOOLS[id]] : []));
+// The lowest a month, from the longest Pass, in rupees (the home market); the Pricing page has both.
+const longest = content.pricing.plans.reduce((a, b) => (b.months > a.months ? b : a));
+const fromMonthly = formatMoney(Math.round(longest.prices.INR / longest.months / 100) * 100, 'INR');
+const steps = [
+  { icon: 'read', title: 'landing.how.read', text: 'landing.how.readText' },
+  { icon: 'practise', title: 'landing.how.practise', text: 'landing.how.practiseText' },
+  { icon: 'prove', title: 'landing.how.prove', text: 'landing.how.proveText' },
+] as const;
 const hasGlossary = listedTerms().length > 0;
 ---
 
@@ -35,60 +52,103 @@ const hasGlossary = listedTerms().length > 0;
           <a class="button primary" href="/labs">{t('landing.ctaLab')}</a>
           <a class="button" href="/paths">{t('landing.ctaPaths')}</a>
         </div>
+        <ul class="stats">
+          <li>{t('landing.stat.paths', { count: paths.length })}</li>
+          <li>{t('landing.stat.lessons', { count: lessonCount })}</li>
+          <li>{t('landing.stat.labs', { count: labCount })}</li>
+          <li>{t('landing.stat.install')}</li>
+        </ul>
       </div>
     </section>
 
+    <section class="band" aria-labelledby="how-heading">
+      <h2 id="how-heading" class="section-title">{t('landing.how')}</h2>
+      <ol class="steps">
+        {
+          steps.map((s, i) => (
+            <li class="step">
+              <span class="step-icon">
+                <Icon name={s.icon} size={22} />
+              </span>
+              <h3>
+                <span class="step-number">{i + 1}</span> {t(s.title)}
+              </h3>
+              <p class="muted">{t(s.text)}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
     {
-      catalogue.length > 0 && (
-        <section aria-labelledby="levels-heading">
-          <h2 id="levels-heading" class="group-heading">
-            {t('landing.paths')}
-          </h2>
-          <ul class="grouped">
-            {catalogue.flatMap((l) =>
-              l.paths.map((p) => (
-                <li>
-                  <a class="level-row" href={p.url}>
-                    <span class="level-text">
-                      {p.title}
-                      <small class="muted">{p.summary}</small>
-                    </span>
-                    <span aria-hidden="true">›</span>
-                  </a>
-                </li>
-              )),
-            )}
-          </ul>
+      paths.length > 0 && (
+        <section class="band" aria-labelledby="paths-heading">
+          <div class="section-head">
+            <h2 id="paths-heading" class="section-title">{t('landing.paths')}</h2>
+            <a href="/paths">{t('landing.allPaths')}</a>
+          </div>
+          <div class="grid">
+            {paths.slice(0, 6).map((p) => (
+              <PathCard path={p} headingLevel="h3" />
+            ))}
+          </div>
         </section>
       )
     }
 
+    <section class="band" aria-labelledby="bench-heading">
+      <h2 id="bench-heading" class="section-title">{t('landing.bench')}</h2>
+      <p class="muted section-lede">{t('landing.benchLede')}</p>
+      <ul class="tools">
+        {
+          tools.map((tool) => (
+            <li class="tool">
+              <span class="tool-name">{tool.name}</span>
+              <span class="muted">{t(`landing.tool.${tool.id}` as MessageKey)}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section class="cert" aria-labelledby="cert-heading">
+      <div>
+        <p class="level-badge">{t('landing.cert')}</p>
+        <h2 id="cert-heading">{t('landing.certTitle')}</h2>
+        <p class="muted">{t('landing.certText')}</p>
+      </div>
+      {firstPath && <a class="button primary" href={firstPath.url}>{t('landing.certCta')}</a>}
+    </section>
+
     {
       latest.length > 0 && (
-        <section aria-labelledby="articles-heading">
-          <h2 id="articles-heading" class="group-heading">
-            {t('landing.articles')}
-          </h2>
-          <ul class="grouped">
+        <section class="band" aria-labelledby="articles-heading">
+          <div class="section-head">
+            <h2 id="articles-heading" class="section-title">{t('landing.articles')}</h2>
+            <span class="links">
+              <a href="/articles">{t('landing.allArticles')}</a>
+              {hasGlossary && <a href="/glossary">{t('landing.glossary')}</a>}
+            </span>
+          </div>
+          <div class="grid">
             {latest.map((a) => (
-              <li>
-                <a class="level-row" href={a.url}>
-                  <span class="level-text">
-                    {a.title}
-                    <small class="muted">{a.summary}</small>
-                  </span>
-                  <span aria-hidden="true">›</span>
-                </a>
-              </li>
+              <ArticleCard article={a} headingLevel="h3" />
             ))}
-          </ul>
-          <p class="more">
-            <a href="/articles">{t('landing.allArticles')}</a>
-            {hasGlossary && <a href="/glossary">{t('landing.glossary')}</a>}
-          </p>
+          </div>
         </section>
       )
     }
+
+    <section class="price" aria-labelledby="price-heading">
+      <div>
+        <h2 id="price-heading">{t('landing.priceTitle')}</h2>
+        <p class="muted">{t('landing.priceText', { amount: fromMonthly })}</p>
+      </div>
+      <div class="ctas">
+        <a class="button primary" href="/paths">{t('pricing.startFree')}</a>
+        <a class="button" href="/pricing">{t('landing.priceCta')}</a>
+      </div>
+    </section>
   </main>
 
   <Footer />
@@ -108,7 +168,7 @@ const hasGlossary = listedTerms().length > 0;
     margin-inline: auto;
     padding-inline: max(var(--page-gutter), env(safe-area-inset-left)) max(var(--page-gutter), env(safe-area-inset-right));
     display: grid;
-    gap: 2.5rem;
+    gap: 4rem;
     padding-block-end: 4rem;
   }
   main:focus {
@@ -116,52 +176,160 @@ const hasGlossary = listedTerms().length > 0;
   }
   .hero {
     display: grid;
-    gap: 2rem;
-    padding-block: 2rem 0.5rem;
+    gap: 2.5rem;
+    padding-block: 2rem 0;
   }
   .pitch {
     display: grid;
-    gap: 1.125rem;
-    max-inline-size: 44rem;
+    gap: 1.25rem;
+    max-inline-size: 48rem;
   }
   h1 {
-    font-size: clamp(2.125rem, 5vw, 3.5rem);
+    font-size: clamp(2.25rem, 5.5vw, 3.75rem);
     line-height: 1.04;
     letter-spacing: -0.025em;
   }
   .lede {
-    font-size: 1.125rem;
+    font-size: 1.1875rem;
+    max-inline-size: 40rem;
   }
   .ctas {
     display: flex;
     flex-wrap: wrap;
     gap: 0.625rem;
   }
-  .level-row {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    min-block-size: 3rem;
-    padding: 0.6875rem 0.875rem;
-    text-decoration: none;
-  }
-  li + li .level-row {
-    border-block-start: 1px solid var(--line);
-  }
-  .level-text {
-    flex: 1;
-    min-inline-size: 0;
-  }
-  .more {
+  .stats {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem 1.5rem;
-    margin-block-start: 0.5rem;
-    padding-inline-start: 0.875rem;
+    gap: 0.5rem;
+    margin: 0.25rem 0 0;
+    padding: 0;
+    list-style: none;
   }
-  .level-text small {
-    display: block;
+  .stats li {
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
     font-size: var(--text-s);
+    font-weight: 600;
   }
-
+  .band {
+    display: grid;
+    gap: 1.25rem;
+  }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+  .section-head .links {
+    display: flex;
+    gap: 1rem;
+  }
+  .section-title {
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    letter-spacing: -0.015em;
+  }
+  .section-lede {
+    margin-block-start: -0.5rem;
+    max-inline-size: 44rem;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: 1rem;
+  }
+  /* How it works: a real sequence, so it is numbered. */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .step {
+    display: grid;
+    align-content: start;
+    gap: 0.625rem;
+    padding: 1.5rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    background: var(--surface);
+  }
+  .step-icon {
+    display: grid;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    border-radius: 0.75rem;
+    background: var(--tint);
+    color: var(--accent);
+  }
+  .step h3 {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    font-size: var(--text-l);
+  }
+  .step-number {
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .step p {
+    font-size: var(--text-m);
+  }
+  .tools {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tool {
+    display: grid;
+    gap: 0.25rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--line);
+    border-inline-start: 3px solid var(--accent);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    font-size: var(--text-m);
+  }
+  .tool-name {
+    font-weight: 700;
+  }
+  .cert,
+  .price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem 2rem;
+    padding: clamp(1.5rem, 4vw, 2.5rem);
+    border-radius: var(--radius-l);
+  }
+  .cert {
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+    background: linear-gradient(135deg, var(--tint), var(--surface));
+  }
+  .cert > div,
+  .price > div:first-child {
+    display: grid;
+    gap: 0.5rem;
+    max-inline-size: 44rem;
+  }
+  .cert h2,
+  .price h2 {
+    font-size: clamp(1.375rem, 2.6vw, 1.75rem);
+    letter-spacing: -0.01em;
+  }
+  .price {
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
 </style>

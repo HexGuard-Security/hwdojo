@@ -1,66 +1,40 @@
 ---
 /** /articles (spec #139, ticket #155): Published Articles, newest first. Drafts and Retired ones are never listed. */
 import { t } from '@hwdojo/shared';
-import { formatDate } from '@hwdojo/shared/format';
 import { listedArticles } from '../../content.ts';
 import AppLayout from '../../layouts/AppLayout.astro';
 import { siteSearch } from '../../lib/site-search.ts';
-import '../../styles/lists.css';
+import ArticleCard from '../../components/ArticleCard.astro';
 
 const articles = listedArticles();
 const search = siteSearch('articles');
 ---
 
 <AppLayout title={search.title} description={search.description} crumbs={[{ label: t('articles.title') }]} noindex={articles.length === 0}>
-  <h1 class="large-title">{t('articles.title')}</h1>
+  <Fragment slot="header">
+    <h1 class="large-title">{t('articles.title')}</h1>
+    <p class="muted lead">{t('articles.lede')}</p>
+  </Fragment>
   {
     articles.length === 0 ? (
       <p class="card muted">{t('articles.none')}</p>
     ) : (
-      <ul class="grouped">
-        {articles.map((a) => (
-          <li>
-            <a class="article-row" href={a.url}>
-              <span class="text">
-                <span class="title">{a.title}</span>
-                <small>{a.summary}</small>
-                <small class="muted">
-                  {[a.author, a.publishedAt ? formatDate(new Date(a.publishedAt)) : '', t('articles.reading', { minutes: a.readingMinutes })].filter(Boolean).join(', ')}
-                </small>
-              </span>
-              <span aria-hidden="true">›</span>
-            </a>
-          </li>
+      <div class="articles">
+        {articles.map((a, i) => (
+          <ArticleCard article={a} featured={i === 0} />
         ))}
-      </ul>
+      </div>
     )
   }
 </AppLayout>
 
 <style>
-  .article-row {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.75rem 0.875rem;
-    text-decoration: none;
-  }
-  li + li .article-row {
-    border-block-start: 1px solid var(--line);
-  }
-  .article-row:hover {
-    background: rgb(127 127 127 / 0.06);
-  }
-  .text {
+  .articles {
     display: grid;
-    gap: 0.125rem;
-    flex: 1;
-    min-inline-size: 0;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: 1.25rem;
   }
-  .title {
-    font-weight: 600;
-  }
-  .text small {
-    font-size: var(--text-s);
+  .articles > :global(.featured) {
+    grid-column: 1 / -1;
   }
 </style>

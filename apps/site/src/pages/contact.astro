@@ -81,21 +81,32 @@ const clientMessages = Object.fromEntries(
     </section>
 
     <section class="card map-card" aria-labelledby="office-h">
-      <svg class="map" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label={t('contact.mapLabel')}>
-        <rect class="land" width="640" height="300" />
-        <path class="block" d="M30 30h120v70H30zM180 20h150v60H180zM40 140h100v120H40zM470 30h140v80H470zM480 190h130v90H480zM360 200h80v80h-80z" />
-        <path class="lake" d="M210 150c30-35 110-40 150-15 30 20 10 60-35 70-55 12-145 -10-115-55z" />
-        <path class="road major" d="M0 120C120 110 220 95 330 110s200 40 310 30" />
-        <path class="road major" d="M440 0c-15 90 -5 180 20 300" />
-        <path class="road" d="M160 0c10 80 0 180 -20 300M0 200c140 -15 260 -5 400 15M330 110 560 170" />
-        <text class="label water" x="268" y="178">Varthur Lake</text>
-        <g class="pin" transform="translate(452 128)">
+      {/* East Bengaluru, drawn (not to scale): the main roads, the two lakes and the areas people know, with our office in Vartur. */}
+      <svg class="map" viewBox="0 0 900 360" preserveAspectRatio="xMidYMid meet" role="img" aria-label={t('contact.mapLabel')}>
+        <rect class="land" width="900" height="360" />
+        <text class="label city" x="24" y="44">Bengaluru</text>
+        <path class="block" d="M110 70h120v70H110zM90 200h120v80H90zM640 30h150v80H640zM700 250h140v80H700zM430 290h120v50H430z" />
+        <path class="lake" d="M300 250c20-30 90-35 120-10 20 18 5 45-35 52-45 8-105-10-85-42z" />
+        <path class="lake" d="M500 205c15-22 70-25 92-6 14 13 2 34-28 40-34 6-78-8-64-34z" />
+        <path class="road major" d="M250 0c40 60 150 110 175 140s-20 70-50 110-150 50-235 75" />
+        <path class="road major" d="M40 130c120 0 260 5 385 10s150 40 190 75" />
+        <path class="road major" d="M150 245c120 15 250 45 340 70s140 30 200 45" />
+        <path class="road" d="M615 215c10-50 30-100 80-150M425 140c80-30 180-55 270-75M615 215c60 20 150 30 285 25M170 0c-5 60 0 120-10 245" />
+        <text class="label area" x="118" y="104">Indiranagar</text>
+        <text class="label area" x="96" y="236">Koramangala</text>
+        <text class="label area" x="436" y="128">Marathahalli</text>
+        <text class="label area" x="700" y="56">Whitefield</text>
+        <text class="label water" x="312" y="276">Bellandur Lake</text>
+        <text class="label water" x="506" y="252">Varthur Lake</text>
+        <text class="label road-name" x="268" y="62" transform="rotate(32 268 62)">Outer Ring Road</text>
+        <text class="label road-name" x="330" y="300" transform="rotate(12 330 300)">Sarjapur Road</text>
+        <g class="pin" transform="translate(618 214)">
           <circle r="26" class="halo" />
           <path d="M0 6c-9-11-14-18-14-25a14 14 0 0 1 28 0c0 7-5 14-14 25z" class="pin-body" />
           <circle cy="-19" r="5" class="pin-dot" />
         </g>
-        <text class="label place" x="480" y="125">hwdojo</text>
-        <text class="label" x="480" y="143">Mourya Layout, Vartur</text>
+        <text class="label place" x="646" y="206">hwdojo</text>
+        <text class="label" x="646" y="224">Mourya Layout, Vartur</text>
       </svg>
       <p class="map-links">
         <a class="button" href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`} rel="noopener" target="_blank">{t('contact.openGoogle')}</a>
@@ -136,8 +147,22 @@ const clientMessages = Object.fromEntries(
     .contact-grid {
       grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
     }
-    .form-card {
+    /* The form runs the height of the three cards beside it, its message box taking the room. */
+    .panel.form-card {
       grid-row: span 3;
+      align-self: stretch;
+      display: flex;
+      flex-direction: column;
+    }
+    .form-card form {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+    }
+    .form-card textarea {
+      flex: 1;
+      min-block-size: 10rem;
+      resize: none;
     }
   }
   .panel {
@@ -201,7 +226,8 @@ const clientMessages = Object.fromEntries(
   }
   .map {
     inline-size: 100%;
-    block-size: clamp(14rem, 30vw, 20rem);
+    block-size: clamp(14rem, 30vw, 22rem);
+    background: color-mix(in srgb, var(--accent) 6%, var(--surface));
     border-radius: var(--radius-m);
   }
   .map .land {
@@ -243,6 +269,20 @@ const clientMessages = Object.fromEntries(
   }
   .map .label.water {
     font-style: italic;
+  }
+  .map .label.city {
+    fill: color-mix(in srgb, var(--fg) 22%, transparent);
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+  .map .label.area {
+    fill: var(--fg);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .map .label.road-name {
+    font-size: 11px;
   }
   .map-links {
     display: flex;

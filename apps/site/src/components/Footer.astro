@@ -1,16 +1,14 @@
 ---
-/** The one footer (spec #95): the company line, the legal links (only here) and the copyright. */
+/** The one footer (spec #95): the legal links (only here) and the copyright. The company's details are on Contact. */
 import { t } from '@hwdojo/shared';
 import LegalLinks from './LegalLinks.astro';
-import { content, listedArticles, listedTerms } from '../content.ts';
+import { listedArticles, listedTerms } from '../content.ts';
 
 const year = String(new Date().getFullYear());
-const seller = content.seller;
 ---
 
 <footer class="footer">
   <div class="inner">
-    {seller && <span class="company">{t('footer.company', { tradingAs: seller.tradingAs, legalName: seller.legalName, city: seller.city })}</span>}
     {listedArticles().length > 0 && <a class="articles" href="/articles">{t('footer.articles')}</a>}
     {listedTerms().length > 0 && <a class="glossary" href="/glossary">{t('footer.glossary')}</a>}
     <LegalLinks label={t('legal.footer')} />

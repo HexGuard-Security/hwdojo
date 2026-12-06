@@ -201,7 +201,7 @@ export async function postgresSource(db: Db, contentDir: string, set: ContentSet
     // Pass prices and checkout open/closed (#164): the setting item, once imported; else the file.
     pricing: () => {
       const setting = (fixture: boolean) => items.find((i) => i.kind === 'setting' && i.slug === 'pricing' && i.fixture === fixture);
-      const item = (set !== 'production' ? setting(true) : undefined) ?? setting(false);
+      const item = (set === 'test' ? setting(true) : undefined) ?? setting(false);
       const rev = item ? (item.publishedRevisionId ? revisions.get(item.publishedRevisionId) : undefined) : undefined;
       return rev ? { name: 'settings:pricing', text: stringify(rev.fields) } : files.pricing();
     },
@@ -353,7 +353,7 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
       const docText = `---\n${stringify({ ...text.fields, status: text.status })}---\n${text.body}`;
       await importItem('lab', '', lab.slug, docText, { checkpoint: null, media: { dir: lab.dir, files: [] }, updatedAt: lab.updatedAt, fixture: lab.name.startsWith('fixtures/'), position: null });
     }
-    // Pass prices (#164): once, from the pricing file this set reads (Fixtures' for staging and test).
+    // Pass prices (#164): once, from the pricing file this set reads (the Fixtures' only for test).
     const pricingDoc = source.pricing();
     if (pricingDoc) {
       const fixture = pricingDoc.name.startsWith('fixtures/');

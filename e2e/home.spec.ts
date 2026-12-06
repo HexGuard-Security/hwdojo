@@ -23,15 +23,17 @@ test.describe('the scope capture hero', () => {
     for (const text of ['Channel 1', 'TX, 3.3 V', 'UART 8N1', '115 200 baud']) await expect(page.getByText(text, { exact: true })).toBeVisible();
   });
 
-  test('comes before the headline and actions; the old cards and browser window are gone', async ({ page }) => {
+  test('comes before the headline and actions, followed by How it works, the Paths and the Bench', async ({ page }) => {
     await page.goto('/');
     const captureBox = await page.getByRole('img', { name: /serial capture/ }).boundingBox();
     const h1Box = await page.getByRole('heading', { level: 1 }).boundingBox();
     expect(captureBox!.y).toBeLessThan(h1Box!.y);
     await expect(page.getByRole('link', { name: 'Try the First Lab' })).toHaveAttribute('href', '/labs');
-    await expect(page.getByRole('heading', { name: 'Practise' })).toHaveCount(0);
     await expect(page.getByText('UART Console · Bench')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 2, name: 'How it works' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3, name: /Practise/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'The Paths' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'On the Bench' })).toBeVisible();
   });
 });
 

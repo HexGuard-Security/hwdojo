@@ -1,0 +1,127 @@
+---
+/** An Article as a card (the Articles page, the home page): its cover, title, summary and byline. The whole card is the link. */
+import { t } from '@hwdojo/shared';
+import { formatDate } from '@hwdojo/shared/format';
+import type { ArticlePage } from '@hwdojo/content';
+import StatusBadge from './StatusBadge.astro';
+
+interface Props {
+  article: ArticlePage;
+  headingLevel?: 'h2' | 'h3';
+  /** The first, larger card on the Articles page. */
+  featured?: boolean;
+}
+const { article, headingLevel = 'h2', featured = false } = Astro.props;
+const Heading = headingLevel;
+// The cover repeats the title for this card, so here it's decorative.
+const cover = article.coverHtml?.replace(/\salt="[^"]*"/g, ' alt=""');
+---
+
+<article class:list={['article-card', { featured }]}>
+  <div class="cover" aria-hidden="true">
+    {cover ? <Fragment set:html={cover} /> : <span class="cover-blank" />}
+  </div>
+  <div class="text">
+    <Heading class="title">
+      <a href={article.url}>{article.title}</a>
+      <StatusBadge status={article.status} />
+    </Heading>
+    <p class="summary">{article.summary}</p>
+    <p class="byline">
+      {[article.author, article.publishedAt ? formatDate(new Date(article.publishedAt)) : '', t('articles.reading', { minutes: article.readingMinutes })].filter(Boolean).join(' · ')}
+    </p>
+  </div>
+</article>
+
+<style>
+  .article-card {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    background: var(--surface);
+    transition: border-color 0.15s;
+  }
+  .article-card:hover {
+    border-color: var(--accent);
+  }
+  .article-card:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .cover {
+    /* The covers are drawn about 680 × 300. */
+    aspect-ratio: 680 / 300;
+    overflow: hidden;
+    background: var(--tint);
+    border-block-end: 1px solid var(--line);
+  }
+  .cover :global(img),
+  .cover :global(picture) {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+  .cover-blank {
+    display: block;
+    block-size: 100%;
+  }
+  .text {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 0.5rem;
+    padding: 1.125rem 1.25rem 1.25rem;
+  }
+  .title {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    font-size: var(--text-l);
+    line-height: 1.3;
+  }
+  .title a {
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .title a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .title a:focus-visible {
+    outline: none;
+  }
+  .summary {
+    color: var(--muted);
+    font-size: var(--text-m);
+  }
+  .byline {
+    color: var(--muted);
+    font-size: var(--text-s);
+  }
+  /* Featured: cover beside the words on wide screens. */
+  @media (min-width: 56rem) {
+    .featured {
+      grid-template-columns: 1.3fr 1fr;
+      grid-template-rows: auto;
+    }
+    .featured .cover {
+      border-block-end: 0;
+      border-inline-end: 1px solid var(--line);
+      aspect-ratio: auto;
+      min-block-size: 18rem;
+    }
+    .featured .text {
+      align-content: center;
+      padding: 2rem;
+    }
+    .featured .title {
+      font-size: 1.5rem;
+    }
+  }
+</style>
