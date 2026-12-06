@@ -1,0 +1,41 @@
+questions:
+  - id: xn
+    kind: single
+    prompt: RAM is marked execute-never in the MPU. You overflow a buffer and jump to shellcode you placed in RAM. What happens?
+    options:
+      - { id: fault, text: "The core raises a fault when it tries to fetch an instruction from RAM" }
+      - { id: runs, text: "The shellcode runs normally" }
+      - { id: copied, text: "The core copies it to flash and runs it" }
+      - { id: ignored, text: "The jump is ignored" }
+    answer: fault
+    explanation: Execute-never regions can't supply instructions; the attempt raises a memory management fault.
+  - id: rop
+    kind: single
+    prompt: What does return-oriented programming get around?
+    options:
+      - { id: xn, text: "The rule that injected data can't be executed, by chaining code already in flash" }
+      - { id: canary, text: "Every stack canary automatically" }
+      - { id: debug, text: "A locked debug port" }
+      - { id: signature, text: "Secure boot signatures" }
+    answer: xn
+    explanation: ROP uses existing instruction sequences, so nothing needs to execute from a writable region.
+  - id: data-only
+    kind: single
+    prompt: An overflow can reach a variable called unlocked, next to the buffer, but not the return address. Is that useful?
+    options:
+      - { id: useful, text: "Yes: setting the flag changes behaviour without running any new code" }
+      - { id: useless, text: "No: without the return address nothing can be done" }
+      - { id: canary, text: "No: the canary prevents it" }
+      - { id: mpu, text: "No: the MPU blocks writes to variables" }
+    answer: useful
+    explanation: Data-only attacks change decisions the program makes. Memory protection doesn't stop a write the program is allowed to make.
+  - id: canary
+    kind: single
+    prompt: Why must a stack canary be random at each boot?
+    options:
+      - { id: random, text: "A known canary can be written back unchanged as part of the overflow" }
+      - { id: speed, text: "Random values are faster to compare" }
+      - { id: size, text: "It saves stack space" }
+      - { id: none, text: "It doesn't need to be" }
+    answer: random
+    explanation: The canary only works if the attacker can't predict it. A fixed value is just more bytes to include in the payload.
