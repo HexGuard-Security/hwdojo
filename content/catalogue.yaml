@@ -3,5 +3,7 @@
 CHH:
   - getting-started
   - wired-interfaces
+  - pcb-reverse-engineering
   - firmware-analysis
   - firmware-reverse-engineering
+  - embedded-security

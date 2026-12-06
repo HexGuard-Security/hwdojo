@@ -1,0 +1,41 @@
+questions:
+  - id: designator
+    kind: single
+    prompt: A large square chip near the middle of the board is labelled U1. What is it most likely to be?
+    options:
+      - { id: processor, text: "The main processor or system-on-chip" }
+      - { id: resistor, text: "A resistor" }
+      - { id: connector, text: "A connector" }
+      - { id: crystal, text: "A crystal" }
+    answer: processor
+    explanation: U marks integrated circuits, and U1 is usually the main one.
+  - id: tp
+    kind: single
+    prompt: What does the designator TP7 mark?
+    options:
+      - { id: tp, text: "A test point: a pad the factory probes, often worth measuring" }
+      - { id: transistor, text: "A transistor" }
+      - { id: trace, text: "A trace" }
+      - { id: power, text: "The power input" }
+    answer: tp
+    explanation: Test points exist so a factory fixture can reach a signal; they often expose a console or debug line.
+  - id: light
+    kind: single
+    prompt: You hold the board up to a light and see large solid areas blocking it. What does that suggest?
+    options:
+      - { id: planes, text: "Internal layers with power or ground planes: a board with four or more layers" }
+      - { id: two, text: "A simple two-layer board" }
+      - { id: damage, text: "Burn damage" }
+      - { id: nothing, text: "Nothing useful" }
+    answer: planes
+    explanation: Inner copper planes stop light; on a two-layer board you'd see individual traces through the fibreglass.
+  - id: footprint
+    kind: single
+    prompt: Why are unpopulated footprints interesting?
+    options:
+      - { id: debug, text: "They're often headers or parts used only in development, such as a debug connector" }
+      - { id: mistake, text: "They're manufacturing mistakes" }
+      - { id: power, text: "They carry mains voltage" }
+      - { id: none, text: "They aren't" }
+    answer: debug
+    explanation: The pads stay on the production board even when the connector is left off, and the signals behind them usually still work.

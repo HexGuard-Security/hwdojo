@@ -1,0 +1,41 @@
+questions:
+  - id: diagram
+    kind: single
+    prompt: What does a block diagram of a target board need to show?
+    options:
+      - { id: data, text: "The important parts, the buses between them and the external connections: where data lives and how to reach it" }
+      - { id: every, text: "Every resistor and capacitor" }
+      - { id: layout, text: "The exact trace layout" }
+      - { id: bom, text: "The price of each part" }
+    answer: data
+    explanation: The diagram is for planning attacks, not for rebuilding the board.
+  - id: first
+    kind: single
+    prompt: A board has a labelled, populated four-pin UART header. Where should you start?
+    options:
+      - { id: console, text: "The serial console: cheap, non-destructive and often very revealing" }
+      - { id: chip-off, text: "Remove the flash chip" }
+      - { id: glitch, text: "Voltage glitching" }
+      - { id: radio, text: "The Wi-Fi radio" }
+    answer: console
+    explanation: Start with the cheapest, least destructive way in; a console often gives the boot log or a shell.
+  - id: read-first
+    kind: single
+    prompt: Before trying to modify a flash chip, what should you always do?
+    options:
+      - { id: dump, text: "Read a full dump and keep it, so you can restore the device" }
+      - { id: erase, text: "Erase it" }
+      - { id: power, text: "Raise the supply voltage" }
+      - { id: nothing, text: "Nothing special" }
+    answer: dump
+    explanation: A good dump means any mistake can be undone.
+  - id: reorder
+    kind: single
+    prompt: The firmware is in a BGA eMMC with no test points, and the UART is silent. Which way in rises up your list?
+    options:
+      - { id: debug, text: "The processor's debug port, if you can find it" }
+      - { id: clip, text: "A SOIC clip on the eMMC" }
+      - { id: uart, text: "Keep trying the UART" }
+      - { id: none, text: "There's no way in" }
+    answer: debug
+    explanation: You can't clip a BGA, and the console is silent, so debug is the next cheapest path; chip-off stays as a fallback.

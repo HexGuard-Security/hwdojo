@@ -1,0 +1,41 @@
+questions:
+  - id: soic8
+    kind: single
+    prompt: An eight-legged SOIC chip sits right next to the main processor. What is it most likely to be?
+    options:
+      - { id: flash, text: "An SPI flash chip holding the firmware" }
+      - { id: cpu, text: "A second processor" }
+      - { id: ram, text: "Main RAM for a Linux system" }
+      - { id: connector, text: "A connector" }
+    answer: flash
+    explanation: SOIC-8 is the classic SPI flash package, and it sits close to the chip that boots from it.
+  - id: raking
+    kind: single
+    prompt: A chip's laser-etched marking is hard to read in your photo. What usually helps most?
+    options:
+      - { id: raking, text: "Lighting it from a low angle so the etching casts shadows" }
+      - { id: flash, text: "A brighter flash pointed straight at it" }
+      - { id: clean, text: "Sanding the top" }
+      - { id: guess, text: "Guessing from the colour" }
+    answer: raking
+    explanation: Raking light makes the shallow etched text stand out from the surface.
+  - id: date
+    kind: single
+    prompt: A chip shows two lines, W25Q64JV and 2321. What is 2321?
+    options:
+      - { id: date, text: "A date code: week 21 of 2023" }
+      - { id: part, text: "The part number" }
+      - { id: size, text: "The capacity in kilobytes" }
+      - { id: pins, text: "The pin count" }
+    answer: date
+    explanation: The part number is the first line; a four-digit YYWW code is the usual way to mark the production week.
+  - id: regulator
+    kind: single
+    prompt: Why identify the voltage regulators before probing a chip's pins?
+    options:
+      - { id: level, text: "They tell you each part's supply voltage, so you use the right logic level and don't damage anything" }
+      - { id: keys, text: "They store encryption keys" }
+      - { id: firmware, text: "They hold the firmware" }
+      - { id: none, text: "There's no reason" }
+    answer: level
+    explanation: A 1.8 V chip can be damaged by a 3.3 V adapter. The regulator feeding it tells you which it is.
