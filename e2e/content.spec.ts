@@ -41,7 +41,7 @@ test.describe('Lesson page', () => {
     await expect(article.getByRole('link', { name: 'the datasheet Lesson' })).toHaveAttribute('href', '/paths/fixture-firmware/reading-a-datasheet');
 
     const pager = page.getByRole('navigation', { name: 'Lessons in this Path' });
-    await expect(pager.getByRole('link', { name: /Next: Reading a datasheet/ })).toBeVisible();
+    await expect(pager.getByRole('link', { name: /^Next\s*Reading a datasheet$/ })).toBeVisible();
   });
 
   test('serves optimised images with immutable caching', async ({ page }) => {

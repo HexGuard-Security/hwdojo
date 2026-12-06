@@ -19,7 +19,7 @@ interface Props {
 const { outline } = Astro.props;
 ---
 
-<aside class="sidebar glass">
+<aside class="sidebar">
   <nav aria-label={outline.label}>
     <a class="back" href={outline.back.href}>
       ‹ {outline.back.label}
@@ -51,8 +51,8 @@ const { outline } = Astro.props;
     inset-block-start: 3.5rem;
     block-size: calc(100dvh - 3.5rem);
     overflow: auto;
-    padding: 1rem 0.625rem;
-    border-inline-end: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
+    /* Inside the centred frame it sits on the page background, like the rail on the right. */
+    padding: 1.75rem 0.625rem 1rem max(0.625rem, var(--page-gutter));
   }
   ul {
     display: grid;

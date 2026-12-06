@@ -11,6 +11,7 @@ import { absolute, organization } from '../lib/seo.ts';
 import { levelNames } from '../content.ts';
 import '../styles/lists.css';
 import '../styles/prose.css';
+import '../styles/page.css';
 
 interface Props {
   path: PathPage;
@@ -48,11 +49,13 @@ const messages = Object.fromEntries(
   structuredData={[course]}
 >
   <a slot="actions" class="button primary" href={firstItem ?? path.url} data-continue>{t('progress.start')}</a>
-  {path.status === 'retired' && <RetiredBanner kind="path" />}
-  <header class="intro">
+  <Fragment slot="header">
+    {path.status === 'retired' && <RetiredBanner kind="path" />}
     <span class="level-badge">{t(`paths.level.${path.level}`)}</span>
     <h1 class="large-title">{path.title} <StatusBadge status={path.status} /></h1>
-    <div class="prose muted" set:html={path.introHtml} />
+    <div class="prose muted lead" set:html={path.introHtml} />
+  </Fragment>
+  <div slot="rail" class="rail-card">
     <!-- One reserved slot (spec #95): idle → loading (after 300 ms) → ready | visitor | failed. Nothing moves. -->
     <div class="meter" data-path-meter data-state="idle" aria-busy="true">
       <div class="when-ready">
@@ -66,7 +69,19 @@ const messages = Object.fromEntries(
         {t('progress.loadFailed')} <button class="button" type="button" data-progress-retry>{t('progress.tryAgain')}</button>
       </p>
     </div>
-  </header>
+  </div>
+  <nav slot="rail" class="rail-card wide-only" aria-labelledby="path-modules">
+    <h2 id="path-modules">{t('path.modules')}</h2>
+    <ul class="rail-links">
+      {
+        path.modules.map((m, i) => (
+          <li>
+            <a href={`#${m.slug}`}>{t('path.module', { number: String(i + 1), title: m.title })}</a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
   <script type="application/json" id="path-data" set:html={JSON.stringify(path)} />
   <script type="application/json" id="path-messages" set:html={JSON.stringify(messages)} />
   {
@@ -90,17 +105,20 @@ const messages = Object.fromEntries(
 </script>
 
 <style>
-  .intro {
-    display: grid;
-    gap: 0.5rem;
-    max-inline-size: 60ch;
-  }
   .meter {
     display: grid;
     align-content: center;
     gap: 0.25rem;
-    max-inline-size: 28rem;
-    min-block-size: 3rem;
+    /* Room for a two-line label in the rail, so nothing moves when Progress arrives. */
+    min-block-size: 3.5rem;
+  }
+  .wide-only {
+    display: none;
+  }
+  @media (min-width: 75rem) {
+    .wide-only {
+      display: grid;
+    }
   }
   .meter > * {
     display: none;
@@ -155,11 +173,5 @@ const messages = Object.fromEntries(
   progress::-moz-progress-bar {
     border-radius: 0.1875rem;
     background: var(--accent);
-  }
-  h1 {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
   }
 </style>

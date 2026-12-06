@@ -25,7 +25,7 @@ const current = section === 'metrics' ? 'overview' : section;
 const strings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWith('admin.') || k.startsWith('status.')));
 ---
 
-<AppLayout title={`${title} · ${t('admin.title')} · hwdojo`} crumbs={crumbs} noindex>
+<AppLayout title={`${title} · ${t('admin.title')} · hwdojo`} crumbs={crumbs} noindex wide>
   <div class="admin-shell">
     <nav class="admin-sidebar" aria-label={t('admin.sidebar')} data-admin-sidebar>
       {

@@ -87,10 +87,12 @@
   --text-xl: 2rem;
 
   --sidebar-width: 15.5rem;
-  /* Page width: pages use the whole window on wide screens; only long-form reading text keeps a
-     comfortable line length (--reading-max). The gutter grows a little on big screens. */
-  --page-max: none;
-  --reading-max: 75ch;
+  /* Page width: a centred frame, wider for the admin's tables; reading text keeps a comfortable
+     line length inside it. The gutter grows a little on big screens. */
+  --page-max: 80rem;
+  --admin-max: 96rem;
+  --rail-width: 15rem;
+  --reading-max: 70ch;
   --page-gutter: clamp(1rem, 2vw, 2.5rem);
   --tabbar-height: 3.5rem;
 }

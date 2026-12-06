@@ -42,6 +42,7 @@ export const en = {
   'paths.level.CHH': 'CHH · Certified Hardware Hacker',
 
   'path.module': 'Module {number}: {title}',
+  'path.modules': 'Modules',
   'item.lesson': 'Lesson',
   'item.minutes': '{minutes} min',
   'item.optional': 'Optional',
@@ -51,6 +52,8 @@ export const en = {
   'lesson.next': 'Next',
   'lesson.pager': 'Lessons in this Path',
   'lesson.backToPath': 'All of {path}',
+  'lesson.onThisPage': 'On this page',
+  'lesson.inPath': 'In {path}',
 
   'progress.complete': 'Complete',
   'progress.inProgress': 'In progress',
@@ -77,6 +80,7 @@ export const en = {
   'checkpoint.passed': 'Checkpoint passed. This Lesson is complete.',
   'checkpoint.notYet': '{correct} of {total} correct. Read the explanations and try again.',
   'checkpoint.checking': 'Checking…',
+  'checkpoint.questionOf': 'Question {number} of {total}',
 
   'status.draft': 'Draft',
   'status.retired': 'Retired',
@@ -127,6 +131,9 @@ export const en = {
   'lab.steps': 'Steps',
   'lab.open': 'Open the Bench',
   'lab.stepsNote': 'Each Step’s guidance and hints are on the Bench.',
+  'lab.access': 'Access',
+  'lab.time': 'Time',
+  'lab.minutes': '{minutes} min',
   'item.lab': 'Lab',
 
   'bench.title': '{lab} · Bench',

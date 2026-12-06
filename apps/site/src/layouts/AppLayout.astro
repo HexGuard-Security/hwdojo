@@ -4,6 +4,11 @@
  * Lessons only; breadcrumbs above the title; one footer at the bottom of the window. On phones the
  * tab bar carries the sections, the page's action sits under the breadcrumbs, and a Lesson's
  * outline is a "Contents" disclosure.
+ *
+ * Every page sits in one centred frame (--page-max; the admin's is wider). Pages built from the
+ * shared anatomy (Path, Lesson, Lab) fill the `header` slot (badge, title, meta, lead) and may
+ * fill `rail`: a summary column on the right on wide screens. A rail marked data-phone="hide"
+ * is left out on narrower screens (it only repeats what the page already shows there).
  */
 import { pagePath } from '../lib/preview.ts';
 import { t } from '@hwdojo/shared';
@@ -27,8 +32,14 @@ interface Props {
   ogImage?: string;
   ogType?: 'website' | 'article';
   structuredData?: object[];
+  /** The admin: a wider frame for its tables. */
+  wide?: boolean;
+  /** The rail repeats the page (a table of contents, a summary): left out on narrow screens. */
+  railOnPhone?: 'show' | 'hide';
 }
-const { title, description, crumbs, outline, noindex = false, ogImage, ogType, structuredData = [] } = Astro.props;
+const { title, description, crumbs, outline, noindex = false, ogImage, ogType, structuredData = [], wide = false, railOnPhone = 'show' } = Astro.props;
+const hasHeader = Astro.slots.has('header');
+const hasRail = Astro.slots.has('rail');
 // BreadcrumbList everywhere (ADR 0005), from the same crumbs the page shows.
 const data = [breadcrumbs(crumbs, canonicalPath(pagePath(Astro.locals, Astro.url))), ...structuredData];
 // On phones the page's own action moves out of the bar, under the breadcrumbs.
@@ -36,7 +47,7 @@ const phoneActions = Astro.slots.has('actions') ? await Astro.slots.render('acti
 ---
 
 <Base title={title} noindex={noindex} structuredData={data} {...description ? { description } : {}} {...ogImage ? { ogImage } : {}} {...ogType ? { ogType } : {}}>
-  <div class="shell">
+  <div class:list={['shell', { wide }]}>
     <TopBar><slot name="actions" slot="actions" /></TopBar>
     <div class:list={['body', { 'with-outline': outline }]}>
       {outline && <Sidebar outline={outline} />}
@@ -64,7 +75,27 @@ const phoneActions = Astro.slots.has('actions') ? await Astro.slots.render('acti
             </details>
           )
         }
-        <slot />
+        {
+          hasHeader || hasRail ? (
+            <div class:list={['page', { 'with-rail': hasRail }]}>
+              {hasHeader && (
+                <header class="page-header">
+                  <slot name="header" />
+                </header>
+              )}
+              {hasRail && (
+                <div class="page-rail" data-phone={railOnPhone}>
+                  <slot name="rail" />
+                </div>
+              )}
+              <div class="page-body">
+                <slot />
+              </div>
+            </div>
+          ) : (
+            <slot />
+          )
+        }
       </main>
     </div>
     <Footer />
@@ -73,6 +104,10 @@ const phoneActions = Astro.slots.has('actions') ? await Astro.slots.render('acti
 </Base>
 
 <style>
+  /* The admin's frame is wider; the top bar and footer follow it. */
+  .shell.wide {
+    --page-max: var(--admin-max);
+  }
   .shell {
     display: flex;
     flex-direction: column;
@@ -93,11 +128,54 @@ const phoneActions = Astro.slots.has('actions') ? await Astro.slots.render('acti
     align-content: start;
     gap: 1.75rem;
     min-inline-size: 0;
-    max-inline-size: var(--page-max);
     padding: 1.75rem max(var(--page-gutter), env(safe-area-inset-left)) 3rem max(var(--page-gutter), env(safe-area-inset-right));
   }
   main:focus {
     outline: none;
+  }
+  /* The shared anatomy: header, then body; the rail sits beside both on wide screens. */
+  .page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'header' 'rail' 'body';
+    gap: 1.75rem;
+    align-items: start;
+  }
+  .page-header {
+    grid-area: header;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .page-header :global(.lead) {
+    max-inline-size: var(--reading-max);
+  }
+  .page-rail {
+    grid-area: rail;
+    display: grid;
+    gap: 1rem;
+  }
+  .page-body {
+    grid-area: body;
+    display: grid;
+    gap: 1.75rem;
+    min-inline-size: 0;
+  }
+  .page-rail[data-phone='hide'] {
+    display: none;
+  }
+  @media (min-width: 75rem) {
+    .page.with-rail {
+      grid-template-columns: minmax(0, 1fr) var(--rail-width);
+      grid-template-areas: 'header rail' 'body rail';
+      grid-template-rows: auto 1fr;
+      column-gap: 2rem;
+    }
+    .page-rail,
+    .page-rail[data-phone='hide'] {
+      display: grid;
+      position: sticky;
+      inset-block-start: 5rem;
+    }
   }
   .phone-actions,
   .contents {

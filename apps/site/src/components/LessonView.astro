@@ -10,7 +10,9 @@ import { ogUrl } from '../lib/og.ts';
 import { absolute, organization } from '../lib/seo.ts';
 import { levelNames } from '../content.ts';
 import { formatDate } from '@hwdojo/shared/format';
+import '../styles/lists.css';
 import '../styles/prose.css';
+import '../styles/page.css';
 
 interface Props {
   lesson: LessonPage;
@@ -41,6 +43,21 @@ const outline = path && {
     items: m.items.map((i) => ({ title: i.title, url: i.url, status: i.status, current: i.slug === lesson.slug })),
   })),
 };
+// "On this page": the Lesson's sections (rehype-slug gives every heading an id), then its Checkpoint.
+const decode = (h: string) =>
+  h
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/g, "'")
+    .trim();
+const sections = [...lesson.html.matchAll(/<h2 id="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => ({ id: m[1]!, title: decode(m[2]!) }));
+if (lesson.checkpoint) sections.push({ id: 'checkpoint-heading', title: t('checkpoint.title') });
+const moduleIndex = path ? path.modules.findIndex((m) => m.items.some((i) => i.slug === lesson.slug)) : -1;
+const badge =
+  path && moduleIndex >= 0 ? t('path.module', { number: String(moduleIndex + 1), title: path.modules[moduleIndex]!.title }) : t('lesson.inPath', { path: lesson.pathTitle });
 ---
 
 <AppLayout
@@ -48,6 +65,7 @@ const outline = path && {
   description={lesson.search.description}
   section="paths"
   outline={outline}
+  railOnPhone="hide"
   crumbs={[
     { label: t('paths.title'), href: '/paths' },
     { label: lesson.pathTitle, href: `/paths/${lesson.pathSlug}` },
@@ -58,31 +76,49 @@ const outline = path && {
   ogType="article"
   structuredData={[learningResource]}
 >
-  <article class="lesson">
+  <Fragment slot="header">
     {lesson.status === 'retired' && <RetiredBanner kind="lesson" />}
-    <header>
-      <p class="muted meta">
-        {t('lesson.reading', { minutes: lesson.readingMinutes })}{lesson.updatedAt && <> · {t('content.updated', { date: formatDate(new Date(lesson.updatedAt)) })}</>}
-      </p>
-      <h1 class="title">{lesson.title} <StatusBadge status={lesson.status} /></h1>
-    </header>
-    <div class="prose reading" set:html={lesson.html} />
+    <span class="level-badge">{badge}</span>
+    <h1 class="large-title">{lesson.title} <StatusBadge status={lesson.status} /></h1>
+    <p class="page-meta">
+      {t('lesson.reading', { minutes: lesson.readingMinutes })}{lesson.updatedAt && <> · {t('content.updated', { date: formatDate(new Date(lesson.updatedAt)) })}</>}
+    </p>
+  </Fragment>
+  {
+    sections.length > 1 && (
+      <nav slot="rail" class="rail-card" aria-labelledby="on-this-page" data-toc>
+        <h2 id="on-this-page">{t('lesson.onThisPage')}</h2>
+        <ul class="rail-links">
+          {sections.map((s) => (
+            <li>
+              <a href={`#${s.id}`}>{s.title}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    )
+  }
+  <article class="lesson">
+    <div class="content-card">
+      <div class="prose reading" set:html={lesson.html} />
+    </div>
     <LessonProgress lesson={lesson} />
     {
       (lesson.previous || lesson.next) && (
         <nav class="pager" aria-label={t('lesson.pager')}>
           {lesson.previous ? (
-            <a class="button" href={lesson.previous.url} rel="prev">
-              <span class="visually-hidden">{t('lesson.previous')}: </span>‹ {lesson.previous.title}
+            <a class="pager-card" href={lesson.previous.url} rel="prev">
+              <span class="pager-label">{t('lesson.previous')}</span><span class="pager-title">{lesson.previous.title}</span>
             </a>
           ) : (
             <span />
           )}
-          {lesson.next && (
-            <a class="button" href={lesson.next.url} rel="next">
-              <span class="visually-hidden">{t('lesson.next')}: </span>
-              {lesson.next.title} ›
+          {lesson.next ? (
+            <a class="pager-card next" href={lesson.next.url} rel="next">
+              <span class="pager-label">{t('lesson.next')}</span><span class="pager-title">{lesson.next.title}</span>
             </a>
+          ) : (
+            <span />
           )}
         </nav>
       )
@@ -90,28 +126,47 @@ const outline = path && {
   </article>
 </AppLayout>
 
+<script>
+  import '../scripts/on-this-page.ts';
+</script>
+
 <style>
+  /* The card is the reading column: about 75 characters of text, never a wide empty card. */
   .lesson {
     display: grid;
-    gap: 1rem;
-    max-inline-size: 42.5rem;
+    gap: 1.75rem;
+    max-inline-size: 48rem;
   }
-  .meta {
-    font-size: var(--text-s);
-  }
-  .title {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    font-size: var(--text-xl);
-    letter-spacing: -0.01em;
+  .content-card :global(.prose.reading) {
+    max-inline-size: none;
   }
   .pager {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0.625rem;
-    margin-block-start: 1rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 0.75rem;
+  }
+  .pager-card {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    background: var(--surface);
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .pager-card:hover {
+    border-color: var(--accent);
+  }
+  .pager-card.next {
+    text-align: end;
+  }
+  .pager-label {
+    color: var(--muted);
+    font-size: var(--text-s);
+  }
+  .pager-title {
+    color: var(--accent);
+    font-weight: 600;
   }
 </style>

@@ -7,6 +7,8 @@
 html {
   font-size: 100%;
   -webkit-text-size-adjust: 100%;
+  /* In-page links (On this page, Modules) land below the sticky top bar. */
+  scroll-padding-block-start: 4.5rem;
 }
 
 body {
