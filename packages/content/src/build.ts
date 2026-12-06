@@ -515,12 +515,13 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
           const lab = labs.get(item.lab);
           if (!lab) {
             const exists = sourceLabs.some((sl) => sl.slug === item.lab);
-            problems.error(f, exists ? `Lab "${item.lab}" is a Draft` : `Lab "${item.lab}" does not exist`);
+            if (exists) problems.warn(f, `Lab "${item.lab}" is a Draft, so it is left out of its Module until it’s published`);
+            else problems.error(f, `Lab "${item.lab}" does not exist`);
             continue;
           }
           // Retiring in the admin can't edit the Path (#144): a Retired Lab is simply left out of its Module.
           if (lab.fm.status === 'retired') problems.warn(f, `Lab "${item.lab}" is Retired, so it is left out of its Module`);
-          else if (lab.fm.status === 'draft' && path.fm.status === 'published') problems.error(f, `a Published Path may not include the Draft Lab "${item.lab}"`);
+          else if (lab.fm.status === 'draft' && path.fm.status === 'published') problems.warn(f, `Lab "${item.lab}" is a Draft, so it is left out of its Module until it’s published`);
           if (lab.fm.status === 'published' && !item.optional) publishedRequired++;
           continue;
         }
@@ -553,8 +554,8 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
     if (scheme === 'term') {
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(target)) return { error: 'use term:<term>' };
       const term = terms.get(target);
-      if (!term) return { error: sourceTerms.some((t) => t.slug === target) ? `Glossary term "${target}" is a Draft` : `Glossary term "${target}" does not exist` };
-      if (isDraft(term.fm.status) && !isDraft(sourceStatus)) return { error: `Glossary term "${target}" is a Draft` };
+      if (!term) return sourceTerms.some((t) => t.slug === target) ? { unlinked: `Glossary term "${target}" is a Draft: it shows as plain text until it’s published` } : { error: `Glossary term "${target}" does not exist` };
+      if (isDraft(term.fm.status) && !isDraft(sourceStatus)) return { unlinked: `Glossary term "${target}" is a Draft: it shows as plain text until it’s published` };
       if (from) usedIn.set(target, (usedIn.get(target) ?? new Map()).set(from.url, from));
       return { url: termUrl(target) };
     }
@@ -562,20 +563,20 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(target)) return { error: 'use article:<article>' };
       const article = articles.get(target);
       // A Draft the source holds but a production build leaves out is a Draft, not missing.
-      if (!article) return { error: sourceArticles.some((a) => a.slug === target) ? `Article "${target}" is a Draft` : `Article "${target}" does not exist` };
-      if (isDraft(article.fm.status) && !isDraft(sourceStatus)) return { error: `Article "${target}" is a Draft` };
+      if (!article) return sourceArticles.some((a) => a.slug === target) ? { unlinked: `Article "${target}" is a Draft: it shows as plain text until it’s published` } : { error: `Article "${target}" does not exist` };
+      if (isDraft(article.fm.status) && !isDraft(sourceStatus)) return { unlinked: `Article "${target}" is a Draft: it shows as plain text until it’s published` };
       return { url: articleUrl(target) };
     }
     if (scheme === 'lab') {
       const lab = labs.get(target);
       if (!lab) return { error: `Lab "${target}" does not exist` };
-      if (isDraft(lab.fm.status) && !isDraft(sourceStatus)) return { error: `Lab "${target}" is a Draft` };
+      if (isDraft(lab.fm.status) && !isDraft(sourceStatus)) return { unlinked: `Lab "${target}" is a Draft: it shows as plain text until it’s published` };
       return { url: labUrl(target) };
     }
     if (scheme === 'path') {
       const path = paths.get(target);
       if (!path) return { error: `Path "${target}" does not exist` };
-      if (isDraft(path.fm.status) && !isDraft(sourceStatus)) return { error: `Path "${target}" is a Draft` };
+      if (isDraft(path.fm.status) && !isDraft(sourceStatus)) return { unlinked: `Path "${target}" is a Draft: it shows as plain text until it’s published` };
       return { url: pathUrl(target) };
     }
     const [pathSlug, lessonSlug, ...rest] = target.split('/');
@@ -583,9 +584,9 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
     const path = paths.get(pathSlug);
     const lesson = path?.lessons.get(lessonSlug);
     // A Lesson the source holds but didn't hand over (a Postgres build leaves Drafts out) is a Draft, not missing.
-    if (path && !lesson && path.lessonSlugs.has(lessonSlug)) return { error: `Lesson "${target}" is a Draft` };
+    if (path && !lesson && path.lessonSlugs.has(lessonSlug)) return { unlinked: `Lesson "${target}" is a Draft: it shows as plain text until it’s published` };
     if (!path || !lesson) return { error: `Lesson "${target}" does not exist` };
-    if ((isDraft(lesson.fm.status) || isDraft(path.fm.status)) && !isDraft(sourceStatus)) return { error: `Lesson "${target}" is a Draft` };
+    if ((isDraft(lesson.fm.status) || isDraft(path.fm.status)) && !isDraft(sourceStatus)) return { unlinked: `Lesson "${target}" is a Draft: it shows as plain text until it’s published` };
     return { url: lessonUrl(pathSlug, lessonSlug) };
   };
 
@@ -624,6 +625,8 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
         if ('lab' in item) {
           const lab = labs.get(item.lab);
           if (!lab || !visible(lab.fm.status) || lab.fm.status === 'retired') return [];
+          // A Published Path shows only Published Labs: a Draft one joins when it's published.
+          if (lab.fm.status === 'draft' && path.fm.status === 'published') return [];
           return [
             {
               kind: 'lab',
@@ -666,6 +669,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
       url: pathUrl(path.slug),
       moduleCount: modules.length,
       itemCount,
+      icon: path.fm.icon ?? 'chip',
       introHtml,
       modules,
       updatedAt: path.updatedAt,
@@ -771,6 +775,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
       const target = ref.slice(ref.indexOf(':') + 1);
       const resolved = resolverFor(article.fm.status)(scheme, target);
       if ('error' in resolved) problems.error(article.file, `related: ${resolved.error}`);
+      else if ('unlinked' in resolved) problems.warn(article.file, `related: ${resolved.unlinked.replace('shows as plain text', 'is left out')}`);
       else if (target === article.slug && scheme === 'article') problems.error(article.file, 'related: an Article can’t be related to itself');
       else related.push({ kind: scheme, title: titleOf(scheme, target) ?? target, url: resolved.url });
     }
@@ -800,6 +805,7 @@ export async function buildContent({ contentDir, contentSet, media, source = fil
       const target = ref.slice(ref.indexOf(':') + 1);
       const resolved = resolverFor(status)(scheme, target);
       if ('error' in resolved) problems.error(file, `related: ${resolved.error}`);
+      else if ('unlinked' in resolved) problems.warn(file, `related: ${resolved.unlinked.replace('shows as plain text', 'is left out')}`);
       else if (ref === self) problems.error(file, 'related: a page can’t be related to itself');
       else out.push({ kind: scheme, title: titleOf(scheme, target) ?? target, url: resolved.url });
     }
@@ -943,5 +949,6 @@ function summaryOf(p: PathPage): PathSummary {
     url: p.url,
     moduleCount: p.moduleCount,
     itemCount: p.itemCount,
+    icon: p.icon,
   };
 }

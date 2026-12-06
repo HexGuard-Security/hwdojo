@@ -14,6 +14,7 @@ const item = (slug: string, optional = false): ItemSummary => ({
 
 const path: PathPage = {
   slug: 'p',
+  icon: 'chip',
   title: 'P',
   level: 'CHH',
   summary: '',

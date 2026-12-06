@@ -1,6 +1,7 @@
 ---
 title: Firmware reverse engineering
 level: CHH
+icon: binary
 summary: Read the machine code a microcontroller runs, find the check that guards a feature, work out what it wants, and patch it when you can't.
 status: draft
 modules:

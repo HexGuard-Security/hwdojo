@@ -1,6 +1,8 @@
 ---
 import { t } from '@hwdojo/shared';
 import PublishDialog from '../../../components/admin/PublishDialog.astro';
+import PathIcon from '../../../components/PathIcon.astro';
+import { PATH_ICONS } from '@hwdojo/content/model';
 import '../../../styles/admin-search.css';
 import '../../../styles/editor.css';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
@@ -123,6 +125,21 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
           <ul class="related-results" aria-labelledby="related-results-label" data-related-results></ul>
         </fieldset>
       </div>
+      <fieldset class="icon-picker" data-icon-row hidden>
+        <legend>{t('admin.editor.fieldIcon')}</legend>
+        <p class="hint">{t('admin.editor.iconHint')}</p>
+        <div class="icon-options">
+          {
+            PATH_ICONS.map((icon) => (
+              <label class="icon-option" title={icon}>
+                <input type="radio" name="path-icon" value={icon} data-path-icon />
+                <PathIcon icon={icon} size={40} />
+                <span class="visually-hidden">{icon}</span>
+              </label>
+            ))
+          }
+        </div>
+      </fieldset>
       <div data-minutes-row hidden>
         <label for="f-minutes">{t('admin.editor.fieldMinutes')}</label>
         <input id="f-minutes" type="number" min="1" max="600" inputmode="numeric" data-field="minutes" />
@@ -797,5 +814,47 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
     .editor-card {
       padding-inline-start: 3.75rem;
     }
+  }
+  .icon-picker {
+    display: grid;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .icon-picker legend {
+    padding: 0;
+    font-weight: 600;
+  }
+  .icon-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .icon-option {
+    position: relative;
+    display: grid;
+    padding: 0.25rem;
+    border: 2px solid transparent;
+    border-radius: 0.875rem;
+    cursor: pointer;
+  }
+  .icon-option input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+  .icon-option:has(input:checked) {
+    border-color: var(--accent);
+  }
+  .icon-option:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .icon-option:has(input:disabled) {
+    cursor: default;
+    opacity: 0.6;
   }
 </style>

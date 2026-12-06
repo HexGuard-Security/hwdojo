@@ -3,13 +3,13 @@ import { expect, test } from '@playwright/test';
 // These run against the `test` content set, which includes the Fixture content.
 
 test.describe('Paths catalogue', () => {
-  test('lists every Path under the one certification, with no Level filter', async ({ page }) => {
+  test('shows every Path as a card, with no Level filter', async ({ page }) => {
     await page.goto('/paths');
-    await expect(page.getByRole('heading', { level: 2, name: 'CHH · Certified Hardware Hacker' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Paths' })).toBeVisible();
     await expect(page.getByRole('link', { name: /Fixture Firmware Extraction/ })).toHaveAttribute('href', '/paths/fixture-firmware');
     await expect(page.getByRole('link', { name: /Fixture Fault Injection/ })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Filter by Level' })).toHaveCount(0);
-    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 2, name: /Fixture Fault Injection/ })).toBeVisible();
   });
 });
 

@@ -57,7 +57,10 @@ describe('Articles', () => {
     const { content, manifest } = await build(tree(files), 'production');
     expect(content.articles).toEqual([]);
     expect(manifest.urls).not.toContain('/articles/soon');
-    expect(await errorsOf({ ...files, 'paths/p/lessons/a/index.md': lessonMd('See [soon](article:soon).') }, 'production')).toContainEqual(expect.stringContaining('Article "soon" is a Draft'));
+    // A Published page linking to it builds; the link is plain text until the Article is published.
+    const linked = await build(tree({ ...files, 'paths/p/lessons/a/index.md': lessonMd('See [soon](article:soon).') }), 'production');
+    expect(linked.content.lessons.find((l) => l.slug === 'a')?.html).toContain('<span>soon</span>');
+    expect(linked.warnings.map((w) => w.message)).toContainEqual(expect.stringContaining('Article "soon" is a Draft'));
   });
 
   it.each([

@@ -6,6 +6,10 @@ export type Status = 'draft' | 'published' | 'retired';
 export type Level = 'CHH';
 export const LEVELS: readonly Level[] = ['CHH'];
 
+/** The drawn icons a Path can show on its card (one visual language); a Path without one gets `chip`. */
+export const PATH_ICONS = ['compass', 'connector', 'chip', 'memory', 'binary', 'radio', 'bolt', 'bug', 'lock', 'key'] as const;
+export type PathIcon = (typeof PATH_ICONS)[number];
+
 interface ItemBase {
   slug: string;
   title: string;
@@ -32,6 +36,7 @@ export interface PathSummary {
   url: string;
   moduleCount: number;
   itemCount: number;
+  icon: PathIcon;
 }
 
 /** How a page appears in search results and shared links (#157): overrides, else the defaults. */

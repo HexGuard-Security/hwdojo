@@ -1,6 +1,7 @@
 ---
 title: Firmware analysis
 level: CHH
+icon: memory
 summary: Get a device's firmware, take the image apart, unpack its filesystem, and find the credentials, keys and forgotten services inside.
 status: draft
 modules:

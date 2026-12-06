@@ -1,0 +1,76 @@
+---
+/** A Path as a card (Paths page, home page): its icon, title, summary and size. The whole card is the link. */
+import { t } from '@hwdojo/shared';
+import type { PathSummary } from '@hwdojo/content';
+import PathIcon from './PathIcon.astro';
+import StatusBadge from './StatusBadge.astro';
+
+interface Props {
+  path: PathSummary;
+  headingLevel?: 'h2' | 'h3';
+}
+const { path, headingLevel = 'h2' } = Astro.props;
+const Heading = headingLevel;
+---
+
+<article class="path-card">
+  <PathIcon icon={path.icon} />
+  <Heading class="title">
+    <a href={path.url}>{path.title}</a>
+    <StatusBadge status={path.status} />
+  </Heading>
+  <p class="summary">{path.summary}</p>
+  <p class="meta">{t('paths.counts', { modules: path.moduleCount, items: path.itemCount })}</p>
+</article>
+
+<style>
+  .path-card {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    gap: 0.625rem;
+    padding: 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    background: var(--surface);
+    transition: border-color 0.15s;
+  }
+  .path-card:hover {
+    border-color: var(--accent);
+  }
+  .path-card:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .title {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-block-start: 0.25rem;
+    font-size: var(--text-l);
+  }
+  /* The title's link covers the card, so the whole card is one target. */
+  .title a {
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .title a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .title a:focus-visible {
+    outline: none;
+  }
+  .summary {
+    color: var(--muted);
+    font-size: var(--text-m);
+  }
+  .meta {
+    color: var(--accent);
+    font-size: var(--text-s);
+    font-weight: 600;
+  }
+</style>

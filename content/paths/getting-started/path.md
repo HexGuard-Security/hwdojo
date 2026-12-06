@@ -1,6 +1,7 @@
 ---
 title: Getting started
 level: CHH
+icon: compass
 summary: What hardware hacking is, the legal and ethical rules you work under, how to set up a safe bench and use its core tools, and your first Lab on the Bench.
 status: published
 modules:

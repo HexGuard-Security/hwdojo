@@ -66,7 +66,10 @@ describe('Glossary terms', () => {
     const files = validTree({ 'glossary/soon/index.md': termMd({ status: 'draft' }) });
     const { content } = await build(tree(files), 'production');
     expect(content.terms).toEqual([]);
-    expect(await errorsOf({ ...files, 'paths/p/lessons/a/index.md': lessonMd('[soon](term:soon)') }, 'production')).toContainEqual(expect.stringContaining('Glossary term "soon" is a Draft'));
+    // A Published page linking to it builds; the link is plain text until the term is published.
+    const linked = await build(tree({ ...files, 'paths/p/lessons/a/index.md': lessonMd('[soon](term:soon)') }), 'production');
+    expect(linked.content.lessons.find((l) => l.slug === 'a')?.html).toContain('<span>soon</span>');
+    expect(linked.warnings.map((w) => w.message)).toContainEqual(expect.stringContaining('Glossary term "soon" is a Draft'));
   });
 
   it.each([

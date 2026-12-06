@@ -1,3 +1,4 @@
+import { PATH_ICONS } from '@hwdojo/content/model';
 import { z } from 'zod';
 
 /**
@@ -37,6 +38,8 @@ export const saveBody = z.object({
       // Glossary terms (#156): other names and a one- or two-sentence definition.
       aka: z.array(z.string().trim().min(1).max(80)).max(8),
       definition: z.string().trim().max(320),
+      // A Path's card icon (one of the drawn set).
+      icon: z.enum(PATH_ICONS),
       // A Path's Modules: each a slug, a title and its Lessons and Labs in order. Whether every Item
       // exists (and may be listed) is the Publish check's job, as for the content files.
       modules: z

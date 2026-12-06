@@ -269,6 +269,7 @@ async function open(first: Item) {
     for (const f of fieldEls) f.readOnly = !editable();
     search?.setReadOnly(!editable());
     hide.disabled = !editable();
+    for (const i of document.querySelectorAll<HTMLInputElement>('[data-path-icon]')) i.disabled = !editable();
     $<HTMLElement>('[data-keys-hint]').hidden = !editable();
     drawReview();
     redrawArticle?.();
@@ -277,6 +278,10 @@ async function open(first: Item) {
   field('title').value = item.fields.title ?? '';
   field('summary').value = item.fields.summary ?? '';
   $<HTMLElement>('[data-minutes-row]').hidden = item.kind !== 'lesson' && item.kind !== 'lab';
+  // A Path's icon (its card): one of the drawn set; a Path without one shows the chip.
+  $<HTMLElement>('[data-icon-row]').hidden = item.kind !== 'path';
+  const iconInputs = [...document.querySelectorAll<HTMLInputElement>('[data-path-icon]')];
+  for (const input of iconInputs) input.checked = input.value === ((item.fields as { icon?: string }).icon ?? 'chip');
   if (item.kind === 'lesson' || item.kind === 'lab') field('minutes').value = String(item.fields.minutes ?? '');
   const count = () => ($('[data-summary-count]').textContent = t('admin.editor.summaryCount', { n: String(field('summary').value.length) }));
   count();
@@ -516,6 +521,10 @@ async function open(first: Item) {
     const minutes = Number(field('minutes').value);
     if ((item.kind === 'lesson' || item.kind === 'lab') && Number.isInteger(minutes) && minutes > 0) out.minutes = minutes;
     if (item.kind === 'article') Object.assign(out, { cover, coverAlt: coverAlt.value.trim() || null, related });
+    if (item.kind === 'path') {
+      const icon = iconInputs.find((i) => i.checked)?.value;
+      if (icon) out.icon = icon;
+    }
     if (item.kind === 'lab') Object.assign(out, { learn: learn.value.split('\n').map((l) => l.trim()).filter(Boolean), steps: labSteps() });
     if (item.kind === 'term') {
       delete out.summary;
@@ -585,6 +594,7 @@ async function open(first: Item) {
       changed();
     });
   hide.addEventListener('change', changed);
+  for (const i of iconInputs) i.addEventListener('change', changed);
   markdownBox.addEventListener('input', changed);
   window.addEventListener('beforeunload', (e) => {
     if (dirty || saving) e.preventDefault();

@@ -321,15 +321,6 @@ describe('the build fails on', () => {
       'Published Path has no Published required Items',
     ],
     ['a broken internal link', validTree({ 'paths/p/lessons/a/index.md': lessonMd('[x](lesson:p/missing)') }), 'Link lesson:p/missing: Lesson "p/missing" does not exist'],
-    [
-      'a Published Lesson linking to a Draft',
-      validTree({
-        'paths/p/path.md': pathMd({ modules: oneModule('a', 'b', 'd') }),
-        'paths/p/lessons/d/index.md': lessonMd('D', { status: 'draft' }),
-        'paths/p/lessons/a/index.md': lessonMd('[x](lesson:p/d)'),
-      }),
-      'Lesson "p/d" is a Draft',
-    ],
     ['an article: link to an Article that does not exist yet', validTree({ 'paths/p/lessons/a/index.md': lessonMd('[x](article:soon)') }), 'Link article:soon: Article "soon" does not exist'],
     ['a relative link', validTree({ 'paths/p/lessons/a/index.md': lessonMd('[x](../b)') }), 'use lesson:, path:, lab:, article: or term: references'],
     ['a figure without alt text', validTree({ 'paths/p/lessons/a/index.md': lessonMd('::figure[Cap]{src="./i.svg"}'), 'paths/p/lessons/a/i.svg': svg }), 'figure ./i.svg needs a non-empty alt attribute'],
@@ -380,11 +371,6 @@ describe('the build fails on', () => {
       'labs/x/steps/01-first-step.md: contains something that looks like a real Flag',
     ],
     ['a badly named Step file', validTree({ ...labFiles('x'), 'labs/x/steps/third.md': '---\ntitle: T\n---\nB\n' }), 'Step files are named NN-<slug>.md'],
-    [
-      'a Published Path including a Draft Lab',
-      validTree({ ...labFiles('wip', { status: 'draft' }), 'paths/p/path.md': pathMd({ modules: `${oneModule('a', 'b')}\n      - lab: wip` }) }),
-      'a Published Path may not include the Draft Lab "wip"',
-    ],
     ['an unknown directive', validTree({ 'paths/p/lessons/a/index.md': lessonMd(':::tip\nHi\n:::') }), 'Unknown block directive ":::tip"'],
   ];
 
@@ -393,6 +379,30 @@ describe('the build fails on', () => {
       expect((await errorsOf(files)).join('\n')).toContain(expected);
     });
   }
+
+  it('a link to a Draft shows as plain text, with a warning, until it is published', async () => {
+    const files = validTree({
+      'paths/p/path.md': pathMd({ modules: oneModule('a', 'b', 'd') }),
+      'paths/p/lessons/d/index.md': lessonMd('D', { status: 'draft' }),
+      'paths/p/lessons/a/index.md': lessonMd('See [the next one](lesson:p/d).'),
+    });
+    for (const set of ['test', 'production'] as const) {
+      const { content, warnings } = await build(tree(files), set);
+      const html = content.lessons.find((l) => l.slug === 'a')?.html ?? '';
+      expect(html).toContain('<span>the next one</span>');
+      expect(html).not.toContain('lesson:p/d');
+      expect(warnings.map((w) => w.message)).toEqual(expect.arrayContaining([expect.stringContaining('Lesson "p/d" is a Draft: it shows as plain text')]));
+    }
+  });
+
+  it('a Published Path leaves its Draft Labs out until they are published', async () => {
+    const files = validTree({ ...labFiles('wip', { status: 'draft' }), 'paths/p/path.md': pathMd({ modules: `${oneModule('a', 'b')}\n      - lab: wip` }) });
+    for (const set of ['test', 'production'] as const) {
+      const { content, warnings } = await build(tree(files), set);
+      expect(content.paths[0]?.modules[0]?.items.map((i) => i.slug)).toEqual(['a', 'b']);
+      expect(warnings.map((w) => w.message)).toEqual(expect.arrayContaining(['Lab "wip" is a Draft, so it is left out of its Module until it’s published']));
+    }
+  });
 
   it('a Draft Path is fine in production, even when the catalogue lists it', async () => {
     const files = validTree({

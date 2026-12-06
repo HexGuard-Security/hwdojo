@@ -1,0 +1,109 @@
+---
+/**
+ * A Path's icon (#path cards): a drawn line icon on a tinted tile. One visual language with Icon
+ * (1.75px stroke, round joins, currentColor); decorative, so the Path's title carries the meaning.
+ */
+import type { PathIcon } from '@hwdojo/content/model';
+
+interface Props {
+  icon: PathIcon;
+  /** Tile size in px. */
+  size?: number;
+}
+const { icon, size = 48 } = Astro.props;
+---
+
+<span class="path-icon" style={`--tile: ${size}px`} aria-hidden="true">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+    {
+      icon === 'compass' && (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="m15.5 8.5-2 5-5 2 2-5z" />
+        </>
+      )
+    }
+    {
+      icon === 'connector' && (
+        <>
+          <rect x="4" y="7" width="16" height="7" rx="1.5" />
+          <path d="M7.5 10.5h.01M10.5 10.5h.01M13.5 10.5h.01M16.5 10.5h.01M8 14v3M12 14v5M16 14v3" />
+        </>
+      )
+    }
+    {
+      icon === 'chip' && (
+        <>
+          <rect x="6" y="6" width="12" height="12" rx="1.5" />
+          <rect x="9.5" y="9.5" width="5" height="5" rx="0.5" />
+          <path d="M9 3v3M12 3v3M15 3v3M9 18v3M12 18v3M15 18v3M3 9h3M3 12h3M3 15h3M18 9h3M18 12h3M18 15h3" />
+        </>
+      )
+    }
+    {
+      icon === 'memory' && (
+        <>
+          <rect x="3" y="6" width="18" height="10" rx="1.5" />
+          <path d="M7 9.5v3M10.5 9.5v3M14 9.5v3M17.5 9.5v3M6 16v2.5M9 16v2.5M12 16v2.5M15 16v2.5M18 16v2.5" />
+        </>
+      )
+    }
+    {
+      icon === 'binary' && (
+        <>
+          <path d="M4 5h3v6M4 11h6M14 5h6v6h-6zM4 14h6v6H4zM14 14h3v6M14 20h6" />
+        </>
+      )
+    }
+    {
+      icon === 'radio' && (
+        <>
+          <circle cx="12" cy="12" r="1.5" />
+          <path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
+        </>
+      )
+    }
+    {icon === 'bolt' && <path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z" />}
+    {
+      icon === 'bug' && (
+        <>
+          <rect x="7.5" y="8" width="9" height="12" rx="4.5" />
+          <path d="M9.5 8a2.5 2.5 0 0 1 5 0M12 12v8M3.5 13h4M16.5 13h4M4.5 8.5l3 2M19.5 8.5l-3 2M4.5 19l3-2M19.5 19l-3-2" />
+        </>
+      )
+    }
+    {
+      icon === 'lock' && (
+        <>
+          <rect x="5" y="10.5" width="14" height="10" rx="2" />
+          <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2.5" />
+        </>
+      )
+    }
+    {
+      icon === 'key' && (
+        <>
+          <circle cx="8" cy="15" r="4" />
+          <path d="m11 12 8.5-8.5M16.5 6.5l2.5 2.5M14 9l2 2" />
+        </>
+      )
+    }
+  </svg>
+</span>
+
+<style>
+  .path-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    inline-size: var(--tile);
+    block-size: var(--tile);
+    border-radius: calc(var(--tile) * 0.26);
+    background: var(--tint);
+    color: var(--accent);
+  }
+  svg {
+    inline-size: 58%;
+    block-size: 58%;
+  }
+</style>

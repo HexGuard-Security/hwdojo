@@ -36,7 +36,7 @@ export const en = {
 
   'paths.title': 'Paths',
   'paths.description': 'Structured Paths through hardware hacking, all towards one certification: CHH.',
-  'paths.certificationLede': 'One certification, every Path: each one you finish counts towards becoming a Certified Hardware Hacker.',
+  'paths.lede': 'Browse every Path here: short Lessons, then hands-on Labs on a real board in your browser. New Paths are added every week.',
   'paths.empty': 'The first Paths are being written. Check back soon.',
   'paths.counts': '{modules, plural, one {# Module} other {# Modules}} · {items, plural, one {# Item} other {# Items}}',
   'paths.level.CHH': 'CHH · Certified Hardware Hacker',
@@ -412,6 +412,8 @@ export const en = {
   'admin.editor.summaryHint': 'Shown on the Path and in search results. 50 to 160 characters reads best.',
   'admin.editor.summaryCount': '{n} characters',
   'admin.editor.fieldMinutes': 'Minutes to read',
+  'admin.editor.fieldIcon': 'Icon',
+  'admin.editor.iconHint': 'Shown on the Path’s card.',
   'admin.editor.label': 'Page text',
   'admin.editor.hint': 'Shift+F10 opens the block menu; Alt+↑ and Alt+↓ move a block; Ctrl+K adds a link.',
   'admin.editor.viewMarkdown': 'View as Markdown',

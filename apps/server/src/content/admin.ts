@@ -83,7 +83,7 @@ function editableCheckpoint(text: string | null): { checkpoint: EditableCheckpoi
 }
 /** The fields the editor writes; the rest (a Path's Level, a Lesson's Lab) keep their values. */
 const SEARCH = ['searchTitle', 'searchDescription', 'hideFromSearch'] as const;
-const EDITABLE = { path: ['title', 'summary', 'modules', ...SEARCH], lesson: ['title', 'summary', 'minutes', ...SEARCH], article: ['title', 'summary', 'cover', 'coverAlt', 'related', ...SEARCH], term: ['title', 'aka', 'definition', 'related', ...SEARCH], lab: ['title', 'summary', 'minutes', 'learn', 'steps'] } as const;
+const EDITABLE = { path: ['title', 'summary', 'icon', 'modules', ...SEARCH], lesson: ['title', 'summary', 'minutes', ...SEARCH], article: ['title', 'summary', 'cover', 'coverAlt', 'related', ...SEARCH], term: ['title', 'aka', 'definition', 'related', ...SEARCH], lab: ['title', 'summary', 'minutes', 'learn', 'steps'] } as const;
 /** Fields that go back to unset when emptied: search overrides, and an Article's cover. */
 const CLEARABLE = [...SEARCH, 'cover', 'coverAlt'] as const;
 type Kind = keyof typeof EDITABLE;
@@ -499,6 +499,13 @@ export async function publishCheck(db: Db, contentDir: string, itemIds: number[]
   for (const i of items) if (i.workingRevisionId) overlay.set(i.id, { revisionId: i.workingRevisionId, state: i.state === 'draft' ? 'published' : i.state });
 
   const errors: string[] = [];
+  // Links from these items to pages that are still Drafts: they don't block, they show as plain text.
+  const draftLinks: string[] = [];
+  const keyOf = (i: (typeof items)[number]) => (i.kind === 'path' ? `path:${i.slug}` : i.kind === 'lesson' ? `lesson:${i.pathSlug}/${i.slug}` : `${i.kind}:${i.slug}`);
+  const checkedFiles = new Set(items.map(keyOf));
+  const noteDraftLinks = (problems: readonly { file: string; message: string; severity?: string }[]) => {
+    for (const p of problems) if (p.severity !== 'error' && checkedFiles.has(p.file) && /is a Draft/.test(p.message)) draftLinks.push(p.message);
+  };
   // A Lab can't go live before its Lab package ships in a code Release (#152).
   for (const i of items) if (i.kind === 'lab' && !hasPackage(contentDir, i.slug)) errors.push(`The Lab “${i.slug}” has no Lab package in the running code yet: it can be Published once its package ships in a code Release.`);
   const media = mkdtempSync(join(tmpdir(), 'hwdojo-publish-check-'));
@@ -510,16 +517,18 @@ export async function publishCheck(db: Db, contentDir: string, itemIds: number[]
   } catch (e) {
     if (!(e instanceof ContentBuildError)) throw e;
     for (const p of e.problems.filter((x) => x.severity === 'error')) errors.push(problemText(p));
+    noteDraftLinks(e.problems);
   } finally {
     rmSync(media, { recursive: true, force: true });
   }
+  if (built) noteDraftLinks(built.warnings);
   if (built) {
     const publicModel = JSON.stringify(built.content);
     for (const secret of secretsOf(built.manifest)) if (secret.text.trim().length >= 12 && publicModel.includes(secret.text)) errors.push(`Server-only material would be public: ${secret.label}`);
   }
 
   // Search-result warnings (#157), from what the pages will actually show: overrides, else defaults.
-  const warnings: string[] = [];
+  const warnings: string[] = [...new Set(draftLinks)];
   const pages = [
     ...(built?.content.paths ?? []).map((p) => ({ key: `path:${p.slug}`, title: p.title, search: p.search })),
     ...(built?.content.lessons ?? []).map((l) => ({ key: `lesson:${l.pathSlug}/${l.slug}`, title: l.title, search: l.search })),

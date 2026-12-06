@@ -1,6 +1,7 @@
 ---
 title: Wired interfaces
 level: CHH
+icon: connector
 summary: Find a device's serial console and its debug port, then use them to log in, read its memory, and rewrite its flash.
 status: published
 modules:

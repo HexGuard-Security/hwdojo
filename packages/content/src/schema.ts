@@ -1,5 +1,6 @@
 import { encodingFor } from '@hwdojo/shared/flags';
 import { z } from 'zod';
+import { PATH_ICONS } from './model.ts';
 
 export const slug = z
   .string()
@@ -31,6 +32,7 @@ export const pathFrontmatter = z
     title: z.string().min(1),
     level: z.enum(['CHH']),
     summary: z.string().min(1),
+    icon: z.enum(PATH_ICONS).optional(),
     status,
     modules: z
       .array(z.object({ slug, title: z.string().min(1), items: z.array(itemSchema).min(1) }).strict())

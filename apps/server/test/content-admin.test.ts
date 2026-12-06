@@ -90,13 +90,16 @@ describe('Drafts', { timeout: 60_000 }, () => {
 });
 
 describe('Publish checks', { timeout: 60_000 }, () => {
-  it('refuse missing alt text, links to unpublished pages and a Lesson in no Module, with the build’s own words', async () => {
+  it('refuse missing alt text and a Lesson in no Module, and only warn about links to Drafts, with the build’s own words', async () => {
     const { content } = await setup();
     const a = await idOf('a');
     const draft = (await content.createDraft({ kind: 'lesson', title: 'Unfinished', pathSlug: 'p' }, 'ed-1')) as { id: number };
     await edit(a, { title: 'Lesson A', summary: 'A lesson summary.', minutes: 5 }, 'See [the new one](lesson:p/unfinished).\n\n![](./missing.svg)\n');
-    const errors = (await content.check([a])).errors.join('\n');
-    expect(errors).toContain('Lesson "p/unfinished" is a Draft');
+    const result = await content.check([a]);
+    const errors = result.errors.join('\n');
+    // A link to a Draft doesn't block: it shows as plain text until that page is published.
+    expect(errors).not.toContain('is a Draft');
+    expect(result.warnings.join('\n')).toContain('Lesson "p/unfinished" is a Draft: it shows as plain text until it’s published');
     expect(errors).toMatch(/Image \.\/missing\.svg needs alt text/);
 
     await edit(draft.id, { title: 'Unfinished', summary: 'S', minutes: 5 }, 'Words.\n');

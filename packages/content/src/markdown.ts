@@ -19,7 +19,11 @@ import { type MediaOutput, renderImage, sourceTooLarge } from './media.ts';
 export type LinkScheme = 'lesson' | 'lab' | 'path' | 'article' | 'term';
 
 /** Result of resolving a `lesson:`, `lab:`, `path:` or `article:` reference. */
-export type LinkResolution = { url: string } | { error: string };
+/**
+ * A link resolves to a URL, fails (an error), or points at something not live yet (a Draft): then
+ * it shows as plain text, with a warning, until that page is published.
+ */
+export type LinkResolution = { url: string } | { error: string } | { unlinked: string };
 
 export interface RenderContext {
   /** File being rendered, relative to the content root (for problem reports). */
@@ -102,7 +106,11 @@ function rehypeHwdojoLinksAndMedia(ctx: RenderContext) {
         if (ref) {
           const result = ctx.resolveLink(ref[1] as LinkScheme, ref[2] ?? '');
           if ('error' in result) ctx.error(`Link ${href}: ${result.error}`);
-          else node.properties.href = result.url;
+          else if ('unlinked' in result) {
+            ctx.warn(`Link ${href}: ${result.unlinked}`);
+            node.tagName = 'span';
+            node.properties = {};
+          } else node.properties.href = result.url;
         } else if (ctx.sitePaths?.includes(href.replace(/#.*$/, ''))) {
           // A fixed site page, allowed by name.
         } else if (href.startsWith('http://')) {
