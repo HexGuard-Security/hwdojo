@@ -44,11 +44,19 @@ describe('settings', () => {
     const { me } = await setup();
     expect(await (await me.browser.fetch('/api/account/settings')).json()).toMatchObject({ email: me.email, passReminders: true });
     const res = await post(me.browser, '/settings', { name: '  Ada L.  ', passReminders: false });
-    expect(await res.json()).toEqual({ name: 'Ada L.', email: me.email, passReminders: false });
+    expect(await res.json()).toEqual({ name: 'Ada L.', fullName: null, email: me.email, passReminders: false });
     expect((await post(me.browser, '/settings', { name: '' })).status).toBe(400);
     expect((await post(me.browser, '/settings', { name: 'x'.repeat(81) })).status).toBe(400);
     expect((await post(me.browser, '/settings', { role: 'admin' })).status).toBe(400);
     expect((await new Browser((await setup()).app).fetch('/api/account/settings')).status).toBe(401);
+  });
+
+  it('keeps a full name for certificates, separate from the display name, and clears it when emptied', async () => {
+    const { me } = await setup();
+    expect(await (await post(me.browser, '/settings', { fullName: '  Augusta Ada King  ' })).json()).toMatchObject({ fullName: 'Augusta Ada King' });
+    expect((await post(me.browser, '/settings', { fullName: 'x'.repeat(121) })).status).toBe(400);
+    expect(await (await post(me.browser, '/settings', { fullName: '' })).json()).toMatchObject({ fullName: null });
+    expect(await (await post(me.browser, '/settings', { fullName: null })).json()).toMatchObject({ fullName: null });
   });
 });
 

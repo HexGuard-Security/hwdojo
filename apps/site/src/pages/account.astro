@@ -80,6 +80,17 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
         <p id="marketing-help" class="muted help">{t('account.marketingHelp')}</p>
         <p class="status" role="status" data-settings-status></p>
       </section>
+      <section class="card settings" aria-labelledby="fullname-h" data-account>
+        <h2 id="fullname-h">{t('account.fullNameTitle')}</h2>
+        <p id="fullname-help" class="muted help">{t('account.fullNameHelp')}</p>
+        <form class="row" data-fullname-form novalidate>
+          <label for="full-name">{t('account.fullName')}</label>
+          <input id="full-name" type="text" maxlength="120" autocomplete="name" aria-describedby="fullname-help" disabled />
+          <button class="button" type="submit" disabled>{t('account.fullNameSave')}</button>
+        </form>
+        <p class="status" role="status" data-fullname-status></p>
+      </section>
+
       <section class="card settings" aria-labelledby="email-h" data-account>
         <h2 id="email-h">{t('account.emailTitle')}</h2>
         <p data-email-current><span class="ph wide" aria-hidden="true"></span></p>

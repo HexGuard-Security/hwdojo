@@ -1,0 +1,5 @@
+drizzle-orm 0.45.4
+Licence: Apache-2.0
+https://orm.drizzle.team
+
+This package ships no licence file. It is published under Apache-2.0 by Drizzle Team; the licence's standard text is at https://spdx.org/licenses/Apache-2.0.html

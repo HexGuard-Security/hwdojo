@@ -1,0 +1,5 @@
+boolbase 1.0.0
+Licence: ISC
+https://github.com/fb55/boolbase
+
+This package ships no licence file. It is published under ISC by Felix Boehm; the licence's standard text is at https://spdx.org/licenses/ISC.html

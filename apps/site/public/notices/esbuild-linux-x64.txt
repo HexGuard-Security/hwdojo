@@ -1,0 +1,5 @@
+@esbuild/linux-x64 0.18.20, 0.25.12, 0.28.2
+Licence: MIT
+https://github.com/evanw/esbuild#readme
+
+This package ships no licence file. It is published under MIT; the licence's standard text is at https://spdx.org/licenses/MIT.html

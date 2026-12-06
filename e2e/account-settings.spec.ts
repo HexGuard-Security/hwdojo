@@ -11,12 +11,17 @@ test('a Learner renames themself, turns Pass reminders off, and changes their em
   await page.getByRole('button', { name: 'Save Name' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
 
+  await page.getByLabel('Full name').fill('Augusta Ada King');
+  await page.getByRole('button', { name: 'Save Full Name' }).click();
+  await expect(page.locator('[data-fullname-status]')).toHaveText('Saved.');
+
   const reminders = page.getByRole('switch', { name: 'Pass reminders' });
   await expect(reminders).toBeChecked();
   await reminders.uncheck();
   await expect(page.getByRole('status').filter({ hasText: 'Pass reminders are off.' })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Display name')).toHaveValue('Ada Lovelace');
+  await expect(page.getByLabel('Full name')).toHaveValue('Augusta Ada King');
   await expect(page.getByRole('switch', { name: 'Pass reminders' })).not.toBeChecked();
 
   const next = `moved-${Date.now()}@test.hwdojo.com`;

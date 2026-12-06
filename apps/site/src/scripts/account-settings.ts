@@ -33,7 +33,7 @@ const say = (sel: string, text: string) => {
 export async function start() {
   const res = await fetch('/api/account/settings', { credentials: 'same-origin' });
   if (!res.ok) return;
-  const settings = (await res.json()) as { name: string; email: string; passReminders: boolean };
+  const settings = (await res.json()) as { name: string; fullName: string | null; email: string; passReminders: boolean };
 
   // ---- Name and reminders ----
   const nameForm = $<HTMLFormElement>('[data-name-form]');
@@ -54,6 +54,25 @@ export async function start() {
       say('[data-settings-status]', t('account.nameInvalid'));
     }
   });
+  // ---- Full name, for certificates ----
+  const fullForm = $<HTMLFormElement>('[data-fullname-form]');
+  const fullInput = $<HTMLInputElement>('#full-name');
+  if (fullInput) fullInput.value = settings.fullName ?? '';
+  fullForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const r = await post('/settings', { fullName: fullInput?.value.trim() || null }, '[data-fullname-status]');
+    if (!r) return;
+    if (r.ok) {
+      say('[data-fullname-status]', t('account.saved'));
+      fullInput?.removeAttribute('aria-invalid');
+    } else {
+      fullInput?.setAttribute('aria-invalid', 'true');
+      fullInput?.focus();
+      say('[data-fullname-status]', t('account.fullNameInvalid'));
+    }
+  });
+  for (const el of fullForm?.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button') ?? []) el.disabled = false;
+
   const reminders = $<HTMLInputElement>('#pass-reminders');
   if (reminders) {
     reminders.checked = settings.passReminders;

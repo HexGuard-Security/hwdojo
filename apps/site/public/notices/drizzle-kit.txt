@@ -1,0 +1,5 @@
+drizzle-kit 0.31.11
+Licence: MIT
+https://orm.drizzle.team
+
+This package ships no licence file. It is published under MIT by Drizzle Team; the licence's standard text is at https://spdx.org/licenses/MIT.html

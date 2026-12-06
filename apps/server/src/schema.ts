@@ -19,6 +19,8 @@ export const appMeta = pgTable('app_meta', {
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
+  /** The Learner's full name as it should appear on a certificate; the display name stays informal. */
+  fullName: text('full_name'),
   email: text('email').notNull().unique(),
   emailVerified: boolean('email_verified').notNull().default(false),
   image: text('image'),

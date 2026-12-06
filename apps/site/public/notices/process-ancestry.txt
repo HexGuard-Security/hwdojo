@@ -1,0 +1,5 @@
+process-ancestry 0.1.0
+Licence: MIT
+https://github.com/ascorbic/process-ancestry
+
+This package ships no licence file. It is published under MIT by Matt Kane; the licence's standard text is at https://spdx.org/licenses/MIT.html

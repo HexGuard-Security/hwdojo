@@ -1,0 +1,5 @@
+pg-types 2.2.0
+Licence: MIT
+https://github.com/brianc/node-pg-types
+
+This package ships no licence file. It is published under MIT by Brian M. Carlson; the licence's standard text is at https://spdx.org/licenses/MIT.html

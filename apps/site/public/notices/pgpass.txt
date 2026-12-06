@@ -1,0 +1,5 @@
+pgpass 1.0.5
+Licence: MIT
+https://github.com/hoegaarden/pgpass#readme
+
+This package ships no licence file. It is published under MIT by Hannes Hörl; the licence's standard text is at https://spdx.org/licenses/MIT.html

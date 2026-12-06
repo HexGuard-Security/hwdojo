@@ -40,7 +40,7 @@ export function accountRoutes(service: AccountService, opts: { clock: Clock; ori
     return s ? c.json(s) : c.json({ code: 'NOT_FOUND' }, 404);
   });
 
-  const settingsBody = z.object({ name: z.string().trim().min(1).max(80).optional(), passReminders: z.boolean().optional() }).strict();
+  const settingsBody = z.object({ name: z.string().trim().min(1).max(80).optional(), fullName: z.string().trim().max(120).nullable().optional(), passReminders: z.boolean().optional() }).strict();
   app.post('/settings', async (c) => {
     const parsed = settingsBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ code: 'BAD_REQUEST', fields: [...new Set(parsed.error.issues.map((i) => String(i.path[0])))] }, 400);

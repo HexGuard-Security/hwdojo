@@ -45,15 +45,21 @@ export class AccountService {
   }
 
   async settings(userId: string) {
-    const [u] = await this.db.select({ name: users.name, email: users.email, passReminders: users.passReminders }).from(users).where(eq(users.id, userId));
+    const [u] = await this.db.select({ name: users.name, fullName: users.fullName, email: users.email, passReminders: users.passReminders }).from(users).where(eq(users.id, userId));
     return u ?? null;
   }
 
-  async updateSettings(userId: string, changes: { name?: string | undefined; passReminders?: boolean | undefined }) {
-    if (changes.name === undefined && changes.passReminders === undefined) return;
+  async updateSettings(userId: string, changes: { name?: string | undefined; fullName?: string | null | undefined; passReminders?: boolean | undefined }) {
+    if (changes.name === undefined && changes.fullName === undefined && changes.passReminders === undefined) return;
     await this.db
       .update(users)
-      .set({ ...(changes.name !== undefined ? { name: changes.name } : {}), ...(changes.passReminders !== undefined ? { passReminders: changes.passReminders } : {}), updatedAt: this.clock.now() })
+      .set({
+        ...(changes.name !== undefined ? { name: changes.name } : {}),
+        // An empty full name clears it.
+        ...(changes.fullName !== undefined ? { fullName: changes.fullName?.trim() || null } : {}),
+        ...(changes.passReminders !== undefined ? { passReminders: changes.passReminders } : {}),
+        updatedAt: this.clock.now(),
+      })
       .where(eq(users.id, userId));
   }
 
@@ -148,6 +154,7 @@ export class AccountService {
         id: u.id,
         email: u.email,
         name: u.name,
+        fullName: u.fullName,
         createdAt: iso(u.createdAt),
         roles: parseRoles(u.role),
         disabled: u.banned === true,
