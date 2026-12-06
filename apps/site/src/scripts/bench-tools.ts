@@ -203,10 +203,69 @@ export function setUpTools(opts: {
   document.querySelector('[data-edge-prev]')?.addEventListener('click', () => step(-1));
   document.querySelector('[data-edge-next]')?.addEventListener('click', () => step(1));
 
+  /** I2C and SPI: every channel stacked, with the decoder's marks above the first. */
+  const SVG = 'http://www.w3.org/2000/svg';
+  const showChannels = (e: Extract<BenchEvent, { type: 'capture' }>) => {
+    const svg = document.querySelector<SVGSVGElement>('[data-channels-svg]');
+    if (!svg) return;
+    const parts: SVGElement[] = [];
+    const scale = (us: number) => 24 + (us / e.durationUs) * 272;
+    (e.channels ?? []).forEach((ch, i) => {
+      const top = 22 + i * 32;
+      const y = (level: 0 | 1) => (level ? top : top + 18);
+      let level = ch.idle;
+      const points = [`24,${y(level)}`];
+      for (const edge of ch.edges) {
+        const x = scale(edge.us);
+        points.push(`${x},${y(level)}`, `${x},${y(edge.level)}`);
+        level = edge.level;
+      }
+      points.push(`296,${y(level)}`);
+      const line = document.createElementNS(SVG, 'polyline');
+      line.setAttribute('points', points.join(' '));
+      const label = document.createElementNS(SVG, 'text');
+      label.setAttribute('x', '1');
+      label.setAttribute('y', String(top + 11));
+      label.setAttribute('class', 'ch');
+      label.textContent = `${ch.lead}${ch.pad ? ` ${ch.pad}` : ''}`;
+      parts.push(line, label);
+    });
+    (e.annotations ?? []).forEach((a, i) => {
+      const text = document.createElementNS(SVG, 'text');
+      text.setAttribute('x', String(scale(a.us)));
+      text.setAttribute('y', String(8 + (i % 2) * 7));
+      text.textContent = a.label;
+      parts.push(text);
+    });
+    svg.replaceChildren(...parts);
+  };
+
   const showCapture = (e: Extract<BenchEvent, { type: 'capture' }>) => {
     const table = document.querySelector<HTMLTableElement>('[data-measurements]');
     const wave = document.querySelector<HTMLElement>('[data-waveform]');
     const stepper = document.querySelector<HTMLElement>('[data-edge-stepper]');
+    const multi = document.querySelector<HTMLElement>('[data-channels]');
+    if (e.decoder && e.decoder !== 'uart') {
+      if (wave) wave.hidden = true;
+      if (stepper) stepper.hidden = true;
+      if (multi) multi.hidden = false;
+      showChannels(e);
+      const rows: [string, string][] = [
+        [t('tools.decoderUsed'), t(`tools.decoder.${e.decoder}`)],
+        [t('tools.decodedBus'), !e.grounded ? t('tools.noGround') : e.decoded || t('tools.nothingDecoded')],
+      ];
+      table?.querySelector('tbody')?.replaceChildren(
+        ...rows.map(([k, v]) => {
+          const tr = document.createElement('tr');
+          const th = Object.assign(document.createElement('th'), { scope: 'row', textContent: k });
+          tr.append(th, Object.assign(document.createElement('td'), { textContent: v }));
+          return tr;
+        }),
+      );
+      if (table) table.hidden = false;
+      return;
+    }
+    if (multi) multi.hidden = true;
     edges = e.edges;
     duration = e.durationUs;
     cursor = -1;

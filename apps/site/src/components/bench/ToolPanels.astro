@@ -95,9 +95,20 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
               </select>
             </label>
           ))}
+          <label class="field">
+            {t('tools.decoder')}
+            <select data-setting="logic-analyzer:decoder">
+              <option value="0" selected>{t('tools.decoder.uart')}</option>
+              <option value="1">{t('tools.decoder.i2c')}</option>
+              <option value="2">{t('tools.decoder.spi')}</option>
+            </select>
+          </label>
           <button class="button" type="button" data-capture>
             {t('tools.capture')}
           </button>
+          <div data-channels hidden>
+            <svg class="waveform multi" viewBox="0 0 300 150" role="img" aria-label={t('tools.channels')} data-channels-svg />
+          </div>
           <div data-waveform hidden>
             <svg class="waveform" viewBox="0 0 300 60" role="img" aria-label={t('tools.waveform')}>
               <polyline data-wave points="" />
@@ -424,6 +435,18 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
     stroke: var(--scope-ch2);
     stroke-width: 1;
   }
+  .waveform.multi :global(polyline) {
+    fill: none;
+    stroke: var(--scope-ch1);
+    stroke-width: 0.8;
+  }
+  .waveform.multi :global(text) {
+    fill: var(--scope-ch2);
+    font: 5px var(--font-mono);
+  }
+  .waveform.multi :global(text.ch) {
+    fill: #9aa4b2;
+  }
   .measurements {
     border-collapse: collapse;
     font-size: var(--text-s);
@@ -437,6 +460,10 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
     padding: 0.25rem 0.375rem;
     border-block-end: 1px solid var(--line);
     text-align: start;
+  }
+  .measurements :global(td) {
+    overflow-wrap: anywhere;
+    font-family: var(--font-mono);
   }
   .measurements :global(td) {
     font-family: var(--font-mono);

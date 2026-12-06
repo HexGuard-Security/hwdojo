@@ -1,3 +1,4 @@
+import type { I2cItem, I2cTransaction } from './analyzer.ts';
 import type { BenchEvent } from './protocol.ts';
 
 /** One device on an I2C bus, as the controller (the board's processor, or the adapter) drives it. */
@@ -63,27 +64,38 @@ export class I2cBus {
   private line: string[] = [];
   /** Finished transactions, oldest first (at most 64). */
   readonly log: string[] = [];
+  /** The same transactions with their timing, for the logic analyzer (the latest 32). */
+  readonly transactions: I2cTransaction[] = [];
+  /** The board's time in microseconds (set by the Bench; transactions are stamped with it). */
+  time: () => number = () => 0;
+  private items: I2cItem[] = [];
+  private startedAt = 0;
   constructor(devices: I2cDevice[]) {
     this.devices = devices;
   }
   private hex = (b: number) => `0x${b.toString(16).padStart(2, '0')}`;
   start(repeated: boolean): void {
     this.line.push(repeated ? 'Sr' : 'S');
+    if (!repeated || this.items.length === 0) this.startedAt = this.time();
+    this.items.push({ kind: repeated ? 'restart' : 'start' });
   }
   connect(address: number, read: boolean): boolean {
     this.current = this.devices.find((d) => d.address === address) ?? null;
     const ack = this.current?.connect(read) ?? false;
     this.line.push(`${this.hex(address)} ${read ? 'R' : 'W'} ${ack ? 'ACK' : 'NACK'}`);
+    this.items.push({ kind: 'byte', value: ((address << 1) | (read ? 1 : 0)) & 0xff, ack });
     return ack;
   }
   write(byte: number): boolean {
     const ack = this.current?.write(byte) ?? false;
     this.line.push(`${this.hex(byte)} ${ack ? 'ACK' : 'NACK'}`);
+    this.items.push({ kind: 'byte', value: byte & 0xff, ack });
     return ack;
   }
   read(more: boolean): number {
     const v = this.current?.read() ?? 0xff;
     this.line.push(`${this.hex(v)} ${more ? 'ACK' : 'NACK'}`);
+    this.items.push({ kind: 'byte', value: v & 0xff, ack: more });
     return v;
   }
   stop(): void {
@@ -93,6 +105,10 @@ export class I2cBus {
     this.log.push(this.line.join(' '));
     if (this.log.length > 64) this.log.shift();
     this.line = [];
+    this.items.push({ kind: 'stop' });
+    this.transactions.push({ atUs: this.startedAt, items: this.items });
+    if (this.transactions.length > 32) this.transactions.shift();
+    this.items = [];
   }
 }
 

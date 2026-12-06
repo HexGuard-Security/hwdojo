@@ -4,7 +4,13 @@ import { BAUD_RATES, type BoardInfo, type PadSignal, TOOLS } from './registry.ts
 import { I2cAdapter, type I2cBus } from './i2c.ts';
 import { type SpiChip, SpiProgrammer } from './spi.ts';
 import { SwdProbe } from './swd.ts';
+import { type Annotation, decodeI2c, decodeSpi, decodedText, i2cWaves, type Level, type SpiTransaction, spiWaves, type Edge as WireEdge } from './analyzer.ts';
 import { type Edge, frameEdges, measure, receive } from './uart.ts';
+
+/** The logic analyzer's protocol decoders, and the channels each reads (shown next to the setting). */
+export const DECODERS = ['uart', 'i2c', 'spi'] as const;
+export type Decoder = (typeof DECODERS)[number];
+const ANALYZER_CHANNELS = ['CH0', 'CH1', 'CH2', 'CH3'] as const;
 
 /** What the Tools can reach on a Board: time, and whichever of a UART and a debug port it has. */
 export interface ToolTarget {
@@ -41,6 +47,10 @@ export class ToolRack {
   /** tool → lead → pad id */
   private wiring = new Map<string, Map<string, string | null>>();
   private adapterBaud = 9600;
+  /** The logic analyzer's decoder: UART on CH0; I2C with SDA on CH0 and SCL on CH1; SPI with CS, CLK, MOSI, MISO on CH0–CH3. */
+  private decoder: Decoder = 'uart';
+  /** SPI transactions on the flash chip's pins (the latest 8), for the logic analyzer. */
+  private spiTransactions: SpiTransaction[] = [];
   /** The device's UART TX line as it really toggled. */
   private txEdges: Edge[] = [];
 
@@ -60,7 +70,7 @@ export class ToolRack {
       const on = (lead: string, signal: PadSignal) => this.lead('spi-programmer', lead) === signal;
       this.programmer = new SpiProgrammer({
         tool: 'spi-programmer',
-        chip: () => this.engine.spiFlash?.() ?? null,
+        chip: () => this.recorded(this.engine.spiFlash?.() ?? null),
         // Every clip lead on its own pin: power, ground, chip select, clock and both data lines.
         wiredOk: () => on('GND', 'gnd') && on('VCC', 'vcc') && on('CS', 'spi-cs') && on('CLK', 'spi-clk') && on('MOSI', 'spi-mosi') && on('MISO', 'spi-miso'),
         resetHeld: () => this.heldInReset,
@@ -125,7 +135,43 @@ export class ToolRack {
     }
   }
 
+  /** The flash chip as seen on its pins: every transaction is recorded, for the logic analyzer. */
+  private recorded(chip: SpiChip | null): SpiChip | null {
+    if (!chip) return null;
+    let tx: SpiTransaction | null = null;
+    const now = () => (this.engine.cycles() / this.engine.frequency) * 1e6;
+    return {
+      size: chip.size,
+      select: (on: boolean) => {
+        chip.select(on);
+        if (on) tx = { atUs: now(), mosi: [], miso: [], total: 0 };
+        else if (tx) {
+          this.spiTransactions.push(tx);
+          if (this.spiTransactions.length > 8) this.spiTransactions.shift();
+          tx = null;
+        }
+      },
+      transfer: (out: number) => {
+        const back = chip.transfer(out);
+        if (tx) {
+          tx.total += 1;
+          // Keep the start of a long read: the command, its address and the first bytes are what matter.
+          if (tx.mosi.length < 16) {
+            tx.mosi.push(out & 0xff);
+            tx.miso.push(back & 0xff);
+          }
+        }
+        return back;
+      },
+    };
+  }
+
   set(tool: string, key: string, value: number): void {
+    if (tool === 'logic-analyzer' && key === 'decoder' && DECODERS[value]) {
+      this.decoder = DECODERS[value];
+      this.emit({ type: 'setting', tool, key, value, at: this.engine.millis() });
+      return;
+    }
     if (tool === 'uart-adapter' && key === 'baud' && BAUD_RATES.includes(value)) {
       this.adapterBaud = value;
       this.emit({ type: 'setting', tool, key, value, at: this.engine.millis() });
@@ -182,32 +228,82 @@ export class ToolRack {
     this.emit({ type: 'meter', tool: 'multimeter', volts: volts === null ? null : Math.round(volts * 100) / 100, at: this.engine.millis() });
   }
 
-  /** Captures the latest 20 ms of activity on CH0 (or a flat line) and measures it. */
+  /** A pad's resting level on the analyzer: ground, held clocks and a held reset read low; the rest (and a loose lead) idle high. */
+  private restLevel(signal: PadSignal | null): Level {
+    if (!signal || signal === 'nc') return 1;
+    return signal === 'gnd' || signal === 'swclk' || signal === 'spi-clk' || signal === 'spi-mosi' || (signal === 'reset' && this.heldInReset) ? 0 : 1;
+  }
+
+  /**
+   * A capture: up to four channels, each the level of the pad its lead is on, and the chosen decoder
+   * run over the channels it reads. UART: the latest 20 ms of the TX line, measured. I2C and SPI:
+   * the latest burst of bus traffic (a few transactions, back to back), decoded.
+   */
   capture(tool: string): void {
     if (tool !== 'logic-analyzer') return;
-    const ch0 = this.lead('logic-analyzer', 'CH0');
     const grounded = this.lead('logic-analyzer', 'GND') === 'gnd';
+    const signals = ANALYZER_CHANNELS.map((ch) => this.lead('logic-analyzer', ch));
+    const pads = ANALYZER_CHANNELS.map((ch) => this.wiring.get(tool)?.get(ch) ?? null);
+    let durationUs: number;
+    let lines: Partial<Record<PadSignal, WireEdge[]>> = {};
+    let annotations: Annotation[] = [];
+    let measurements: ReturnType<typeof measure> | null = null;
     const CPU_HZ = this.engine.frequency;
-    const now = this.engine.cycles();
-    const windowCycles = (CAPTURE_MS / 1000) * CPU_HZ;
-    let edges: Edge[] = [];
-    let end = now;
-    if (grounded && ch0 === 'uart-tx' && this.txEdges.length) {
-      end = this.txEdges.at(-1)?.cycle ?? now;
-      edges = this.txEdges.filter((e) => e.cycle >= end - windowCycles);
-      end += Math.round(CPU_HZ / 1000); // a millisecond of idle after the burst
+
+    if (this.decoder === 'uart') {
+      const now = this.engine.cycles();
+      const windowCycles = (CAPTURE_MS / 1000) * CPU_HZ;
+      let edges: Edge[] = [];
+      let end = now;
+      if (grounded && signals[0] === 'uart-tx' && this.txEdges.length) {
+        end = this.txEdges.at(-1)?.cycle ?? now;
+        edges = this.txEdges.filter((e) => e.cycle >= end - windowCycles);
+        end += Math.round(CPU_HZ / 1000); // a millisecond of idle after the burst
+      }
+      const start = end - windowCycles;
+      durationUs = (windowCycles / CPU_HZ) * 1e6;
+      lines = { 'uart-tx': edges.slice(0, 600).map((e) => ({ us: Math.round(((e.cycle - start) / CPU_HZ) * 1e6 * 100) / 100, level: e.level })) };
+      measurements = grounded && signals[0] ? measure(edges, CPU_HZ, start, end) : null;
+    } else if (this.decoder === 'i2c') {
+      const all = this.engine.i2cBus?.()?.transactions ?? [];
+      const last = all.at(-1);
+      const burst = last ? all.filter((t) => last.atUs - t.atUs < 5000).slice(-3) : [];
+      const waves = i2cWaves(burst, 20);
+      durationUs = Math.max(200, waves.endUs + 20);
+      lines = { 'i2c-sda': waves.sda, 'i2c-scl': waves.scl };
+    } else {
+      const burst = this.spiTransactions.slice(-2);
+      const waves = spiWaves(burst, 10);
+      durationUs = Math.max(100, waves.endUs + 10);
+      lines = { 'spi-cs': waves.cs, 'spi-clk': waves.clk, 'spi-mosi': waves.mosi, 'spi-miso': waves.miso };
     }
-    const start = end - windowCycles;
-    const idle: 0 | 1 = ch0 === 'gnd' ? 0 : 1;
+
+    // Without a shared ground nothing is measured: every channel reads flat.
+    const channels = ANALYZER_CHANNELS.map((lead, i) => {
+      const signal = signals[i] ?? null;
+      const idle = this.restLevel(signal);
+      const edges = grounded && signal ? (lines[signal] ?? []) : [];
+      return { lead, pad: pads[i] ?? null, idle, edges };
+    });
+    if (grounded) {
+      const ch = (i: number) => channels[i]!;
+      if (this.decoder === 'i2c') annotations = decodeI2c(ch(0).edges, ch(1).edges, { sda: ch(0).idle, scl: ch(1).idle });
+      if (this.decoder === 'spi') annotations = decodeSpi(ch(0).edges, ch(1).edges, ch(2).edges, ch(3).edges, { cs: ch(0).idle, clk: ch(1).idle, mosi: ch(2).idle, miso: ch(3).idle });
+    }
+    const first = channels[0]!;
     this.emit({
       type: 'capture',
       tool,
-      channel: this.wiring.get(tool)?.get('CH0') ?? null,
+      channel: first.pad,
       grounded,
-      idle,
-      durationUs: (windowCycles / CPU_HZ) * 1e6,
-      edges: edges.slice(0, 600).map((e) => ({ us: Math.round(((e.cycle - start) / CPU_HZ) * 1e6 * 100) / 100, level: e.level })),
-      measurements: grounded && ch0 ? measure(edges, CPU_HZ, start, end) : null,
+      idle: first.idle,
+      durationUs,
+      edges: first.edges,
+      measurements,
+      decoder: this.decoder,
+      channels,
+      annotations,
+      decoded: decodedText(annotations),
       at: this.engine.millis(),
     });
   }

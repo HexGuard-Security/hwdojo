@@ -14,7 +14,7 @@ export interface BenchView {
   /** Every multimeter reading since boot (null: nothing to read against). */
   readings(tool: string): (number | null)[];
   /** Every logic-analyzer capture's measurements since boot. */
-  captures(tool: string): { channel: string | null; edges: number; inferredBaud: number | null }[];
+  captures(tool: string): { channel: string | null; edges: number; inferredBaud: number | null; decoder: string; decoded: string }[];
   /** The SWD probe's session: connected now (and the IDCODE it read), halted now, and how often each happened. */
   debug(tool: string): { connected: boolean; halted: boolean; idcode: number | null; connects: number; halts: number };
   /**
@@ -57,7 +57,7 @@ export class BenchState {
   private resetCount = 0;
   private wires = new Map<string, Record<string, string | null>>();
   private meter = new Map<string, (number | null)[]>();
-  private caps = new Map<string, { channel: string | null; edges: number; inferredBaud: number | null }[]>();
+  private caps = new Map<string, { channel: string | null; edges: number; inferredBaud: number | null; decoder: string; decoded: string }[]>();
   private flag = false;
   private debugs = new Map<string, { connected: boolean; halted: boolean; idcode: number | null; connects: number; halts: number }>();
   private writeLog = new Map<string, { kind: 'memory' | 'flash'; address: number; size: number; file: string | null; verified: boolean }[]>();
@@ -74,7 +74,7 @@ export class BenchState {
         this.meter.set(e.tool, [...(this.meter.get(e.tool) ?? []), e.volts]);
       } else if (e.type === 'capture') {
         const m = e.measurements;
-        this.caps.set(e.tool, [...(this.caps.get(e.tool) ?? []), { channel: e.channel, edges: m?.edges ?? 0, inferredBaud: m?.inferredBaud ?? null }]);
+        this.caps.set(e.tool, [...(this.caps.get(e.tool) ?? []), { channel: e.channel, edges: m?.edges ?? 0, inferredBaud: m?.inferredBaud ?? null, decoder: e.decoder ?? 'uart', decoded: e.decoded ?? '' }]);
       } else if (e.type === 'debug') {
         const d = this.debugs.get(e.tool) ?? { connected: false, halted: false, idcode: null, connects: 0, halts: 0 };
         this.debugs.set(e.tool, {

@@ -80,7 +80,7 @@ export const BOARDS: Record<string, BoardInfo> = {
     name: 'hwdojo-router home router',
     engine: 'rp2040js',
     mcu: 'RP2040',
-    tools: ['spi-programmer', 'multimeter', 'uart-adapter'],
+    tools: ['spi-programmer', 'multimeter', 'uart-adapter', 'logic-analyzer'],
     // The SPI flash chip U3 in a SOIC-8 package: its pins in their datasheet order (pin 1 by the dot).
     // WP# and HOLD# are tied high on the board. Then the processor's reset test point and a
     // four-pad console header, in no guessable order.
@@ -106,7 +106,7 @@ export const BOARDS: Record<string, BoardInfo> = {
     name: 'hwdojo-keypad door access keypad',
     engine: 'rp2040js',
     mcu: 'RP2040',
-    tools: ['i2c-adapter', 'multimeter', 'uart-adapter'],
+    tools: ['i2c-adapter', 'multimeter', 'uart-adapter', 'logic-analyzer'],
     // The settings EEPROM U2 (a 24C02 in an 8-pin SOIC): A0–A2 and WP tied to ground (address
     // 0x50, writable), then the console header, in no guessable order.
     pads: [
@@ -139,7 +139,7 @@ export interface ToolInfo {
 export const TOOLS: Record<string, ToolInfo> = {
   'uart-adapter': { id: 'uart-adapter', name: 'UART adapter', leads: ['GND', 'RX', 'TX'], console: true },
   multimeter: { id: 'multimeter', name: 'Multimeter', leads: ['COM', 'V'], console: false },
-  'logic-analyzer': { id: 'logic-analyzer', name: 'Logic analyzer', leads: ['GND', 'CH0'], console: false },
+  'logic-analyzer': { id: 'logic-analyzer', name: 'Logic analyzer', leads: ['GND', 'CH0', 'CH1', 'CH2', 'CH3'], console: false },
   'swd-probe': { id: 'swd-probe', name: 'SWD probe', leads: ['GND', 'SWDIO', 'SWCLK'], console: true },
   // A CH341A-style programmer on an SOIC-8 test clip, driven with flashrom-style commands. RST is a
   // spare lead to hold the board's processor in reset while reading.

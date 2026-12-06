@@ -65,6 +65,8 @@ export class BenchCore {
             };
           };
           let current = build();
+          // The bus stamps its transactions with the board's time, for the logic analyzer.
+          if (bus) bus.time = () => (current.cycles() / current.frequency) * 1e6;
           rack = new ToolRack(
             board,
             current,
