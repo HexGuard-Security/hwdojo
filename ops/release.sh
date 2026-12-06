@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Promotes the checked-out commit (a Release tag) to production (ADR 0007).
-#   ops/release.sh      (as hwdojo-deploy; the Release workflow runs it for every v* tag)
-# Refuses unless the commit is on main, passed staging (ops/mark-verified.sh), passes the
-# migration check, and its Published URLs are recorded. Then deploys production, runs the
-# read-only production smoke, and rolls back automatically if it fails.
+# Deploys the checked-out commit to production.
+#   ops/release.sh      (as hwdojo-deploy; the Deploy workflow runs it for every merge to main)
+# Refuses unless the commit is on main, passes the migration check, and its Published URLs are
+# recorded. Then deploys production, runs the read-only production smoke, and rolls back
+# automatically if it fails. (Until 2026-12-06 a commit had to pass staging first; staging is retired.)
 source "$(dirname "$0")/lib.sh"
 [ "$(id -un)" = "$DEPLOY_USER" ] || { echo "run as $DEPLOY_USER" >&2; exit 1; }
 export PATH="$NODE_DIR/bin:$PATH"
@@ -15,7 +15,6 @@ refuse() { echo "Release refused: $*" >&2; exit 1; }
 log "Checking $sha can be released"
 git fetch -q origin main
 git merge-base --is-ancestor "$sha" origin/main || refuse "$sha is not on main"
-[ -f "$SRV/staging/verified/$sha" ] || refuse "$sha has not passed staging (deploy, smoke and Web Vitals). Wait for its staging deploy, or tag a commit that passed"
 pnpm install --frozen-lockfile --prefer-offline >/dev/null
 pnpm squawk >/dev/null || refuse "the migration check (Squawk) fails"
 # The Published URLs this Release makes permanent must already be recorded in git (ADR 0005).

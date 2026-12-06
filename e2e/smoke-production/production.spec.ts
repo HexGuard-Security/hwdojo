@@ -13,7 +13,9 @@ const manifest = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../bui
 };
 /** Pages that aren't content but are public and indexable. */
 const SITE_PAGES = ['/', '/paths', '/labs', '/pricing', '/contact', '/legal/terms', '/legal/privacy', '/legal/refunds', '/accessibility'];
-const published = new Set([...SITE_PAGES, ...manifest.urls]);
+/** The Articles and Glossary indexes are pages once there's something Published in them. */
+const INDEXES = (['/articles', '/glossary'] as const).filter((index) => manifest.urls.some((u) => u.startsWith(`${index}/`)));
+const published = new Set([...SITE_PAGES, ...INDEXES, ...manifest.urls]);
 
 test('this checkout built the production content set', () => {
   expect(manifest.contentSet).toBe('production');

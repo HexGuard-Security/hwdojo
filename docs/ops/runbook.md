@@ -21,12 +21,12 @@ Everything here is scripted in `ops/` and idempotent. Decisions: ADR 0006, ADR 0
 | GitHub Actions runner (CI) | `hwdojo-ci` user (no sudo, no deploy rights, no `/etc/hwdojo`), label `hwdojo-ci` |
 | Backups (pgBackRest + env files, encrypted, to R2) | `hwdojo-backup.timer` (02:30 UTC), `hwdojo-restore-drill.timer` (1st, 05:00 UTC); see [backups.md](backups.md) |
 
-Staging is `https://staging.hwdojo.com` on the `hwdojo` tunnel, behind Cloudflare Access (allowlisted emails + the `hwdojo-staging-ci` service token). `/healthz` and `/api/webhooks/*` bypass Access. Staging answers `X-Robots-Tag: noindex` and a disallow-all `robots.txt`, and sends real email only to `MAIL_STAGING_ALLOWLIST` (with a `[staging]` subject prefix); test-domain mail goes to the sink and everything else is dropped.
+**Staging was retired on 2026-12-06** (its services are stopped and disabled; its data and Cloudflare rules are kept for now). It was `https://staging.hwdojo.com` on the `hwdojo` tunnel, behind Cloudflare Access (allowlisted emails + the `hwdojo-staging-ci` service token). `/healthz` and `/api/webhooks/*` bypass Access. Staging answers `X-Robots-Tag: noindex` and a disallow-all `robots.txt`, and sends real email only to `MAIL_STAGING_ALLOWLIST` (with a `[staging]` subject prefix); test-domain mail goes to the sink and everything else is dropped.
 
 ## Common tasks
 
 - **Provision or repair the box:** `sudo ops/provision.sh [--secrets <env file with TURNSTILE_SECRET_KEY, TURNSTILE_SITE_KEY, RESEND_API_KEY, MAIL_STAGING_ALLOWLIST, RESEND_WEBHOOK_SECRET_STAGING, RESEND_WEBHOOK_SECRET_PROD, MARKETING_RESEND_API_KEY, MARKETING_RESEND_WEBHOOK_SECRET_STAGING, MARKETING_RESEND_WEBHOOK_SECRET_PROD, HEALTHCHECKS_PASS_REMINDERS_URL_STAGING, HEALTHCHECKS_PASS_REMINDERS_URL_PROD>]`. It never overwrites existing settings or touches `/usr/bin/node`, and never restarts other services.
-- **Deploy:** merging to `main` runs `.github/workflows/deploy-staging.yml` on the runner, which runs `ops/deploy.sh staging` and then `ops/smoke.sh staging`. By hand: `sudo -u hwdojo-deploy -H bash -lc 'cd <checkout> && ops/deploy.sh staging'`.
+- **Deploy:** merging to `main` deploys production (see Releases below). By hand: `sudo -u hwdojo-deploy -H bash -lc 'cd <checkout> && ops/release.sh'`.
 - **Roll back one release:** `sudo -u hwdojo-deploy -H ops/rollback.sh staging|prod` flips `current` back to `previous` and restarts. Code only: migrations are expand-then-contract. It goes back one step; to go further, release an older tag.
 - **Empty staging's data:** `sudo -u hwdojo-deploy -H ops/reset-staging.sh` (asks for confirmation).
 - **Cloudflare (staging hostname, Access, tunnel rule):** `CLOUDFLARE_API_TOKEN=… ALLOW_EMAILS=… python3 ops/cloudflare_staging.py`. It adds only the staging rule to the tunnel and keeps the existing ones.
@@ -41,16 +41,17 @@ Staging is `https://staging.hwdojo.com` on the `hwdojo` tunnel, behind Cloudflar
 
 ## Releases
 
-Production changes only when a Release tag is pushed (ADR 0007). Tags are `v<year>.<month>.<day>`, with `.2`, `.3` for more on the same day.
+Since 2026-12-06 there is no staging: **every merge to `main` deploys to production** (`.github/workflows/deploy.yml` runs `ops/release.sh` on the runner). Run the full local suite before merging (CI runs everything but the browser suite).
 
-1. **Publish in a PR.** If the Release Publishes something new, record the URLs in the same or a follow-up PR: `node packages/content/src/cli.ts --set production --record-urls`, and commit `content/published-urls.txt`. A Release whose list is out of date is refused.
-2. **Merge and wait for staging.** The staging deploy runs the smoke suite and the Web Vitals budget, then `ops/mark-verified.sh` records the commit in `/srv/hwdojo/staging/verified/<sha>`. Only a commit with that marker can be released.
-3. **Tag it:** `git tag v2026.12.15 <sha> && git push origin v2026.12.15`. The *Release production* workflow runs `ops/release.sh` on the runner:
-   - refuses unless the commit is on `main`, is verified on staging, passes Squawk, and its Published URLs are recorded;
-   - `ops/deploy.sh prod`: builds the `production` content set, refuses any build whose manifest says otherwise, and scans the static output for Draft or Fixture pages and the mail sink (`packages/content/src/release-scan-cli.ts`). Then migrates, flips `current` and checks `/healthz`;
+1. **Publish in a PR.** If the Release Publishes something new from the content files, record the URLs in the same PR: `node packages/content/src/cli.ts --set production --record-urls`, and commit `content/published-urls.txt`. A deploy whose list is out of date is refused.
+2. **Merge.** `ops/release.sh`:
+   - refuses unless the commit is on `main`, passes Squawk, and its Published URLs are recorded;
+   - `ops/deploy.sh prod`: builds the `production` content set from Postgres, refuses any build whose manifest says otherwise, and scans the static output for pages the content holds but this build didn't publish (Drafts, Fixtures) and the mail sink (`packages/content/src/release-scan-cli.ts`). Then migrates, flips `current` and checks `/healthz`;
    - `ops/smoke.sh prod`: the read-only production smoke (`e2e/smoke-production`): `/healthz`, robots and sitemap, every Published page (200, canonical, indexable, no links to unpublished pages), the sign-in page, the Bench API refusing a Visitor, no mail sink;
    - if the smoke fails, `ops/rollback.sh prod` puts the previous release back, and the workflow fails.
-4. **By hand** (the runner is down): `sudo -u hwdojo-deploy -H bash -lc 'cd <checkout at the tag> && ops/release.sh'`.
+3. **By hand** (the runner is down): `sudo -u hwdojo-deploy -H bash -lc 'cd <checkout of main> && ops/release.sh'`.
+
+The old tags (`v2026.12.02` … `v2026.12.06.2`) stay as markers of the first releases; new ones aren't needed.
 
 Before launch day, production runs on `127.0.0.1:4175` and the smoke goes there; after the cutover it goes through `https://hwdojo.com`. A deploy never takes over a port something else holds. Before migrating production, `ops/deploy.sh` marks a named restore point (`release-<sha12>`) once backups are set up ([backups.md](backups.md)).
 

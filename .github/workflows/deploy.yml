@@ -1,0 +1,31 @@
+name: Deploy production
+
+# Every merge to main goes straight to production (staging was retired on 2026-12-06):
+# ops/release.sh checks the migrations and Published URLs, deploys, runs the read-only
+# production smoke, and rolls back automatically if it fails. Runs only on the box's runner.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, hwdojo]
+    timeout-minutes: 30
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      # Full history: "Updated" dates and sitemap lastmod come from each content folder's last commit.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Deploy production
+        run: ops/release.sh

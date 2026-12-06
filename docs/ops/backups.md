@@ -85,6 +85,5 @@ Rehearse this once before launch, on a fresh machine, and time it against the 4-
 4. **Media originals:** copy `media/prod/` from the bucket into `/srv/hwdojo/prod/media/`, keeping the `<xx>/<sha256>` layout (for example `rclone copy r2:hwdojo-backups/media/prod /srv/hwdojo/prod/media`), then `sudo chown -R hwdojo-prod:hwdojo-prod /srv/hwdojo/prod/media && sudo find /srv/hwdojo/prod/media -type d -exec chmod 2770 {} +`. The content build stops with "content media … is missing" if any is left out.
 5. **Code:**
    - install the runner with `ops/install-runner.sh`;
-   - run the staging deploy: `gh workflow run deploy-staging.yml`;
-   - deploy production from a checkout of the newest Release tag: `sudo -u hwdojo-deploy -H bash -lc 'cd <checkout> && ops/deploy.sh prod && ops/smoke.sh prod'`. A rebuilt box has no staging markers, so `ops/release.sh` would refuse; `deploy.sh` alone still does every build check.
+   - deploy production from a checkout of `main`: `gh workflow run deploy.yml`, or by hand `sudo -u hwdojo-deploy -H bash -lc 'cd <checkout> && ops/release.sh'`.
 6. **Network:** the Cloudflare tunnel `hwdojo` needs its credentials on the new box (`cloudflared-hwdojo.service`). Then check `https://hwdojo.com/healthz`.
