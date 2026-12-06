@@ -192,6 +192,36 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
       )
     }
     {
+      has('can-adapter') && (
+        <div class="tool">
+          <h3>{TOOLS['can-adapter']?.name}</h3>
+          {TOOLS['can-adapter']?.leads.map((lead) => (
+            <label class="field">
+              {`${TOOLS['can-adapter']?.name} ${lead}`}
+              <select data-lead={`can-adapter:${lead}`}>
+                <option value="">{t('tools.notConnected')}</option>
+                {pads.map((p) => (
+                  <option value={p.id}>{p.id}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <div class="swd-buttons">
+            <button class="button" type="button" data-can="ip -details link show can0">
+              {t('tools.canState')}
+            </button>
+            <button class="button" type="button" data-can="candump can0">
+              {t('tools.canDump')}
+            </button>
+            <button class="button" type="button" data-can="stop">
+              {t('tools.canStop')}
+            </button>
+          </div>
+          <p class="muted small">{t('tools.canMore')}</p>
+        </div>
+      )
+    }
+    {
       has('spi-programmer') && (
         <div class="tool">
           <h3>{TOOLS['spi-programmer']?.name}</h3>
@@ -218,7 +248,7 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
         </div>
       )
     }
-    {!has('multimeter') && !has('logic-analyzer') && !has('swd-probe') && !has('spi-programmer') && !has('i2c-adapter') && <p class="muted">{t('tools.noneHere')}</p>}
+    {!has('multimeter') && !has('logic-analyzer') && !has('swd-probe') && !has('spi-programmer') && !has('i2c-adapter') && !has('can-adapter') && <p class="muted">{t('tools.noneHere')}</p>}
   </section>
 
   <section role="tabpanel" id="panel-flash" aria-labelledby="seg-flash" class="panel" hidden>

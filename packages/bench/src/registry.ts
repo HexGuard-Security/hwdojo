@@ -5,7 +5,7 @@
  */
 
 /** What a pad carries electrically. */
-export type PadSignal = 'gnd' | 'vcc' | 'uart-tx' | 'uart-rx' | 'swdio' | 'swclk' | 'nc' | 'spi-cs' | 'spi-clk' | 'spi-mosi' | 'spi-miso' | 'reset' | 'i2c-sda' | 'i2c-scl';
+export type PadSignal = 'gnd' | 'vcc' | 'uart-tx' | 'uart-rx' | 'swdio' | 'swclk' | 'nc' | 'spi-cs' | 'spi-clk' | 'spi-mosi' | 'spi-miso' | 'reset' | 'i2c-sda' | 'i2c-scl' | 'can-h' | 'can-l';
 
 export interface PadInfo {
   id: string;
@@ -125,6 +125,25 @@ export const BOARDS: Record<string, BoardInfo> = {
     ],
     usbSerial: false,
   },
+  'hwdojo-node': {
+    id: 'hwdojo-node',
+    name: 'hwdojo-node industrial sensor node',
+    engine: 'rp2040js',
+    mcu: 'RP2040',
+    tools: ['can-adapter', 'multimeter', 'uart-adapter'],
+    // The field connector X1 (a 4-way terminal block: CAN high, CAN low, ground, 3.3 V out), then the
+    // console header, in no guessable order. An MCP2515 on SPI0 and a transceiver sit behind X1.
+    pads: [
+      { id: 'X1-1', signal: 'vcc' },
+      { id: 'X1-2', signal: 'can-l' },
+      { id: 'X1-3', signal: 'gnd' },
+      { id: 'X1-4', signal: 'can-h' },
+      { id: 'J1', signal: 'gnd' },
+      { id: 'J2', signal: 'uart-tx' },
+      { id: 'J3', signal: 'uart-rx' },
+    ],
+    usbSerial: false,
+  },
 };
 
 export interface ToolInfo {
@@ -145,6 +164,8 @@ export const TOOLS: Record<string, ToolInfo> = {
   // spare lead to hold the board's processor in reset while reading.
   // A USB I2C adapter (Bus Pirate, or i2c-tools on a small Linux board) with a bus sniffer.
   'i2c-adapter': { id: 'i2c-adapter', name: 'I2C adapter', leads: ['GND', 'SDA', 'SCL'], console: true },
+  // A USB-CAN adapter (CANable-style) driven with SocketCAN and can-utils.
+  'can-adapter': { id: 'can-adapter', name: 'CAN adapter', leads: ['GND', 'CANH', 'CANL'], console: true },
   'spi-programmer': { id: 'spi-programmer', name: 'SPI flash programmer', leads: ['GND', 'VCC', 'CS', 'CLK', 'MOSI', 'MISO', 'RST'], console: true },
 };
 

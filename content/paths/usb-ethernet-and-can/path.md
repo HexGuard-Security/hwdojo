@@ -19,6 +19,7 @@ modules:
     items:
       - lesson: can-bus-basics
       - lesson: can-attack-surface
+      - lab: decode-the-can-bus
 ---
 [Wired interfaces](path:wired-interfaces) covered the buses inside a device: UART, I2C, SPI and debug ports. This Path covers the ones that connect a device to everything else. USB is on almost every gadget. Ethernet links routers, cameras and industrial controllers. CAN ties together the computers in every modern car and many machines.
 

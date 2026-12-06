@@ -21,7 +21,7 @@ const paths = catalogue.flatMap((l) => l.paths).filter((p) => p.status === 'publ
 const lessonCount = content.lessons.filter((l) => l.status === 'published').length;
 const labCount = content.labs.filter((l) => l.status === 'published').length;
 const firstPath = paths[0];
-const tools = ['uart-adapter', 'multimeter', 'logic-analyzer', 'swd-probe', 'spi-programmer', 'i2c-adapter'].flatMap((id) => (TOOLS[id] ? [TOOLS[id]] : []));
+const tools = ['uart-adapter', 'multimeter', 'logic-analyzer', 'swd-probe', 'spi-programmer', 'i2c-adapter', 'can-adapter'].flatMap((id) => (TOOLS[id] ? [TOOLS[id]] : []));
 // The lowest a month, from the longest Pass, in rupees (the home market); the Pricing page has both.
 const longest = content.pricing.plans.reduce((a, b) => (b.months > a.months ? b : a));
 const fromMonthly = formatMoney(Math.round(longest.prices.INR / longest.months / 100) * 100, 'INR');

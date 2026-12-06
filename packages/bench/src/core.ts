@@ -1,5 +1,6 @@
 import { AvrBoard } from './engines/avr.ts';
 import { FlashChip, Rp2040Board, flashWith } from './engines/rp2040.ts';
+import { CanBus, Gateway, Mcp2515 } from './can.ts';
 import { Eeprom24c02, I2cBus } from './i2c.ts';
 import { loadBin, loadHex } from './hex.ts';
 import type { BoardEngine } from './engines/engine.ts';
@@ -14,6 +15,8 @@ import { ToolRack } from './tools.ts';
 export class BenchCore {
   private engine: BoardEngine | null = null;
   private tools: ToolRack | null = null;
+  /** The CAN board's gateway node, polled as Board time passes. */
+  private gateway: Gateway | null = null;
   private pending: BenchEvent[] = [];
   private paused = false;
   /** The Bench's files by name: Tool dumps and files the Learner added. A Bench reset clears them (a new core). */
@@ -30,6 +33,7 @@ export class BenchCore {
           return;
         }
         this.files.clear();
+        this.gateway = null;
         const emit = (e: BenchEvent) => {
           if (e.type === 'artifact') this.files.set(e.name, e.data);
           this.coalesce(e);
@@ -48,9 +52,17 @@ export class BenchCore {
           // its bytes across target resets (the firmware writes its factory defaults on first boot).
           const eeprom = board.pads.some((p) => p.signal === 'i2c-sda') ? new Eeprom24c02(new Uint8Array(256).fill(0xff)) : null;
           const bus = eeprom ? new I2cBus([eeprom]) : null;
+          // A board with CAN pads has a CAN controller on SPI0, a bus, and a gateway node polling it.
+          const canBus = board.pads.some((p) => p.signal === 'can-h') ? new CanBus() : null;
+          const controller = canBus ? new Mcp2515(canBus) : null;
+          this.gateway = canBus ? new Gateway(canBus) : null;
           let rack: ToolRack | null = null;
           const build = () => {
-            const b = new Rp2040Board(board.id, flash, emit, { onTx: (byte, cycle) => rack?.onDeviceTx(byte, cycle), ...(bus ? { i2c: bus } : {}) });
+            const b = new Rp2040Board(board.id, flash, emit, {
+              onTx: (byte, cycle) => rack?.onDeviceTx(byte, cycle),
+              ...(bus ? { i2c: bus } : {}),
+              ...(controller ? { can: controller } : {}),
+            });
             return {
               id: b.id,
               frequency: b.frequency,
@@ -62,11 +74,13 @@ export class BenchCore {
               debugPort: () => b,
               spiFlash: () => clipped,
               i2cBus: () => bus,
+              canBus: () => canBus,
             };
           };
           let current = build();
           // The bus stamps its transactions with the board's time, for the logic analyzer.
           if (bus) bus.time = () => (current.cycles() / current.frequency) * 1e6;
+          if (canBus) canBus.time = () => current.millis();
           rack = new ToolRack(
             board,
             current,
@@ -127,6 +141,7 @@ export class BenchCore {
   advance(ms: number): void {
     if (!this.engine || this.paused) return;
     this.engine.run(Math.round((ms / 1000) * this.engine.frequency));
+    this.gateway?.tick(this.engine.millis());
   }
 
   /** Takes the events produced since the last call. */

@@ -1,0 +1,148 @@
+---
+import type { PadInfo } from '@hwdojo/bench';
+/**
+ * The hwdojo-node: an RP2040 sensor node with an MCP2515 CAN controller (U3) and a CAN transceiver
+ * (U4) behind a 4-way field terminal block X1, a sensor probe socket, a status LED and a three-pad
+ * console header J1–J3. Terminal and header pads are pads; arrow keys move between them (roving
+ * focus, from the Bench script).
+ */
+interface Props {
+  pads: PadInfo[];
+}
+const { pads } = Astro.props;
+const at = (id: string, i: number): { x: number; y: number; r: number; label: { x: number; y: number; anchor: string } } => {
+  const term = /^X1-(\d)$/.exec(id);
+  if (term) {
+    const n = Number(term[1]);
+    const y = 62 + (n - 1) * 36;
+    return { x: 372, y, r: 10, label: { x: 352, y: y + 4, anchor: 'end' } };
+  }
+  const h = Number(/^J(\d)$/.exec(id)?.[1] ?? i);
+  return { x: 62 + (h - 1) * 38, y: 214, r: 10, label: { x: 62 + (h - 1) * 38, y: 242, anchor: 'middle' } };
+};
+---
+
+<svg class="board-node" viewBox="0 0 420 260" data-board="hwdojo-node" aria-labelledby="node-title">
+  <title id="node-title">hwdojo-node board</title>
+  <rect x="10" y="10" width="400" height="240" rx="14" class="pcb"></rect>
+  <rect x="44" y="40" width="70" height="44" rx="6" class="jack"></rect>
+  <text x="79" y="98" text-anchor="middle" class="silk small">PROBE</text>
+  <rect x="70" y="112" width="64" height="64" rx="4" class="chip"></rect>
+  <text x="102" y="148" text-anchor="middle" class="chip-label small">RP2040</text>
+  <rect x="170" y="70" width="64" height="48" rx="4" class="chip"></rect>
+  <circle cx="180" cy="80" r="3.5" class="pin1"></circle>
+  <text x="202" y="98" text-anchor="middle" class="chip-label small">MCP2515</text>
+  <text x="202" y="62" text-anchor="middle" class="silk small">U3</text>
+  <rect x="170" y="140" width="48" height="36" rx="4" class="chip"></rect>
+  <text x="194" y="162" text-anchor="middle" class="chip-label small">TJA1051</text>
+  <text x="194" y="192" text-anchor="middle" class="silk small">U4</text>
+  <rect x="246" y="76" width="22" height="12" rx="2" class="jack" aria-hidden="true"></rect>
+  <text x="257" y="100" text-anchor="middle" class="silk small">16 MHz</text>
+  <rect x="358" y="40" width="40" height="150" rx="5" class="connector"></rect>
+  <text x="378" y="206" text-anchor="middle" class="silk small">X1</text>
+  <g data-led="STATUS">
+    <rect x="290" y="210" width="18" height="10" rx="2" class="led" data-led-body></rect>
+    <text x="299" y="236" class="silk small" text-anchor="middle">STATUS</text>
+  </g>
+  <rect x="44" y="198" width="114" height="32" rx="6" class="header"></rect>
+  <text x="44" y="192" class="silk small">CONSOLE</text>
+  <g role="group" aria-label="Pads: field terminal block and console header" data-pads>
+    {
+      pads.map((pad, i) => {
+        const p = at(pad.id, i);
+        return (
+          <g class="pad" data-pad={pad.id} role="button" tabindex={i === 0 ? 0 : -1} aria-label={`${pad.id}, pad, not connected`}>
+            <circle cx={p.x} cy={p.y} r={p.r} class="pad-copper" />
+            <text x={p.label.x} y={p.label.y} text-anchor={p.label.anchor} class="silk small">
+              {pad.id}
+            </text>
+          </g>
+        );
+      })
+    }
+  </g>
+  <text x="340" y="34" text-anchor="end" class="silk">hwdojo-node rev B</text>
+</svg>
+
+<style>
+  .board-node {
+    inline-size: min(100%, 34rem);
+    block-size: auto;
+  }
+  .pcb {
+    fill: #1e4a36;
+  }
+  .chip {
+    fill: #1b1c1f;
+  }
+  .connector {
+    fill: #1b1c1f;
+    stroke: #f4f1e6;
+    stroke-width: 1;
+  }
+  .jack {
+    fill: #c9cbd1;
+    stroke: #8a8d94;
+    stroke-width: 1;
+  }
+  .key {
+    fill: #d9dbe0;
+  }
+  .key + .chip-label {
+    fill: #1b1c1f;
+  }
+  .pin1 {
+    fill: #8a8d94;
+  }
+  .header {
+    fill: none;
+    stroke: #f4f1e6;
+    stroke-dasharray: 4 3;
+  }
+  .chip-label {
+    fill: #c9cbd1;
+    font: 11px ui-monospace, monospace;
+  }
+  .small {
+    font-size: 9px;
+  }
+  .silk {
+    fill: #f4f1e6;
+    font: 11px ui-monospace, monospace;
+  }
+  .pad {
+    cursor: pointer;
+    outline: none;
+  }
+  .pad-copper {
+    fill: #c8a15a;
+    stroke: #f4f1e6;
+    stroke-width: 1.5;
+  }
+  .pad:focus-visible .pad-copper,
+  .pad[data-drop='true'] .pad-copper {
+    stroke: #7d96f7;
+    stroke-width: 4;
+  }
+  .pad[data-connected='true'] .pad-copper {
+    fill: #e8c27a;
+  }
+  .led {
+    fill: #1f4a2a;
+    transition: fill 80ms linear;
+  }
+  .led[data-on='true'] {
+    fill: #46d37b;
+    filter: drop-shadow(0 0 6px #46d37b);
+  }
+  .led[data-blinking='true'][data-reduced='true'] {
+    fill: #3cb36a;
+    filter: none;
+    outline: 2px dashed #46d37b;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .led {
+      transition: none;
+    }
+  }
+</style>

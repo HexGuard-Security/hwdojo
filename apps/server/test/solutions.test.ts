@@ -24,7 +24,8 @@ const { manifest } = await buildContent({
   media: { dir: mkdtempSync(join(tmpdir(), 'hwdojo-media-')), urlPrefix: '/media' },
 });
 
-describe('Lab solutions', () => {
+// Labs on a busy board (the CAN node polls its controller) take several seconds of emulation each.
+describe('Lab solutions', { timeout: 60_000 }, () => {
   for (const lab of manifest.labs) {
     it(`${lab.slug}: the solution recovers the Learner's Flag and meets every Step in order`, async () => {
       const flags = new Flags(database.current.db, 'solution-test-key', fixedClock(new Date('2026-12-01T00:00:00Z')));

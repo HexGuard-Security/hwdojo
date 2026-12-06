@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest';
+import { CanAdapter, CanBus, Gateway, Mcp2515 } from '../src/can.ts';
+import type { BenchEvent } from '../src/protocol.ts';
+
+// CAN on the Bench (#286): the MCP2515 model as firmware drives it, the bus, the gateway and the adapter.
+
+/** Runs one SPI instruction (CS low, bytes, CS high) and returns what came back. */
+const spi = (chip: Mcp2515, ...bytes: number[]) => {
+  chip.select(true);
+  const back = bytes.map((b) => chip.transfer(b));
+  chip.select(false);
+  return back;
+};
+
+/** Configure for 250 kbit/s from 16 MHz (BRP 1, 16 TQ) and go to normal mode, as the firmware will. */
+const start = (chip: Mcp2515) => {
+  spi(chip, 0xc0);
+  spi(chip, 0x02, 0x28, 0x05, 0xf1, 0x01); // CNF3, CNF2, CNF1 in one sequential write
+  spi(chip, 0x02, 0x0f, 0x00); // CANCTRL: normal mode
+};
+
+function adapterOn(bus: CanBus, wiring: 'ok' | 'swapped' | 'open' = 'ok') {
+  const out: string[] = [];
+  const adapter = new CanAdapter({
+    tool: 'can-adapter',
+    bus: () => bus,
+    wiring: () => wiring,
+    emit: (e: BenchEvent) => {
+      if (e.type === 'serial') out.push(e.text);
+    },
+    millis: () => 0,
+  });
+  return { adapter, text: () => out.join('') };
+}
+
+describe('the MCP2515 model', () => {
+  it('resets into configuration mode and reads its registers back', () => {
+    const chip = new Mcp2515(new CanBus());
+    spi(chip, 0xc0);
+    expect(spi(chip, 0x03, 0x0e, 0)[2]).toBe(0x80); // CANSTAT: configuration mode
+    spi(chip, 0x02, 0x2a, 0x55);
+    expect(spi(chip, 0x03, 0x2a, 0)[2]).toBe(0x55);
+    spi(chip, 0x05, 0x2a, 0x0f, 0x00); // bit modify: clear the low nibble
+    expect(spi(chip, 0x03, 0x2a, 0)[2]).toBe(0x50);
+  });
+
+  it('takes its bitrate from CNF1–CNF3 and puts it on the bus in normal mode', () => {
+    const bus = new CanBus();
+    const chip = new Mcp2515(bus);
+    start(chip);
+    expect(chip.bitrate()).toBe(250_000);
+    expect(bus.bitrate).toBe(250_000);
+    expect(spi(chip, 0x03, 0x0e, 0)[2]! >> 5).toBe(0);
+  });
+
+  it('sends a loaded TX buffer on RTS, and receives into RXB0 then RXB1', () => {
+    const bus = new CanBus();
+    const chip = new Mcp2515(bus);
+    const heard: number[][] = [];
+    bus.attach({ receive: (f) => heard.push([f.id, ...f.data]) });
+    start(chip);
+    spi(chip, 0x40, 0x20, 0x20, 0, 0, 2); // TXB0: ID 0x101 (SIDH 0x20, SIDL 0x20), DLC 2
+    spi(chip, 0x41, 0xab, 0xcd);
+    spi(chip, 0x81);
+    expect(heard).toEqual([[0x101, 0xab, 0xcd]]);
+    expect(spi(chip, 0xa0, 0)[1]! & 0x08).toBe(0x08); // TX0IF
+
+    bus.send(null, 0x6a0, [1]);
+    bus.send(null, 0x6a0, [2]);
+    expect(spi(chip, 0xa0, 0)[1]! & 0x03).toBe(0x03);
+    const rx0 = spi(chip, 0x90, 0, 0, 0, 0, 0, 0);
+    expect([((rx0[1]! << 3) | (rx0[2]! >> 5)), rx0[5], rx0[6]]).toEqual([0x6a0, 1, 1]);
+    expect(spi(chip, 0xa0, 0)[1]! & 0x03).toBe(0x02); // RXB0 freed when CS rose
+    const rx1 = spi(chip, 0x96, 0);
+    expect(rx1[1]).toBe(2);
+  });
+
+  it('ignores the bus in configuration mode', () => {
+    const bus = new CanBus();
+    const chip = new Mcp2515(bus);
+    spi(chip, 0xc0);
+    bus.send(null, 0x123, [1]);
+    expect(spi(chip, 0xa0, 0)[1]).toBe(0);
+  });
+});
+
+describe('the gateway', () => {
+  it('polls with 6A0#01 every second once the node is on the bus', () => {
+    const bus = new CanBus();
+    const gw = new Gateway(bus);
+    gw.tick(5000);
+    expect(bus.log).toHaveLength(0);
+    bus.bitrate = 250_000;
+    gw.tick(5000);
+    gw.tick(5500);
+    gw.tick(6000);
+    expect(bus.log.map((f) => [f.id, ...f.data])).toEqual([
+      [0x6a0, 1],
+      [0x6a0, 1],
+    ]);
+  });
+});
+
+describe('the CAN adapter', () => {
+  it('dumps frames at the right bitrate, filtered, and stops on the next command', () => {
+    const bus = new CanBus();
+    bus.bitrate = 250_000;
+    const { adapter, text } = adapterOn(bus);
+    adapter.command('candump can0');
+    expect(text()).toContain('Network is down');
+    adapter.command('ip link set can0 up type can bitrate 250000');
+    adapter.command('candump can0,6A0:7FF');
+    bus.send(null, 0x101, [1, 2]);
+    bus.send(null, 0x6a0, [1]);
+    expect(text()).toContain('  can0  6A0   [1]  01');
+    expect(text()).not.toContain('can0  101');
+    adapter.command('stop');
+    adapter.command('ip -details link show can0');
+    expect(text()).toContain('^C');
+    expect(text()).toContain('can state ERROR-ACTIVE (berr-counter tx 0 rx 0)');
+    expect(text()).toContain('bitrate 250000');
+  });
+
+  it('at the wrong bitrate hears only errors and goes error-passive; it must come down to change', () => {
+    const bus = new CanBus();
+    bus.bitrate = 250_000;
+    const { adapter, text } = adapterOn(bus);
+    adapter.command('ip link set can0 up type can bitrate 500000');
+    adapter.command('candump can0');
+    for (let i = 0; i < 20; i++) bus.send(null, 0x101, [i]);
+    expect(text()).not.toContain('can0  101');
+    adapter.command('ip -details link show can0');
+    expect(text()).toContain('ERROR-PASSIVE');
+    adapter.command('ip link set can0 type can bitrate 250000');
+    expect(text()).toContain('Device or resource busy');
+    adapter.command('ip link set can0 down');
+    adapter.command('ip link set can0 up type can bitrate 250000');
+    adapter.command('candump can0 -n 1');
+    bus.send(null, 0x101, [7]);
+    bus.send(null, 0x101, [8]);
+    expect(text()).toContain('can0  101   [1]  07');
+    expect(text()).not.toContain('[1]  08');
+  });
+
+  it('with CANH and CANL swapped hears nothing and its frames never arrive', () => {
+    const bus = new CanBus();
+    bus.bitrate = 250_000;
+    const heard: number[] = [];
+    bus.attach({ receive: (f) => heard.push(f.id) });
+    const { adapter, text } = adapterOn(bus, 'swapped');
+    adapter.command('ip link set can0 up type can bitrate 250000');
+    adapter.command('cansend can0 6A0#02');
+    expect(heard).toEqual([]);
+    adapter.command('ip -details link show can0');
+    expect(text()).toContain('berr-counter tx 8');
+  });
+
+  it('sends frames onto the bus when wired and at the bitrate', () => {
+    const bus = new CanBus();
+    bus.bitrate = 250_000;
+    const heard: number[][] = [];
+    bus.attach({ receive: (f) => heard.push([f.id, ...f.data]) });
+    const { adapter, text } = adapterOn(bus);
+    adapter.command('ip link set can0 up type can bitrate 250000');
+    adapter.command('cansend can0 6A0#0203');
+    adapter.command('cansend can0 800#00');
+    adapter.command('cansend can0 6A0#zz');
+    expect(heard).toEqual([[0x6a0, 2, 3]]);
+    expect(text()).toContain('standard IDs go up to 7FF');
+    expect(text()).toContain('Usage: cansend');
+  });
+});

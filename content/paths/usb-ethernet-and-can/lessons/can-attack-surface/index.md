@@ -29,6 +29,10 @@ Because CAN has no authentication, any node can send any message. The question t
 
 Never inject frames into a vehicle being driven or a machine in use. Work on a bench setup (ECUs on a table with a power supply) or a stationary vehicle you own, and know how to disconnect quickly. Safety-critical systems can behave in ways you don't expect.
 
+## Try it on the Bench
+
+[Decode a sensor node's CAN bus](lab:decode-the-can-bus) puts you on a small industrial bus. Find the bitrate, decode the broadcasts, learn the request format from the gateway, and find the request it never sends.
+
 ## Recap
 
 - Getting onto the bus, physically or through a connected ECU or dongle, is the main hurdle.

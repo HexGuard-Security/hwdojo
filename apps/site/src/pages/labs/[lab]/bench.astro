@@ -6,6 +6,7 @@ import { BOARDS, TOOLS } from '@hwdojo/bench';
 import BoardCam from '../../../components/bench/BoardCam.astro';
 import BoardDoorLock from '../../../components/bench/BoardDoorLock.astro';
 import BoardKeypad from '../../../components/bench/BoardKeypad.astro';
+import BoardNode from '../../../components/bench/BoardNode.astro';
 import BoardRouter from '../../../components/bench/BoardRouter.astro';
 import BoardSecureGate from '../../../components/bench/BoardSecureGate.astro';
 import BoardUno from '../../../components/bench/BoardUno.astro';
@@ -52,7 +53,7 @@ const board = BOARDS[lab.board.id]!;
 /** One console tab per text stream: the Board's own USB serial, and each Tool with a terminal. */
 const consoles = [
   ...(board.usbSerial ? [{ port: 'usb', label: t('bench.usbSerial'), input: false, prompt: '' }] : []),
-  ...lab.tools.filter((id) => TOOLS[id]?.console).map((id) => ({ port: id, label: TOOLS[id]?.name ?? id, input: true, prompt: id === 'swd-probe' ? t('tools.typeSwd') : id === 'spi-programmer' ? t('tools.typeSpi') : id === 'i2c-adapter' ? t('tools.typeI2c') : t('tools.type') })),
+  ...lab.tools.filter((id) => TOOLS[id]?.console).map((id) => ({ port: id, label: TOOLS[id]?.name ?? id, input: true, prompt: id === 'swd-probe' ? t('tools.typeSwd') : id === 'spi-programmer' ? t('tools.typeSpi') : id === 'i2c-adapter' ? t('tools.typeI2c') : id === 'can-adapter' ? t('tools.typeCan') : t('tools.type') })),
 ];
 /** Tools whose output becomes files (memory dumps) get the Downloads menu. */
 const makesFiles = lab.tools.includes('swd-probe') || lab.tools.includes('spi-programmer');
@@ -129,6 +130,8 @@ const flagMessages = Object.fromEntries(
             <BoardRouter pads={board.pads} />
           ) : board.id === 'hwdojo-keypad' ? (
             <BoardKeypad pads={board.pads} />
+          ) : board.id === 'hwdojo-node' ? (
+            <BoardNode pads={board.pads} />
           ) : (
             <BoardCam pads={board.pads} />
           )}

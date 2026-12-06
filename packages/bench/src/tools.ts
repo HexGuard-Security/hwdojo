@@ -1,6 +1,7 @@
 import type { DebugPort } from './engines/rp2040.ts';
 import type { BenchEvent } from './protocol.ts';
 import { BAUD_RATES, type BoardInfo, type PadSignal, TOOLS } from './registry.ts';
+import { CanAdapter, type CanBus } from './can.ts';
 import { I2cAdapter, type I2cBus } from './i2c.ts';
 import { type SpiChip, SpiProgrammer } from './spi.ts';
 import { SwdProbe } from './swd.ts';
@@ -25,6 +26,8 @@ export interface ToolTarget {
   spiFlash?(): SpiChip | null;
   /** The Board's I2C bus (its devices and the traffic on it). */
   i2cBus?(): I2cBus | null;
+  /** The Board's CAN bus. */
+  canBus?(): CanBus | null;
 }
 
 const MAX_EDGES = 50_000;
@@ -40,6 +43,7 @@ export class ToolRack {
   private probe: SwdProbe | null = null;
   private programmer: SpiProgrammer | null = null;
   private i2c: I2cAdapter | null = null;
+  private can: CanAdapter | null = null;
   private readonly resetTarget: (halt: boolean) => void;
   /** The board's processor is held in reset by the programmer's RST lead. */
   private heldInReset = false;
@@ -89,6 +93,19 @@ export class ToolRack {
         millis: () => this.engine.millis(),
       });
     }
+    if (board.tools.includes('can-adapter')) {
+      const on = (lead: string) => this.lead('can-adapter', lead);
+      this.can = new CanAdapter({
+        tool: 'can-adapter',
+        bus: () => this.engine.canBus?.() ?? null,
+        // Both wires and a shared ground: clean. CANH and CANL crossed: every bit reads inverted.
+        wiring: () =>
+          on('GND') !== 'gnd' ? 'open' : on('CANH') === 'can-h' && on('CANL') === 'can-l' ? 'ok' : on('CANH') === 'can-l' && on('CANL') === 'can-h' ? 'swapped' : 'open',
+        emit,
+        millis: () => this.engine.millis(),
+      });
+      this.can.retarget();
+    }
     if (board.tools.includes('swd-probe')) {
       this.probe = new SwdProbe({
         tool: 'swd-probe',
@@ -106,6 +123,7 @@ export class ToolRack {
   retarget(engine: ToolTarget): void {
     this.engine = engine;
     this.probe?.targetReset();
+    this.can?.retarget();
   }
 
   private signal(pad: string | null | undefined): PadSignal | null {
@@ -206,6 +224,10 @@ export class ToolRack {
       for (const line of text.split('\n')) this.i2c?.command(line);
       return;
     }
+    if (tool === 'can-adapter') {
+      for (const line of text.split('\n')) this.can?.command(line);
+      return;
+    }
     if (tool !== 'uart-adapter') return;
     if (this.lead('uart-adapter', 'TX') !== 'uart-rx' || this.lead('uart-adapter', 'GND') !== 'gnd') return;
     const deviceBaud = this.engine.uartBaud?.() || 9600;
@@ -221,8 +243,9 @@ export class ToolRack {
     const v = this.lead('multimeter', 'V');
     if (!com || !v) return;
     // SWCLK is held low; SWDIO idles high; a pad that goes nowhere floats (no reading).
-    // Ground, a clock held low and a reset pad held down read 0 V; everything else idles at 3.3 V.
-    const level = (s: PadSignal) => (s === 'gnd' || s === 'swclk' || s === 'spi-clk' || (s === 'reset' && this.heldInReset) ? 0 : 3.3);
+    // Ground, a clock held low and a reset pad held down read 0 V; CAN wires 2.5 V; everything else 3.3 V.
+    // An idle (recessive) CAN bus sits with both wires at half the transceiver's supply.
+    const level = (s: PadSignal) => (s === 'gnd' || s === 'swclk' || s === 'spi-clk' || (s === 'reset' && this.heldInReset) ? 0 : s === 'can-h' || s === 'can-l' ? 2.5 : 3.3);
     const floating = com === 'nc' || v === 'nc';
     const volts = !floating && (com === 'gnd' || v === 'gnd') ? level(v) - level(com) : null; // no ground on either lead: nothing to read against
     this.emit({ type: 'meter', tool: 'multimeter', volts: volts === null ? null : Math.round(volts * 100) / 100, at: this.engine.millis() });
