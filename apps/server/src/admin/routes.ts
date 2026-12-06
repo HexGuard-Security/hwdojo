@@ -39,10 +39,11 @@ const reason = z.string().trim().min(3, 'A reason is required').max(500);
 const errorStatus: Record<AdminError, 400 | 404 | 409> = { NOT_FOUND: 404, SELF_DISABLE: 409, SELF_DEMOTE: 409, LAST_ADMIN: 409, NO_CHANGE: 409, NOT_REVOCABLE: 409, SELF_RESET: 409 };
 
 /**
- * /api/admin: behind Cloudflare Access (outside this server), a sign-in within about 12 hours,
- * and a role (Admin, Editor or Reviewer) on every request. Each route then checks that the
- * viewer's roles may use its section (spec #139, ticket #141): Accounts, sharing, the audit log
- * and metrics are Admin-only; content state is for every role.
+ * /api/admin: a 404 to anyone without a role (Admin, Editor or Reviewer); a role holder also needs
+ * a sign-in within about 12 hours. No Cloudflare Access in front, so outsiders never see that the
+ * admin exists. Each route then checks that the viewer's roles may use its section (spec #139,
+ * ticket #141): Accounts, sharing, the audit log and metrics are Admin-only; content state is for
+ * every role.
  */
 export function adminRoutes(
   admin: Admin,

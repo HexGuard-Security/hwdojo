@@ -21,6 +21,8 @@ Everything here is scripted in `ops/` and idempotent. Decisions: ADR 0006, ADR 0
 | GitHub Actions runner (CI) | `hwdojo-ci` user (no sudo, no deploy rights, no `/etc/hwdojo`), label `hwdojo-ci` |
 | Backups (pgBackRest + env files, encrypted, to R2) | `hwdojo-backup.timer` (02:30 UTC), `hwdojo-restore-drill.timer` (1st, 05:00 UTC); see [backups.md](backups.md) |
 
+**The admin has no Cloudflare Access in front (removed 2026-12-06):** `/admin` and `/api/admin` answer 404 to anyone without a role, so outsiders can't tell it exists. Admins should turn on two-step sign-in.
+
 **Staging was retired on 2026-12-06** (its services are stopped and disabled; its data and Cloudflare rules are kept for now). It was `https://staging.hwdojo.com` on the `hwdojo` tunnel, behind Cloudflare Access (allowlisted emails + the `hwdojo-staging-ci` service token). `/healthz` and `/api/webhooks/*` bypass Access. Staging answers `X-Robots-Tag: noindex` and a disallow-all `robots.txt`, and sends real email only to `MAIL_STAGING_ALLOWLIST` (with a `[staging]` subject prefix); test-domain mail goes to the sink and everything else is dropped.
 
 ## Common tasks
@@ -324,7 +326,7 @@ All metrics are aggregates kept in each environment's own database. There is no 
 - `bench_open`: one per successful Bench load, by Lab;
 - `pass_offer_view`: the pricing page, or `bench:<lab>` when the Bench turns away a signed-in Learner without a Pass.
 
-**Where they're read:** `/admin/metrics` (behind Access, a recent sign-in and the Admin role) shows fixed tables for 7, 30 or 90 days, each with a CSV download.
+**Where they're read:** `/admin/metrics` (a recent sign-in and the Admin role; everyone else gets a 404) shows fixed tables for 7, 30 or 90 days, each with a CSV download.
 - Every Account-based table leaves out `@test.hwdojo.com` Accounts.
 - `/admin/content` shows the deployed Release (`REVISION` in the release directory) and each Path and Lab with Learner counts.
 
