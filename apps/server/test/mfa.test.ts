@@ -1,6 +1,9 @@
+import { fixedClock } from '@hwdojo/shared';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import { Admin } from '../src/admin/service.ts';
 import { totpAt } from '../src/auth/totp.ts';
+import { latestEmail } from '../src/email/sink.ts';
 import { emailCodeRequests, sessions, userMfa, users } from '../src/schema.ts';
 import { Browser, NOW, authApp } from './auth-harness.ts';
 import { useTestDatabase } from './test-database.ts';
@@ -120,5 +123,46 @@ describe('two-step sign-in', () => {
     expect((await stranger.fetch('/api/account/mfa')).status).toBe(401);
     expect((await post(stranger, '/mfa/setup')).status).toBe(401);
     expect((await post(stranger, '/mfa/challenge', { code: '123456' })).status).toBe(409);
+  });
+});
+
+describe('support resets two-step sign-in', () => {
+  it('an Admin turns it off for a locked-out Learner, with a reason: pending sign-ins end, the Learner is emailed, and the next sign-in goes straight through', async () => {
+    const { app, me, email, id, browser } = await setup();
+    await turnOn(me);
+    const stuck = browser();
+    await stuck.signInWithCode(database.current, email);
+    expect(await stuck.session()).toBeNull();
+
+    // An Admin, signed in fresh.
+    const adminEmail = `mfa-admin-${Date.now()}@test.hwdojo.com`;
+    const admin = new Browser(app, '203.0.113.250');
+    await admin.signInWithCode(database.current, adminEmail);
+    await new Admin(database.current.db, fixedClock(NOW)).bootstrapAdmin(adminEmail);
+    await database.current.db.delete(emailCodeRequests);
+    await admin.signInWithCode(database.current, adminEmail);
+    const [adminRow] = await database.current.db.select({ id: users.id }).from(users).where(eq(users.email, adminEmail));
+
+    const view = async () => (await (await admin.fetch(`/api/admin/accounts/${id}`)).json()) as { twoStep: { on: boolean; backupCodesLeft: number }; audit: { action: string; reason: string }[] };
+    expect((await view()).twoStep).toMatchObject({ on: true, backupCodesLeft: 10 });
+    const reset = (json: unknown, who = id) => admin.fetch(`/api/admin/accounts/${who}/two-step/reset`, { method: 'POST', json });
+    expect((await reset({})).status).toBe(400); // a reason is required
+    expect((await reset({ reason: 'Lost phone; confirmed by email from their address' }, adminRow!.id)).status).toBe(409); // not their own
+    expect((await reset({ reason: 'Lost phone; confirmed by email from their address' })).status).toBe(200);
+    expect((await reset({ reason: 'again' })).status).toBe(409);
+
+    const after = await view();
+    expect(after.twoStep).toMatchObject({ on: false });
+    expect(after.audit[0]).toMatchObject({ action: 'reset-two-step', reason: 'Lost phone; confirmed by email from their address' });
+    expect(await database.current.db.select().from(userMfa).where(eq(userMfa.userId, id))).toEqual([]);
+    expect((await database.current.db.select().from(sessions).where(eq(sessions.userId, id))).filter((x) => x.mfaPending)).toEqual([]);
+    expect((await latestEmail(database.current.db, email, 'two-step-reset'))?.text).toContain('turned off two-step sign-in');
+
+    await database.current.db.delete(emailCodeRequests);
+    const back = browser();
+    await back.signInWithCode(database.current, email);
+    expect((await back.session())?.user).toMatchObject({ email });
+    // A Learner can't use the admin route.
+    expect((await back.fetch(`/api/admin/accounts/${id}/two-step/reset`, { method: 'POST', json: { reason: 'x' } })).status).toBe(403);
   });
 });

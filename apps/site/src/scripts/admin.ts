@@ -18,6 +18,7 @@ interface AccountView {
   roles: ('admin' | 'editor' | 'reviewer')[];
   disabled: boolean;
   emailUndeliverable: boolean;
+  twoStep?: { on: boolean; since: string | null; backupCodesLeft: number };
   progress: { lessonsComplete: number; lessonsInProgress: number; labsComplete: number };
   audit: { action: string; details: Details; reason: string; at: string; actor: string }[];
   /** The email record (#166). */
@@ -77,7 +78,9 @@ if (!viewer) {
       ? t('admin.addRole', { role: t(`admin.role.${a.details.role}`) })
       : a.action === 'role-remove'
         ? t('admin.removeRole', { role: t(`admin.role.${a.details.role}`) })
-        : a.action === 'disable'
+        : a.action === 'reset-two-step'
+          ? t('admin.action.twoStepReset')
+          : a.action === 'disable'
           ? t('admin.disable')
           : a.action === 'enable'
             ? t('admin.enable')
@@ -139,6 +142,7 @@ if (!viewer) {
       [t('admin.lastSeen'), a.lastSeenAt ? formatDateTime(new Date(a.lastSeenAt), tz) : t('admin.never')],
       [t('admin.methods'), a.signInMethods.join(', ') || '—'],
       [t('admin.roles'), a.roles.map((r) => t(`admin.role.${r}`)).join(', ') || t('admin.noRoles')],
+      [t('admin.twoStep'), a.twoStep?.on ? t('admin.twoStepOn', { date: a.twoStep.since ? formatDate(new Date(a.twoStep.since), tz) : '', count: String(a.twoStep.backupCodesLeft) }) : t('admin.twoStepOff')],
       [t('admin.status'), [a.disabled ? t('admin.disabled') : t('admin.active'), ...(a.emailUndeliverable ? [t('admin.undeliverable')] : [])].join(' · ')],
       [
         t('admin.progress'),
@@ -164,6 +168,8 @@ if (!viewer) {
       button(a.disabled ? t('admin.enable') : t('admin.disable'), () =>
         void act(a.id, a.disabled ? t('admin.enable') : t('admin.disable'), '/disabled', { disabled: !a.disabled }),
       ),
+      // A Learner who lost their authenticator and backup codes: support turns it off (reason required).
+      ...(a.twoStep?.on ? [button(t('admin.twoStepReset'), () => void act(a.id, t('admin.twoStepResetTitle'), '/two-step/reset', {}))] : []),
       ...(['editor', 'reviewer', 'admin'] as const).map((role) => {
         const has = a.roles.includes(role);
         const label = t(has ? 'admin.removeRole' : 'admin.addRole', { role: t(`admin.role.${role}`) });

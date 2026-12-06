@@ -148,6 +148,20 @@ export function passRevokedEmail(p: { months: number; days: number; endsOn: stri
   });
 }
 
+/** Support turned off two-step sign-in (the Learner lost their authenticator and backup codes). */
+export function twoStepResetEmail(): Promise<RenderedEmail> {
+  return notice({
+    subject: 'Two-step sign-in was turned off on your hwdojo Account',
+    heading: 'Two-step sign-in is off',
+    preview: 'hwdojo support turned off two-step sign-in, as you asked',
+    lines: [
+      'As you asked, hwdojo support turned off two-step sign-in on your Account, and its backup codes no longer work. You can sign in with your email code, Google or GitHub as before.',
+      'To protect your Account again, set up two-step sign-in in your Account settings: it takes a minute with an authenticator app.',
+    ],
+    footer: 'If you didn’t ask for this, reply to this email straight away.',
+  });
+}
+
 /** A code to confirm a new email address, sent to that new address. */
 export async function emailChangeCodeEmail(p: { code: string; minutes: number; email: string }): Promise<RenderedEmail> {
   const subject = `Confirm your new hwdojo email address: ${p.code}`;

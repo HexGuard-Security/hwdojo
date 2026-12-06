@@ -36,7 +36,7 @@ type Viewer = { id: string; role: string | null; sessionCreatedAt: Date };
 type Env = { Variables: { viewer: Viewer } };
 
 const reason = z.string().trim().min(3, 'A reason is required').max(500);
-const errorStatus: Record<AdminError, 400 | 404 | 409> = { NOT_FOUND: 404, SELF_DISABLE: 409, SELF_DEMOTE: 409, LAST_ADMIN: 409, NO_CHANGE: 409, NOT_REVOCABLE: 409 };
+const errorStatus: Record<AdminError, 400 | 404 | 409> = { NOT_FOUND: 404, SELF_DISABLE: 409, SELF_DEMOTE: 409, LAST_ADMIN: 409, NO_CHANGE: 409, NOT_REVOCABLE: 409, SELF_RESET: 409 };
 
 /**
  * /api/admin: behind Cloudflare Access (outside this server), a sign-in within about 12 hours,
@@ -162,6 +162,14 @@ export function adminRoutes(
     const parsed = disableBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
     const error = await admin.setDisabled(c.get('viewer').id, c.req.param('id'), parsed.data.disabled, parsed.data.reason);
+    return error ? c.json({ code: error }, errorStatus[error]) : c.json({ ok: true });
+  });
+
+  // A Learner locked out of two-step sign-in (no authenticator, no backup codes): Admins turn it off.
+  app.post('/accounts/:id/two-step/reset', async (c) => {
+    const parsed = z.object({ reason }).safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+    const error = await admin.resetTwoStep(c.get('viewer').id, c.req.param('id'), parsed.data.reason);
     return error ? c.json({ code: error }, errorStatus[error]) : c.json({ ok: true });
   });
 

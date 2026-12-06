@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { codeFor, needsDatabase, signIn } from './helpers.ts';
+import { codeFor, makeAdmin, needsDatabase, signIn } from './helpers.ts';
 
 /** Plays the authenticator app: RFC 6238 (SHA-1, 6 digits, 30 s) for a base32 secret. */
 function totpAt(secret: string, ms: number): string {
@@ -64,4 +64,33 @@ test('a Learner turns on two-step sign-in, saves backup codes, and the next sign
   await mfa.getByRole('button', { name: 'Turn Off' }).click();
   await expect(mfa.getByRole('status')).toHaveText('Two-step sign-in is off.');
   await expect(mfa.getByRole('button', { name: 'Set Up Two-Step Sign-In' })).toBeVisible();
+});
+
+test('support resets two-step sign-in for a Learner who lost their phone and backup codes', async ({ browser }) => {
+  const learner = await (await browser.newContext()).newPage();
+  const learnerEmail = await signIn(learner, '/account');
+  // The Learner turns it on (through the same API the Account page uses).
+  const post = (path: string, body: unknown) =>
+    learner.evaluate(async ([p, b]) => (await fetch(`/api/account/mfa${p}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [path, body] as const);
+  const { secret } = (await post('/setup', {})) as { secret: string };
+  await post('/enable', { code: totpAt(secret, Date.now()) });
+
+  const admin = await (await browser.newContext()).newPage();
+  const adminEmail = await signIn(admin, '/');
+  makeAdmin(adminEmail);
+  await signIn(admin, '/admin', adminEmail);
+  await admin.goto('/admin/accounts');
+  await admin.getByLabel('Email contains').fill(learnerEmail);
+  await admin.getByRole('button', { name: 'Search' }).click();
+  await admin.getByRole('link', { name: learnerEmail }).click();
+  await expect(admin.getByText(/^On since .* · 10 backup codes left$/)).toBeVisible();
+
+  await admin.getByRole('button', { name: 'Reset Two-Step Sign-In…' }).click();
+  const dialog = admin.getByRole('dialog', { name: /Reset two-step sign-in/ });
+  await dialog.getByLabel('Reason (kept in the audit log)').fill('Lost phone; confirmed from their address');
+  await dialog.getByRole('button', { name: 'Confirm' }).click();
+  await expect(admin.getByRole('status').filter({ hasText: 'Done.' })).toBeVisible();
+  await expect(admin.getByText('Off', { exact: true })).toBeVisible();
+  await expect(admin.getByRole('region', { name: learnerEmail }).getByText(/Reset two-step sign-in\. “Lost phone; confirmed from their address”/)).toBeVisible();
+  await expect(admin.getByRole('button', { name: 'Reset Two-Step Sign-In…' })).toHaveCount(0);
 });

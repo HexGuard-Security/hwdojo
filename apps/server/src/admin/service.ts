@@ -3,12 +3,12 @@ import { and, count, desc, eq, gte, ilike, inArray, isNull, lte, max, or, sql } 
 import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../db.ts';
 import type { Mailer } from '../email/mailer.ts';
-import { passGrantedEmail, passRevokedEmail } from '../email/templates.ts';
+import { passGrantedEmail, passRevokedEmail, twoStepResetEmail } from '../email/templates.ts';
 import type { Passes } from '../passes/service.ts';
-import { accounts, adminActions, emailLog, flagAttempts, itemProgress, passEntries, purchases, sessions, sharingEvents, users } from '../schema.ts';
+import { accounts, adminActions, emailLog, flagAttempts, itemProgress, passEntries, purchases, sessions, sharingEvents, userMfa, users } from '../schema.ts';
 import { parseRoles, type Role, storeRoles } from './roles.ts';
 
-export type AdminError = 'NOT_FOUND' | 'SELF_DISABLE' | 'SELF_DEMOTE' | 'LAST_ADMIN' | 'NO_CHANGE' | 'NOT_REVOCABLE';
+export type AdminError = 'NOT_FOUND' | 'SELF_DISABLE' | 'SELF_DEMOTE' | 'LAST_ADMIN' | 'NO_CHANGE' | 'NOT_REVOCABLE' | 'SELF_RESET';
 
 /** Grants, Pass history and Paid-Lab lookups need these; the role and disable actions don't. */
 export interface AdminPasses {
@@ -90,6 +90,8 @@ export class Admin {
       roles: parseRoles(u.role),
       disabled: u.banned === true,
       emailUndeliverable: u.emailUndeliverable,
+      // Whether two-step sign-in is on (never the secret or the codes).
+      twoStep: await this.twoStepOf(id),
       progress: {
         lessonsComplete: tally('lesson', 'complete'),
         lessonsInProgress: tally('lesson', 'in_progress'),
@@ -246,6 +248,33 @@ export class Admin {
       await tx.insert(adminActions).values({ actorId, targetId, action: disabled ? 'disable' : 'enable', details: {}, reason, createdAt: this.clock.now() });
       return null;
     });
+  }
+
+  private async twoStepOf(userId: string) {
+    const [m] = await this.db.select({ enabledAt: userMfa.enabledAt, codes: userMfa.backupCodes }).from(userMfa).where(eq(userMfa.userId, userId));
+    return m?.enabledAt ? { on: true, since: m.enabledAt.toISOString(), backupCodesLeft: m.codes.length } : { on: false, since: null, backupCodesLeft: 0 };
+  }
+
+  /**
+   * Gets a Learner back in who lost their authenticator and backup codes: turns two-step sign-in
+   * off (the authenticator and codes are deleted), ends sessions still waiting for a code, and
+   * emails the Learner. The Admin checks who's asking first; the reason says how.
+   */
+  async resetTwoStep(actorId: string, targetId: string, reason: string): Promise<AdminError | null> {
+    if (actorId === targetId) return 'SELF_RESET';
+    const result = await this.db.transaction(async (tx): Promise<AdminError | { email: string }> => {
+      const [u] = await tx.select({ email: users.email }).from(users).where(eq(users.id, targetId)).for('update');
+      if (!u) return 'NOT_FOUND';
+      const [m] = await tx.select({ enabledAt: userMfa.enabledAt }).from(userMfa).where(eq(userMfa.userId, targetId));
+      if (!m?.enabledAt) return 'NO_CHANGE';
+      await tx.delete(userMfa).where(eq(userMfa.userId, targetId));
+      await tx.delete(sessions).where(and(eq(sessions.userId, targetId), eq(sessions.mfaPending, true)));
+      await tx.insert(adminActions).values({ actorId, targetId, action: 'reset-two-step', details: {}, reason, createdAt: this.clock.now() });
+      return { email: u.email };
+    });
+    if (typeof result === 'string') return result;
+    await this.pass.mailer.send({ to: result.email, kind: 'two-step-reset', ...(await twoStepResetEmail()) });
+    return null;
   }
 
   /** Grants or removes a role. Nobody removes their own Admin role, and the last Admin stays. */

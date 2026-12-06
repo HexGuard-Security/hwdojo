@@ -1,5 +1,6 @@
 import { CODE_MINUTES } from '../auth/auth.ts';
-import { legalChangeEmail, passEndingSoonEmail, passEndsTodayEmail, accountDeletedEmail, contactForwardEmail, emailChangeCodeEmail, emailChangedEmail, passGrantedEmail, passRevokedEmail, purchaseConfirmationEmail, type RenderedEmail, reviewAskedEmail, signInCodeEmail, supportReplyEmail, campaignEmail } from './templates.ts';
+import { legalChangeEmail, passEndingSoonEmail, passEndsTodayEmail, accountDeletedEmail, contactForwardEmail, emailChangeCodeEmail, emailChangedEmail, passGrantedEmail, passRevokedEmail,
+  twoStepResetEmail, purchaseConfirmationEmail, type RenderedEmail, reviewAskedEmail, signInCodeEmail, supportReplyEmail, campaignEmail } from './templates.ts';
 
 /**
  * Every email template with sample data: previewed at /dev/emails in the dev
@@ -20,6 +21,7 @@ export const EMAIL_PREVIEWS: Record<string, () => Promise<RenderedEmail>> = {
   'purchase-confirmation-usd': () => purchaseConfirmationEmail({ months: 12, currency: 'USD', amountMinor: 4900, endsOn: '1 December 2027' }),
   'pass-granted': () => passGrantedEmail({ months: 1, days: 14, endsOn: '15 January 2027' }),
   'pass-revoked': () => passRevokedEmail({ months: 0, days: 30, endsOn: '1 March 2027' }),
+  'two-step-reset': () => twoStepResetEmail(),
   'pass-revoked-none-left': () => passRevokedEmail({ months: 1, days: 0, endsOn: null }),
   'email-change-code': () => emailChangeCodeEmail({ code: '305118', minutes: 10, email: 'new-address@example.com' }),
   'email-changed': () => emailChangedEmail({ newEmail: 'new-address@example.com' }),
