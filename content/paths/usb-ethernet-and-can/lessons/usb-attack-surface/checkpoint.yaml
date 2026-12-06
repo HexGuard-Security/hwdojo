@@ -1,0 +1,41 @@
+questions:
+  - id: keystroke
+    kind: single
+    prompt: Why does keystroke injection work on most computers?
+    options:
+      - { id: trust, text: "Hosts accept new keyboards automatically, without asking" }
+      - { id: driver, text: "Keyboards need a special driver" }
+      - { id: admin, text: "It needs administrator rights first" }
+      - { id: rare, text: "It doesn't: it's very rare" }
+    answer: trust
+    explanation: Keyboards are trusted by default, so a device that claims to be one can type anything.
+  - id: dfu-read
+    kind: single
+    prompt: You find a DFU mode on a device. What are two useful questions to ask?
+    options:
+      - { id: both, text: "Does it accept unsigned firmware, and can it read the current firmware out?" }
+      - { id: colour, text: "What colour is the LED, and how long is the cable?" }
+      - { id: speed, text: "How fast does it charge?" }
+      - { id: none, text: "There's nothing to ask" }
+    answer: both
+    explanation: An update mode can be both a way in (writing code) and a way to get the firmware (reading it).
+  - id: auto-host
+    kind: single
+    prompt: A car's infotainment unit plays music from USB sticks. Which part is a classic attack surface?
+    options:
+      - { id: parsers, text: "Its parsers for file systems and media files on the stick" }
+      - { id: plastic, text: "The plastic around the port" }
+      - { id: charge, text: "The charging current" }
+      - { id: none, text: "Nothing: it only reads" }
+    answer: parsers
+    explanation: Reading files means parsing attacker-controlled data, which is where bugs live.
+  - id: fuzz
+    kind: single
+    prompt: How are bugs in a host's USB drivers usually found?
+    options:
+      - { id: fuzz, text: "By fuzzing: a programmable board sends malformed descriptors and data" }
+      - { id: reading, text: "By reading the manual" }
+      - { id: cables, text: "By trying different cables" }
+      - { id: none, text: "They can't be found" }
+    answer: fuzz
+    explanation: Every descriptor field is device-controlled input, and fuzzing explores the malformed cases.

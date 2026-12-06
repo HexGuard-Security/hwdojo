@@ -1,0 +1,41 @@
+questions:
+  - id: title
+    kind: single
+    prompt: Which is the better finding title?
+    options:
+      - { id: specific, text: "Cloud API key shared by all units is readable from the SPI flash" }
+      - { id: vague, text: "SPI flash issue" }
+      - { id: scary, text: "CRITICAL HACK FOUND" }
+      - { id: numbered, text: "Finding 3" }
+    answer: specific
+    explanation: A good title states the problem and why it matters in one line.
+  - id: reproduce
+    kind: single
+    prompt: Who are the steps to reproduce written for?
+    options:
+      - { id: engineer, text: "An engineer who wasn't there, who must be able to follow them exactly" }
+      - { id: you, text: "Only yourself" }
+      - { id: public, text: "The general public" }
+      - { id: sales, text: "The sales team" }
+    answer: engineer
+    explanation: The fix starts with someone else seeing the problem for themselves.
+  - id: severity
+    kind: single
+    prompt: Why should severity come with a sentence of reasoning?
+    options:
+      - { id: reasoning, text: "So readers can judge it: what access, equipment and reach the attack needs" }
+      - { id: length, text: "To make the report longer" }
+      - { id: legal, text: "Because CVSS requires prose" }
+      - { id: none, text: "It shouldn't" }
+    answer: reasoning
+    explanation: A number without reasoning can't be checked or trusted.
+  - id: good
+    kind: single
+    prompt: Why mention defences that held up?
+    options:
+      - { id: thorough, text: "It shows the testing was thorough and tells the vendor what to keep" }
+      - { id: flattery, text: "To flatter the client" }
+      - { id: filler, text: "To fill space" }
+      - { id: never, text: "You shouldn't" }
+    answer: thorough
+    explanation: Knowing what works is as useful as knowing what doesn't.

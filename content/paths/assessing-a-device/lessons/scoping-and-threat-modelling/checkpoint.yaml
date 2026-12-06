@@ -1,0 +1,41 @@
+questions:
+  - id: scope
+    kind: single
+    prompt: Why agree the scope in writing before starting?
+    options:
+      - { id: protect, text: "It protects you legally and keeps the work focused on what was agreed" }
+      - { id: fast, text: "It makes the tests run faster" }
+      - { id: price, text: "It's only for setting the price" }
+      - { id: none, text: "It isn't needed" }
+    answer: protect
+    explanation: Written scope and permission are your authorisation, and they stop the work drifting.
+  - id: shared-key
+    kind: single
+    prompt: Which finding is likely to rank highest?
+    options:
+      - { id: shared, text: "A key shared by every unit, readable from an unprotected flash chip" }
+      - { id: glitch, text: "A per-device key reachable only with weeks of glitching" }
+      - { id: label, text: "A misspelled label" }
+      - { id: colour, text: "A faded LED" }
+    answer: shared
+    explanation: Low effort and impact across every unit is the worst combination.
+  - id: assets
+    kind: multiple
+    prompt: Which of these are assets worth protecting on a smart lock? Choose all that apply.
+    options:
+      - { id: keys, text: "Keys and credentials" }
+      - { id: function, text: "Its function: staying locked" }
+      - { id: logs, text: "Users' entry logs" }
+      - { id: box, text: "The cardboard box" }
+    answer: [keys, function, logs]
+    explanation: Secrets, the device's purpose and user data are assets. The packaging isn't.
+  - id: entry
+    kind: single
+    prompt: What's the point of listing every interface of the device?
+    options:
+      - { id: entry, text: "Each interface is an entry point where threats can be found" }
+      - { id: manual, text: "To write the user manual" }
+      - { id: count, text: "To count connectors for shipping" }
+      - { id: none, text: "There's no point" }
+    answer: entry
+    explanation: Threats live where attackers can reach; the interface list is your map of those places.

@@ -1,0 +1,41 @@
+questions:
+  - id: phy
+    kind: single
+    prompt: What does the PHY chip do?
+    options:
+      - { id: signals, text: "Converts between signals on the cable and bits, and handles link speed" }
+      - { id: ip, text: "Assigns IP addresses" }
+      - { id: web, text: "Runs the web interface" }
+      - { id: power, text: "Supplies power to the board" }
+    answer: signals
+    explanation: The PHY is the physical layer; frames are built by the MAC.
+  - id: mdio
+    kind: single
+    prompt: Why might an attacker drive the MDIO bus directly on a router's board?
+    options:
+      - { id: switch, text: "To reconfigure the switch chip, for example mirroring another port's traffic, without software access" }
+      - { id: speed, text: "To make the internet faster" }
+      - { id: power, text: "To power the device" }
+      - { id: none, text: "There's no reason" }
+    answer: switch
+    explanation: MDIO writes the PHY and switch registers, which control what traffic goes where.
+  - id: first
+    kind: single
+    prompt: Where is the first vulnerability on a networked device usually found?
+    options:
+      - { id: services, text: "In the network services it runs, such as web interfaces and leftover debug services" }
+      - { id: magnetics, text: "In the magnetics" }
+      - { id: cable, text: "In the cable" }
+      - { id: led, text: "In the link LEDs" }
+    answer: services
+    explanation: Network-facing software is reachable without opening anything and is often weak.
+  - id: modbus
+    kind: single
+    prompt: What's a common weakness of industrial protocols like Modbus/TCP?
+    options:
+      - { id: auth, text: "No authentication: anyone who can reach the device can read and write its values" }
+      - { id: slow, text: "They're slow" }
+      - { id: fiber, text: "They need fibre optic cables" }
+      - { id: radio, text: "They use radio" }
+    answer: auth
+    explanation: Designed for closed networks, many trust any message that arrives.

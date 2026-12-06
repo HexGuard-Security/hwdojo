@@ -1,0 +1,41 @@
+questions:
+  - id: hash
+    kind: single
+    prompt: Why record a SHA-256 hash of each dump when you make it?
+    options:
+      - { id: integrity, text: "So anyone can confirm later that the file hasn't changed" }
+      - { id: compress, text: "To compress the dump" }
+      - { id: decrypt, text: "To decrypt the firmware" }
+      - { id: none, text: "There's no reason" }
+    answer: integrity
+    explanation: A hash taken at the time ties the file to the moment it was read.
+  - id: originals
+    kind: single
+    prompt: You want to patch a firmware dump. What should you do with the original?
+    options:
+      - { id: keep, text: "Keep it untouched and work on a clearly named copy" }
+      - { id: overwrite, text: "Patch it in place" }
+      - { id: delete, text: "Delete it once patched" }
+      - { id: rename, text: "Rename it to patched.bin" }
+    answer: keep
+    explanation: The original is your evidence and your way back.
+  - id: creds
+    kind: single
+    prompt: You find a cloud API key in a dump. What do you put in the report?
+    options:
+      - { id: redact, text: "Enough to prove it, such as its first few characters and where it was found" }
+      - { id: full, text: "The full key" }
+      - { id: test, text: "Proof that you logged into the cloud with it" }
+      - { id: nothing, text: "Nothing at all" }
+    answer: redact
+    explanation: Prove the finding without spreading the secret, and don't use it outside scope.
+  - id: separate
+    kind: single
+    prompt: Why keep what you saw separate from what you think it means?
+    options:
+      - { id: separate, text: "Observations stay valid even if your interpretation turns out wrong" }
+      - { id: tidy, text: "It looks tidier" }
+      - { id: rule, text: "Notebooks require it" }
+      - { id: none, text: "It doesn't matter" }
+    answer: separate
+    explanation: Others can draw their own conclusions from accurate observations.

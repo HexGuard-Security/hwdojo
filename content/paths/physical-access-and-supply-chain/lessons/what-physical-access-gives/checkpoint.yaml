@@ -1,0 +1,41 @@
+questions:
+  - id: bought
+    kind: single
+    prompt: Why does an attack found on a bought unit matter to owners of other units?
+    options:
+      - { id: scale, text: "What you learn, such as a shared key or a firmware bug, can often be used against other units remotely" }
+      - { id: none, text: "It doesn't: each unit is separate" }
+      - { id: legal, text: "Because buying a unit is illegal" }
+      - { id: warranty, text: "It voids their warranty" }
+    answer: scale
+    explanation: Physical access to one unit is often the research step; the result may need no physical access at all.
+  - id: minutes
+    kind: single
+    prompt: An attacker has two minutes alone with a smart speaker and can't open it. What are they most likely to target?
+    options:
+      - { id: external, text: "External ports, boot-time buttons and anything plugged in or removable" }
+      - { id: chipoff, text: "Chip-off reading of the flash" }
+      - { id: glitch, text: "Voltage glitching" }
+      - { id: jtag, text: "The JTAG pads inside" }
+    answer: external
+    explanation: Without opening the case, only what's reachable from outside is in play.
+  - id: per-device
+    kind: single
+    prompt: Which design choice best limits the damage when one unit's secrets are extracted?
+    options:
+      - { id: per-device, text: "Per-device keys, so one unit's secrets don't unlock the others" }
+      - { id: glue, text: "Gluing the case shut" }
+      - { id: logo, text: "Removing the logo" }
+      - { id: hide, text: "Hiding the firmware version" }
+    answer: per-device
+    explanation: If every unit shares a key, one extraction breaks the whole product line.
+  - id: questions
+    kind: multiple
+    prompt: Which questions belong in a physical threat model? Choose all that apply.
+    options:
+      - { id: long, text: "How long the attacker has with the device" }
+      - { id: often, text: "Whether they can come back" }
+      - { id: noticed, text: "Whether the device must look untouched afterwards" }
+      - { id: colour, text: "What colour the case is" }
+    answer: [long, often, noticed]
+    explanation: Time, repetition and stealth decide which attacks are realistic. The case colour doesn't.

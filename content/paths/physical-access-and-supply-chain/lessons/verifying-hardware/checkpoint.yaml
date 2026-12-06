@@ -1,0 +1,41 @@
+questions:
+  - id: attestation
+    kind: single
+    prompt: What is attestation?
+    options:
+      - { id: signed, text: "The device signs a statement about its own state with a protected key, so a server can check it" }
+      - { id: label, text: "A sticker that says the device is genuine" }
+      - { id: manual, text: "The user manual" }
+      - { id: warranty, text: "A warranty card" }
+    answer: signed
+    explanation: A signed report from a key the device protects lets a remote party check what firmware it booted.
+  - id: firmware-diff
+    kind: single
+    prompt: You compare a dump with the vendor's image and find differences only in a small per-device area. Is that a concern?
+    options:
+      - { id: expected, text: "Usually not: serial numbers and keys are expected to differ; differences elsewhere need explaining" }
+      - { id: always, text: "Yes: any difference means an implant" }
+      - { id: never, text: "No difference ever matters" }
+      - { id: erase, text: "Erase the device at once" }
+    answer: expected
+    explanation: Per-device data is supposed to differ. Code that differs is what needs an explanation.
+  - id: weigh
+    kind: single
+    prompt: Why might weighing two identical USB cables be useful?
+    options:
+      - { id: implant, text: "A hidden implant adds a little weight" }
+      - { id: copper, text: "To measure copper quality" }
+      - { id: postage, text: "To work out postage" }
+      - { id: none, text: "It isn't useful" }
+    answer: implant
+    explanation: It's a cheap, non-destructive check that can flag a cable for X-ray.
+  - id: suspicious
+    kind: single
+    prompt: You suspect a device was tampered with. What should you do first?
+    options:
+      - { id: preserve, text: "Stop using it for anything sensitive and record its state before changing anything" }
+      - { id: reset, text: "Factory reset it and carry on" }
+      - { id: bin, text: "Throw it away" }
+      - { id: update, text: "Install the latest update" }
+    answer: preserve
+    explanation: Evidence is lost once you change the device. Record it, then report it.

@@ -1,0 +1,41 @@
+questions:
+  - id: enumerate
+    kind: single
+    prompt: What does the host do during enumeration?
+    options:
+      - { id: read, text: "Resets the device, gives it an address, reads its descriptors and picks a driver" }
+      - { id: ask, text: "Asks the user whether to trust the device" }
+      - { id: encrypt, text: "Sets up encryption with the device" }
+      - { id: charge, text: "Only negotiates charging" }
+    answer: read
+    explanation: Enumeration is automatic, and the host trusts what the descriptors say.
+  - id: dfu
+    kind: single
+    prompt: lsusb -v shows a device with a DFU interface. What does that tell you?
+    options:
+      - { id: firmware, text: "The device can receive new firmware over USB" }
+      - { id: keyboard, text: "It's a keyboard" }
+      - { id: storage, text: "It's a USB stick" }
+      - { id: nothing, text: "Nothing useful" }
+    answer: firmware
+    explanation: DFU is the standard firmware-upgrade class, a door worth testing.
+  - id: multi
+    kind: single
+    prompt: Can a single USB device present itself as both a keyboard and a storage device?
+    options:
+      - { id: composite, text: "Yes: one device can offer several interfaces, each with its own class" }
+      - { id: one-class, text: "No: one device, one class" }
+      - { id: hub, text: "Only through a hub" }
+      - { id: usb3, text: "Only on USB 3" }
+    answer: composite
+    explanation: Composite devices are normal, which is exactly what malicious devices exploit.
+  - id: cdc
+    kind: single
+    prompt: A board's USB port shows a CDC interface. Where might you find its console?
+    options:
+      - { id: serial, text: "On the serial port that interface creates on the host" }
+      - { id: disk, text: "On a disk" }
+      - { id: hid, text: "In keyboard input" }
+      - { id: nowhere, text: "Nowhere" }
+    answer: serial
+    explanation: CDC is serial over USB; the console may be there, no soldering needed.

@@ -1,0 +1,41 @@
+questions:
+  - id: id-meaning
+    kind: single
+    prompt: What does a CAN frame's identifier describe?
+    options:
+      - { id: what, text: "What the message is, which also sets its priority" }
+      - { id: sender, text: "Which ECU sent it" }
+      - { id: receiver, text: "Which ECU should receive it" }
+      - { id: time, text: "When it was sent" }
+    answer: what
+    explanation: CAN IDs name the content; every node hears every frame and decides whether it cares.
+  - id: arbitration
+    kind: single
+    prompt: Two ECUs start sending at the same moment, with IDs 0x100 and 0x200. Which wins?
+    options:
+      - { id: low, text: "0x100: lower IDs win arbitration" }
+      - { id: high, text: "0x200: higher IDs win" }
+      - { id: both, text: "Both frames collide and are lost" }
+      - { id: random, text: "It's random" }
+    answer: low
+    explanation: A 0 bit overrides a 1, so the lower ID keeps the bus.
+  - id: auth
+    kind: single
+    prompt: What does classic CAN lack that matters most for security?
+    options:
+      - { id: auth, text: "Any way to tell who sent a frame or prove it's genuine" }
+      - { id: crc, text: "A CRC" }
+      - { id: speed, text: "Speed" }
+      - { id: wires, text: "A second wire" }
+    answer: auth
+    explanation: Any node can send any ID; receivers can't tell a real ECU from an impostor.
+  - id: reverse
+    kind: single
+    prompt: How do you find which CAN ID carries the window switch?
+    options:
+      - { id: change, text: "Watch the bus while pressing the switch, and look for the ID whose data changes with it" }
+      - { id: guess, text: "Guess IDs and send them" }
+      - { id: manual, text: "Read the owner's manual" }
+      - { id: cut, text: "Cut the wires one by one" }
+    answer: change
+    explanation: Changing one input and watching is the safe, passive way to map a bus.

@@ -1,0 +1,41 @@
+questions:
+  - id: reach
+    kind: single
+    prompt: How could a remote attacker end up able to send CAN frames in a car?
+    options:
+      - { id: ecu, text: "By compromising a connected ECU, such as the telematics unit, which sits on a CAN bus" }
+      - { id: radio, text: "By shouting at the car" }
+      - { id: tyres, text: "Through the tyre valves" }
+      - { id: cannot, text: "It's impossible" }
+    answer: ecu
+    explanation: Connected ECUs are software on networks; once compromised they can send on their bus.
+  - id: dos
+    kind: single
+    prompt: Why does flooding the bus with ID 0x000 deny service to every other node?
+    options:
+      - { id: priority, text: "The lowest ID always wins arbitration, so nothing else gets through" }
+      - { id: power, text: "It draws too much power" }
+      - { id: crc, text: "It breaks every CRC" }
+      - { id: none, text: "It doesn't" }
+    answer: priority
+    explanation: Arbitration favours low IDs; a constant stream of the highest priority keeps others off the bus.
+  - id: gateway
+    kind: single
+    prompt: What does a gateway in a vehicle do for security?
+    options:
+      - { id: split, text: "Splits it into separate buses and forwards only the messages each side needs" }
+      - { id: speed, text: "Speeds up every bus" }
+      - { id: radio, text: "Adds a radio link" }
+      - { id: power, text: "Supplies power to ECUs" }
+    answer: split
+    explanation: A compromised infotainment unit then can't send brake or steering messages directly.
+  - id: safe
+    kind: single
+    prompt: Where should you practise injecting CAN frames?
+    options:
+      - { id: bench, text: "On a bench setup or a stationary vehicle you own" }
+      - { id: road, text: "While driving, to see real effects" }
+      - { id: others, text: "On other people's cars" }
+      - { id: rental, text: "On a rental car" }
+    answer: bench
+    explanation: Injected frames can make safety-critical systems behave unexpectedly.
