@@ -1147,6 +1147,7 @@ export const en = {
   'account.label': 'Account: {name}',
   'account.title': 'Account',
   'account.signedInAs': 'Signed in as',
+  'account.sessions': 'Sessions',
   'account.signOut': 'Sign Out',
   'account.signOutEverywhere': 'Sign Out Everywhere',
   'account.signOutEverywhereHelp': 'Ends your sessions on every device, including this one.',

@@ -31,7 +31,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       <button class="button" type="submit">{t('admin.pay.apply')}</button>
     </form>
 
-    <section aria-labelledby="totals-h">
+    <section class="totals-section" aria-labelledby="totals-h">
       <h2 id="totals-h">{t('admin.pay.totals')}</h2>
       <p class="hint">{t('admin.pay.totalsLede')}</p>
       <div class="totals" data-totals></div>
@@ -140,6 +140,23 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     display: flex;
     justify-content: flex-end;
     gap: 0.5rem;
+  }
+  .totals-section {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .totals-section .totals {
+    margin-block-start: 0.5rem;
+  }
+  .scroll {
+    overflow-x: auto;
+  }
+  tbody :global(td:last-child) {
+    text-align: end;
+    white-space: nowrap;
+  }
+  tbody :global(td:first-child) {
+    white-space: nowrap;
   }
   .export {
     display: grid;

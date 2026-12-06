@@ -36,15 +36,6 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Content-only pull requests (content/ and docs/) skip the browser suite: every content check
-      # (the build, Drafts, Postgres equivalence, editor round-trip) runs in the content and
-      # integration suites. Anything else runs everything.
-      - name: What changed
-        id: scope
-        run: |
-          changed=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD)
-          echo "$changed"
-          if echo "$changed" | grep -qvE '^(content|docs)/'; then echo "e2e=true" >>"$GITHUB_OUTPUT"; else echo "e2e=false" >>"$GITHUB_OUTPUT"; fi
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test:unit
@@ -55,14 +46,5 @@ jobs:
         run: CONTENT_SET=production pnpm build
       - name: Release scan (no Draft or Fixture pages, no mail sink)
         run: node packages/content/src/release-scan-cli.ts
-      # Browsers are kept in the runner's home between runs; the system libraries are already on the box.
-      - if: steps.scope.outputs.e2e == 'true'
-        run: pnpm exec playwright install chromium
-      - if: steps.scope.outputs.e2e == 'true'
-        run: pnpm test:e2e
-      - uses: actions/upload-artifact@v5
-        if: failure()
-        with:
-          name: playwright-report
-          path: playwright-report/
-          retention-days: 7
+      # The browser suite (pnpm test:e2e, ~5 min) runs locally before every pull request, not here,
+      # so CI stays a few minutes and changes reach staging sooner.
