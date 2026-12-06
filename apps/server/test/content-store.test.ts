@@ -110,6 +110,24 @@ describe("today's content, through Postgres", { timeout: 120_000 }, () => {
     expect(html('a')).not.toContain('Edited in git.');
   });
 
+  it('takes the Path order from catalogue.yaml on every run, so a Path merged before it was listed gets its place', async () => {
+    const { writeFileSync } = await import('node:fs');
+    const dir = tree(
+      validTree({
+        'paths/q/path.md': pathMd({ title: 'Later Path', status: 'draft', modules: oneModule('c') }),
+        'paths/q/lessons/c/index.md': lessonMd('Third.', { title: 'Lesson C', status: 'draft' }),
+      }),
+    );
+    const db = database.current.db;
+    const positions = async () => Object.fromEntries((await db.select({ slug: contentItems.slug, position: contentItems.position }).from(contentItems).where(eq(contentItems.kind, 'path'))).map((r) => [r.slug, r.position]));
+    await importContent(db, dir, 'production', NOW);
+    expect(await positions()).toEqual({ p: 0, q: null });
+    writeFileSync(join(dir, 'catalogue.yaml'), 'CHH:\n  - q\n  - p\n');
+    const report = await importContent(db, dir, 'production', NOW);
+    expect(report).toMatchObject({ imported: 0, differs: [] });
+    expect(await positions()).toEqual({ p: 1, q: 0 });
+  });
+
   it('never brings Fixture content into a production import', async () => {
     await importContent(database.current.db, REPO_CONTENT, 'production', NOW);
     expect(await database.current.db.select().from(contentItems).where(eq(contentItems.fixture, true))).toEqual([]);

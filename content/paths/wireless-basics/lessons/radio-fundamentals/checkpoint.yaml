@@ -1,0 +1,41 @@
+questions:
+  - id: ook
+    kind: single
+    prompt: A cheap remote turns its transmitter fully on for a 1 and off for a 0. What modulation is that?
+    options:
+      - { id: ook, text: "On-off keying, the simplest amplitude modulation" }
+      - { id: fsk, text: "Frequency-shift keying" }
+      - { id: psk, text: "Phase-shift keying" }
+      - { id: none, text: "It isn't modulation" }
+    answer: ook
+    explanation: Switching the carrier on and off encodes bits in its amplitude.
+  - id: band
+    kind: single
+    prompt: You're investigating a garage door remote. Where would you look first on a waterfall?
+    options:
+      - { id: subghz, text: "The sub-GHz bands, such as 315 or 433 MHz" }
+      - { id: five, text: "5 GHz" }
+      - { id: nfc, text: "13.56 MHz" }
+      - { id: fm, text: "The FM broadcast band" }
+    answer: subghz
+    explanation: Remotes, doorbells and sensors mostly use the sub-GHz licence-free bands.
+  - id: replay
+    kind: single
+    prompt: A captured transmission still works when sent again later. What's missing from the protocol?
+    options:
+      - { id: fresh, text: "Anything that changes between transmissions, such as a counter or a challenge" }
+      - { id: power, text: "Transmit power" }
+      - { id: bandwidth, text: "Bandwidth" }
+      - { id: frequency, text: "A higher frequency" }
+    answer: fresh
+    explanation: If every valid message is identical, a recording is as good as the original.
+  - id: sdr
+    kind: single
+    prompt: What makes a software-defined radio useful for many protocols?
+    options:
+      - { id: software, text: "It hands raw samples to the computer, so demodulation is done in software you can change" }
+      - { id: strong, text: "It transmits more powerfully" }
+      - { id: decrypt, text: "It decrypts any signal" }
+      - { id: one, text: "It's built for one protocol" }
+    answer: software
+    explanation: The same hardware covers different protocols because the protocol-specific work happens in software.

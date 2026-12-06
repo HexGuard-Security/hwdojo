@@ -1,0 +1,41 @@
+questions:
+  - id: fixed
+    kind: single
+    prompt: Two presses of the same doorbell button produce identical captures. What does that tell you?
+    options:
+      - { id: fixed, text: "It uses a fixed code, so a recording can be replayed" }
+      - { id: rolling, text: "It uses a rolling code" }
+      - { id: encrypted, text: "It's strongly encrypted" }
+      - { id: broken, text: "The capture is wrong" }
+    answer: fixed
+    explanation: Identical messages mean nothing changes between presses, which is what makes replay work.
+  - id: compare
+    kind: single
+    prompt: How can you work out which bits of a remote's message are the button code?
+    options:
+      - { id: compare, text: "Capture each button and compare: the bits that change are the button" }
+      - { id: guess, text: "Guess" }
+      - { id: datasheet, text: "Read the battery datasheet" }
+      - { id: power, text: "Measure the transmit power" }
+    answer: compare
+    explanation: Captures that differ only in the button pressed isolate the button bits; the rest is preamble, ID and checksum.
+  - id: rolling
+    kind: single
+    prompt: How does a rolling code stop a simple replay?
+    options:
+      - { id: counter, text: "Each press sends a new value from a counter; the receiver rejects values it has already seen" }
+      - { id: power, text: "It transmits at higher power" }
+      - { id: frequency, text: "It changes frequency" }
+      - { id: none, text: "It doesn't" }
+    answer: counter
+    explanation: A replayed code is behind the receiver's counter, so it's refused.
+  - id: lora-keys
+    kind: single
+    prompt: Where is an attacker most likely to get a LoRaWAN device's keys?
+    options:
+      - { id: device, text: "From the device itself: its flash, an EEPROM or a debug console" }
+      - { id: air, text: "By decoding them from the air" }
+      - { id: gateway, text: "From the public gateway map" }
+      - { id: nowhere, text: "Nowhere: they don't exist" }
+    answer: device
+    explanation: LoRaWAN traffic is encrypted, but the keys are provisioned onto each device, where hardware attacks can reach them.

@@ -1,0 +1,41 @@
+questions:
+  - id: power
+    kind: single
+    prompt: Why do most RFID cards work only within a few centimetres of the reader?
+    options:
+      - { id: field, text: "They're powered by the reader's magnetic field, which falls off quickly with distance" }
+      - { id: battery, text: "Their batteries are weak" }
+      - { id: legal, text: "The law limits them" }
+      - { id: crypto, text: "Encryption slows them down" }
+    answer: field
+    explanation: With no battery, the tag runs only while it's close enough to harvest energy from the reader's field.
+  - id: lf-clone
+    kind: single
+    prompt: A door uses 125 kHz tags that send only a fixed ID. What does an attacker need to copy one?
+    options:
+      - { id: read, text: "To read the ID once, then write it to a writable blank tag" }
+      - { id: key, text: "The card's secret key" }
+      - { id: crack, text: "Weeks of cryptanalysis" }
+      - { id: impossible, text: "It can't be copied" }
+    answer: read
+    explanation: An ID-only tag has no secret; the number is all the reader checks.
+  - id: reader-checks
+    kind: single
+    prompt: An office uses modern AES cards, but the readers only check each card's serial number. Can the cards be cloned for that office?
+    options:
+      - { id: yes-serial, text: "Effectively yes: a tag that presents the same serial number is accepted" }
+      - { id: no-aes, text: "No: AES protects them" }
+      - { id: only-key, text: "Only with the master key" }
+      - { id: never, text: "Serial numbers can't be read" }
+    answer: yes-serial
+    explanation: The card's cryptography only helps if the reader uses it. A serial number is public.
+  - id: consumable
+    kind: single
+    prompt: A water filter carries an NFC tag that the appliance checks before use. Where is the check's real strength decided?
+    options:
+      - { id: firmware, text: "In the appliance's firmware: what it reads from the tag and how it decides" }
+      - { id: tag, text: "Only in the tag's chip" }
+      - { id: filter, text: "In the filter material" }
+      - { id: phone, text: "In the user's phone" }
+    answer: firmware
+    explanation: The tag holds data; the device's logic decides whether that data is enough, and that logic can be read and reasoned about.

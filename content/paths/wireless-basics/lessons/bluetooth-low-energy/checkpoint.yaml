@@ -1,0 +1,41 @@
+questions:
+  - id: advert
+    kind: single
+    prompt: Do you need to pair with a BLE device to see its advertisements?
+    options:
+      - { id: no-pair, text: "No: advertisements are broadcast for anyone nearby to receive" }
+      - { id: pair, text: "Yes: they're encrypted until paired" }
+      - { id: app, text: "Only with the vendor's app" }
+      - { id: never, text: "Advertisements can't be seen" }
+    answer: no-pair
+    explanation: Advertising is how devices get found, so it's public by design.
+  - id: characteristic
+    kind: single
+    prompt: In GATT, what is a characteristic?
+    options:
+      - { id: value, text: "A small value with an ID and permissions such as read, write and notify, grouped in a service" }
+      - { id: channel, text: "A radio channel" }
+      - { id: key, text: "A pairing key" }
+      - { id: device, text: "A type of BLE device" }
+    answer: value
+    explanation: Services group characteristics; each characteristic is a value you can read, write or subscribe to.
+  - id: app-check
+    kind: single
+    prompt: A lock's app asks for a PIN, then writes a fixed unlock value to a characteristic. Why is that weak?
+    options:
+      - { id: bypass, text: "The device doesn't check the PIN; anyone who learns the value can write it without the app" }
+      - { id: slow, text: "It's slow" }
+      - { id: battery, text: "It drains the battery" }
+      - { id: fine, text: "It's fine: the app checks the PIN" }
+    answer: bypass
+    explanation: Security enforced only in the app can be skipped by talking to the device directly.
+  - id: just-works
+    kind: single
+    prompt: What does Just Works pairing fail to protect against?
+    options:
+      - { id: mitm, text: "Someone in the middle of the pairing, because no number is compared or entered" }
+      - { id: range, text: "Long range" }
+      - { id: battery, text: "Battery drain" }
+      - { id: nothing, text: "It protects against everything" }
+    answer: mitm
+    explanation: Without a passkey or numeric comparison, the user has no way to confirm who they paired with.

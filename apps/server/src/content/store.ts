@@ -303,6 +303,11 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
           report.imported += 1;
           return;
         }
+        // catalogue.yaml owns the Path order (the admin can't edit it): a Path imported before it
+        // was listed, or listed in a new place, takes its position from the file on every run.
+        if (kind === 'path' && existing.position !== extra.position) {
+          await tx.update(contentItems).set({ position: extra.position }).where(eq(contentItems.id, existing.id));
+        }
         if (same) return;
         if (!existing.fixture) {
           report.differs.push(urlOf({ kind, pathSlug, slug }));

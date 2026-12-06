@@ -1,0 +1,41 @@
+questions:
+  - id: second-hand
+    kind: single
+    prompt: Why can a second-hand smart plug leak its previous owner's Wi-Fi password?
+    options:
+      - { id: stored, text: "The device stores it, often in plain text, in flash that can be dumped" }
+      - { id: broadcast, text: "It broadcasts the password continuously" }
+      - { id: cloud, text: "The password is printed on the label" }
+      - { id: cant, text: "It can't" }
+    answer: stored
+    explanation: Unless the device encrypts its settings or is reset properly, the credentials stay in its storage.
+  - id: module-uart
+    kind: single
+    prompt: A main processor configures a separate Wi-Fi module with AT commands over UART. What can you learn by sniffing that UART?
+    options:
+      - { id: creds, text: "The commands, including the network name and password being set" }
+      - { id: nothing, text: "Nothing: it's encrypted Wi-Fi traffic" }
+      - { id: radio, text: "The radio frequency" }
+      - { id: power, text: "Only power levels" }
+    answer: creds
+    explanation: The link between the chips is usually plain serial; the Wi-Fi encryption only applies over the air.
+  - id: setup
+    kind: single
+    prompt: Which setup design is the biggest risk?
+    options:
+      - { id: open-http, text: "An open setup network where credentials are sent over plain HTTP" }
+      - { id: wpa3, text: "Joining the home network with WPA3" }
+      - { id: button, text: "Requiring a physical button press to enter setup" }
+      - { id: timeout, text: "A setup mode that turns off after five minutes" }
+    answer: open-http
+    explanation: Anyone nearby can join an open network and read plain HTTP, including the home Wi-Fi password.
+  - id: local-api
+    kind: single
+    prompt: A device offers a local API that the phone app uses, with no authentication. What's the problem?
+    options:
+      - { id: anyone, text: "Anyone on the same network can call it, not just the app" }
+      - { id: slow, text: "It's slower" }
+      - { id: none, text: "None: only the app knows about it" }
+      - { id: battery, text: "It uses more battery" }
+    answer: anyone
+    explanation: Obscurity isn't access control. Any device on the network can find and use the API.
