@@ -6,6 +6,8 @@ import type { AppDeps } from './app.ts';
 import { createAuth } from './auth/auth.ts';
 import { sendCodeGuard } from './auth/guard.ts';
 import { Mfa } from './auth/mfa.ts';
+import { parseRoles } from './admin/roles.ts';
+import { isStaff } from '@hwdojo/shared/admin-access';
 import { mfaGate, type RawSession } from './auth/mfa-gate.ts';
 import { every } from 'hono/combine';
 import { cloudflareTurnstile, skipTurnstile, type TurnstileVerifier } from './auth/turnstile.ts';
@@ -163,6 +165,11 @@ export async function createServices(
       counting,
     }),
     counting,
+    // The /admin pages are a 404 to anyone without a role (signed out included).
+    staffOf: async (request: Request) => {
+      const session = await sessionOf(request);
+      return session ? isStaff(parseRoles((session.user as { role?: string | null }).role ?? null)) : false;
+    },
     admin: adminRoutes(adminService, {
       // The Support inbox (#163).
       support: new Support(database.db, clock, mailer, adminService),

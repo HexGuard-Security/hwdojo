@@ -60,7 +60,7 @@ describe('Grants', () => {
       expect((await post(admin.browser, `/accounts/${learner.id}/grants`, body)).status, JSON.stringify(body)).toBe(400);
     }
     expect((await post(admin.browser, '/accounts/nope/grants', { months: 1, days: 0, reason: 'ghost' })).status).toBe(404);
-    expect((await post(learner.browser, `/accounts/${learner.id}/grants`, { months: 12, days: 0, reason: 'self-service' })).status).toBe(403);
+    expect((await post(learner.browser, `/accounts/${learner.id}/grants`, { months: 12, days: 0, reason: 'self-service' })).status).toBe(404);
   });
 
   it('only Grant time can be revoked; revoking ends the Pass and emails the Learner', async () => {
@@ -132,7 +132,7 @@ describe('learning history', () => {
     expect((await view(admin.browser, admin.id)).sharing).toHaveLength(1);
     const home = (await (await admin.browser.fetch('/api/admin/sharing')).json()) as { events: { submitter: string }[] };
     expect(home.events.map((e) => e.submitter)).toContain(learner.email);
-    expect((await learner.browser.fetch('/api/admin/sharing')).status).toBe(403);
+    expect((await learner.browser.fetch('/api/admin/sharing')).status).toBe(404);
   });
 
   it('Grants and revocations are append-only in the audit log', async () => {

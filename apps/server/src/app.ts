@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { sitePolicy } from './csp.ts';
 import { type Clock, type HealthResponse, RETRY_HREF_PLACEHOLDER, systemClock } from '@hwdojo/shared';
-import { Hono, type MiddlewareHandler } from 'hono';
+import { type Context, Hono, type MiddlewareHandler, type Next } from 'hono';
 import type { BlankSchema } from 'hono/types';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
@@ -26,6 +26,8 @@ export interface AppDeps {
   /** /api/learning: Progress and Checkpoints. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   learning?: Hono<any, BlankSchema, '/'>;
+  /** Whether this request comes from staff (any admin role): the /admin pages are a 404 to everyone else. */
+  staffOf?: (request: Request) => Promise<boolean>;
   /** /api/admin: Admin-only, recent sign-in. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   admin?: Hono<any, BlankSchema, '/'>;
@@ -90,7 +92,7 @@ async function withNotice(res: Response, text: string | null): Promise<Response>
   return new Response(filled, { status: res.status, headers });
 }
 
-export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, authoring, marketing, account, siteNotice, contact, resendWebhook, marketingWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
+export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, staffOf, authoring, marketing, account, siteNotice, contact, resendWebhook, marketingWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
   const contentSecurityPolicy = sitePolicy(errorReportingOrigin);
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const errorPage = readFileSync(join(staticDir, '500.html'), 'utf8');
@@ -149,6 +151,16 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
   if (learning) app.route('/api/learning', learning);
   if (labs) app.route('/api/labs', labs);
   if (admin) app.route('/api/admin', admin);
+  // The admin's pages are served only to staff; anyone else gets the ordinary 404 page.
+  if (staffOf) {
+    const hideAdmin = async (c: Context, next: Next) => {
+      if (await staffOf(c.req.raw)) return next();
+      c.header('Cache-Control', 'no-store');
+      return c.html(notFoundPage, 404);
+    };
+    app.use('/admin', hideAdmin);
+    app.use('/admin/*', hideAdmin);
+  }
   if (authoring) app.route('/api/authoring', authoring);
   if (marketing) app.route('/api/marketing', marketing);
   if (contact) app.route('/api/contact', contact);

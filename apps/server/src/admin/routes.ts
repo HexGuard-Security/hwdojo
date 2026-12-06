@@ -95,13 +95,13 @@ export function adminRoutes(
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
     c.header('X-Robots-Tag', 'noindex, nofollow');
-    if (c.req.method === 'POST' && c.req.header('origin') !== opts.origin) return c.json({ code: 'BAD_ORIGIN' }, 403);
+    // To anyone without a role (signed out included), the admin doesn't exist: 404, before anything else.
     const viewer = await opts.viewerOf(c.req.raw);
-    if (!viewer) return c.json({ code: 'SIGN_IN_REQUIRED' }, 401);
+    if (!viewer || !isStaff(parseRoles(viewer.role))) return c.json({ code: 'NOT_FOUND' }, 404);
+    if (c.req.method === 'POST' && c.req.header('origin') !== opts.origin) return c.json({ code: 'BAD_ORIGIN' }, 403);
     if (opts.clock.now().getTime() - viewer.sessionCreatedAt.getTime() > RECENT_SIGN_IN_MS) {
       return c.json({ code: 'RECENT_SIGN_IN_REQUIRED' }, 401);
     }
-    if (!isStaff(parseRoles(viewer.role))) return c.json({ code: 'ADMIN_REQUIRED' }, 403);
     c.set('viewer', viewer);
     await next();
   });

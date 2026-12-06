@@ -163,6 +163,6 @@ describe('support resets two-step sign-in', () => {
     await back.signInWithCode(database.current, email);
     expect((await back.session())?.user).toMatchObject({ email });
     // A Learner can't use the admin route.
-    expect((await back.fetch(`/api/admin/accounts/${id}/two-step/reset`, { method: 'POST', json: { reason: 'x' } })).status).toBe(403);
+    expect((await back.fetch(`/api/admin/accounts/${id}/two-step/reset`, { method: 'POST', json: { reason: 'x' } })).status).toBe(404);
   });
 });

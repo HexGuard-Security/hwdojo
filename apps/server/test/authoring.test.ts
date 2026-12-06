@@ -70,7 +70,8 @@ describe('authentication', { timeout: 60_000 }, () => {
     const { app } = await authApp(database.current);
     for (const path of ['/api/admin/me', '/api/admin/content/items', '/api/account/me']) {
       const res = await app.request(path, { headers: { authorization: `Bearer ${token}` } });
-      expect(res.status, path).toBe(401);
+      // The admin is a 404 to anyone without a role; the Account API asks for a sign-in.
+      expect(res.status, path).toBe(path.startsWith('/api/admin') ? 404 : 401);
     }
     const [agent] = await database.current.db.select().from(users).where(eq(users.id, AGENT_ID));
     expect(agent).toMatchObject({ name: 'Agent', role: null });

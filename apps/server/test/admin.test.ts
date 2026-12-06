@@ -31,12 +31,12 @@ async function setup() {
 }
 
 describe('who may use /api/admin', () => {
-  it('signed-out → 401, a Learner → 403, an Admin → 200', async () => {
+  it('signed-out → 404, a Learner → 404 (the admin doesn’t exist for them), an Admin → 200', async () => {
     const { app, admin, learner } = await setup();
-    expect((await new Browser(app).fetch('/api/admin/me')).status).toBe(401);
+    expect((await new Browser(app).fetch('/api/admin/me')).status).toBe(404);
     const forbidden = await learner.browser.fetch('/api/admin/me');
-    expect(forbidden.status).toBe(403);
-    expect(await forbidden.json()).toEqual({ code: 'ADMIN_REQUIRED' });
+    expect(forbidden.status).toBe(404);
+    expect(await forbidden.json()).toEqual({ code: 'NOT_FOUND' });
     expect(await (await admin.browser.fetch('/api/admin/me')).json()).toEqual({ id: admin.id, roles: ['admin'], sections: ['overview', 'content', 'search', 'releases', 'campaigns', 'support', 'accounts', 'payments', 'settings', 'metrics'], authorName: null });
   });
 
@@ -128,8 +128,8 @@ describe('Editor and Reviewer roles (spec #139, ticket #141)', () => {
     const call = (b: Browser, e: (typeof ENDPOINTS)[number]) => (e.method === 'GET' ? b.fetch(e.path(target.id)) : post(b, e.path(target.id), e.body));
     for (const e of ENDPOINTS) {
       const where = `${e.method} ${e.path('<id>')}`;
-      expect((await call(new Browser(ctx.app), e)).status, `signed-out ${where}`).toBe(401);
-      expect((await call(ctx.learner.browser, e)).status, `Learner ${where}`).toBe(403);
+      expect((await call(new Browser(ctx.app), e)).status, `signed-out ${where}`).toBe(404);
+      expect((await call(ctx.learner.browser, e)).status, `Learner ${where}`).toBe(404);
       expect((await call(ctx.admin.browser, e)).status, `Admin ${where}`).not.toBe(403);
       for (const [name, who, allowed] of [['Editor', editor, e.editor], ['Reviewer', reviewer, e.reviewer]] as const) {
         const res = await call(who.browser, e);

@@ -76,7 +76,7 @@ test('a writer uploads to the library, sets default alt text, puts the image in 
   expect(served.text).toContain(`UART ${tag}`);
   expect(served.text).not.toMatch(/script|onload/i);
   const stranger = await (await browser.newContext()).newPage();
-  expect((await stranger.request.get(new URL(src, origin).toString())).status()).toBe(401);
+  expect((await stranger.request.get(new URL(src, origin).toString())).status()).toBe(404);
 
   // Now used by this Draft: no public address yet, and it can't be deleted.
   await figure.getByLabel('Image', { exact: true }).selectOption({ label: 'From the media library…' });

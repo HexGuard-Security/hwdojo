@@ -77,12 +77,12 @@ test('preview addresses refuse anyone but staff, and are never indexed', async (
   const visitor = await (await browser.newContext()).newPage();
   for (const u of [url, `${url}/og.png`]) {
     const res = await visitor.request.get(u);
-    expect(res.status()).toBe(401);
+    expect(res.status()).toBe(404);
     expect(res.headers()['x-robots-tag']).toBe('noindex, nofollow');
   }
   const learner = await (await browser.newContext()).newPage();
   await signIn(learner, '/');
-  expect((await learner.request.get(url)).status()).toBe(403);
+  expect((await learner.request.get(url)).status()).toBe(404);
   // The route isn't reachable around the admin API either.
   expect((await visitor.request.get(`/admin/preview/${id}`)).status()).toBe(404);
 });

@@ -184,7 +184,7 @@ describe('/api/admin/metrics', () => {
     expect((await admin.browser.fetch('/api/admin/metrics?days=14')).status).toBe(400);
     expect((await admin.browser.fetch('/api/admin/metrics/nope.csv?days=7')).status).toBe(404);
     const learner = await person();
-    expect((await learner.browser.fetch('/api/admin/metrics?days=7')).status).toBe(403);
+    expect((await learner.browser.fetch('/api/admin/metrics?days=7')).status).toBe(404);
   });
 
   it('neutralises spreadsheet formulas and quotes cells in CSV', () => {

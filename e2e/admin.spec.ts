@@ -3,11 +3,19 @@ import { expectPageViewCounted, grantThroughAdmin, makeAdmin, needsDatabase, sig
 
 test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
 
-test('a Learner without an admin role is told so', async ({ page }) => {
-  await signIn(page, '/admin');
-  await expect(page.getByText('The admin is for hwdojo’s Admins, Editors and Reviewers.')).toBeVisible();
-  await page.goto('/admin/accounts');
-  await expect(page.getByText('The admin is for hwdojo’s Admins, Editors and Reviewers.')).toBeVisible();
+test('to a Learner, or anyone signed out, the admin doesn’t exist: a 404', async ({ page }) => {
+  for (const path of ['/admin', '/admin/accounts']) {
+    const res = await page.goto(path);
+    expect(res?.status(), path).toBe(404);
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+  }
+  await signIn(page, '/');
+  for (const path of ['/admin', '/admin/accounts', '/admin/content/edit']) {
+    const res = await page.goto(path);
+    expect(res?.status(), path).toBe(404);
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+  }
+  expect((await page.request.get('/api/admin/me')).status()).toBe(404);
 });
 
 test('an Admin finds a Learner, disables them with a reason (ending their session), and makes them a Reviewer', async ({ browser }) => {
