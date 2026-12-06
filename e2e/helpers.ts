@@ -200,6 +200,13 @@ export function givePass(email: string) {
  */
 export async function contentRow(page: Page, title: string): Promise<Locator> {
   await expect(page.locator('[data-items]')).toHaveAttribute('aria-busy', 'false');
-  await page.getByPlaceholder('Filter by title').fill(title);
-  return page.locator('[data-items] tr').filter({ has: page.getByText(title, { exact: true }) });
+  const row = page.locator('[data-items] tr').filter({ has: page.getByText(title, { exact: true }) });
+  // The list may reload just after (a Draft was created, say) and redraw unfiltered: fill again
+  // until the row shows.
+  await expect(async () => {
+    const filter = page.getByPlaceholder('Filter by title');
+    if ((await filter.inputValue()) !== title) await filter.fill(title);
+    await expect(row).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  return row;
 }
