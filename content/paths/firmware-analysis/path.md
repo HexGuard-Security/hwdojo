@@ -14,6 +14,7 @@ modules:
     items:
       - lesson: inside-an-image
       - lesson: filesystems-and-extraction
+      - lesson: encrypted-and-signed-images
   - slug: read-it
     title: Reading what's inside
     items:

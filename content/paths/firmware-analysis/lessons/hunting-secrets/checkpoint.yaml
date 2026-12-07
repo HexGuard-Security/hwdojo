@@ -39,3 +39,23 @@ questions:
       - { id: delete, text: "Delete the file from the image" }
     answer: trace
     explanation: A sample or example file may never be used. Follow where a value is read and whether that code runs at boot before treating it as a real credential. It's plain text, so there's nothing to crack.
+  - id: authkeys
+    kind: single
+    prompt: You find /root/.ssh/authorized_keys with one ssh-ed25519 key in a firmware update's root filesystem. Why does it matter?
+    options:
+      - { id: login, text: "Whoever holds the matching private key can log in as root on every unit that runs this firmware, if SSH is enabled" }
+      - { id: nothing, text: "It doesn't: it's a public key" }
+      - { id: owner, text: "It lets the device's owner log in" }
+      - { id: tls, text: "It's the web interface's certificate" }
+    answer: login
+    explanation: "A public key in authorized_keys grants access to the holder of its private key; shipped in the firmware, it's on every unit."
+  - id: base64
+    kind: single
+    prompt: A config file contains a long string of letters, digits, + and / ending in ==. What's a sensible first step?
+    options:
+      - { id: decode, text: "Decode it with base64 -d and see what it contains" }
+      - { id: crack, text: "Try to crack it as a password hash" }
+      - { id: ignore, text: "Ignore it: it's random" }
+      - { id: delete, text: "Delete it from the image" }
+    answer: decode
+    explanation: "That pattern is base64. Keys, certificates and passwords are often stored base64-encoded."

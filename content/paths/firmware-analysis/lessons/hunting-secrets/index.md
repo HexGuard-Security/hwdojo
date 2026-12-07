@@ -1,7 +1,7 @@
 ---
 title: "Hunting for secrets"
 summary: Where firmware hides passwords, keys, certificates and tokens, how to search an extracted filesystem for them, and how to judge what a find really means.
-minutes: 8
+minutes: 17
 status: draft
 ---
 ## Why secrets end up in firmware
@@ -45,6 +45,19 @@ Private keys and certificates are easy to spot because they're mostly stored in 
 
 A **certificate** is public by design. A **private key** is not. The interesting question is what a key is for: an HTTPS key for the device's own web interface, an SSH host key, a key that decrypts firmware updates, or a client key that authenticates the device to the vendor's cloud.
 
+### Less obvious places
+
+| Where | What turns up | How to read it |
+| --- | --- | --- |
+| Bootloader environment partition (`u-boot-env`) | Boot arguments, sometimes a console password, server addresses | `strings`, or `fw_printenv` with a config pointing at the dump; the first 4 bytes are a CRC |
+| NVRAM or "factory" defaults | Default admin and Wi-Fi passwords, per-model settings | Often `key=value` text; `strings` |
+| `factory`, `calibration` or `art` partitions | MAC addresses, serial numbers, per-device keys and certificates | Hex view; compare two units |
+| SQLite databases (`*.db`) | Users, paired devices, cloud tokens | `sqlite3 file.db .dump` |
+| Web interface JavaScript | Hidden pages, API endpoints, client-side "checks" with hardcoded values | Read it; search for `password`, `admin`, `debug` |
+| CGI programs and web servers | Hardcoded backdoor accounts, debug parameters | `strings`, then a disassembler |
+| Cloud client configuration (`cloud.ini`, `*.json`) | Server names, device secrets, MQTT credentials | Read it |
+| The writable overlay on a chip dump | The owner's settings: changed passwords, Wi-Fi keys | As above; this is per-device |
+
 ## Searching systematically
 
 Reading every file by hand doesn't scale. A few commands, run from the top of the extracted filesystem, find most of it:
@@ -67,6 +80,25 @@ Secrets also hide inside **compiled programs**, where `grep` on file names won't
 strings -n 6 usr/sbin/vendor_daemon | grep -iE "pass|key|token|admin|root"
 ```
 
+Secrets that aren't text are harder. Look for:
+
+- **Base64**: long runs of `A–Z a–z 0–9 + /` ending in `=` or `==`. Decode with `base64 -d`; keys and certificates are often stored this way.
+- **Simple obfuscation**: a string XORed with one byte, or reversed. A program that "decodes" a password before using it is easy to follow in a disassembler, and the [Reverse a door lock's PIN](lab:reverse-the-pin) Lab is exactly this.
+- **Raw key material**: 16 or 32 bytes of high-entropy data next to a call into a crypto library (`AES_set_decrypt_key`, `mbedtls_aes_setkey_dec`). The function that uses a key leads you to the key.
+
+Well-known token formats are easy to search for, because they have fixed prefixes:
+
+| Looks like | Probably |
+| --- | --- |
+| `-----BEGIN … PRIVATE KEY-----` | A private key in PEM format |
+| `AKIA` followed by 16 capitals and digits | An AWS access key ID (with a secret key nearby) |
+| `AIza` followed by 35 characters | A Google API key |
+| `eyJ` … `.` … `.` | A JSON Web Token: base64-encoded JSON, readable once decoded |
+| 32 or 64 hex characters | An MD5 or SHA-256 hash, or a hex-encoded key |
+| `ssh-rsa AAAA…` or `ssh-ed25519 AAAA…` | An SSH public key (an `authorized_keys` entry: who is allowed in) |
+
+An `authorized_keys` file in a root account's home is a quiet finding of its own: it lets whoever holds the matching private key log in, on every unit.
+
 Community scripts such as **firmwalker** bundle dozens of these searches, and general-purpose secret scanners look for known token formats, such as cloud provider keys. They're good starting points, but they find candidates, not conclusions. Every hit needs a human look.
 
 ## Judging what you found
@@ -84,6 +116,28 @@ Comparing two dumps from two units of the same product answers this quickly. If 
 
 **3. What does it open?** A root password matters if there's a console or network service that accepts it. A TLS private key matters if it protects traffic someone could intercept. A cloud token matters if it reaches more than one customer's data.
 
+## A worked example
+
+In the camera filesystem from the previous Lesson:
+
+```
+$ grep -rlE "BEGIN (RSA |EC |)PRIVATE KEY" squashfs-root
+squashfs-root/etc/ssl/device.key
+$ grep -v nologin squashfs-root/etc/passwd
+root:x:0:0:root:/root:/bin/sh
+$ grep root squashfs-root/etc/shadow
+root:$1$Xy7…:18900:0:99999:7:::
+$ strings -n 6 squashfs-root/usr/bin/cloudd | grep -iE "key|secret|mqtt"
+mqtt://iot.vendor-cloud.example:1883
+device_secret=%s
+```
+
+Judging each:
+
+- `/etc/ssl/device.key` is in the root filesystem, so it's **shared by every camera**. Its certificate (next to it) says it's the TLS key for the camera's local web interface: anyone with the firmware can impersonate any camera's web page to its owner. A finding.
+- `root` has an MD5-crypt hash and a real shell. Whether it matters depends on whether any service accepts it: the next Lesson checks for telnet or SSH at boot.
+- `cloudd` connects to MQTT on port **1883**: plain text. The `device_secret` comes from elsewhere (the `%s`), so look in the JFFS2 area's `cloud.ini`: per device, but sent unencrypted.
+
 ## Handling what you find
 
 Secrets from firmware can unlock real devices and real services that belong to other people. Treat them with care:
@@ -97,9 +151,16 @@ Secrets from firmware can unlock real devices and real services that belong to o
 
 [From flash dump to console login](lab:dump-to-login) gives you a home router with a console that asks for a login. Dump its flash, unpack the root filesystem on your own machine, find the account a technician uses and where its password is set, then log in on the console.
 
+## Going further
+
+- Compare two chip dumps of the same model: every byte that differs outside the writable area is per-device data worth understanding.
+- Write your own short search script for the patterns you use most, and run it on every new filesystem.
+
 ## Recap
 
 - Start with `/etc/passwd` and `/etc/shadow`, start-up scripts, configuration files and PEM keys.
 - Search with `grep`, `find` and `strings`; scanners find candidates, not conclusions.
 - For every find, ask whether it's used, whether it's shared by every unit, and what it opens.
 - Shared secrets are the serious ones. Use what you find only on devices you're authorised to test, and report what affects others.
+- Look beyond `/etc`: bootloader environment, factory partitions, databases, web JavaScript, cloud configs and the writable overlay.
+- Recognise base64, simple obfuscation and fixed-prefix tokens; follow crypto calls to raw keys.

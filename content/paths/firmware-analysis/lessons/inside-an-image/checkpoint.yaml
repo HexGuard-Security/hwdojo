@@ -34,3 +34,23 @@ questions:
     prompt: You'll cut a part out with dd, using bs=1. binwalk lists the part at 0x40000. What decimal number goes after skip= ?
     accepted: ["262144"]
     explanation: 0x40000 is 4 × 65,536 = 262,144. With bs=1, skip counts bytes, so dd starts copying 262,144 bytes into the file.
+  - id: crc
+    kind: single
+    prompt: A uImage header carries a CRC32 of its data. What does that protect against?
+    options:
+      - { id: accident, text: "Accidental corruption only: anyone can recompute it for a modified kernel" }
+      - { id: tamper, text: "Tampering: only the vendor can produce a valid CRC" }
+      - { id: read, text: "Reading the kernel" }
+      - { id: nothing, text: "Nothing at all: the bootloader ignores it" }
+    answer: accident
+    explanation: "A CRC is a checksum, not a signature; it has no key."
+  - id: arch
+    kind: single
+    prompt: You've extracted a filesystem. What's the quickest way to find the device's CPU architecture?
+    options:
+      - { id: file, text: "Run file on one of its executables, such as busybox" }
+      - { id: size, text: "Look at the image size" }
+      - { id: entropy, text: "Run an entropy scan" }
+      - { id: guess, text: "Assume it's x86" }
+    answer: file
+    explanation: "ELF headers record the architecture and endianness, and file prints them."

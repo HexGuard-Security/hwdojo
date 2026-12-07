@@ -39,3 +39,23 @@ questions:
       - { id: size, text: "Assuming the largest file is always the vendor's" }
     answer: [names, started, strings]
     explanation: "Names, what the start-up scripts launch, and their strings all point to custom code. File size says nothing reliable: BusyBox and libraries are often the largest files."
+  - id: conditional
+    kind: single
+    prompt: "rcS contains: [ -f /mnt/mtd/debug ] && telnetd -l /bin/sh &. /mnt/mtd is the writable partition. What does that mean?"
+    options:
+      - { id: shell, text: "Creating that file turns on a telnet root shell with no login at the next boot" }
+      - { id: safe, text: "Nothing: the file never exists in production" }
+      - { id: log, text: "It writes debug logs" }
+      - { id: ssh, text: "It enables SSH with a password" }
+    answer: shell
+    explanation: "telnetd -l /bin/sh skips the login. Whoever can create the file, for example through a file-write bug, gets an open root shell."
+  - id: dangerous
+    kind: single
+    prompt: A CGI program's strings include "ping -c 1 %s" and it imports system. What should you look at next?
+    options:
+      - { id: input, text: "Where %s comes from and whether it's filtered before reaching system()" }
+      - { id: ping, text: "Whether ping is installed" }
+      - { id: size, text: "The program's file size" }
+      - { id: nothing, text: "Nothing: ping is harmless" }
+    answer: input
+    explanation: "Request data reaching a shell command unfiltered is command injection; confirm in a disassembler and test on your own device."
