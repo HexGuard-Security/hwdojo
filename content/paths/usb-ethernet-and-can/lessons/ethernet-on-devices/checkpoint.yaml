@@ -39,3 +39,23 @@ questions:
       - { id: radio, text: "They use radio" }
     answer: auth
     explanation: Designed for closed networks, many trust any message that arrives.
+  - id: phyid
+    kind: single
+    prompt: Which MDIO registers identify a PHY chip's manufacturer and model?
+    options:
+      - { id: two-three, text: "Registers 2 and 3, the PHY Identifier" }
+      - { id: zero, text: "Register 0, Basic Control" }
+      - { id: one, text: "Register 1, Basic Status" }
+      - { id: none, text: "None: PHYs can't be identified" }
+    answer: two-three
+    explanation: "Registers 2 and 3 hold the OUI and model number on every standard PHY."
+  - id: modbus-port
+    kind: single
+    prompt: A port scan of your own controller shows TCP 502 open. What does that tell you?
+    options:
+      - { id: modbus, text: "It speaks Modbus/TCP, which has no authentication: anyone who can reach it can read and write values" }
+      - { id: web, text: "It has a web interface" }
+      - { id: ssh, text: "It runs SSH" }
+      - { id: secure, text: "It uses TLS" }
+    answer: modbus
+    explanation: "Port 502 is Modbus/TCP, designed for closed networks without authentication."

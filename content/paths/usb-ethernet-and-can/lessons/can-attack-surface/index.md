@@ -1,7 +1,7 @@
 ---
 title: The CAN attack surface
 summary: What an attacker on a CAN bus can do, how they get there, and the defences that newer vehicles and machines add.
-minutes: 8
+minutes: 12
 status: draft
 ---
 ## Being on the bus is the hard part
@@ -25,6 +25,28 @@ Because CAN has no authentication, any node can send any message. The question t
 - **Intrusion detection** that notices frames arriving at the wrong rate or from the wrong place.
 - **Hardened diagnostics:** strong security access and diagnostics allowed only in safe states.
 
+## Defences in more depth
+
+| Defence | How it works | What it stops | Limits |
+| --- | --- | --- | --- |
+| Gateways and segmentation | Separate buses per domain; the gateway forwards only listed IDs in allowed directions | A compromised infotainment unit reaching powertrain or brakes | Only as good as its forwarding rules and its own software |
+| Message authentication (AUTOSAR SecOC) | Each protected frame carries a truncated MAC and a freshness value (counter or time), computed with a key shared by sender and receivers | Forged and replayed frames on protected IDs | Uses payload space; key management across ECUs is hard |
+| Intrusion detection | Watches frame timing, rates and contents against what's normal | Many injection and flooding patterns, by detection rather than prevention | False positives; needs a response plan |
+| Hardened diagnostics | Security access with per-ECU keys held in a hardware security module, or certificate-based authentication (UDS service 0x29); diagnostics only when stationary | Using diagnostics to read or write ECU memory | Leaked keys or weak algorithms undo it |
+| Secure boot and signed updates on ECUs | As in [Secure boot](lesson:embedded-security/secure-boot) | Persistent changes to an ECU's firmware | Doesn't stop runtime message injection |
+
+For vehicles, the standards **ISO/SAE 21434** (cybersecurity engineering) and **UNECE R155** (a type-approval requirement in many countries) now require manufacturers to manage these risks across a vehicle's life. Industrial CAN systems (CANopen, J1939 machinery) mostly rely on physical isolation, because their protocols have little or no security built in.
+
+## Assessing a product's CAN design
+
+Much of an assessment can be done from documentation and passive listening:
+
+- Which buses exist, and which ECUs or nodes sit on each? Is anything internet-connected on the same bus as safety functions?
+- Which IDs cross the gateway, in which direction?
+- Are safety-relevant messages authenticated, and how are keys provisioned?
+- How is diagnostic access protected, and in which vehicle or machine states is it allowed?
+- What does a node do when it sees unexpected traffic or errors?
+
 ## Testing responsibly
 
 Never inject frames into a vehicle being driven or a machine in use. Work on a bench setup (ECUs on a table with a power supply) or a stationary vehicle you own, and know how to disconnect quickly. Safety-critical systems can behave in ways you don't expect.
@@ -39,3 +61,4 @@ Never inject frames into a vehicle being driven or a machine in use. Work on a b
 - On the bus: inject frames, use diagnostics behind security access, or deny service through arbitration or error counters.
 - Gateways, message authentication, intrusion detection and hardened diagnostics are the defences.
 - Test on the bench or a stationary vehicle you own, never on a moving one.
+- Gateways, SecOC, intrusion detection, hardened diagnostics and signed ECU firmware each stop different things; ISO/SAE 21434 and UNECE R155 now require managing these risks.

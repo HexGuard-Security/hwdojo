@@ -39,3 +39,23 @@ questions:
       - { id: cut, text: "Cut the wires one by one" }
     answer: change
     explanation: Changing one input and watching is the safe, passive way to map a bus.
+  - id: busoff
+    kind: single
+    prompt: A CAN node's transmit error counter climbs past 255. What happens?
+    options:
+      - { id: busoff, text: "It goes bus-off and stops transmitting" }
+      - { id: faster, text: "It switches to a faster bitrate" }
+      - { id: reset, text: "The whole bus resets" }
+      - { id: nothing, text: "Nothing: the counter is only for logging" }
+    answer: busoff
+    explanation: "CAN isolates faulty nodes: error-active below 128, error-passive above, bus-off above 255 on transmit."
+  - id: listen-only
+    kind: single
+    prompt: Why use your adapter's listen-only mode when first connecting to an unfamiliar bus?
+    options:
+      - { id: passive, text: "It guarantees you never transmit anything, not even acknowledgements, so you can't disturb the bus" }
+      - { id: faster, text: "It captures faster" }
+      - { id: decode, text: "It decodes messages automatically" }
+      - { id: power, text: "It powers the bus" }
+    answer: passive
+    explanation: "Even ACK bits are transmissions; listen-only keeps your first look entirely passive."

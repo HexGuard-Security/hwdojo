@@ -39,3 +39,23 @@ questions:
       - { id: rental, text: "On a rental car" }
     answer: bench
     explanation: Injected frames can make safety-critical systems behave unexpectedly.
+  - id: secoc
+    kind: single
+    prompt: What does AUTOSAR SecOC add to a protected CAN frame?
+    options:
+      - { id: mac, text: "A truncated MAC and a freshness value, so receivers can reject forged or replayed frames" }
+      - { id: encrypt, text: "Full encryption of the frame, hiding its ID" }
+      - { id: speed, text: "A faster bitrate" }
+      - { id: address, text: "A sender address field" }
+    answer: mac
+    explanation: "SecOC authenticates frames with a key shared by sender and receivers, plus a counter or time so old frames fail."
+  - id: gateway-segments
+    kind: single
+    prompt: Why does a vehicle gateway matter if an infotainment unit is compromised?
+    options:
+      - { id: forward, text: "It forwards only allowed IDs between buses, so the infotainment bus can't send brake or steering messages" }
+      - { id: cellular, text: "It blocks the cellular connection" }
+      - { id: none, text: "It doesn't: all buses are joined" }
+      - { id: speed, text: "It slows the bus down" }
+    answer: forward
+    explanation: "Segmentation limits what a compromised node on one bus can reach."

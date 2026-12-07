@@ -39,3 +39,23 @@ questions:
       - { id: none, text: "They can't be found" }
     answer: fuzz
     explanation: Every descriptor field is device-controlled input, and fuzzing explores the malformed cases.
+  - id: autorun
+    kind: single
+    prompt: A router offers to install firmware from any file with the right name on a USB stick. What's the key question?
+    options:
+      - { id: sig, text: "Whether it verifies the file's signature before installing it" }
+      - { id: size, text: "Whether the stick is big enough" }
+      - { id: speed, text: "Whether the port is USB 3" }
+      - { id: name, text: "Whether the file name is case-sensitive" }
+    answer: sig
+    explanation: "A USB update path is an update path: without signature checks, anyone with physical access can install their own firmware."
+  - id: classes
+    kind: single
+    prompt: Why recommend that a product's USB host port load only the device classes it needs?
+    options:
+      - { id: surface, text: "Every extra driver is more code parsing data from devices anyone can plug in" }
+      - { id: power, text: "To save power" }
+      - { id: speed, text: "To make storage faster" }
+      - { id: cost, text: "Drivers cost money" }
+    answer: surface
+    explanation: "Each class driver parses descriptors and data under the device's control; fewer drivers, smaller attack surface."

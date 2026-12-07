@@ -39,3 +39,23 @@ questions:
       - { id: nowhere, text: "Nowhere" }
     answer: serial
     explanation: CDC is serial over USB; the console may be there, no soldering needed.
+  - id: vendor-request
+    kind: single
+    prompt: In a capture of a vendor's update tool, control transfers have bmRequestType set to "vendor". What are they?
+    options:
+      - { id: vendor, text: "The manufacturer's own commands, often for factory, memory or update functions" }
+      - { id: standard, text: "Standard requests every device supports" }
+      - { id: hid, text: "Keyboard presses" }
+      - { id: power, text: "Power negotiation" }
+    answer: vendor
+    explanation: "Vendor requests are defined by the manufacturer, which is why they're where hidden functions live."
+  - id: dfu-mode
+    kind: single
+    prompt: lsusb shows a device in "DFU Mode" with an interface string describing internal flash. What should you check next?
+    options:
+      - { id: rdp, text: "Whether the chip's readout protection stops DFU from reading the flash" }
+      - { id: speed, text: "Its USB speed" }
+      - { id: nothing, text: "Nothing: DFU only writes" }
+      - { id: hid, text: "Whether it's a keyboard" }
+    answer: rdp
+    explanation: "A ROM DFU mode can read and write flash unless the chip's protection is set."
