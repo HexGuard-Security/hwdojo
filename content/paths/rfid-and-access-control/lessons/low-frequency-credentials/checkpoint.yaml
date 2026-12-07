@@ -1,0 +1,61 @@
+questions:
+  - id: fc
+    kind: short
+    prompt: "A 26-bit H10301 credential is 0 00000101 0000001111101000 1. What's its facility code? (number only)"
+    accepted: ["5"]
+    explanation: "Bits 2–9 are 00000101, which is 5. The card number is 0x03E8 = 1,000."
+  - id: cn
+    kind: short
+    prompt: "In the same credential, 0 00000101 0000001111101000 1, what's the card number? (number only)"
+    accepted: ["1000", "1,000"]
+    explanation: "Bits 10–25 are 0000 0011 1110 1000 = 0x03E8 = 1,000."
+  - id: secret
+    kind: single
+    prompt: What does a reader verify when it reads an EM4100 or HID Prox credential?
+    options:
+      - { id: number, text: "Only that the number it received is enrolled: there's no secret to check" }
+      - { id: crypto, text: "A cryptographic signature" }
+      - { id: challenge, text: "The card's answer to a random challenge" }
+      - { id: pin, text: "A PIN stored on the card" }
+    answer: number
+    explanation: "ID-only credentials are a number; anything transmitting it is accepted."
+  - id: format
+    kind: single
+    prompt: A site upgrades from 26-bit to 37-bit HID Prox cards. What does that change?
+    options:
+      - { id: collisions, text: "More possible numbers and fewer collisions, but no secret: cards are copied as easily" }
+      - { id: secure, text: "Cards can no longer be copied" }
+      - { id: crypto, text: "It adds encryption" }
+      - { id: range, text: "It increases read range" }
+    answer: collisions
+    explanation: "Format size adds bits, not cryptography."
+  - id: em4100
+    kind: single
+    prompt: Why does an EM4100 frame start with nine 1s?
+    options:
+      - { id: sync, text: "So the reader can find the start: the row parity makes nine 1s in a row impossible elsewhere" }
+      - { id: power, text: "To charge the tag" }
+      - { id: secret, text: "It's the tag's password" }
+      - { id: version, text: "It's the version number" }
+    answer: sync
+    explanation: "The header marks the frame boundary in a continuous stream."
+  - id: dual
+    kind: single
+    prompt: A building has moved to DESFire cards, but the new cards also contain an LF chip. What should you check?
+    options:
+      - { id: lfread, text: "Whether any reader still accepts the LF half, which can be copied" }
+      - { id: nothing, text: "Nothing; DESFire makes the card secure" }
+      - { id: colour, text: "The card's colour" }
+      - { id: battery, text: "The card's battery" }
+    answer: lfread
+    explanation: "Dual-technology cards are only as strong as the weakest technology a reader accepts."
+  - id: recommend
+    kind: multiple
+    prompt: "A client can't replace their LF system this year. What can reduce risk meanwhile? Choose all that apply."
+    options:
+      - { id: pin, text: "Add a PIN at readers on sensitive doors" }
+      - { id: enrol, text: "Enrol individual card numbers instead of accepting any card with the facility code" }
+      - { id: print, text: "Stop printing card numbers on the cards" }
+      - { id: format, text: "Switch to a longer Wiegand format and consider the problem solved" }
+    answer: [pin, enrol, print]
+    explanation: "A longer format doesn't add a secret."

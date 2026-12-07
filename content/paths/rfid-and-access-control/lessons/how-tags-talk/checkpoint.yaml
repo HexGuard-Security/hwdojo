@@ -1,0 +1,56 @@
+questions:
+  - id: power
+    kind: single
+    prompt: How does a passive 13.56 MHz card get the energy to run its chip?
+    options:
+      - { id: field, text: "Its coil picks up the reader's magnetic field, which it rectifies into DC" }
+      - { id: battery, text: "From a thin battery in the card" }
+      - { id: light, text: "From light through a solar cell" }
+      - { id: motion, text: "From being tapped" }
+    answer: field
+    explanation: "That's inductive coupling, and it's why range is short."
+  - id: loadmod
+    kind: single
+    prompt: How does a passive tag send data back to the reader?
+    options:
+      - { id: load, text: "By switching a load across its coil, which the reader sees as a small change in its antenna" }
+      - { id: transmit, text: "With its own transmitter" }
+      - { id: bluetooth, text: "Over Bluetooth" }
+      - { id: none, text: "It can't; tags only receive" }
+    answer: load
+    explanation: "Load modulation lets the tag talk through the reader's own field."
+  - id: band
+    kind: single
+    prompt: "An office door reader works with older key fobs that a phone's NFC can't read at all. What frequency do the fobs most likely use?"
+    options:
+      - { id: lf, text: "125 kHz (LF)" }
+      - { id: hf, text: "13.56 MHz (HF)" }
+      - { id: uhf, text: "900 MHz (UHF)" }
+      - { id: wifi, text: "2.4 GHz" }
+    answer: lf
+    explanation: "Phones' NFC works at 13.56 MHz only; older access fobs are often 125 kHz."
+  - id: subcarrier
+    kind: short
+    prompt: "An ISO 14443 card answers on a subcarrier at 13.56 MHz ÷ 16. What frequency is that, in kHz? (number only, rounded)"
+    accepted: ["847", "848", "847.5"]
+    explanation: "13,560 kHz ÷ 16 = 847.5 kHz."
+  - id: uhf
+    kind: single
+    prompt: Why can UHF tags be read at several metres while HF cards work at a few centimetres?
+    options:
+      - { id: backscatter, text: "UHF tags reflect the reader's radio wave (backscatter) instead of relying on near-field magnetic coupling" }
+      - { id: battery, text: "UHF tags have batteries" }
+      - { id: bigger, text: "UHF tags are bigger" }
+      - { id: lower, text: "UHF uses a lower frequency" }
+    answer: backscatter
+    explanation: "Magnetic near-field coupling falls off very steeply with distance."
+  - id: eaves
+    kind: single
+    prompt: Which is generally easier at a distance?
+    options:
+      - { id: listen, text: "Receiving a legitimate reader's exchange with a card" }
+      - { id: power, text: "Powering and reading a card from across a room" }
+      - { id: same, text: "They're equally hard" }
+      - { id: neither, text: "Neither is possible at any distance" }
+    answer: listen
+    explanation: "The reader's strong signal carries further than the field needed to power a card."

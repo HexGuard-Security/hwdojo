@@ -1,0 +1,71 @@
+questions:
+  - id: authority
+    kind: single
+    prompt: A tenant's IT manager asks you to test the building's door readers. Who must authorise it?
+    options:
+      - { id: owner, text: "The building owner or whoever runs the access control system, in writing" }
+      - { id: tenant, text: "The tenant's IT manager is enough" }
+      - { id: guard, text: "The security guard on duty" }
+      - { id: none, text: "Nobody; readers are public" }
+    answer: owner
+    explanation: "The system and its doors may protect others; the tenant can't authorise testing them."
+  - id: uidtest
+    kind: single
+    prompt: How do you test whether a reader checks only a card's UID?
+    options:
+      - { id: copy, text: "Present a UID-writable card or emulator carrying your own engagement card's UID and see whether it's accepted" }
+      - { id: staff, text: "Borrow a staff badge and copy it" }
+      - { id: guess, text: "Guess from the reader's colour" }
+      - { id: break, text: "Remove the reader's antenna" }
+    answer: copy
+    explanation: "Only engagement credentials, and only ones you're authorised to use."
+  - id: weakest
+    kind: single
+    prompt: A site issues DESFire EV3 cards, but every reader sends a plain number over Wiegand and has no monitored tamper switch. What limits its security?
+    options:
+      - { id: link, text: "The Wiegand link: card numbers on the wires can be recorded and replayed unnoticed" }
+      - { id: card, text: "Nothing: DESFire EV3 makes it secure" }
+      - { id: colour, text: "The readers' colour" }
+      - { id: controller, text: "Only the controller's password" }
+    answer: link
+    explanation: "The weakest layer sets the strength."
+  - id: critical
+    kind: single
+    prompt: Which finding usually rates highest?
+    options:
+      - { id: ctrl, text: "The door controller's management interface uses default credentials and is reachable from the office network" }
+      - { id: seq, text: "Card numbers are sequential" }
+      - { id: logo, text: "Readers show the vendor's logo" }
+      - { id: led, text: "Reader LEDs are green" }
+    answer: ctrl
+    explanation: "It gives control of every door at once."
+  - id: revoke
+    kind: single
+    prompt: Why test revocation with an engagement card?
+    options:
+      - { id: offline, text: "Offline readers or sync delays can leave revoked cards working at some doors" }
+      - { id: crypto, text: "To break its cryptography" }
+      - { id: range, text: "To measure read range" }
+      - { id: battery, text: "To check the card's battery" }
+    answer: offline
+    explanation: "Departing staff keeping access is a common, serious finding."
+  - id: roadmap
+    kind: single
+    prompt: Which belongs in the first, "now" phase of a roadmap?
+    options:
+      - { id: now, text: "Changing controller credentials and monitoring tamper alarms" }
+      - { id: cards, text: "Replacing every card and reader in the building" }
+      - { id: wiegand, text: "Rewiring every door for OSDP" }
+      - { id: nothing, text: "Waiting for next year's budget" }
+    answer: now
+    explanation: "Cheap configuration and monitoring fixes come first; hardware replacement follows."
+  - id: safety
+    kind: single
+    prompt: Which is outside the limits of an access control assessment unless explicitly agreed with the site's safety officer?
+    options:
+      - { id: fire, text: "Changing fire-exit hardware or fail-safe locking" }
+      - { id: read, text: "Reading your own engagement card" }
+      - { id: scan, text: "Scanning the controller's management interface, as scoped" }
+      - { id: report, text: "Writing the report" }
+    answer: fire
+    explanation: "Life-safety systems must never be compromised by testing."
