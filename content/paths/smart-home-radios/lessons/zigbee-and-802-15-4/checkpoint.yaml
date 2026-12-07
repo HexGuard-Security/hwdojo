@@ -39,3 +39,23 @@ questions:
       - { id: update, text: "It signs firmware updates" }
     answer: unique
     explanation: "A unique link key derived from the install code means a captured join no longer reveals the network key."
+  - id: wifi-overlap
+    kind: single
+    prompt: A home's Wi-Fi uses channel 6. Which 802.15.4 channels does it overlap?
+    options:
+      - { id: ch16, text: "Roughly 16 to 19" }
+      - { id: ch11, text: "11 to 14" }
+      - { id: ch25, text: "25 and 26" }
+      - { id: none, text: "None: they use different bands" }
+    answer: ch16
+    explanation: "Wi-Fi channel 6 is centred on 2437 MHz and about 20 MHz wide, covering 802.15.4 channels 16 to 19."
+  - id: wireshark-key
+    kind: single
+    prompt: Captured Zigbee frames on your own network show encrypted NWK payloads. What lets Wireshark decode them into cluster commands?
+    options:
+      - { id: netkey, text: "Adding the network key to Wireshark's Zigbee preferences" }
+      - { id: channel, text: "Capturing on a different channel" }
+      - { id: pan, text: "Knowing the PAN ID" }
+      - { id: nothing, text: "Nothing: Zigbee can't be decoded" }
+    answer: netkey
+    explanation: "The network key encrypts NWK payloads; with it, Wireshark decrypts and dissects them."

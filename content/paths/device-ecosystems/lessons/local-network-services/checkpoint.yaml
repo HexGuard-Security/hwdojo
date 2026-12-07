@@ -39,3 +39,23 @@ questions:
       - { id: power, text: "It uses more power" }
     answer: web
     explanation: "Your browser is on the LAN too, and can be made to send requests to local devices."
+  - id: undocumented
+    kind: single
+    prompt: A scan of your own recorder shows a port that no documentation mentions, opened by a program called debugd. What's the next step?
+    options:
+      - { id: firmware, text: "Read debugd in the firmware to see what the port offers and how it authenticates" }
+      - { id: ignore, text: "Ignore it" }
+      - { id: vendor, text: "Scan the vendor's servers for it" }
+      - { id: reset, text: "Factory-reset the recorder" }
+    answer: firmware
+    explanation: "Undocumented ports opened by debug programs are prime findings; the firmware explains them."
+  - id: rebinding
+    kind: single
+    prompt: Why should a device's web interface check the Host header of each request?
+    options:
+      - { id: rebind, text: "To resist DNS rebinding, where a malicious website's name is pointed at the device's LAN address" }
+      - { id: speed, text: "To speed up responses" }
+      - { id: cache, text: "To improve caching" }
+      - { id: none, text: "It shouldn't" }
+    answer: rebind
+    explanation: "DNS rebinding lets a web page reach LAN devices under its own name; rejecting unexpected Host values blocks it."

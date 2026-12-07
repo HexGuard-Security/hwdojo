@@ -39,3 +39,23 @@ questions:
       - { id: mood, text: "How you feel about it" }
     answer: [threat, method, risk]
     explanation: Threat, method and risk (plus needs and pass criteria) make a test reviewable.
+  - id: trace
+    kind: single
+    prompt: Why give every test in a plan the threat it covers and a pass criterion?
+    options:
+      - { id: trace, text: "So each result traces from the threat model to the report, and pass or fail is decided in advance" }
+      - { id: length, text: "To make the plan longer" }
+      - { id: legal, text: "It's a legal requirement" }
+      - { id: none, text: "There's no benefit" }
+    answer: trace
+    explanation: "Traceability shows what was covered; a pass criterion stops results being judged after the fact."
+  - id: out-of-scope
+    kind: single
+    prompt: A firmware dump reveals a cloud API token, but the vendor's cloud is out of scope. What should you do?
+    options:
+      - { id: stop, text: "Record it, stop, and ask the client before doing anything with it" }
+      - { id: test, text: "Try it against their servers to confirm it works" }
+      - { id: publish, text: "Publish it" }
+      - { id: ignore, text: "Ignore it" }
+    answer: stop
+    explanation: "Using it without agreement would be unauthorised access; the client decides whether to extend scope."

@@ -39,3 +39,23 @@ questions:
       - { id: none, text: "It doesn't matter" }
     answer: separate
     explanation: Others can draw their own conclusions from accurate observations.
+  - id: readonly
+    kind: single
+    prompt: Why keep original dumps in a read-only folder with a SHA256SUMS file?
+    options:
+      - { id: unchanged, text: "So you can show at any time that the evidence hasn't been altered" }
+      - { id: space, text: "To save disk space" }
+      - { id: speed, text: "To make analysis faster" }
+      - { id: none, text: "There's no reason" }
+    answer: unchanged
+    explanation: "Hashes recorded at capture, and files that can't be modified, make the evidence verifiable."
+  - id: notebook
+    kind: single
+    prompt: Which notebook entry is most useful later?
+    options:
+      - { id: full, text: "Timestamped, with the set-up, filenames, hashes, photo references and the result" }
+      - { id: short, text: "\"Dumped flash, found key\"" }
+      - { id: none, text: "No entry: the files speak for themselves" }
+      - { id: memory, text: "A summary written from memory at the end of the week" }
+    answer: full
+    explanation: "Enough detail that someone else could repeat every step is what makes a finding reproducible."

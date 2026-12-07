@@ -39,3 +39,23 @@ questions:
       - { id: never, text: "You shouldn't" }
     answer: thorough
     explanation: Knowing what works is as useful as knowing what doesn't.
+  - id: cvss-chain
+    kind: single
+    prompt: A key shared by every unit is read from one unit's flash. CVSS rates the attack vector as Physical. What should the finding also explain?
+    options:
+      - { id: chain, text: "That the key then affects every other unit, often reachable remotely, so the real impact is much wider" }
+      - { id: nothing, text: "Nothing: the score says it all" }
+      - { id: price, text: "The price of the unit" }
+      - { id: tools, text: "Only the tools used" }
+    answer: chain
+    explanation: "Scores can understate hardware findings whose impact spreads beyond the device that was opened."
+  - id: parts
+    kind: multiple
+    prompt: Which belong in every written finding? Select all that apply.
+    options:
+      - { id: title, text: "A specific title and a severity with its reason" }
+      - { id: steps, text: "Affected versions and steps to reproduce" }
+      - { id: rec, text: "Evidence and a recommendation" }
+      - { id: blame, text: "The name of the engineer responsible" }
+    answer: [title, steps, rec]
+    explanation: "A finding answers what, how bad, which units, how to reproduce, how we know and what to do; blame isn't part of it."

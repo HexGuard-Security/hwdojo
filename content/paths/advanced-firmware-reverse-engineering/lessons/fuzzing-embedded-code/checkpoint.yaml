@@ -39,3 +39,23 @@ questions:
       - { id: device, text: "It should run on the device" }
     answer: harness
     explanation: "Fix the harness or seed it with valid inputs so the fuzzer can get past the first check."
+  - id: seeds
+    kind: single
+    prompt: Why seed a fuzzer with real captured packets?
+    options:
+      - { id: deep, text: "Valid inputs get past the first checks immediately, so mutations explore deeper code" }
+      - { id: legal, text: "It's required by law" }
+      - { id: faster, text: "It makes each run faster" }
+      - { id: none, text: "Seeds make no difference" }
+    answer: deep
+    explanation: "Random inputs rarely pass headers and checksums; real ones start the fuzzer where it matters."
+  - id: asan
+    kind: single
+    prompt: What does compiling a harness with AddressSanitizer add?
+    options:
+      - { id: detect, text: "It stops at the first out-of-bounds or use-after-free access and reports the exact line" }
+      - { id: speed, text: "It makes the program faster" }
+      - { id: coverage, text: "It replaces coverage guidance" }
+      - { id: none, text: "Nothing on embedded code" }
+    answer: detect
+    explanation: "Sanitizers turn silent memory corruption into immediate, precise reports."

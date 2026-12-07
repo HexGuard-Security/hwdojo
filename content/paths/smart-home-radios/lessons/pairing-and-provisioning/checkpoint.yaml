@@ -39,3 +39,23 @@ questions:
       - { id: update, text: "It's when firmware updates are installed" }
     answer: trust
     explanation: "A device with no keys yet has to take someone's word; the question is whose."
+  - id: strongest
+    kind: single
+    prompt: Which provisioning method protects credentials from a passive listener and authenticates the device?
+    options:
+      - { id: pake, text: "A PAKE using a setup code on the device, plus device attestation (as in Matter)" }
+      - { id: openap, text: "An open soft AP with plain HTTP" }
+      - { id: broadcast, text: "Broadcast packet-length encoding" }
+      - { id: justworks, text: "BLE Just Works" }
+    answer: pake
+    explanation: "The setup code authenticates the exchange without revealing keys; attestation proves the device is genuine."
+  - id: claim-token
+    kind: single
+    prompt: After a factory reset, a plug's flash no longer holds the Wi-Fi password but still holds its cloud claim token. What's the risk?
+    options:
+      - { id: inherit, text: "A second-hand buyer's device stays bound to the previous owner's account, or the token can be misused" }
+      - { id: none, text: "None: the Wi-Fi password is gone" }
+      - { id: battery, text: "Higher power use" }
+      - { id: range, text: "Shorter range" }
+    answer: inherit
+    explanation: "A reset should clear account bindings and tokens as well as network credentials."

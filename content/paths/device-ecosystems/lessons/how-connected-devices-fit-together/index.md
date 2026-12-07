@@ -1,7 +1,7 @@
 ---
 title: How a connected device fits together
 summary: The parts of a typical connected product (device, hub, cloud, app, update service), the trust between them, and how to map them before testing.
-minutes: 8
+minutes: 13
 status: draft
 ---
 ## More than a box
@@ -38,9 +38,42 @@ Before testing, draw the system. Sources:
 
 Then mark what you own (the device, the app on your phone, your network) and what you don't (the vendor's servers). That line decides what you can test freely and what needs permission.
 
+## A worked example: mapping a smart plug
+
+From your own plug, its firmware and its app:
+
+| Link | How it's protected | Who is trusted | Question to test |
+| --- | --- | --- | --- |
+| App → cloud API | HTTPS, user's login token | The user's account | Does the API check the user owns the device ID in each request? |
+| Cloud → plug | MQTT over TLS, port 8883 | A per-device client certificate | Is the certificate unique per plug? Does the plug verify the broker? |
+| App → plug (local control) | Plain TCP on port 6668, a key in the app | Anyone on the LAN with the key | Is the key the same for every plug? |
+| Update server → plug | HTTPS download, image signed | The vendor's signing key | Does the plug check the signature, or only the HTTPS? |
+| Setup | Soft AP, then a token from the cloud | Whoever does setup | See [Pairing and provisioning](lesson:smart-home-radios/pairing-and-provisioning) |
+
+Each row is a test, and the questions in the right-hand column are exactly what the following Lessons cover.
+
+## Typical architectures
+
+| Pattern | Example | Where the trust sits |
+| --- | --- | --- |
+| Cloud-only | Plug controlled only through the vendor's servers | The cloud's authorisation checks |
+| Hub-based | Zigbee sensors reporting to a hub, which talks to the cloud | The hub: radio security on one side, cloud credentials on the other |
+| Local-first | Matter or a local API, with the cloud optional | The device's own authentication on the LAN |
+| White-label platform | Many brands on one vendor's cloud and module | A shared platform: one flaw affects many brands |
+
+The last row is worth remembering: many cheap devices from different brands run the same module and cloud platform. Finding which platform a device uses (from its firmware, app or traffic) tells you about every other product built on it.
+
+## What good looks like
+
+- Every link **authenticated in both directions** with per-device credentials.
+- The cloud **authorises every request** against the user's relationship to the device.
+- **Local control** authenticated, not trusted because it's on the LAN.
+- A clear, documented **trust boundary** for each part, so an assessment can test it.
+
 ## Recap
 
 - A connected product is a device plus possibly a hub, a cloud, an app, an update service and local control.
 - Every link between parts carries a trust decision: who is the other side, and what's checked.
 - The worst findings often sit between parts, such as a cloud that doesn't check ownership.
 - Map the system from traffic, firmware, app and docs, and mark what you're allowed to test.
+- Map each link with its protection, who's trusted and the question to test; many brands share one white-label platform.

@@ -39,3 +39,23 @@ questions:
       - { id: none, text: "Nowhere: apps have no sensitive code" }
     answer: native
     explanation: "Native code is harder to read than Java, so it's used for keys and protocol logic."
+  - id: nsc
+    kind: single
+    prompt: An app's network_security_config.xml has cleartextTrafficPermitted="true". What does that suggest?
+    options:
+      - { id: http, text: "The app may send some requests over plain HTTP" }
+      - { id: pinned, text: "The app pins certificates" }
+      - { id: offline, text: "The app works offline" }
+      - { id: none, text: "Nothing" }
+    answer: http
+    explanation: "Android blocks cleartext by default; enabling it is a lead to confirm by watching the app's traffic."
+  - id: react-native
+    kind: single
+    prompt: A companion app is built with React Native. Where is most of its logic likely to be?
+    options:
+      - { id: bundle, text: "In assets/index.android.bundle, a JavaScript (or Hermes bytecode) bundle" }
+      - { id: dex, text: "Only in classes.dex" }
+      - { id: manifest, text: "In AndroidManifest.xml" }
+      - { id: strings, text: "In strings.xml" }
+    answer: bundle
+    explanation: "React Native apps ship their logic as a bundle in assets, so decompiling the Java finds little."

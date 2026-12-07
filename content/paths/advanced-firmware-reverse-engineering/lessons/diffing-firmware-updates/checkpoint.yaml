@@ -39,3 +39,23 @@ questions:
       - { id: nothing, text: "Nothing" }
     answer: siblings
     explanation: "Vendors often fix the reported instance and miss identical code nearby."
+  - id: adjacent
+    kind: single
+    prompt: Why compare the release just before a fix with the one just after, rather than versions a year apart?
+    options:
+      - { id: noise, text: "Adjacent releases differ in far fewer places, so the fix stands out" }
+      - { id: legal, text: "Older releases may not be analysed" }
+      - { id: size, text: "Older releases are larger" }
+      - { id: none, text: "It makes no difference" }
+    answer: noise
+    explanation: "Every release in between adds unrelated changes that hide the one you want."
+  - id: config-diff
+    kind: single
+    prompt: Two releases have identical binaries but a changed init script that no longer starts telnetd. Is that a security fix?
+    options:
+      - { id: yes, text: "Yes: removing a debug service is a fix, even with no code change" }
+      - { id: no, text: "No: only code changes are fixes" }
+      - { id: noise, text: "It's build noise" }
+      - { id: none, text: "It can't be determined" }
+    answer: yes
+    explanation: "Configuration changes (services, defaults, firewall rules) fix vulnerabilities too; diff them as well."

@@ -39,3 +39,23 @@ questions:
       - { id: none, text: "There's no point" }
     answer: entry
     explanation: Threats live where attackers can reach; the interface list is your map of those places.
+  - id: authorisation
+    kind: single
+    prompt: What distinguishes an assessment of a vendor's product from unauthorised access?
+    options:
+      - { id: letter, text: "A signed authorisation and a written scope saying what may be tested and how" }
+      - { id: intent, text: "Good intentions" }
+      - { id: tools, text: "Using professional tools" }
+      - { id: report, text: "Writing a report afterwards" }
+    answer: letter
+    explanation: "Written authorisation and scope are what make testing someone else's systems legitimate."
+  - id: stride
+    kind: single
+    prompt: In STRIDE, which letter covers a lock's encryption key being readable from its flash chip?
+    options:
+      - { id: i, text: "I: information disclosure" }
+      - { id: s, text: "S: spoofing" }
+      - { id: d, text: "D: denial of service" }
+      - { id: r, text: "R: repudiation" }
+    answer: i
+    explanation: "Secrets exposed to someone who shouldn't have them are information disclosure; what they enable may add spoofing too."

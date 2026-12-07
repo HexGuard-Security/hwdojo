@@ -1,7 +1,7 @@
 ---
 title: Zigbee and IEEE 802.15.4
 summary: The low-power radio under Zigbee and Thread, how a Zigbee network is organised, where its keys come from, and why joining is the weak moment.
-minutes: 10
+minutes: 15
 status: draft
 ---
 ## The radio under the mesh
@@ -43,9 +43,58 @@ Other recurring problems:
 
 A cheap 802.15.4 USB stick with sniffer firmware, plus Wireshark, captures Zigbee traffic on one channel. Wireshark decrypts it if you give it the network key (or the default link key, if you captured a join). On your own network, the hub's software often shows the channel and lets you add install codes.
 
+## Channels and the 2.4 GHz neighbourhood
+
+802.15.4 channels 11–26 are 5 MHz apart, starting at 2405 MHz. They share the band with Wi-Fi, so coordinators usually pick a channel between busy Wi-Fi channels:
+
+| Wi-Fi channel (20 MHz) | Overlaps 802.15.4 channels | Quieter 802.15.4 choices nearby |
+| --- | --- | --- |
+| 1 (2412 MHz) | 11–14 | 15 |
+| 6 (2437 MHz) | 16–19 | 15, 20 |
+| 11 (2462 MHz) | 21–24 | 20, 25, 26 |
+
+When sniffing, you need the network's channel: the hub's settings usually show it, or a sniffer can scan each channel for beacons.
+
+## The Zigbee stack
+
+| Layer | Provides | In a capture |
+| --- | --- | --- |
+| IEEE 802.15.4 MAC | Frames, short addresses, PAN ID, acknowledgements | Source and destination addresses, PAN ID |
+| Zigbee network (NWK) | Routing across the mesh, network-layer security with the network key | Encrypted NWK payloads until you give Wireshark the key |
+| Application support (APS) | Endpoints, bindings, link-key security for joining | Transport Key commands during joining |
+| Zigbee Cluster Library (ZCL) | Standard clusters and commands | On/Off, Level, Color, Door Lock, IAS Zone (alarms) |
+
+Common clusters:
+
+| Cluster ID | Name | Example command |
+| --- | --- | --- |
+| 0x0006 | On/Off | On, Off, Toggle |
+| 0x0008 | Level Control | Move to level |
+| 0x0101 | Door Lock | Lock, Unlock (with an optional PIN) |
+| 0x0500 | IAS Zone | Alarm sensor status changes |
+| 0x0402 | Temperature Measurement | Reported temperature |
+
+## A worked example: your own network in Wireshark
+
+With an 802.15.4 sniffer on your own hub's channel:
+
+1. Capture while switching a bulb on and off from the app: frames from the hub to the bulb's short address appear, with encrypted NWK payloads.
+2. Add the network key (many hubs show or export it; in your own network you can also capture a device joining) under Wireshark's Zigbee protocol preferences.
+3. Now the same frames decode as ZCL On/Off commands to endpoint 1 of the bulb.
+4. Pair a new sensor and watch the **Transport Key** command: if it's protected by the well-known default link key, Wireshark decrypts it and shows the network key, which is the weakness this Lesson describes. With an install code, it doesn't.
+
+## What good looks like
+
+- **Zigbee 3.0 with install codes** (or another unique joining key) for every device that supports them.
+- **Joining windows** opened only by the user, briefly, and closed automatically.
+- **Network key rotation** after devices are removed.
+- **Signed over-the-air updates** for every device on the mesh.
+
 ## Recap
 
 - IEEE 802.15.4 is the low-power 2.4 GHz radio under Zigbee and Thread: small frames, sleepy devices.
 - Zigbee has a coordinator, routers that relay and sleeping end devices; clusters describe what a device does.
 - One network key protects all traffic; it's delivered to new devices encrypted with a link key that is often a published default.
 - Capture a join with the default key and you have the network key. Install codes fix that.
+- Channels 11–26 share 2.4 GHz with Wi-Fi; the stack runs from 802.15.4 frames through NWK and APS security to ZCL clusters.
+- On your own network, giving Wireshark the network key turns encrypted frames into readable cluster commands.

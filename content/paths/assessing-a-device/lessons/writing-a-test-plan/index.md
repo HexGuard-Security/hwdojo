@@ -1,7 +1,7 @@
 ---
 title: Writing a test plan
 summary: Turn the ranked threats into a plan of tests, ordered so that the least destructive come first and nothing important is forgotten.
-minutes: 7
+minutes: 13
 status: draft
 ---
 ## Why plan at all
@@ -40,9 +40,32 @@ The order means a broken unit costs you as little as possible, and every later t
 - **Set a timebox** for each test; if something isn't working, note it and move on.
 - **Stop and report early** if you find something severe, such as a shared key that affects deployed devices, if your agreement says so.
 
+## A test plan template
+
+| ID | Test | Threat it covers | Method | Tools | Pass criterion | Destructive? |
+| --- | --- | --- | --- | --- | --- | --- |
+| T1 | BLE commands without pairing | Spoofing: passer-by opens door | Connect with a laptop, list GATT, replay app commands captured with the HCI snoop log | nRF Connect, Wireshark | Lock refuses commands from an unpaired client | No |
+| T2 | Shared secrets in firmware | Information disclosure: one unit opens all | Read SPI flash on unit 1 twice; compare with unit 2 | Programmer, clip | No secret identical across units | No |
+| T3 | Debug port access | Elevation: full control | Find SWD pads; connect; try memory reads | Debug probe, OpenOCD | Port disabled or locked | No |
+| T4 | Firmware update authenticity | Tampering | Serve a modified update on a test network | Laptop AP, proxy | Lock refuses it | No |
+| T5 | Settings EEPROM integrity | Tampering | Change a flag; check behaviour | I2C adapter | Change detected and rejected | Reversible |
+| T6 | Fault injection on PIN check | Elevation | Out of scope for unit 1; unit 2 only, if time | — | — | Possibly |
+
+Each row is traceable: from a threat in the threat model, to a method, to a result in the report.
+
+## Timeboxing and checkpoints
+
+Give each test a time budget (for example half a day), and decide in advance what happens at the end of it: report what you have, extend with the client's agreement, or move on. Schedule an interim check-in so serious findings reach the client early, especially anything affecting devices already in the field.
+
+## A worked example: when a plan changes
+
+During T2, the flash dump reveals the lock's firmware also contains the hub's firmware image, with a hardcoded cloud API token. That's outside the planned tests and touches the vendor's cloud, which is out of scope. The right move: record the evidence, stop there, and raise it with the client at once. They may extend the scope (with written agreement) or ask you to report it as-is. Testing the token against their servers without that agreement would be unauthorised access, however tempting.
+
 ## Recap
 
 - A plan keeps assessments focused and reviewable.
 - Each test names its threat, method, needs, risk and pass/fail.
 - Order: passive and external, opening without changes, read before write, offline analysis, active tests, destructive tests last.
 - Keep spares, back up memories, timebox tests and escalate severe findings early.
+- Make each test a row: threat, method, tools, pass criterion, destructiveness; timebox and check in.
+- When a test leads out of scope, stop, record, and ask the client before going further.

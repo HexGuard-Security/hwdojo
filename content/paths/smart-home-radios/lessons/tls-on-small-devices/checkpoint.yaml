@@ -39,3 +39,23 @@ questions:
       - { id: slow, text: "Slower connections" }
     answer: impersonate
     explanation: "A key shared by every unit is only as secret as the easiest device to open."
+  - id: clienthello
+    kind: single
+    prompt: Without decrypting anything, what can a capture of a device's TLS ClientHello tell you?
+    options:
+      - { id: meta, text: "The TLS versions and cipher suites it offers and the server name it wants" }
+      - { id: data, text: "The data it will send" }
+      - { id: key, text: "Its private key" }
+      - { id: password, text: "The user's password" }
+    answer: meta
+    explanation: "The ClientHello is sent in the clear and reveals version, suites and SNI, which hint at the library and its age."
+  - id: verify-none
+    kind: single
+    prompt: In a firmware image, you find a call setting Mbed TLS's authmode to MBEDTLS_SSL_VERIFY_NONE. What does it mean?
+    options:
+      - { id: none, text: "The device doesn't verify the server's certificate, so its traffic can be intercepted" }
+      - { id: strict, text: "Verification is strict" }
+      - { id: pin, text: "The certificate is pinned" }
+      - { id: client, text: "The device has no client certificate" }
+    answer: none
+    explanation: "VERIFY_NONE accepts any certificate; it's a common development setting left in production."

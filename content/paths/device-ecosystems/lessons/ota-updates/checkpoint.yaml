@@ -39,3 +39,23 @@ questions:
       - { id: truncated, text: "An image cut short" }
     answer: [modified, selfsigned, old, truncated]
     explanation: "Each tests a different check: authenticity, key trust, rollback and recovery."
+  - id: ab
+    kind: single
+    prompt: What does an A/B (dual slot) update design protect against?
+    options:
+      - { id: power, text: "Bricking: a failed or interrupted update falls back to the previous slot" }
+      - { id: forgery, text: "Forged images" }
+      - { id: rollback, text: "Downgrades" }
+      - { id: theft, text: "Firmware theft" }
+    answer: power
+    explanation: "A/B is about reliability; authenticity and rollback protection need signatures and version checks."
+  - id: manifest
+    kind: single
+    prompt: A camera checks each update against a SHA-256 from a manifest on the same server. Is that enough?
+    options:
+      - { id: no, text: "No: whoever controls the server (or the connection, if TLS isn't verified) controls both the image and its hash" }
+      - { id: yes, text: "Yes: SHA-256 is secure" }
+      - { id: crc, text: "Only if it also has a CRC" }
+      - { id: size, text: "Only for small images" }
+    answer: no
+    explanation: "A hash from the same source proves integrity in transit, not who made the image; a signature does."

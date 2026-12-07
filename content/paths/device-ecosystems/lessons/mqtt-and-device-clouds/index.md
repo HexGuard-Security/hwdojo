@@ -1,7 +1,7 @@
 ---
 title: MQTT and device clouds
 summary: How devices talk to their cloud with MQTT, what topics and brokers are, and the authorisation mistakes that let one device see or control others.
-minutes: 9
+minutes: 14
 status: draft
 ---
 ## Publish and subscribe
@@ -38,9 +38,45 @@ You can safely study what your own device does: capture its connection on your n
 
 Trying wildcards or other devices' topics on the vendor's broker is testing their system and their customers' data: do that only with the vendor's permission, for example through a bug bounty that covers it.
 
+## Packets and features worth knowing
+
+| Feature | What it is | Why it matters |
+| --- | --- | --- |
+| CONNECT | Client ID, username, password, keep-alive, will message | Credentials travel here; in plain MQTT they're readable |
+| QoS 0, 1, 2 | Delivery guarantees | Retries can repeat commands |
+| Retained messages | The broker keeps the last message on a topic and gives it to new subscribers | A command left retained runs again whenever a device reconnects |
+| Last will | A message the broker publishes if a client disappears | Often reveals device IDs and topic structure |
+| `$SYS/#` topics | Broker statistics | On a misconfigured broker, shows connected clients and versions |
+| Wildcards `+`, `#` | Subscribe to many topics | Where missing authorisation shows up |
+
+## A worked example: your own device and your own broker
+
+1. From the firmware (strings) you find `mqtts://iot.vendor-cloud.example:8883`, topics `dev/<id>/state` and `dev/<id>/cmd`, and a client certificate.
+2. On your network, point the hostname at your own Mosquitto broker with a TLS certificate from your own CA. If the device connects anyway, it doesn't verify the broker (see [TLS on small devices](lesson:smart-home-radios/tls-on-small-devices)).
+3. Once it's connected to your broker, `mosquitto_sub -t '#' -v` shows everything it publishes:
+
+```
+dev/PLG-001234/state {"on":true,"watts":41.8,"fw":"1.4.2"}
+dev/PLG-001234/will  offline
+```
+
+4. Publish `{"on":false}` to `dev/PLG-001234/cmd` and the plug switches off: you now know its command format, without touching the vendor's systems.
+
+What you still don't know (whether the vendor's broker would let one plug's credentials read another's topics) is a question for the vendor, through their security contact or bug bounty.
+
+## What good looks like
+
+- **TLS everywhere**, with the device verifying the broker.
+- **Per-device credentials** (client certificates) and **topic authorisation** tied to the identity: a device can only publish and subscribe to its own topics.
+- **Random, unguessable** device IDs in topics.
+- Commands carry a **timestamp or counter**, so retained or repeated messages don't act twice.
+- Brokers never exposed without authentication.
+
 ## Recap
 
 - MQTT clients publish to and subscribe to topics through a broker; devices hold one connection to the cloud.
 - The broker must authenticate each client and limit it to its own topics.
 - Common failures: no topic authorisation, shared credentials, guessable IDs, open brokers, plain MQTT, trusting IDs in messages.
 - Study your own device freely with your own broker; test the vendor's broker only with permission.
+- Retained messages, last wills and `$SYS` topics leak structure; commands need freshness.
+- Learn a device's topics and commands with your own broker; ask the vendor about theirs.

@@ -12,7 +12,8 @@ const media = mkdtempSync(join(tmpdir(), 'hwdojo-drafts-media-'));
 afterAll(() => rmSync(media, { recursive: true, force: true }));
 
 describe('the Drafts in content/', () => {
-  it('all build, with their links, Checkpoints and figures, as they would on Publish', async () => {
+  // Building every Draft takes a while now there's a lot of content; allow for a busy machine.
+  it('all build, with their links, Checkpoints and figures, as they would on Publish', { timeout: 90_000 }, async () => {
     const { content, warnings } = await buildContent({ contentDir, contentSet: 'test', media: { dir: media, urlPrefix: '/media' }, source: filesSource(contentDir, 'test') });
     expect(warnings.filter((w) => !w.file.startsWith('legal/'))).toEqual([]);
     const drafts = content.lessons.filter((l) => l.status === 'draft' && !l.pathSlug.startsWith('fixture'));

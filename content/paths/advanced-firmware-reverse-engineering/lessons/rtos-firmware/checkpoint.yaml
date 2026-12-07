@@ -39,3 +39,23 @@ questions:
       - { id: vendor, text: "Ask the vendor" }
     answer: receiver
     explanation: "The queue handle links the sender and the receiver."
+  - id: zephyr
+    kind: single
+    prompt: An image contains k_thread structures, devicetree-generated names and a version string mentioning Zephyr. How are threads likely created?
+    options:
+      - { id: kthread, text: "With k_thread_create calls or static K_THREAD_DEFINE tables" }
+      - { id: xtask, text: "With xTaskCreate" }
+      - { id: posix, text: "With fork()" }
+      - { id: none, text: "Zephyr has no threads" }
+    answer: kthread
+    explanation: "Each RTOS has its own creation API; Zephyr also defines threads statically in tables."
+  - id: rtos-aware
+    kind: single
+    prompt: What does enabling RTOS awareness in OpenOCD give you in GDB?
+    options:
+      - { id: threads, text: "A list of RTOS tasks as threads, with each one's stack and state" }
+      - { id: faster, text: "Faster flashing" }
+      - { id: unlock, text: "Unlocked debug" }
+      - { id: source, text: "The firmware's source code" }
+    answer: threads
+    explanation: "GDB's info threads then shows every task, so you can see where each is blocked."

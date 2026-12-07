@@ -39,3 +39,23 @@ questions:
       - { id: nothing, text: "It doesn't matter" }
     answer: permission
     explanation: "Your device, phone and network are yours; the vendor's cloud isn't."
+  - id: white-label
+    kind: single
+    prompt: Why is it useful to find out that a cheap plug runs a white-label platform's module and cloud?
+    options:
+      - { id: shared, text: "A weakness in that platform likely affects every brand built on it" }
+      - { id: price, text: "It explains the price" }
+      - { id: none, text: "It isn't useful" }
+      - { id: colour, text: "It tells you the plug's colour" }
+    answer: shared
+    explanation: "Many brands share one platform; findings and fixes carry across all of them."
+  - id: local-trust
+    kind: single
+    prompt: A device accepts local control commands from anyone on the LAN who knows a key that's the same in every copy of the app. What's the problem?
+    options:
+      - { id: shared, text: "Anyone with the app (or on the network with the key) can control every such device: local control isn't really authenticated" }
+      - { id: speed, text: "Local control is slower" }
+      - { id: cloud, text: "It needs the cloud" }
+      - { id: none, text: "Nothing: the LAN is trusted" }
+    answer: shared
+    explanation: "A key shared by every app install authenticates nothing; local control needs per-device credentials."

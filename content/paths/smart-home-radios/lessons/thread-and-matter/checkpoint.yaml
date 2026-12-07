@@ -39,3 +39,23 @@ questions:
       - { id: none, text: "None: Matter devices can't have weaknesses" }
     answer: code
     explanation: "Strong protocols move the risk to codes, windows, resets and implementation bugs."
+  - id: border-router
+    kind: single
+    prompt: What does a Thread border router do?
+    options:
+      - { id: bridge, text: "Connects the Thread mesh to the home's Wi-Fi and Ethernet network" }
+      - { id: lead, text: "Elects the leader" }
+      - { id: sleep, text: "Lets end devices sleep" }
+      - { id: zigbee, text: "Translates Zigbee frames" }
+    answer: bridge
+    explanation: "Thread is IPv6; the border router routes between the mesh and other IP networks."
+  - id: case
+    kind: single
+    prompt: After commissioning, how do a Matter device and its controller authenticate each other?
+    options:
+      - { id: noc, text: "With operational certificates issued by the controller's fabric (CASE), not the setup code" }
+      - { id: setup, text: "With the setup code every time" }
+      - { id: none, text: "They don't authenticate after commissioning" }
+      - { id: mac, text: "By MAC address" }
+    answer: noc
+    explanation: "The setup code is only for commissioning; each fabric then issues the device an operational certificate."

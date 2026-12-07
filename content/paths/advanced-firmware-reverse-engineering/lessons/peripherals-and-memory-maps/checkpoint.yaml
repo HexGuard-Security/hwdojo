@@ -39,3 +39,23 @@ questions:
       - { id: nothing, text: "It's never interesting" }
     answer: parse
     explanation: "Parsers of attacker-supplied packets are where memory-safety bugs matter most."
+  - id: txe
+    kind: single
+    prompt: A function loops testing bit 7 of 0x40011000, then writes a byte to 0x40011004, on an STM32F4. What is it?
+    options:
+      - { id: putc, text: "A USART1 putc: wait for TXE (transmit empty) in SR, then write DR" }
+      - { id: getc, text: "A getc" }
+      - { id: flash, text: "A flash write" }
+      - { id: gpio, text: "A GPIO toggle" }
+    answer: putc
+    explanation: "USART1 sits at 0x40011000; SR bit 7 is TXE and DR is at offset 4."
+  - id: dma
+    kind: single
+    prompt: You can't find any code that reads a UART's data register, yet the device clearly receives commands. What's the likely explanation?
+    options:
+      - { id: dma, text: "DMA copies received bytes into a RAM buffer, so look for DMA set-up naming that register as the source" }
+      - { id: none, text: "The UART isn't used" }
+      - { id: radio, text: "Commands arrive by radio only" }
+      - { id: ghidra, text: "Ghidra hides register reads" }
+    answer: dma
+    explanation: "With DMA the CPU never reads the data register; the buffer it fills is where input lands."

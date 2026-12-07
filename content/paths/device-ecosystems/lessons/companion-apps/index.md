@@ -1,7 +1,7 @@
 ---
 title: Companion apps
 summary: Why the phone app is often the fastest way to understand a device, how to unpack an Android or iOS app, and what to look for inside.
-minutes: 9
+minutes: 14
 status: draft
 ---
 ## The app knows the protocol
@@ -32,9 +32,47 @@ Native libraries open in Ghidra like firmware, and vendors often hide their most
 
 Reading the code tells you what could happen; watching tells you what does. Run the app against your own device and capture its traffic through an intercepting proxy on your network. Apps that pin certificates need that check bypassed first, on a test phone you control, using instrumentation tools such as Frida.
 
+## Where things are in an APK
+
+| Path in the APK | Contains |
+| --- | --- |
+| `AndroidManifest.xml` | Permissions, exported components, deep links, network security config reference |
+| `classes*.dex` | Java or Kotlin code (decompile with jadx) |
+| `lib/<arch>/*.so` | Native libraries |
+| `assets/` | Bundled files: certificates, configs, JavaScript bundles (`index.android.bundle` for React Native) |
+| `res/xml/network_security_config.xml` | Which CAs the app trusts and whether it pins certificates |
+| `res/values/strings.xml` | Strings, sometimes API keys and hostnames |
+
+Cross-platform frameworks change where the logic lives: React Native in `assets/index.android.bundle` (JavaScript, sometimes Hermes bytecode), Flutter in `lib/<arch>/libapp.so` (compiled Dart), Xamarin in .NET assemblies.
+
+## A worked example
+
+From your own camera's Android app:
+
+```
+$ jadx -d out camera-app.apk
+$ grep -rn "https://" out/sources | grep -v google | head -3
+out/sources/com/vendor/api/Api.java:  BASE = "https://api.vendor-cloud.example/v2/"
+$ grep -rn "AES\|SecretKeySpec" out/sources | head -3
+out/sources/com/vendor/lan/LanCrypto.java:  new SecretKeySpec("4f7a…".getBytes(), "AES")
+$ cat out/resources/res/xml/network_security_config.xml
+<base-config cleartextTrafficPermitted="true">
+```
+
+Three leads in minutes: the cloud API base, a **fixed AES key** for local network commands (shared by every user of the app), and **cleartext traffic allowed**, so some requests may go over plain HTTP. Each needs confirming by watching the app run, but each is a likely finding.
+
+## What good looks like
+
+- **No secrets in the app** that are the same for every user; per-user or per-device keys come from the server after login.
+- **Every check enforced by the device or the cloud**, never only in the app.
+- **Cleartext traffic disabled** and the server certificate verified (pinning where appropriate).
+- Debug builds, test endpoints and logging removed from release builds.
+
 ## Recap
 
 - The app speaks every protocol the device and cloud use, so it's often the quickest way in.
 - Android APKs are easy to get and decompile; iOS apps are encrypted, so start with Android.
 - Look for endpoints, secrets, command formats, app-only checks, debug settings and update handling.
 - Combine reading the code with watching the app's traffic against your own device.
+- Know where things live in an APK (manifest, dex, native libraries, assets, network security config) and how frameworks move the logic.
+- Fixed keys and cleartext permissions found in the app are strong leads to confirm by watching it run.

@@ -39,3 +39,23 @@ questions:
       - { id: keys, text: "It extracts keys automatically" }
     answer: speed
     explanation: "Fuzzing runs millions of inputs; real devices are slow, opaque and breakable."
+  - id: thumb-bit
+    kind: single
+    prompt: In a Unicorn script, why start emulation at the function's address with the lowest bit set (| 1)?
+    options:
+      - { id: thumb, text: "To run it as Thumb code, as Cortex-M requires" }
+      - { id: skip, text: "To skip the first byte" }
+      - { id: debug, text: "To enable debugging" }
+      - { id: none, text: "It makes no difference" }
+    answer: thumb
+    explanation: "On Arm, an odd branch target selects Thumb state; Cortex-M only runs Thumb."
+  - id: renode
+    kind: single
+    prompt: Which tool models many microcontrollers and their peripherals out of the box, so real firmware often runs with little effort?
+    options:
+      - { id: renode, text: "Renode" }
+      - { id: binwalk, text: "binwalk" }
+      - { id: jadx, text: "jadx" }
+      - { id: flashrom, text: "flashrom" }
+    answer: renode
+    explanation: "Renode includes models for many common boards and peripherals, and new ones can be described in scripts."

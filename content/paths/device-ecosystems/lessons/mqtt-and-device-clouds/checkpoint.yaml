@@ -39,3 +39,23 @@ questions:
       - { id: guess, text: "Guess other device IDs" }
     answer: local
     explanation: "Your own broker and your own device involve no one else's systems."
+  - id: retained
+    kind: single
+    prompt: A command was published to a device's command topic with the retained flag. What happens when the device reconnects later?
+    options:
+      - { id: again, text: "The broker delivers the retained command again, so it may act on it twice" }
+      - { id: lost, text: "The command is lost" }
+      - { id: error, text: "The broker returns an error" }
+      - { id: none, text: "Nothing: retained only affects logs" }
+    answer: again
+    explanation: "Retained messages are given to every new subscriber; commands need freshness to avoid repeating."
+  - id: own-broker
+    kind: single
+    prompt: Your device connects to your own broker (with your own CA's certificate) after you redirect its hostname. What does that show?
+    options:
+      - { id: noverify, text: "It doesn't verify the broker's certificate" }
+      - { id: secure, text: "Its TLS is configured correctly" }
+      - { id: pinned, text: "It pins the vendor's CA" }
+      - { id: plain, text: "It uses plain MQTT" }
+    answer: noverify
+    explanation: "A device that verified the broker would refuse a certificate from your CA."
