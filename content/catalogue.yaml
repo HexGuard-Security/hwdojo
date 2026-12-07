@@ -5,6 +5,7 @@ CHH:
   - electronics
   - wired-interfaces
   - pcb-reverse-engineering
+  - memory-chips
   - firmware-analysis
   - firmware-reverse-engineering
   - advanced-firmware-reverse-engineering

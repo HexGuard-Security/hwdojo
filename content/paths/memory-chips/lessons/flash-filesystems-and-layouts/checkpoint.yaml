@@ -1,0 +1,71 @@
+questions:
+  - id: map
+    kind: multiple
+    prompt: "Where can you find a raw flash's partition map? Choose all that apply."
+    options:
+      - { id: log, text: "The MTD partition lines in the boot log" }
+      - { id: mtdparts, text: "An mtdparts= setting in the kernel command line" }
+      - { id: dt, text: "A fixed-partitions node in the device tree" }
+      - { id: label, text: "The sticker on the device's case" }
+    answer: [log, mtdparts, dt]
+    explanation: "/proc/mtd and the U-Boot environment are other good sources."
+  - id: magic
+    kind: single
+    prompt: binwalk reports many headers starting 85 19 in the data partition of a NOR dump. Which filesystem is it?
+    options:
+      - { id: jffs2, text: "JFFS2" }
+      - { id: squash, text: "SquashFS" }
+      - { id: ubi, text: "UBI" }
+      - { id: ext4, text: "ext4" }
+    answer: jffs2
+    explanation: "0x1985 stored little-endian is JFFS2's node magic."
+  - id: ubi
+    kind: single
+    prompt: Which tool extracts the files from a UBIFS volume inside a UBI image?
+    options:
+      - { id: ubireader, text: "ubireader_extract_files" }
+      - { id: unsquash, text: "unsquashfs" }
+      - { id: jefferson, text: "jefferson" }
+      - { id: mount, text: "mount -t vfat" }
+    answer: ubireader
+    explanation: "ubi_reader parses UBI and UBIFS from a dump, without a NAND simulator."
+  - id: history
+    kind: single
+    prompt: A device's owner changed its admin password last month. Why might the old password still be in a JFFS2 data partition?
+    options:
+      - { id: log, text: "JFFS2 writes new nodes and only reclaims obsolete ones during garbage collection" }
+      - { id: backup, text: "JFFS2 keeps a backup file of every change" }
+      - { id: never, text: "It can't be; JFFS2 overwrites in place" }
+      - { id: rootfs, text: "Because it's stored in the SquashFS" }
+    answer: log
+    explanation: "Old nodes with lower version numbers remain until their space is needed."
+  - id: ubootenv
+    kind: single
+    prompt: You edit bootargs in a dumped U-Boot environment with a hex editor and write it back. The device boots with its default settings instead. Why?
+    options:
+      - { id: crc, text: "The environment's CRC32 no longer matches, so U-Boot ignores it" }
+      - { id: protect, text: "Flash can't be written" }
+      - { id: size, text: "The environment is too small" }
+      - { id: magic, text: "U-Boot needs a magic string" }
+    answer: crc
+    explanation: "Recompute the CRC, or use fw_setenv."
+  - id: state
+    kind: single
+    prompt: "In a key-value log, state FF is free, FE is being written, FC is valid and F8 is superseded. Why does each state clear one more bit?"
+    options:
+      - { id: bits, text: "Flash can clear bits from 1 to 0 without an erase, so the state can advance in place" }
+      - { id: crc, text: "To make the CRC easier" }
+      - { id: speed, text: "Fewer ones read faster" }
+      - { id: random, text: "No reason" }
+    answer: bits
+    explanation: "Only an erase sets bits back to 1."
+  - id: current
+    kind: single
+    prompt: "A key appears in four records. Which is its current value?"
+    options:
+      - { id: highest, text: "The valid record with the highest sequence number, in a sector that's still live" }
+      - { id: last, text: "The last record in the dump, whatever its state" }
+      - { id: first, text: "The first record" }
+      - { id: longest, text: "The longest value" }
+    answer: highest
+    explanation: "A later record may be interrupted (still being written) or in a retired sector."
