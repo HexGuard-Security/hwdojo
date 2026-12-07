@@ -1,0 +1,41 @@
+questions:
+  - id: explain
+    kind: single
+    prompt: "A port scan of your device shows an unexpected open TCP port. What's the best next step?"
+    options:
+      - { id: firmware, text: "Find which program opens it in the firmware's init scripts and service list" }
+      - { id: ignore, text: "Ignore it" }
+      - { id: vendor, text: "Scan the vendor's servers for the same port" }
+      - { id: reset, text: "Factory-reset the device" }
+    answer: firmware
+    explanation: "The firmware tells you what the service is and how it's meant to be used."
+  - id: mdns
+    kind: single
+    prompt: "What do mDNS and SSDP do on a home network?"
+    options:
+      - { id: discover, text: "Let devices announce themselves and their services so apps can find them" }
+      - { id: encrypt, text: "Encrypt traffic between devices" }
+      - { id: update, text: "Deliver firmware updates" }
+      - { id: radio, text: "Choose the Wi-Fi channel" }
+    answer: discover
+    explanation: "They're discovery protocols, and their announcements often reveal model and version."
+  - id: inject
+    kind: single
+    prompt: "A device's web page has a \"ping test\" field. What's worth testing on your own device?"
+    options:
+      - { id: injection, text: "Whether input reaches a shell, using a harmless command" }
+      - { id: colour, text: "The page's colours" }
+      - { id: speed, text: "How fast the ping is" }
+      - { id: nothing, text: "Nothing: ping fields are always safe" }
+    answer: injection
+    explanation: "Fields that run network tools are a classic source of command injection."
+  - id: browser
+    kind: single
+    prompt: "A local control API accepts commands from anyone on the LAN without authentication. Why does that matter even if your network is trusted?"
+    options:
+      - { id: web, text: "A malicious website open in your browser can send requests to it" }
+      - { id: none, text: "It doesn't matter on a trusted network" }
+      - { id: radio, text: "Neighbours can reach it by radio" }
+      - { id: power, text: "It uses more power" }
+    answer: web
+    explanation: "Your browser is on the LAN too, and can be made to send requests to local devices."

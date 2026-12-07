@@ -1,0 +1,41 @@
+questions:
+  - id: layers
+    kind: single
+    prompt: "What does IEEE 802.15.4 define?"
+    options:
+      - { id: radio, text: "The low-power radio and basic frame format that Zigbee and Thread build on" }
+      - { id: app, text: "The commands a smart bulb understands" }
+      - { id: cloud, text: "How a hub talks to the vendor's cloud" }
+      - { id: wifi, text: "A low-power version of Wi-Fi" }
+    answer: radio
+    explanation: "802.15.4 is only the bottom layers; Zigbee and Thread add networking and applications on top."
+  - id: router
+    kind: single
+    prompt: "In a Zigbee network, which devices relay traffic for others?"
+    options:
+      - { id: routers, text: "Mains-powered routers such as plugs and bulbs" }
+      - { id: end, text: "Battery-powered end devices" }
+      - { id: coord, text: "Only the coordinator" }
+      - { id: none, text: "None: every device talks straight to the hub" }
+    answer: routers
+    explanation: "End devices sleep to save battery, so mains-powered routers carry the mesh."
+  - id: join
+    kind: single
+    prompt: "Why is capturing a device joining a Zigbee network valuable to an attacker?"
+    options:
+      - { id: key, text: "The network key is often sent encrypted with a published default link key, so it can be recovered" }
+      - { id: name, text: "The device announces its name" }
+      - { id: pin, text: "The user types a PIN that can be read" }
+      - { id: channel, text: "It reveals which channel the network uses, nothing more" }
+    answer: key
+    explanation: "With the network key, every frame on the network can be read and forged."
+  - id: install
+    kind: single
+    prompt: "What does an install code printed on a device fix?"
+    options:
+      - { id: unique, text: "It gives that device a unique joining key instead of the published default" }
+      - { id: range, text: "It increases the radio's range" }
+      - { id: battery, text: "It extends battery life" }
+      - { id: update, text: "It signs firmware updates" }
+    answer: unique
+    explanation: "A unique link key derived from the install code means a captured join no longer reveals the network key."

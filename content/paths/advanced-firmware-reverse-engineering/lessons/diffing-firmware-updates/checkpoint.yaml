@@ -1,0 +1,41 @@
+questions:
+  - id: why
+    kind: single
+    prompt: "An advisory says only \"improved web interface security\". How do you find the actual bug?"
+    options:
+      - { id: diff, text: "Compare the firmware before and after the fix" }
+      - { id: wait, text: "Wait for someone to publish an exploit" }
+      - { id: guess, text: "Guess from the version number" }
+      - { id: none, text: "It can't be found" }
+    answer: diff
+    explanation: "The fix is in the update; the difference shows where the bug was."
+  - id: noise
+    kind: single
+    prompt: "Comparing two extracted filesystems, hundreds of files differ only in a build date string. What should you do?"
+    options:
+      - { id: ignore, text: "Filter out build noise and focus on the remaining changes" }
+      - { id: read, text: "Read every one" }
+      - { id: stop, text: "Stop: the diff is useless" }
+      - { id: report, text: "Report each as a vulnerability" }
+    answer: ignore
+    explanation: "Timestamps and version strings change every build and hide the real changes."
+  - id: tools
+    kind: single
+    prompt: "What do BinDiff and Diaphora do?"
+    options:
+      - { id: match, text: "Match functions between two programs and show which changed" }
+      - { id: unpack, text: "Unpack filesystems" }
+      - { id: flash, text: "Flash firmware to devices" }
+      - { id: emulate, text: "Emulate firmware" }
+    answer: match
+    explanation: "Function-level matching narrows thousands of functions to the few that changed."
+  - id: sibling
+    kind: single
+    prompt: "You've understood a fix that added a bounds check to one handler. What's a good next step?"
+    options:
+      - { id: siblings, text: "Look for the same mistake in other handlers the vendor didn't change" }
+      - { id: done, text: "Stop: the bug is fixed" }
+      - { id: publish, text: "Publish an exploit for the old version immediately" }
+      - { id: nothing, text: "Nothing" }
+    answer: siblings
+    explanation: "Vendors often fix the reported instance and miss identical code nearby."

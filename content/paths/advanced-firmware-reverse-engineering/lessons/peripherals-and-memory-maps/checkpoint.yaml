@@ -1,0 +1,41 @@
+questions:
+  - id: mmio
+    kind: single
+    prompt: "Firmware writes to address 0x40011004, which isn't flash or RAM. What is it most likely?"
+    options:
+      - { id: periph, text: "A memory-mapped peripheral register" }
+      - { id: bug, text: "A bug" }
+      - { id: stack, text: "The stack" }
+      - { id: rom, text: "A string in ROM" }
+    answer: periph
+    explanation: "On Cortex-M, 0x40000000 and up is the peripheral region."
+  - id: svd
+    kind: single
+    prompt: "What does an SVD file give you?"
+    options:
+      - { id: regs, text: "A description of every peripheral, register and bit field, which tools turn into names" }
+      - { id: source, text: "The firmware's source code" }
+      - { id: keys, text: "The chip's keys" }
+      - { id: pinout, text: "Only the package pinout" }
+    answer: regs
+    explanation: "Loading the SVD turns raw addresses into names like USART1.DR."
+  - id: core
+    kind: single
+    prompt: "Which address range holds ARM core peripherals such as SysTick and the NVIC on Cortex-M?"
+    options:
+      - { id: e000, text: "0xE000_0000 to 0xE00F_FFFF" }
+      - { id: zero, text: "0x0000_0000 upward" }
+      - { id: ram, text: "0x2000_0000 upward" }
+      - { id: none, text: "They have no addresses" }
+    answer: e000
+    explanation: "ARM fixes this region for every Cortex-M chip."
+  - id: radio
+    kind: single
+    prompt: "On a wireless device, why find the code that touches the radio peripheral?"
+    options:
+      - { id: parse, text: "It leads to packet parsing, the code most exposed to attackers in range" }
+      - { id: power, text: "To lower power use" }
+      - { id: name, text: "To find the product's name" }
+      - { id: nothing, text: "It's never interesting" }
+    answer: parse
+    explanation: "Parsers of attacker-supplied packets are where memory-safety bugs matter most."

@@ -1,0 +1,41 @@
+questions:
+  - id: thread
+    kind: single
+    prompt: "What does Thread carry over its 802.15.4 mesh that Zigbee doesn't?"
+    options:
+      - { id: ip, text: "IPv6, so every device has an IP address" }
+      - { id: video, text: "Video streams" }
+      - { id: wifi, text: "Wi-Fi frames" }
+      - { id: bt, text: "Bluetooth audio" }
+    answer: ip
+    explanation: "Thread is an IP network; a border router links it to the rest of the home."
+  - id: attest
+    kind: single
+    prompt: "What is a Matter device attestation certificate for?"
+    options:
+      - { id: genuine, text: "Letting a controller confirm the device is a genuine, certified product from its manufacturer" }
+      - { id: encrypt, text: "Encrypting all traffic on the mesh" }
+      - { id: update, text: "Storing firmware updates" }
+      - { id: user, text: "Identifying the device's owner" }
+    answer: genuine
+    explanation: "It chains to the manufacturer, so a controller can reject clones and unknown devices."
+  - id: pake
+    kind: single
+    prompt: "An attacker records the radio traffic while a Matter device is commissioned. Without the setup code, what can they recover?"
+    options:
+      - { id: none, text: "Not the session keys: the PAKE resists this without the setup code" }
+      - { id: all, text: "All keys, as with a Zigbee default link key" }
+      - { id: pin, text: "The setup code itself" }
+      - { id: wifi, text: "The home Wi-Fi password in plain text" }
+    answer: none
+    explanation: "A password-authenticated key exchange is designed so an eavesdropper can't derive the keys."
+  - id: left
+    kind: single
+    prompt: "Which is a realistic weakness to test on a Matter device?"
+    options:
+      - { id: code, text: "A setup code left in second-hand packaging, combined with a reset that doesn't remove old fabrics" }
+      - { id: aes, text: "Breaking AES-128" }
+      - { id: freq, text: "Changing the radio frequency" }
+      - { id: none, text: "None: Matter devices can't have weaknesses" }
+    answer: code
+    explanation: "Strong protocols move the risk to codes, windows, resets and implementation bugs."

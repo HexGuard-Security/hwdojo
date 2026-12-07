@@ -1,0 +1,41 @@
+questions:
+  - id: task
+    kind: single
+    prompt: "What is an RTOS task?"
+    options:
+      - { id: func, text: "A function with its own stack that the kernel switches to and from, usually looping forever" }
+      - { id: interrupt, text: "An interrupt handler" }
+      - { id: file, text: "A file in the filesystem" }
+      - { id: thread, text: "A hardware thread in the CPU" }
+    answer: func
+    explanation: "The kernel shares the CPU between tasks by saving and restoring their registers."
+  - id: create
+    kind: single
+    prompt: "Why is identifying the task-creation function so useful?"
+    options:
+      - { id: toc, text: "Each call to it gives a task's entry function and name: a table of contents for the firmware" }
+      - { id: keys, text: "It holds the encryption keys" }
+      - { id: boot, text: "It's the reset handler" }
+      - { id: none, text: "It isn't useful" }
+    answer: toc
+    explanation: "Task names like \"mqtt\" or \"ble\" tell you what each entry function does."
+  - id: pendsv
+    kind: single
+    prompt: "Which handler in the vector table hints at an RTOS doing context switches?"
+    options:
+      - { id: pendsv, text: "PendSV, when it saves and restores registers" }
+      - { id: reset, text: "Reset" }
+      - { id: hardfault, text: "HardFault" }
+      - { id: nmi, text: "NMI" }
+    answer: pendsv
+    explanation: "Cortex-M RTOSes use PendSV to switch tasks."
+  - id: queue
+    kind: single
+    prompt: "A radio task sends received packets to a queue. How do you find where they're parsed?"
+    options:
+      - { id: receiver, text: "Find which task receives from the same queue handle" }
+      - { id: strings, text: "Search for the word 'parse'" }
+      - { id: reset, text: "Start from the reset handler and read every function" }
+      - { id: vendor, text: "Ask the vendor" }
+    answer: receiver
+    explanation: "The queue handle links the sender and the receiver."

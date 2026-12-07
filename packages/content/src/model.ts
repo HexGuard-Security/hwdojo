@@ -7,7 +7,7 @@ export type Level = 'CHH';
 export const LEVELS: readonly Level[] = ['CHH'];
 
 /** The drawn icons a Path can show on its card (one visual language); a Path without one gets `chip`. */
-export const PATH_ICONS = ['compass', 'connector', 'chip', 'memory', 'binary', 'radio', 'bolt', 'bug', 'lock', 'key'] as const;
+export const PATH_ICONS = ['compass', 'connector', 'chip', 'memory', 'binary', 'radio', 'bolt', 'bug', 'lock', 'key', 'mesh', 'cloud'] as const;
 export type PathIcon = (typeof PATH_ICONS)[number];
 
 interface ItemBase {

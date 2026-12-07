@@ -6,8 +6,11 @@ CHH:
   - pcb-reverse-engineering
   - firmware-analysis
   - firmware-reverse-engineering
+  - advanced-firmware-reverse-engineering
   - embedded-security
   - wireless-basics
+  - smart-home-radios
   - usb-ethernet-and-can
   - physical-access-and-supply-chain
+  - device-ecosystems
   - assessing-a-device

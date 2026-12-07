@@ -1,0 +1,41 @@
+questions:
+  - id: band
+    kind: single
+    prompt: "Where does Z-Wave sit in the radio spectrum compared with Zigbee?"
+    options:
+      - { id: sub, text: "Below 1 GHz, while Zigbee usually uses 2.4 GHz" }
+      - { id: same, text: "The same 2.4 GHz channels" }
+      - { id: five, text: "5 GHz, like Wi-Fi" }
+      - { id: nfc, text: "13.56 MHz, like NFC" }
+    answer: sub
+    explanation: "Sub-GHz bands carry further through walls and avoid the busy 2.4 GHz band."
+  - id: s0
+    kind: single
+    prompt: "Why is capturing an S0 inclusion a problem?"
+    options:
+      - { id: zero, text: "The network key is sent encrypted with a fixed all-zero key, so it can be recovered" }
+      - { id: slow, text: "It slows the network down" }
+      - { id: plain, text: "The device's name is visible" }
+      - { id: none, text: "It isn't: S0 is the most secure level" }
+    answer: zero
+    explanation: "A fixed, known key protects nothing against someone who captured the exchange."
+  - id: dsk
+    kind: single
+    prompt: "What does the DSK printed on an S2 device do?"
+    options:
+      - { id: auth, text: "It authenticates the key exchange during inclusion, so an attacker can't sit in the middle" }
+      - { id: home, text: "It sets the home ID" }
+      - { id: freq, text: "It selects the radio frequency" }
+      - { id: reset, text: "It factory-resets the device" }
+    answer: auth
+    explanation: "The installer enters or scans it so the controller knows it's talking to that device."
+  - id: check
+    kind: single
+    prompt: "A lock supports S2. What should an assessment confirm?"
+    options:
+      - { id: actual, text: "Which security level it actually ended up using after inclusion, since downgrades to S0 happen" }
+      - { id: supports, text: "Only that the box says S2" }
+      - { id: colour, text: "The colour of its status LED" }
+      - { id: battery, text: "Its battery life" }
+    answer: actual
+    explanation: "Supporting S2 means nothing if inclusion fell back to S0 or no security."

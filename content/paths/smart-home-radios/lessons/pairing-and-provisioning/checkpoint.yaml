@@ -1,0 +1,41 @@
+questions:
+  - id: softap
+    kind: single
+    prompt: "A device provisions over an open soft access point and receives the home Wi-Fi password in a plain HTTP request. What's the risk?"
+    options:
+      - { id: sniff, text: "Anyone nearby during setup can capture the home Wi-Fi password" }
+      - { id: none, text: "None: the soft AP is only up for a few minutes" }
+      - { id: speed, text: "The Wi-Fi will be slower" }
+      - { id: cloud, text: "The cloud account is deleted" }
+    answer: sniff
+    explanation: "An open network and plain HTTP give the password to anyone listening during that window."
+  - id: claim
+    kind: single
+    prompt: "Which claiming design is weakest?"
+    options:
+      - { id: mac, text: "Claiming a device to an account using only its MAC address" }
+      - { id: token, text: "A one-time token passed from the app to the device during setup" }
+      - { id: code, text: "A random code shown on the device's display" }
+      - { id: cert, text: "A per-device certificate checked by the cloud" }
+    answer: mac
+    explanation: "MAC addresses are broadcast and often sequential, so anyone can claim someone else's device."
+  - id: reset
+    kind: single
+    prompt: "Why test what a factory reset removes?"
+    options:
+      - { id: secondhand, text: "A second-hand device may still hold the previous owner's Wi-Fi password, account link or keys" }
+      - { id: firmware, text: "A reset always downgrades the firmware" }
+      - { id: radio, text: "A reset changes the radio frequency" }
+      - { id: none, text: "It isn't worth testing" }
+    answer: secondhand
+    explanation: "Resale is common; a reset that leaves secrets behind leaks them to the next owner."
+  - id: moment
+    kind: single
+    prompt: "Why do attacks often aim at provisioning?"
+    options:
+      - { id: trust, text: "The device is at its most trusting: it accepts credentials and keys from whoever sets it up" }
+      - { id: power, text: "The device uses more power" }
+      - { id: debug, text: "The debug port is always open then" }
+      - { id: update, text: "It's when firmware updates are installed" }
+    answer: trust
+    explanation: "A device with no keys yet has to take someone's word; the question is whose."

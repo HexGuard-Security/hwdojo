@@ -1,0 +1,41 @@
+questions:
+  - id: unicorn
+    kind: single
+    prompt: "You want to run one string-decryption function over every encrypted string in an image. Which tool fits?"
+    options:
+      - { id: unicorn, text: "A CPU emulator such as Unicorn, calling just that function" }
+      - { id: qemu, text: "Booting the whole firmware in QEMU first" }
+      - { id: device, text: "Flashing the device a thousand times" }
+      - { id: scope, text: "An oscilloscope" }
+    answer: unicorn
+    explanation: "Emulating one function needs only its code, memory and arguments."
+  - id: setup
+    kind: multiple
+    prompt: "What do you set up before calling a firmware function in Unicorn? Select all that apply."
+    options:
+      - { id: map, text: "Memory mapped where the firmware expects it, with the image copied in" }
+      - { id: args, text: "Registers holding the function's arguments" }
+      - { id: ret, text: "A return address you'll recognise, to stop when it returns" }
+      - { id: radio, text: "A working radio" }
+    answer: [map, args, ret]
+    explanation: "A function only needs its memory, its arguments and a way to know it's finished."
+  - id: stuck
+    kind: single
+    prompt: "Emulated firmware loops forever polling a UART status bit. What's the quickest fix?"
+    options:
+      - { id: hook, text: "Hook that register read and return the value the code is waiting for" }
+      - { id: rewrite, text: "Rewrite the firmware in C" }
+      - { id: buy, text: "Buy a faster computer" }
+      - { id: give, text: "Give up on emulation" }
+    answer: hook
+    explanation: "Faking a peripheral only as far as the code needs is usually enough."
+  - id: why
+    kind: single
+    prompt: "Why is emulation a prerequisite for most firmware fuzzing?"
+    options:
+      - { id: speed, text: "It runs the code fast, repeatably and with full visibility, without risking a real device" }
+      - { id: legal, text: "Fuzzing real devices is always illegal" }
+      - { id: source, text: "Emulation recovers source code" }
+      - { id: keys, text: "It extracts keys automatically" }
+    answer: speed
+    explanation: "Fuzzing runs millions of inputs; real devices are slow, opaque and breakable."

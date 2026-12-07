@@ -1,0 +1,41 @@
+questions:
+  - id: path
+    kind: single
+    prompt: "In a typical cloud-connected smart plug, how does a command from the phone app usually reach the plug?"
+    options:
+      - { id: cloud, text: "App to the vendor's cloud, then down a connection the plug keeps open" }
+      - { id: direct, text: "Always directly from phone to plug over Bluetooth" }
+      - { id: sms, text: "By SMS" }
+      - { id: update, text: "Through the update server" }
+    answer: cloud
+    explanation: "Devices behind home routers can't easily be reached from outside, so they keep a connection open to the cloud."
+  - id: arrow
+    kind: single
+    prompt: "A cloud API forwards a command to any device ID it's given, without checking the user owns that device. Where is the weakness?"
+    options:
+      - { id: between, text: "In the trust between the app's user and the device: the cloud doesn't check ownership" }
+      - { id: radio, text: "In the device's radio" }
+      - { id: flash, text: "In the device's flash chip" }
+      - { id: app, text: "In the app's colour scheme" }
+    answer: between
+    explanation: "Many serious findings are missing checks between parts, not flaws inside one part."
+  - id: sources
+    kind: multiple
+    prompt: "Which are good sources when mapping a connected product? Select all that apply."
+    options:
+      - { id: traffic, text: "The device's own network traffic" }
+      - { id: firmware, text: "Hostnames, URLs and certificates in the firmware" }
+      - { id: app, text: "The companion app's API calls" }
+      - { id: scan, text: "Scanning the vendor's servers for open ports without permission" }
+    answer: [traffic, firmware, app]
+    explanation: "Everything you own is fair to study; the vendor's servers need permission."
+  - id: line
+    kind: single
+    prompt: "Why mark which parts you own when mapping the system?"
+    options:
+      - { id: permission, text: "It decides what you can test freely and what needs the vendor's permission" }
+      - { id: price, text: "To work out the product's price" }
+      - { id: speed, text: "To test faster" }
+      - { id: nothing, text: "It doesn't matter" }
+    answer: permission
+    explanation: "Your device, phone and network are yours; the vendor's cloud isn't."
