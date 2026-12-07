@@ -37,6 +37,10 @@ Sort the changed functions by how much they changed, skip the ones that changed 
 
 Once you understand the fix, go back to the old version and confirm the bug, then look for siblings: the same mistake in other handlers the vendor didn't touch.
 
+## Try it on the Bench
+
+[Find what the update fixed](lab:find-the-fix): a door lock keeps its old firmware in a second slot. Dump both versions, compare the function the release note hints at, then roll the lock back and use the bug the update fixed.
+
 ## Recap
 
 - Comparing old and new firmware shows what a vendor fixed, and where the bug was.

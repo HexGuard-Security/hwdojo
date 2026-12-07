@@ -37,6 +37,10 @@ Updates are how a vendor fixes vulnerabilities after a product ships, so a devic
 
 Capture an update on your network to learn the URL and format. Then, serving the image yourself, try: a modified image with the checksum fixed, an image signed with your own key, an older genuine version, and an image cut short. Note what the device accepts at each step, and watch the serial console while it does.
 
+## Try it on the Bench
+
+[Find what the update fixed](lab:find-the-fix) shows what missing rollback protection costs: an updated door lock that can be switched back to its older, vulnerable firmware.
+
 ## Recap
 
 - Updates fix vulnerabilities and are also the most powerful thing to abuse.

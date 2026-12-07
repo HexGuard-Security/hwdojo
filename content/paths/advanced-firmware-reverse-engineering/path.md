@@ -15,6 +15,7 @@ modules:
     items:
       - lesson: emulating-firmware
       - lesson: diffing-firmware-updates
+      - lab: find-the-fix
       - lesson: fuzzing-embedded-code
 ---
 [Firmware reverse engineering](lesson:firmware-reverse-engineering/arm-thumb-basics) got you reading functions and beating a single check in a small image. Real firmware is bigger: hundreds of functions, a real-time operating system juggling tasks, and code that spends most of its time talking to hardware registers.
