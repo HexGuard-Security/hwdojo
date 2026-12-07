@@ -55,6 +55,8 @@ Before connecting any tool, measure the line's **idle voltage** with a multimete
 - A pin with a pull-up reads its pull-up's supply.
 - If you're unsure, find the chip's datasheet and look up which supply powers its I/O (often called VDDIO, VCCIO or VIO), then measure that rail.
 
+The [Measure before you connect](lab:measure-before-you-connect) Lab puts this into practice: a thermostat's service header mixes 5 V, 3.3 V and 1.8 V rails with a 1.8 V console, and you have to find out which is which before you connect the UART adapter.
+
 ## Push-pull and open-drain outputs
 
 | Output type | High | Low | Used for |

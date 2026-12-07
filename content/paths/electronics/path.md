@@ -15,6 +15,7 @@ modules:
     title: Signals and chips
     items:
       - lesson: logic-levels-and-interfacing
+      - lab: measure-before-you-connect
       - lesson: reading-a-datasheet
       - lesson: using-an-oscilloscope
 ---

@@ -1,0 +1,124 @@
+---
+import type { PadInfo } from '@hwdojo/bench';
+/**
+ * The hwdojo-thermostat: an RP2040 whose I/O bank runs from a 1.8 V rail, two regulators (3.3 V and
+ * 1.8 V) fed from a 5 V input, a display connector, the heating relay, a status LED, and the six-pad
+ * service header J5 (J5-1 to J5-6) with nothing printed beside it. Pads are one tab stop; arrow keys
+ * move between them (roving focus, from the Bench script).
+ */
+interface Props {
+  pads: PadInfo[];
+}
+const { pads } = Astro.props;
+---
+
+<svg class="board-thermostat" viewBox="0 0 420 260" data-board="hwdojo-thermostat" aria-labelledby="thermostat-title">
+  <title id="thermostat-title">hwdojo-thermostat main board</title>
+  <rect x="10" y="10" width="400" height="240" rx="14" class="pcb"></rect>
+  <rect x="160" y="50" width="88" height="88" rx="4" class="chip"></rect>
+  <text x="204" y="92" text-anchor="middle" class="chip-label">RP2040</text>
+  <text x="204" y="108" text-anchor="middle" class="chip-label small">IOVDD</text>
+  <rect x="36" y="50" width="56" height="28" rx="3" class="connector"></rect>
+  <text x="64" y="68" text-anchor="middle" class="chip-label small">5V IN</text>
+  <rect x="36" y="92" width="44" height="22" rx="2" class="chip"></rect>
+  <text x="58" y="107" text-anchor="middle" class="chip-label small">U4</text>
+  <rect x="92" y="92" width="44" height="22" rx="2" class="chip"></rect>
+  <text x="114" y="107" text-anchor="middle" class="chip-label small">U5</text>
+  <rect x="276" y="50" width="70" height="40" rx="4" class="relay"></rect>
+  <text x="311" y="74" text-anchor="middle" class="chip-label small">HEAT</text>
+  <rect x="276" y="104" width="70" height="22" rx="3" class="connector"></rect>
+  <text x="311" y="119" text-anchor="middle" class="chip-label small">LCD</text>
+  <g data-led="STATUS">
+    <rect x="364" y="44" width="18" height="10" rx="2" class="led" data-led-body></rect>
+    <text x="373" y="70" class="silk small" text-anchor="middle">STATUS</text>
+  </g>
+  <text x="94" y="182" class="silk small">J5</text>
+  <rect x="84" y="188" width="252" height="40" rx="6" class="header"></rect>
+  <g role="group" aria-label="Service header pads" data-pads>
+    {
+      pads.map((pad, i) => (
+        <g class="pad" data-pad={pad.id} role="button" tabindex={i === 0 ? 0 : -1} aria-label={`${pad.id}, pad, not connected`}>
+          <circle cx={110 + i * 40} cy="208" r="11" class="pad-copper" />
+          <text x={110 + i * 40} y="243" text-anchor="middle" class="silk">
+            {pad.id}
+          </text>
+        </g>
+      ))
+    }
+  </g>
+  <text x="400" y="34" text-anchor="end" class="silk">HT-200 rev C</text>
+</svg>
+
+<style>
+  .board-thermostat {
+    inline-size: min(100%, 34rem);
+    block-size: auto;
+  }
+  .pcb {
+    fill: #23434f;
+  }
+  .chip {
+    fill: #1b1c1f;
+  }
+  .connector {
+    fill: #1b1c1f;
+    stroke: #f4f1e6;
+    stroke-width: 1;
+  }
+  .relay {
+    fill: #2b5a44;
+    stroke: #c9cbd1;
+    stroke-width: 1;
+  }
+  .header {
+    fill: none;
+    stroke: #f4f1e6;
+    stroke-dasharray: 4 3;
+  }
+  .chip-label {
+    fill: #c9cbd1;
+    font: 11px ui-monospace, monospace;
+  }
+  .small {
+    font-size: 9px;
+  }
+  .silk {
+    fill: #f4f1e6;
+    font: 11px ui-monospace, monospace;
+  }
+  .pad {
+    cursor: pointer;
+    outline: none;
+  }
+  .pad-copper {
+    fill: #c8a15a;
+    stroke: #f4f1e6;
+    stroke-width: 1.5;
+  }
+  .pad:focus-visible .pad-copper,
+  .pad[data-drop='true'] .pad-copper {
+    stroke: #7d96f7;
+    stroke-width: 4;
+  }
+  .pad[data-connected='true'] .pad-copper {
+    fill: #e8c27a;
+  }
+  .led {
+    fill: #1f4a2a;
+    transition: fill 80ms linear;
+  }
+  .led[data-on='true'] {
+    fill: #46d37b;
+    filter: drop-shadow(0 0 6px #46d37b);
+  }
+  .led[data-blinking='true'][data-reduced='true'] {
+    fill: #3cb36a;
+    filter: none;
+    outline: 2px dashed #46d37b;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .led {
+      transition: none;
+    }
+  }
+</style>

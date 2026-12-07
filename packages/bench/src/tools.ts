@@ -1,6 +1,6 @@
 import type { DebugPort } from './engines/rp2040.ts';
 import type { BenchEvent } from './protocol.ts';
-import { BAUD_RATES, type BoardInfo, type PadSignal, TOOLS } from './registry.ts';
+import { BAUD_RATES, type BoardInfo, IO_LEVELS, type PadSignal, TOOLS } from './registry.ts';
 import { CanAdapter, type CanBus } from './can.ts';
 import { I2cAdapter, type I2cBus } from './i2c.ts';
 import { type SpiChip, SpiProgrammer } from './spi.ts';
@@ -51,6 +51,10 @@ export class ToolRack {
   /** tool → lead → pad id */
   private wiring = new Map<string, Map<string, string | null>>();
   private adapterBaud = 9600;
+  /** The UART adapter's I/O voltage jumper, in volts. */
+  private adapterVolts = 3.3;
+  /** The adapter already said once that it won't over-drive the Board's RX pin. */
+  private warnedOverdrive = false;
   /** The logic analyzer's decoder: UART on CH0; I2C with SDA on CH0 and SCL on CH1; SPI with CS, CLK, MOSI, MISO on CH0–CH3; Wiegand with D0 on CH0 and D1 on CH1. */
   private decoder: Decoder = 'uart';
   /** SPI transactions on the flash chip's pins (the latest 8), for the logic analyzer. */
@@ -196,6 +200,11 @@ export class ToolRack {
       this.adapterBaud = value;
       this.emit({ type: 'setting', tool, key, value, at: this.engine.millis() });
     }
+    if (tool === 'uart-adapter' && key === 'level' && IO_LEVELS.includes(value)) {
+      this.adapterVolts = value / 1000;
+      this.warnedOverdrive = false;
+      this.emit({ type: 'setting', tool, key, value, at: this.engine.millis() });
+    }
   }
 
   /** A byte the device transmitted: it becomes line edges, and the adapter decodes it at its own baud. */
@@ -206,7 +215,9 @@ export class ToolRack {
 
     // The adapter hears the device only with its RX lead on the TX pad and a shared ground.
     if (this.lead('uart-adapter', 'RX') === 'uart-tx' && this.lead('uart-adapter', 'GND') === 'gnd') {
-      const got = receive(byte, deviceBaud, this.adapterBaud, this.engine.frequency);
+      // A receiver sees a high only above its input-high threshold (about 0.65 × its own supply): a
+      // 1.8 V console's highs never reach a 3.3 V adapter's, so every byte arrives as noise.
+      const got = this.boardVolts >= 0.65 * this.adapterVolts ? receive(byte, deviceBaud, this.adapterBaud, this.engine.frequency) : null;
       const ch = got === null ? '·' : got === 10 || got === 13 || got === 8 || (got >= 32 && got < 127) ? String.fromCharCode(got) : '·';
       this.emit({ type: 'serial', port: 'uart-adapter', text: ch, at: this.engine.millis() });
     }
@@ -232,11 +243,27 @@ export class ToolRack {
     }
     if (tool !== 'uart-adapter') return;
     if (this.lead('uart-adapter', 'TX') !== 'uart-rx' || this.lead('uart-adapter', 'GND') !== 'gnd') return;
+    // Driving 3.3 V into a 1.8 V input pushes current through its protection diodes and can damage
+    // the pin: the Bench holds the adapter's TX instead, and says why (once per setting).
+    if (this.adapterVolts > this.boardVolts + 0.3) {
+      if (!this.warnedOverdrive) {
+        this.warnedOverdrive = true;
+        this.emit({ type: 'serial', port: 'uart-adapter', text: `\n[adapter] TX held: the adapter is set to ${this.adapterVolts} V but the pad it drives is a ${this.boardVolts} V input. Over-driving it could damage the pin.\n`, at: this.engine.millis() });
+      }
+      return;
+    }
+    // A 1.8 V adapter's highs don't reach a 3.3 V input's threshold: the Board hears nothing.
+    if (this.adapterVolts < 0.65 * this.boardVolts) return;
     const deviceBaud = this.engine.uartBaud?.() || 9600;
     const bytes = [...text]
       .map((c) => receive(c.charCodeAt(0) & 0xff, this.adapterBaud, deviceBaud, this.engine.frequency))
       .filter((b): b is number => b !== null);
     this.engine.writeRx?.(bytes);
+  }
+
+  /** The console UART's logic high on this Board. */
+  private get boardVolts(): number {
+    return this.board.ioVolts ?? 3.3;
   }
 
   /** DC volts between V and COM, once both leads sit on pads. */
@@ -247,7 +274,19 @@ export class ToolRack {
     // SWCLK is held low; SWDIO idles high; a pad that goes nowhere floats (no reading).
     // Ground, a clock held low and a reset pad held down read 0 V; CAN wires 2.5 V; everything else 3.3 V.
     // An idle (recessive) CAN bus sits with both wires at half the transceiver's supply.
-    const level = (s: PadSignal) => (s === 'gnd' || s === 'swclk' || s === 'spi-clk' || (s === 'reset' && this.heldInReset) ? 0 : s === 'can-h' || s === 'can-l' ? 2.5 : 3.3);
+    // Supply rails read their voltage; console pads idle at the console's logic high.
+    const level = (s: PadSignal) =>
+      s === 'gnd' || s === 'swclk' || s === 'spi-clk' || (s === 'reset' && this.heldInReset)
+        ? 0
+        : s === 'can-h' || s === 'can-l'
+          ? 2.5
+          : s === 'vcc-5v'
+            ? 5
+            : s === 'vcc-1v8'
+              ? 1.8
+              : s === 'uart-tx' || s === 'uart-rx'
+                ? this.boardVolts
+                : 3.3;
     const floating = com === 'nc' || v === 'nc';
     const volts = !floating && (com === 'gnd' || v === 'gnd') ? level(v) - level(com) : null; // no ground on either lead: nothing to read against
     this.emit({ type: 'meter', tool: 'multimeter', volts: volts === null ? null : Math.round(volts * 100) / 100, at: this.engine.millis() });

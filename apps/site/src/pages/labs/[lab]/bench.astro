@@ -9,6 +9,7 @@ import BoardKeypad from '../../../components/bench/BoardKeypad.astro';
 import BoardNode from '../../../components/bench/BoardNode.astro';
 import BoardRouter from '../../../components/bench/BoardRouter.astro';
 import BoardSecureGate from '../../../components/bench/BoardSecureGate.astro';
+import BoardThermostat from '../../../components/bench/BoardThermostat.astro';
 import BoardUno from '../../../components/bench/BoardUno.astro';
 import ToolDock from '../../../components/bench/ToolDock.astro';
 import ToolPanels from '../../../components/bench/ToolPanels.astro';
@@ -132,6 +133,8 @@ const flagMessages = Object.fromEntries(
             <BoardKeypad pads={board.pads} />
           ) : board.id === 'hwdojo-node' ? (
             <BoardNode pads={board.pads} />
+          ) : board.id === 'hwdojo-thermostat' ? (
+            <BoardThermostat pads={board.pads} />
           ) : (
             <BoardCam pads={board.pads} />
           )}

@@ -5,7 +5,7 @@
  */
 
 /** What a pad carries electrically. */
-export type PadSignal = 'gnd' | 'vcc' | 'uart-tx' | 'uart-rx' | 'swdio' | 'swclk' | 'nc' | 'spi-cs' | 'spi-clk' | 'spi-mosi' | 'spi-miso' | 'reset' | 'i2c-sda' | 'i2c-scl' | 'can-h' | 'can-l' | 'wiegand-d0' | 'wiegand-d1';
+export type PadSignal = 'gnd' | 'vcc' | 'uart-tx' | 'uart-rx' | 'swdio' | 'swclk' | 'nc' | 'spi-cs' | 'spi-clk' | 'spi-mosi' | 'spi-miso' | 'reset' | 'i2c-sda' | 'i2c-scl' | 'can-h' | 'can-l' | 'wiegand-d0' | 'wiegand-d1' | 'vcc-1v8' | 'vcc-5v';
 
 export interface PadInfo {
   id: string;
@@ -23,6 +23,8 @@ export interface BoardInfo {
   pads: PadInfo[];
   /** The Board's own USB serial port (an Uno), shown as a console without any Tool. */
   usbSerial: boolean;
+  /** The console UART's I/O voltage (its logic high), when it isn't 3.3 V. */
+  ioVolts?: number;
 }
 
 export const BOARDS: Record<string, BoardInfo> = {
@@ -188,6 +190,26 @@ export const BOARDS: Record<string, BoardInfo> = {
     ],
     usbSerial: false,
   },
+  'hwdojo-thermostat': {
+    id: 'hwdojo-thermostat',
+    name: 'hwdojo-thermostat smart thermostat',
+    engine: 'rp2040js',
+    mcu: 'RP2040',
+    tools: ['multimeter', 'uart-adapter'],
+    // One six-pad service header J5 beside the power section: the 5 V input, the 3.3 V rail for the
+    // display and radio, the 1.8 V rail that powers the processor's I/O bank, ground, and the console
+    // UART, which runs at 1.8 V logic. In no guessable order.
+    pads: [
+      { id: 'J5-1', signal: 'vcc-5v' },
+      { id: 'J5-2', signal: 'uart-tx' },
+      { id: 'J5-3', signal: 'vcc' },
+      { id: 'J5-4', signal: 'gnd' },
+      { id: 'J5-5', signal: 'uart-rx' },
+      { id: 'J5-6', signal: 'vcc-1v8' },
+    ],
+    usbSerial: false,
+    ioVolts: 1.8,
+  },
 };
 
 export interface ToolInfo {
@@ -215,3 +237,6 @@ export const TOOLS: Record<string, ToolInfo> = {
 
 /** Baud rates the UART adapter offers. */
 export const BAUD_RATES = [9600, 19200, 38400, 57600, 115200, 230400];
+
+/** The UART adapter's I/O voltage jumper, in millivolts (3.3 V is the default). */
+export const IO_LEVELS = [3300, 1800];

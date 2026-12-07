@@ -57,7 +57,7 @@ describe('Labs in the admin', { timeout: 120_000 }, () => {
   it('today’s Lab text is imported once and listed as editable; the package’s Steps come in package order', async () => {
     const { db, content, idOf } = await setup();
     const labs = (await content.list('ed-1')).filter((i) => i.kind === 'lab');
-    expect(labs.map((l) => l.slug).sort()).toEqual(['assess-a-keypad', 'blink-serial', 'config-log', 'decode-the-can-bus', 'decode-the-nvs', 'dump-to-login', 'find-the-fix', 'find-the-hidden-partition', 'flip-a-flag-in-ram', 'i2c-eeprom', 'patch-the-check', 'reverse-the-pin', 'skip-the-signature', 'sniff-the-wiegand', 'spi-flash-dump', 'swd-dump', 'swd-patch', 'uart-console', 'verify-the-firmware']);
+    expect(labs.map((l) => l.slug).sort()).toEqual(['assess-a-keypad', 'blink-serial', 'config-log', 'decode-the-can-bus', 'decode-the-nvs', 'dump-to-login', 'find-the-fix', 'find-the-hidden-partition', 'flip-a-flag-in-ram', 'i2c-eeprom', 'measure-before-you-connect', 'patch-the-check', 'reverse-the-pin', 'skip-the-signature', 'sniff-the-wiegand', 'spi-flash-dump', 'swd-dump', 'swd-patch', 'uart-console', 'verify-the-firmware']);
     expect(labs.every((l) => !l.readOnly && l.url.startsWith('/labs/'))).toBe(true);
     expect((await importContent(db, REPO_CONTENT, 'production', NOW)).imported).toBe(0);
 

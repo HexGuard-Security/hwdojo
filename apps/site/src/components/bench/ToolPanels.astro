@@ -1,5 +1,5 @@
 ---
-import { BAUD_RATES, type PadInfo, TOOLS } from '@hwdojo/bench';
+import { BAUD_RATES, IO_LEVELS, type PadInfo, TOOLS } from '@hwdojo/bench';
 import { t } from '@hwdojo/shared';
 
 /**
@@ -33,6 +33,16 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
               {BAUD_RATES.map((b) => (
                 <option value={b} selected={b === 9600}>
                   {b}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label class="field">
+            {t('tools.ioLevel')}
+            <select data-setting="uart-adapter:level">
+              {IO_LEVELS.map((mv) => (
+                <option value={mv} selected={mv === 3300}>
+                  {t('tools.meterVolts', { volts: (mv / 1000).toFixed(1) })}
                 </option>
               ))}
             </select>

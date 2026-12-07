@@ -214,6 +214,7 @@ export const en = {
   'tools.probe': 'Probe',
   'tools.flash': 'Flash',
   'tools.baud': 'Baud rate',
+  'tools.ioLevel': 'I/O voltage',
   'tools.notConnected': 'Not connected',
   'tools.noneHere': 'No Tools of this kind on this Bench.',
   'tools.noFlash': 'No flash Tools on this Bench.',
