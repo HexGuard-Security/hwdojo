@@ -39,3 +39,23 @@ questions:
       - { id: none, text: "They aren't" }
     answer: debug
     explanation: The pads stay on the production board even when the connector is left off, and the signals behind them usually still work.
+  - id: layers
+    kind: single
+    prompt: A board has a BGA processor and many vias that don't connect to any trace you can see on either side. What does that tell you?
+    options:
+      - { id: inner, text: "It has inner layers, probably four or more, with hidden traces and planes" }
+      - { id: two, text: "It's a two-layer board" }
+      - { id: broken, text: "The vias are manufacturing defects" }
+      - { id: nothing, text: "Nothing useful" }
+    answer: inner
+    explanation: "BGA parts and vias that lead nowhere visible mean signals and planes run on inner layers."
+  - id: fccid
+    kind: single
+    prompt: Before probing a new router, what's a quick way to see its internals and radio chips?
+    options:
+      - { id: fcc, text: "Look up its FCC ID for internal photos and test reports" }
+      - { id: power, text: "Power it up and touch the chips to feel which is hottest" }
+      - { id: xray, text: "X-ray it" }
+      - { id: none, text: "There is no way without opening it" }
+    answer: fcc
+    explanation: "Certification filings often include internal photos and name the radio parts."

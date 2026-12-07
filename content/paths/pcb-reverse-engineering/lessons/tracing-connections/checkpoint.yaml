@@ -39,3 +39,23 @@ questions:
       - { id: none, text: "No reason" }
     answer: ground
     explanation: Ground connects to dozens of pins. Rule those out first and the remaining beeps mean something.
+  - id: diode
+    kind: single
+    prompt: In diode mode, with the red probe on ground, an unlabelled pad reads about 0.6 V. What does that suggest?
+    options:
+      - { id: live, text: "The pad reaches a chip pin, through that pin's protection diode" }
+      - { id: power, text: "The pad is powered at 0.6 V" }
+      - { id: dead, text: "The pad is connected to nothing" }
+      - { id: ground, text: "The pad is ground" }
+    answer: live
+    explanation: "Chip pins have protection diodes to ground, which show up as a forward-voltage reading. An unconnected pad reads open, and ground reads near zero."
+  - id: pair
+    kind: single
+    prompt: Two thin traces run side by side, evenly spaced, from a USB connector to the processor. What are they most likely?
+    options:
+      - { id: usb, text: "USB D+ and D−, a differential pair" }
+      - { id: power, text: "Power and ground" }
+      - { id: uart, text: "A UART console" }
+      - { id: led, text: "LED drive lines" }
+    answer: usb
+    explanation: "Fast signals such as USB and Ethernet travel as differential pairs routed together."

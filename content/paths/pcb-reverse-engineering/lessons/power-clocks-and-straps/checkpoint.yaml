@@ -1,0 +1,51 @@
+questions:
+  - id: buck
+    kind: single
+    prompt: A small chip sits next to a grey block marked 4R7 and two large capacitors. What is it most likely?
+    options:
+      - { id: buck, text: "A switching (buck) regulator, with its 4.7 µH inductor" }
+      - { id: ldo, text: "A linear regulator" }
+      - { id: flash, text: "A flash chip" }
+      - { id: crystal, text: "A crystal" }
+    answer: buck
+    explanation: "Switching regulators need an inductor; linear regulators don't."
+  - id: logic-level
+    kind: single
+    prompt: Why trace which rail feeds a flash chip before reading it?
+    options:
+      - { id: level, text: "The rail's voltage is the chip's supply and logic level, which your programmer must match" }
+      - { id: speed, text: "It sets the read speed" }
+      - { id: size, text: "It tells you the flash size" }
+      - { id: none, text: "It doesn't matter" }
+    answer: level
+    explanation: "A 1.8 V flash read with a 3.3 V programmer can be damaged."
+  - id: bench
+    kind: single
+    prompt: You power a board from a bench supply and the current immediately sits at the limit you set. What should you do?
+    options:
+      - { id: off, text: "Switch off and check for a short or a reversed connection" }
+      - { id: raise, text: "Raise the current limit until it boots" }
+      - { id: wait, text: "Wait for it to warm up" }
+      - { id: voltage, text: "Raise the voltage" }
+    answer: off
+    explanation: "A device pinned at the current limit is usually shorted or wired wrongly; the limit is protecting it."
+  - id: crystal25
+    kind: single
+    prompt: A chip near the Ethernet jack has a 25.000 MHz crystal beside it. What is it most likely?
+    options:
+      - { id: phy, text: "An Ethernet PHY or switch" }
+      - { id: rtc, text: "A real-time clock" }
+      - { id: wifi, text: "A Wi-Fi radio" }
+      - { id: flash, text: "A flash chip" }
+    answer: phy
+    explanation: "25 MHz is the usual reference for Ethernet; real-time clocks use 32.768 kHz and many Wi-Fi chips 26 or 40 MHz."
+  - id: reset
+    kind: single
+    prompt: Why hold a processor's reset line low while reading its SPI flash in-circuit?
+    options:
+      - { id: bus, text: "So the processor doesn't boot and drive the same SPI lines as your programmer" }
+      - { id: erase, text: "To erase the flash" }
+      - { id: power, text: "To power the flash" }
+      - { id: speed, text: "To make the read faster" }
+    answer: bus
+    explanation: "Back-powering through the flash's VCC can start the processor; held in reset, it stays off the bus."

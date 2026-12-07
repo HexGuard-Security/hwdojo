@@ -39,3 +39,23 @@ questions:
       - { id: voltage, text: "Apply 5 V and see what happens" }
     answer: trace
     explanation: A pad wired to a pin named UART0_TX or SWDIO needs no more guessing.
+  - id: tagconnect
+    kind: single
+    prompt: Near the processor there's a cluster of six small pads with three holes beside them and no connector. What is it most likely?
+    options:
+      - { id: tag, text: "A Tag-Connect footprint for a debug or programming cable" }
+      - { id: usb, text: "A USB port" }
+      - { id: power, text: "The power input" }
+      - { id: antenna, text: "An antenna" }
+    answer: tag
+    explanation: "Tag-Connect cables clip into those holes and press spring pins onto the pads, so no header needs fitting."
+  - id: strap
+    kind: single
+    prompt: Why does a boot-mode strap matter to an attacker?
+    options:
+      - { id: download, text: "Setting it at power-on can put the processor into a download or recovery mode that reads, writes or runs code without the firmware's help" }
+      - { id: speed, text: "It sets the console's baud rate" }
+      - { id: led, text: "It turns the status LED on" }
+      - { id: none, text: "It doesn't: straps only affect power" }
+    answer: download
+    explanation: "Straps choose where the processor boots from, and some combinations open a download mode."

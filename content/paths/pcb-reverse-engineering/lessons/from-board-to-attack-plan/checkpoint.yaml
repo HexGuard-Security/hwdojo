@@ -39,3 +39,23 @@ questions:
       - { id: none, text: "There's no way in" }
     answer: debug
     explanation: You can't clip a BGA, and the console is silent, so debug is the next cheapest path; chip-off stays as a fallback.
+  - id: goal
+    kind: single
+    prompt: What should an attack plan start from?
+    options:
+      - { id: goal, text: "A goal: what you're trying to learn or show about the device" }
+      - { id: part, text: "The most expensive chip on the board" }
+      - { id: tool, text: "The newest tool you own" }
+      - { id: chipoff, text: "Removing the flash chip" }
+    answer: goal
+    explanation: "The goal decides which ways in matter; parts and tools follow from it."
+  - id: branch
+    kind: single
+    prompt: Your plan says to read the SPI flash in-circuit. Why write down in advance what you'll do if two reads don't match?
+    options:
+      - { id: improvise, text: "So you take a planned next step, such as lifting the chip, rather than improvising something destructive" }
+      - { id: legal, text: "It's a legal requirement" }
+      - { id: faster, text: "It makes the reads faster" }
+      - { id: none, text: "There's no reason to" }
+    answer: improvise
+    explanation: "Branches in the plan keep each step deliberate and, where possible, reversible."

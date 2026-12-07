@@ -39,3 +39,23 @@ questions:
       - { id: none, text: "There's no reason" }
     answer: level
     explanation: A 1.8 V chip can be damaged by a 3.3 V adapter. The regulator feeding it tells you which it is.
+  - id: resistor-code
+    kind: single
+    prompt: A small black resistor is printed 472. What's its value?
+    options:
+      - { id: k47, text: "4.7 kΩ" }
+      - { id: o472, text: "472 Ω" }
+      - { id: k472, text: "472 kΩ" }
+      - { id: o47, text: "47 Ω" }
+    answer: k47
+    explanation: "Two figures and a multiplier: 47 × 10² = 4,700 Ω."
+  - id: unmarked
+    kind: single
+    prompt: An unmarked 8-pin SOIC sits next to the processor. Pin 4 is ground and pin 8 is 3.3 V. What's the quickest way to identify it?
+    options:
+      - { id: ask, text: "Ask it: try reading a JEDEC ID as SPI flash, or scan for an I2C EEPROM at 0x50" }
+      - { id: desolder, text: "Desolder it and send it to a lab" }
+      - { id: guess, text: "Assume it's a secure element" }
+      - { id: nothing, text: "It can't be identified without a marking" }
+    answer: ask
+    explanation: "Standard memory chips identify themselves when asked; the pinout fits both SPI flash and 24-series EEPROMs."
