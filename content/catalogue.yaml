@@ -2,6 +2,7 @@
 # every Path counts towards it.
 CHH:
   - getting-started
+  - electronics
   - wired-interfaces
   - pcb-reverse-engineering
   - firmware-analysis

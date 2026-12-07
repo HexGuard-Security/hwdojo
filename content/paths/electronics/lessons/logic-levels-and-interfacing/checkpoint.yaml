@@ -1,0 +1,81 @@
+questions:
+  - id: margin
+    kind: single
+    prompt: A 3.3 V chip's output (VOH about 3.2 V) drives the input of a 74HC gate running at 5 V (VIH 3.5 V). What happens?
+    options:
+      - { id: unreliable, text: "It may not read as 1 reliably, because 3.2 V is below VIH" }
+      - { id: fine, text: "It always works" }
+      - { id: damage, text: "The 3.3 V chip is damaged" }
+      - { id: inverted, text: "The signal is inverted" }
+    answer: unreliable
+    explanation: "Use an HCT part (VIH 2.0 V) or a level shifter."
+  - id: onepointeight
+    kind: single
+    prompt: A console TX line idles at 1.8 V. What should you do before connecting your usual 3.3 V adapter?
+    options:
+      - { id: shift, text: "Use a 1.8 V-capable adapter or a level shifter" }
+      - { id: go, text: "Connect it; 3.3 V is close enough" }
+      - { id: five, text: "Switch the adapter to 5 V" }
+      - { id: rx, text: "Connect only the adapter's TX" }
+    answer: shift
+    explanation: "3.3 V into a 1.8 V input exceeds its maximum, and 1.8 V output is below a 3.3 V input's VIH."
+  - id: opendrain
+    kind: single
+    prompt: Why does an I2C bus need pull-up resistors?
+    options:
+      - { id: od, text: "Its outputs are open-drain: they only pull low, so something must pull the lines high" }
+      - { id: speed, text: "To make it faster than SPI" }
+      - { id: power, text: "To power the devices" }
+      - { id: address, text: "To set device addresses" }
+    answer: od
+    explanation: "Without pull-ups, the lines never rise."
+  - id: shifter
+    kind: single
+    prompt: Which level shifter suits an I2C bus between a 1.8 V sensor and a 3.3 V processor?
+    options:
+      - { id: bss, text: "A BSS138-style MOSFET shifter with pull-ups on both sides" }
+      - { id: txb, text: "A TXB0108-style push-pull auto-direction shifter" }
+      - { id: div, text: "A resistor divider" }
+      - { id: none, text: "None needed" }
+    answer: bss
+    explanation: "TXB-style shifters don't work with pull-ups; a divider is one-way."
+  - id: rs232
+    kind: single
+    prompt: A device has a DB9 serial port next to a MAX3232 chip. Where should you attach a 3.3 V logic-level adapter?
+    options:
+      - { id: logic, text: "On the logic side of the MAX3232, between it and the processor" }
+      - { id: db9, text: "Straight to the DB9 pins" }
+      - { id: either, text: "Either; they're the same signals" }
+      - { id: power, text: "To the MAX3232's supply pins" }
+    answer: logic
+    explanation: "The DB9 carries RS-232 levels (±3–15 V, inverted)."
+  - id: contention
+    kind: single
+    prompt: During an in-circuit flash read, a logic analyzer and scope show SPI MISO sitting at 1.4 V on a 3.3 V board. What does it suggest?
+    options:
+      - { id: fight, text: "Two outputs are driving the line to opposite levels: contention with the processor" }
+      - { id: ok, text: "Normal SPI behaviour" }
+      - { id: onepointeight, text: "The chip runs at 1.4 V" }
+      - { id: pullup, text: "A pull-up is missing" }
+    answer: fight
+    explanation: "Hold the processor in reset or isolate the chip."
+  - id: vref
+    kind: single
+    prompt: "What do you connect a debug probe's VTref (or VREF) pin to?"
+    options:
+      - { id: target, text: "The target's I/O supply, so the probe matches its logic level" }
+      - { id: probe, text: "The probe's own 3.3 V output" }
+      - { id: gnd, text: "Ground" }
+      - { id: nothing, text: "Nothing; it's optional decoration" }
+    answer: target
+    explanation: "VREF tells the probe what level to drive and read."
+  - id: risetime
+    kind: single
+    prompt: "An I2C bus works at 100 kHz but fails at 400 kHz. Its pull-ups are 10 kΩ on a long cable. What's the likeliest fix?"
+    options:
+      - { id: stronger, text: "Use stronger (smaller) pull-ups, such as 2.2 kΩ, for faster rising edges" }
+      - { id: weaker, text: "Use 100 kΩ pull-ups" }
+      - { id: remove, text: "Remove the pull-ups" }
+      - { id: five, text: "Run the bus at 5 V" }
+    answer: stronger
+    explanation: "Rise time is roughly R × C; a smaller R charges the cable's capacitance faster."

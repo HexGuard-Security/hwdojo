@@ -1,0 +1,76 @@
+questions:
+  - id: code3
+    kind: single
+    prompt: An SMD resistor is marked 472. What's its value?
+    options:
+      - { id: k47, text: "4.7 kΩ" }
+      - { id: r472, text: "472 Ω" }
+      - { id: k47b, text: "47 kΩ" }
+      - { id: r47, text: "47 Ω" }
+    answer: k47
+    explanation: "Two digits (47) then two zeros: 4,700 Ω."
+  - id: code4
+    kind: single
+    prompt: A resistor is marked 1001. What's its value?
+    options:
+      - { id: k1, text: "1 kΩ" }
+      - { id: r1001, text: "1,001 Ω" }
+      - { id: k10, text: "10 kΩ" }
+      - { id: r100, text: "100 Ω" }
+    answer: k1
+    explanation: "Three digits (100) then one zero: 1,000 Ω."
+  - id: capcode
+    kind: single
+    prompt: A capacitor is marked 104. What's its value?
+    options:
+      - { id: n100, text: "100 nF" }
+      - { id: p104, text: "104 pF" }
+      - { id: u10, text: "10 µF" }
+      - { id: n10, text: "10 nF" }
+    answer: n100
+    explanation: "Capacitor codes are in picofarads: 10 × 10⁴ pF = 100,000 pF = 100 nF."
+  - id: zero
+    kind: single
+    prompt: A UART header has a TX pad that goes to an empty footprint marked R12 before reaching the processor. What's the likeliest explanation?
+    options:
+      - { id: link, text: "A zero-ohm link was left off on production units to disconnect the console" }
+      - { id: fuse, text: "R12 was a fuse that blew" }
+      - { id: led, text: "R12 is an LED" }
+      - { id: nothing, text: "Empty footprints never matter" }
+    answer: link
+    explanation: "Manufacturers fit or omit links to make product variants. Confirm with continuity before bridging it."
+  - id: tant
+    kind: single
+    prompt: On a tantalum capacitor, what does the printed bar mark?
+    options:
+      - { id: pos, text: "The positive end" }
+      - { id: neg, text: "The negative end" }
+      - { id: value, text: "Its tolerance" }
+      - { id: none, text: "Nothing; tantalums aren't polarised" }
+    answer: pos
+    explanation: "Tantalum bars mark +. Electrolytic stripes mark − : the opposite convention."
+  - id: whatsnear
+    kind: multiple
+    prompt: "Which of these tell you something useful about the chip they sit next to? Choose all that apply."
+    options:
+      - { id: decap, text: "A 100 nF capacitor on a pin: likely a supply pin" }
+      - { id: crystal, text: "Two 22 pF capacitors flanking a crystal: its clock pins" }
+      - { id: pullup, text: "A 4.7 kΩ resistor to 3.3 V on a pin: an open-drain or reset line" }
+      - { id: colour, text: "The board's colour: the chip's voltage" }
+    answer: [decap, crystal, pullup]
+    explanation: "Passives reveal pin functions; the board's colour reveals nothing."
+  - id: ferrite
+    kind: single
+    prompt: Continuity beeps between a regulator output and a chip's supply pin, through a small black part marked nothing. What is it most likely?
+    options:
+      - { id: fb, text: "A ferrite bead filtering the supply" }
+      - { id: cap, text: "A capacitor" }
+      - { id: big, text: "A 1 MΩ resistor" }
+      - { id: diode, text: "A Zener diode" }
+    answer: fb
+    explanation: "Ferrite beads look like resistors and read near 0 Ω, so continuity beeps through them."
+  - id: eia
+    kind: short
+    prompt: "An EIA-96 resistor reads 01B. Code 01 is 100 and B means ×10. What is its value in ohms? (number only)"
+    accepted: ["1000", "1,000", "1k", "1 k", "1kΩ"]
+    explanation: "100 × 10 = 1,000 Ω, or 1 kΩ."
