@@ -39,3 +39,18 @@ questions:
       - { id: slower, text: "bgt is slower" }
     answer: signed
     explanation: bgt, bge, blt and ble are signed comparisons; bhi, bcs, blo and bls are unsigned. Misreading which one is used gives the wrong answer for large values.
+  - id: undo
+    kind: short
+    prompt: A check XORs each typed byte with a key that starts at 0x10 and grows by 1 per byte, and compares it with a stored table. The first table byte is 0x21. What was the first expected character? (Give the character.)
+    accepted: ["1", "'1'", "\"1\""]
+    explanation: "0x21 XOR 0x10 = 0x31, which is the character 1."
+  - id: timing
+    kind: single
+    prompt: Why is a byte-by-byte comparison that stops at the first mismatch a weakness, even when the expected value is well hidden?
+    options:
+      - { id: timing, text: "How long it takes, or its power trace, reveals how many leading bytes were right" }
+      - { id: memory, text: "It uses too much memory" }
+      - { id: none, text: "It isn't a weakness" }
+      - { id: crash, text: "It crashes on long inputs" }
+    answer: timing
+    explanation: "An early exit lets an attacker guess one byte at a time; constant-time comparisons don't."

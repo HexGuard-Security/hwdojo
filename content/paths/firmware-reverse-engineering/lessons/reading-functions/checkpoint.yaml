@@ -39,3 +39,23 @@ questions:
       - { id: strings, text: "Search the strings for 1" }
     answer: refs
     explanation: References to a global list every reader and writer. The reader that acts on it, such as the code driving the lock relay, is what the 1 controls.
+  - id: constant
+    kind: single
+    prompt: A function uses the constants 0x811C9DC5 and 0x01000193 in a loop over a string. What is it?
+    options:
+      - { id: fnv, text: "An FNV-1a hash of the string" }
+      - { id: aes, text: "AES encryption" }
+      - { id: crc, text: "A CRC-32" }
+      - { id: copy, text: "memcpy" }
+    answer: fnv
+    explanation: "0x811C9DC5 is FNV-1a's offset basis and 0x01000193 its prime. Known constants name algorithms instantly."
+  - id: cmdtable
+    kind: single
+    prompt: Near the string "status" you find pairs of addresses, each a string pointer followed by an odd code address. What is it?
+    options:
+      - { id: table, text: "A command table: each name with its handler function, including commands the help leaves out" }
+      - { id: vectors, text: "The vector table" }
+      - { id: stack, text: "The stack" }
+      - { id: random, text: "Random data" }
+    answer: table
+    explanation: "Odd addresses are Thumb function pointers; paired with names, they map every command to its handler."

@@ -1,7 +1,7 @@
 ---
 title: "Reading functions"
 summary: Find your way into a firmware through its strings and hardware accesses, read a function's disassembly and decompiled code together, and turn anonymous code into named, understood parts.
-minutes: 8
+minutes: 17
 status: draft
 ---
 ## Start from what you can recognise
@@ -71,6 +71,51 @@ Each name you add makes every other function easier to read. Habits that pay off
 - **Comment** (`;`) anything you worked out with effort, especially constants: `0x5A = XOR key for the config`.
 - **Mark library code.** Small helpers such as `memcpy`, `memset`, `strlen` and `strcmp` appear in every firmware. Recognise them by shape (a loop copying bytes, a loop until a zero byte) and name them, then stop reading them.
 
+### Recognising library functions by shape
+
+| Shape | Probably |
+| --- | --- |
+| Loop loading a byte and storing it at another pointer, count from an argument | `memcpy` |
+| Loop storing one value over a range | `memset` |
+| Loop until a zero byte, returning the count | `strlen` |
+| Loop comparing two bytes, returning their difference at the first mismatch or zero | `strcmp` / `memcmp` |
+| Takes a string with `%d`, `%s`, `%x` and a variable number of arguments | A `printf` variant |
+| Called with two numbers, returns a quotient (on M0/M0+) | `__aeabi_uidiv` / `__aeabi_idiv` |
+
+### Recognising algorithms by their constants
+
+Many algorithms use fixed constants, and searching for them (**Search → For Scalars**, or for byte sequences) names a function at once:
+
+| Constant | Algorithm |
+| --- | --- |
+| `0xEDB88320` or `0x04C11DB7` | CRC-32 |
+| `0x1021`, `0x8408`, `0xA001` | CRC-16 variants |
+| `0x07`, a 256-byte table starting `00 07 0E 09` | CRC-8 |
+| `0x811C9DC5`, `0x01000193` | FNV-1a hash (32-bit) |
+| A 256-byte table starting `63 7C 77 7B F2 6B 6F C5` | AES S-box (AES encryption) |
+| `0x67452301`, `0xEFCDAB89` | MD5 or SHA-1 initial state |
+| `0x6A09E667`, `0x428A2F98` | SHA-256 |
+| `0x9E3779B9` | TEA / XTEA |
+| `0x61707865` ("expa") | ChaCha20 / Salsa20 |
+
+Plugins such as FindCrypt (for Ghidra and IDA) search for these automatically.
+
+### Structures
+
+When a function uses one pointer with many fixed offsets (`[r4, #0]`, `[r4, #4]`, `[r4, #0x10]`), it's working on a **structure**. Create a structure type (**Data Type Manager → New → Structure**), add fields at those offsets, and set the pointer's type to it. The decompiler then shows `cfg->tries_left` instead of `*(int *)(param_1 + 0x10)`, everywhere that structure is used.
+
+### Command tables
+
+Consoles and protocol handlers often use a **table** of command names and handler pointers:
+
+```
+10001a00:  10000a74  10001b20     ; "help"   → cmd_help
+10001a08:  10000a7c  10001b64     ; "status" → cmd_status
+10001a10:  10000a84  10001c10     ; "factory"→ cmd_factory   (not in the help text)
+```
+
+Each entry is a pointer to a string and a pointer to a function (odd addresses in Thumb, shown here with the low bit already cleared). Find one command string, follow its reference to the table, define the table as an array of `{char *name; void (*fn)(void);}`, and every command and its handler is named at once, including the ones the help text leaves out.
+
 ## Following data, not just calls
 
 To understand a value, follow it both ways:
@@ -78,9 +123,29 @@ To understand a value, follow it both ways:
 - **Where does it come from?** A buffer passed to a check was filled by something: find the call that wrote it (often `read_line`) and you know it's what the user typed.
 - **Where does it go?** A global set to 1 in one function is read somewhere else. **References → Show References to** on the global shows every reader and writer. That's how you connect "the check passed" to "the door opens".
 
+## A working routine
+
+For every new image, the same order works:
+
+1. Vector table, reset handler, `main`.
+2. Peripherals: name `putc`, `getc`, `puts`, initialisation functions.
+3. Strings: follow the interesting ones to their functions.
+4. Library helpers and known constants: name them and stop reading them.
+5. Structures and tables: define them once, benefit everywhere.
+6. The question you came with: the check, the key, the command.
+
+Keep notes of addresses as you go; a list of "address, name, what it does, how sure I am" turns into the report later.
+
+## Going further
+
+- Read a function in Ghidra, then compile your guess of its C source and compare the disassembly: matching it exactly is excellent practice.
+- Ghidra's **Version Tracking** carries your names into the next firmware version (see [Diffing firmware updates](lesson:advanced-firmware-reverse-engineering/diffing-firmware-updates)).
+
 ## Recap
 
 - Start from strings, hardware registers and the start-up path, then follow cross-references outwards.
 - Read the decompiler for structure and the listing for truth.
 - Rename, retype, name globals and comment as you go; recognise library helpers and stop reading them.
 - Follow data to where it comes from and where it goes.
+- Library helpers have recognisable shapes; algorithms have recognisable constants (CRC, FNV, AES, SHA).
+- Define structures and command tables once, and every use becomes readable.

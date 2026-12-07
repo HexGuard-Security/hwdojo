@@ -34,3 +34,23 @@ questions:
       - { id: power, text: "Disconnect ground" }
     answer: keep
     explanation: If the patch breaks the device, the original image is the only way back.
+  - id: invert-bits
+    kind: single
+    prompt: A branch's bytes are 05 DA (bge). Which bytes make it the opposite condition, blt, with the same target?
+    options:
+      - { id: db, text: "05 DB" }
+      - { id: d0, text: "05 D0" }
+      - { id: e0, text: "05 E0" }
+      - { id: bf, text: "00 BF" }
+    answer: db
+    explanation: "ge is condition A and lt is B; opposite conditions differ only in the lowest bit, and the offset byte stays the same."
+  - id: assert
+    kind: single
+    prompt: Why check the bytes at the computed file offset before writing your patch?
+    options:
+      - { id: right, text: "It proves the offset is right and you're changing the instruction you meant to" }
+      - { id: speed, text: "It makes the write faster" }
+      - { id: crc, text: "It updates the checksum" }
+      - { id: none, text: "There's no need" }
+    answer: right
+    explanation: "A wrong base address or a typo puts the patch somewhere else; matching the original bytes catches it."

@@ -39,3 +39,23 @@ questions:
       - { id: none, text: "It's not code: the address is odd" }
     answer: f4
     explanation: Pointers to Thumb code have bit 0 set. The instructions start at the even address, one lower.
+  - id: unsigned
+    kind: single
+    prompt: "A length check reads: cmp r0, #64 then bhi .too_long. What does that tell you about the length variable?"
+    options:
+      - { id: unsigned, text: "It's compared as unsigned: bhi is the unsigned 'higher than' branch" }
+      - { id: signed, text: "It's signed" }
+      - { id: byte, text: "It's a single byte" }
+      - { id: nothing, text: "Nothing: all branches are the same" }
+    answer: unsigned
+    explanation: "bhi tests C set and Z clear, the unsigned comparison; the signed version would be bgt."
+  - id: stack-local
+    kind: single
+    prompt: "A function does sub sp, #32, then add r0, sp, #0 and bl read_line. What is r0?"
+    options:
+      - { id: buffer, text: "The address of a 32-byte local buffer on the stack, passed to read_line" }
+      - { id: length, text: "The length of the line" }
+      - { id: return, text: "The return address" }
+      - { id: global, text: "A global variable" }
+    answer: buffer
+    explanation: "sub sp makes room for locals; sp-relative addresses passed in r0 are local buffers. If read_line writes more than 32 bytes, it overflows them."
