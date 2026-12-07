@@ -163,6 +163,31 @@ export const BOARDS: Record<string, BoardInfo> = {
     ],
     usbSerial: false,
   },
+  'hwdojo-plug': {
+    id: 'hwdojo-plug',
+    name: 'hwdojo-plug smart plug',
+    engine: 'rp2040js',
+    mcu: 'ESP32 (simulated)',
+    tools: ['spi-programmer', 'multimeter', 'uart-adapter'],
+    // An ESP32 plug's external SPI flash U2 (SOIC-8, pin 1 by the dot), the module's EN (reset) test
+    // point, and a three-pad console header in no guessable order. The Bench runs the plug on an
+    // RP2040 core; its flash is laid out as ESP-IDF lays out an ESP32's.
+    pads: [
+      { id: 'U2-1', signal: 'spi-cs' },
+      { id: 'U2-2', signal: 'spi-miso' },
+      { id: 'U2-3', signal: 'vcc' },
+      { id: 'U2-4', signal: 'gnd' },
+      { id: 'U2-5', signal: 'spi-mosi' },
+      { id: 'U2-6', signal: 'spi-clk' },
+      { id: 'U2-7', signal: 'vcc' },
+      { id: 'U2-8', signal: 'vcc' },
+      { id: 'EN', signal: 'reset' },
+      { id: 'J1', signal: 'uart-tx' },
+      { id: 'J2', signal: 'gnd' },
+      { id: 'J3', signal: 'uart-rx' },
+    ],
+    usbSerial: false,
+  },
 };
 
 export interface ToolInfo {

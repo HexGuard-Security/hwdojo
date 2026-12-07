@@ -15,6 +15,7 @@ modules:
     items:
       - lesson: readout-protection
       - lesson: esp32-in-depth
+      - lab: decode-the-nvs
 ---
 Most connected devices are built around one of a handful of microcontroller families. Once you know them, a new board stops being a mystery: the chip's marking tells you its debug port, its boot ROM's options, where its firmware lives and which protections it could have switched on. Whether they actually were switched on is one of the most important questions in any hardware assessment.
 

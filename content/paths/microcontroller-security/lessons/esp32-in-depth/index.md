@@ -64,7 +64,7 @@ The **NVS** partition is ESP-IDF's key-value store, and in most ESP32 products i
 
 ESP-IDF includes **`nvs_tool.py`**, which parses a dumped NVS partition and prints every namespace, key and value. Because NVS is log-structured, erased entries (old Wi-Fi networks, rotated tokens) may still be present until the page is reused.
 
-Unless the product enables **NVS encryption** (a separate feature with its own keys partition), NVS values are stored in **plaintext**, even when the rest of the flash is encrypted. Finding a home's Wi-Fi password in a device's NVS is one of the most common ESP32 findings, and it matters most for devices that are discarded, resold or easily stolen.
+Unless the product enables **NVS encryption** (a separate feature with its own keys partition), NVS values are stored in **plaintext**, even when the rest of the flash is encrypted. Finding a home's Wi-Fi password in a device's NVS is one of the most common ESP32 findings, and it matters most for devices that are discarded, resold or easily stolen. The Lab [Decode an ESP32's NVS](lab:decode-the-nvs) has you recover one.
 
 ## Flash encryption
 
