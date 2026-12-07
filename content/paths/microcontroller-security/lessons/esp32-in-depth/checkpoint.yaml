@@ -1,0 +1,66 @@
+questions:
+  - id: ptable
+    kind: short
+    prompt: "At what flash offset is the ESP32's partition table? (hex, like 0x1234)"
+    accepted: ["0x8000", "0x08000", "8000"]
+    explanation: "Each 32-byte entry starts with AA 50."
+  - id: nvs
+    kind: single
+    prompt: A product enables flash encryption but not NVS encryption. Where might the home's Wi-Fi password be found in plaintext?
+    options:
+      - { id: nvs, text: "In the NVS partition, under the nvs.net80211 namespace" }
+      - { id: app, text: "In the encrypted app partition" }
+      - { id: efuse, text: "In eFuse block 0" }
+      - { id: nowhere, text: "Nowhere; flash encryption covers everything" }
+    answer: nvs
+    explanation: "NVS encryption is a separate feature."
+  - id: devmode
+    kind: single
+    prompt: Why is shipping with flash encryption in development mode a finding?
+    options:
+      - { id: reflash, text: "Plaintext images can still be flashed through download mode, so firmware can be replaced" }
+      - { id: slow, text: "It makes the device slower" }
+      - { id: nokey, text: "There's no key" }
+      - { id: none, text: "It isn't; development mode is as secure as release mode" }
+    answer: reflash
+    explanation: "Release mode disables download-mode encryption and locks the configuration."
+  - id: magic
+    kind: single
+    prompt: Which byte starts an ESP32 app image?
+    options:
+      - { id: e9, text: "E9" }
+      - { id: aa50, text: "AA 50" }
+      - { id: hsqs, text: "hsqs" }
+      - { id: 7f, text: "7F 45 4C 46" }
+    answer: e9
+    explanation: "AA 50 starts partition table entries."
+  - id: entropy
+    kind: single
+    prompt: A dumped ESP32 flash is high-entropy everywhere except some 0xFF regions. What does that suggest?
+    options:
+      - { id: enc, text: "Flash encryption is enabled" }
+      - { id: compress, text: "The firmware is only compressed" }
+      - { id: broken, text: "The dump failed" }
+      - { id: nand, text: "It's NAND with spare bytes" }
+    answer: enc
+    explanation: "Confirm with espefuse.py summary."
+  - id: revision
+    kind: single
+    prompt: Why record an ESP32's chip revision in an assessment?
+    options:
+      - { id: glitch, text: "Early revisions' secure boot and flash encryption were bypassed with published fault injection; revision 3 and Secure Boot v2 fixed it" }
+      - { id: speed, text: "Later revisions are faster" }
+      - { id: wifi, text: "Only later revisions have Wi-Fi" }
+      - { id: none, text: "It doesn't matter" }
+    answer: glitch
+    explanation: "Protection strength against physical attackers depends on the revision."
+  - id: efuse
+    kind: single
+    prompt: How should you check an ESP32 product's security settings during an assessment?
+    options:
+      - { id: summary, text: "Read them with espefuse.py summary, without burning any eFuses" }
+      - { id: burn, text: "Burn JTAG_DISABLE to see if it works" }
+      - { id: erase, text: "Erase the flash first" }
+      - { id: guess, text: "Assume the defaults" }
+    answer: summary
+    explanation: "eFuses are one-time programmable: writing them is irreversible."

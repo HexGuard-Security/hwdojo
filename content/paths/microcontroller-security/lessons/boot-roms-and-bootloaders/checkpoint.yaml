@@ -1,0 +1,61 @@
+questions:
+  - id: boot0
+    kind: single
+    prompt: What happens when an STM32 starts with BOOT0 pulled high?
+    options:
+      - { id: sys, text: "It runs ST's system-memory bootloader instead of the firmware in main flash" }
+      - { id: erase, text: "It erases its flash" }
+      - { id: nothing, text: "Nothing different" }
+      - { id: jtag, text: "It disables JTAG" }
+    answer: sys
+    explanation: "BOOT0 low is the normal production strap."
+  - id: parity
+    kind: single
+    prompt: What serial settings does the STM32 USART bootloader expect?
+    options:
+      - { id: e1, text: "8 data bits, even parity, 1 stop bit, starting with a 0x7F sync byte" }
+      - { id: n1, text: "8N1 at exactly 115,200 baud" }
+      - { id: seven, text: "7 data bits, no parity" }
+      - { id: any, text: "Any settings" }
+    answer: e1
+    explanation: "The 0x7F byte lets it detect the baud rate."
+  - id: unprotect
+    kind: single
+    prompt: What does the STM32 bootloader's Readout Unprotect command do?
+    options:
+      - { id: erase, text: "Lowers RDP to level 0 and mass-erases the flash" }
+      - { id: read, text: "Lets you read the protected firmware" }
+      - { id: nothing, text: "Nothing on protected chips" }
+      - { id: lock, text: "Permanently locks the chip" }
+    answer: erase
+    explanation: "The firmware is gone; protection did its job."
+  - id: espdl
+    kind: single
+    prompt: "An ESP32's boot log shows boot:0x3 (DOWNLOAD_BOOT…) and \"waiting for download\". What happened?"
+    options:
+      - { id: dl, text: "GPIO0 was low at reset, so the ROM entered download mode" }
+      - { id: crash, text: "The firmware crashed" }
+      - { id: secure, text: "Secure boot failed" }
+      - { id: ota, text: "An OTA update is running" }
+    answer: dl
+    explanation: "A normal boot shows SPI_FAST_FLASH_BOOT."
+  - id: picotool
+    kind: single
+    prompt: What can picotool do with an RP2040 in BOOTSEL mode?
+    options:
+      - { id: save, text: "Read the whole flash with picotool save, because the RP2040 has no readout protection" }
+      - { id: nothing, text: "Only write new firmware" }
+      - { id: decrypt, text: "Decrypt encrypted flash" }
+      - { id: rdp, text: "Change RDP levels" }
+    answer: save
+    explanation: "The RP2350 added protections the RP2040 lacks."
+  - id: crc
+    kind: single
+    prompt: A product's second-stage bootloader checks a CRC32 over the application before running it. Is that secure boot?
+    options:
+      - { id: no, text: "No: a CRC detects accidents, and anyone can recompute it for modified firmware" }
+      - { id: yes, text: "Yes: the CRC proves authenticity" }
+      - { id: partly, text: "Yes, if the CRC is 32 bits" }
+      - { id: rom, text: "Only if it's in ROM" }
+    answer: no
+    explanation: "Secure boot needs a signature checked with a key the attacker doesn't have."

@@ -1,0 +1,61 @@
+questions:
+  - id: order
+    kind: single
+    prompt: In what order should you set up an nRF Sniffer capture of an app connecting to a device?
+    options:
+      - { id: first, text: "Start the sniffer and select the device, then connect from the app" }
+      - { id: after, text: "Connect from the app, then start the sniffer" }
+      - { id: pair, text: "Pair first, then sniff" }
+      - { id: any, text: "Order doesn't matter" }
+    answer: first
+    explanation: "The sniffer must see CONNECT_IND to follow the connection."
+  - id: snoop
+    kind: single
+    prompt: The link uses LE Secure Connections, so your air capture is ciphertext. How can you see the app's commands on your own phone?
+    options:
+      - { id: hci, text: "Enable Android's Bluetooth HCI snoop log and open it in Wireshark" }
+      - { id: crack, text: "Brute-force the passkey from the capture" }
+      - { id: louder, text: "Move the sniffer closer" }
+      - { id: none, text: "There's no way" }
+    answer: hci
+    explanation: "HCI logs record traffic above the link-layer encryption."
+  - id: replay
+    kind: single
+    prompt: A script re-sends yesterday's logged unlock bytes to your own lock, and it opens. What does that show?
+    options:
+      - { id: replay, text: "The protocol has no replay protection: one capture gives lasting control" }
+      - { id: fine, text: "The lock works correctly" }
+      - { id: pairing, text: "Pairing is broken" }
+      - { id: range, text: "The range is too long" }
+    answer: replay
+    explanation: "Good designs use a fresh challenge, counter or timestamp with a MAC."
+  - id: smpfilter
+    kind: single
+    prompt: Which Wireshark filter shows the pairing exchange?
+    options:
+      - { id: btsmp, text: "btsmp" }
+      - { id: btatt, text: "btatt" }
+      - { id: http, text: "http" }
+      - { id: adv, text: "btle.advertising_address" }
+    answer: btsmp
+    explanation: "The Security Manager Protocol carries pairing."
+  - id: critical
+    kind: single
+    prompt: Which finding is most severe?
+    options:
+      - { id: unlock, text: "An unpaired laptop can send the unlock command and it works" }
+      - { id: name, text: "The device name includes the model number" }
+      - { id: battery, text: "Battery level is readable" }
+      - { id: interval, text: "The connection interval is 30 ms" }
+    answer: unlock
+    explanation: "Anyone in range could perform the most sensitive action."
+  - id: proximity
+    kind: single
+    prompt: A car unlocks when the owner's phone's BLE signal is strong. What should the assessment note?
+    options:
+      - { id: relay, text: "Signal strength isn't distance: a relay could make a distant phone appear near; real proximity needs distance bounding" }
+      - { id: safe, text: "Strong signal proves the phone is close" }
+      - { id: battery, text: "It drains the phone's battery" }
+      - { id: none, text: "Nothing" }
+    answer: relay
+    explanation: "UWB ranging with secure timestamps or a user action is needed."

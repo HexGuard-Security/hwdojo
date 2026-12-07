@@ -9,8 +9,10 @@ CHH:
   - firmware-analysis
   - firmware-reverse-engineering
   - advanced-firmware-reverse-engineering
+  - microcontroller-security
   - embedded-security
   - wireless-basics
+  - bluetooth-low-energy
   - smart-home-radios
   - rfid-and-access-control
   - usb-ethernet-and-can

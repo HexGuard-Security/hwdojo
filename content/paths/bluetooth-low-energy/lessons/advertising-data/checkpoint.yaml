@@ -1,0 +1,56 @@
+questions:
+  - id: len
+    kind: single
+    prompt: "In the AD structure 09 09 68 77 2D 6C 6F 63 6B 31, what does the first 09 mean?"
+    options:
+      - { id: length, text: "Nine bytes follow: the type byte and eight bytes of data" }
+      - { id: type, text: "It's the complete local name type" }
+      - { id: count, text: "There are nine structures" }
+      - { id: power, text: "TX power of 9 dBm" }
+    answer: length
+    explanation: "The first byte is the length; the second (also 09 here) is the type: complete local name."
+  - id: company
+    kind: short
+    prompt: "Manufacturer data begins 4C 00. What's the company ID, in hex like 0x1234?"
+    accepted: ["0x004C", "0x004c", "004C", "4C", "0x4C", "0x4c"]
+    explanation: "Company IDs are little-endian: 4C 00 is 0x004C, Apple."
+  - id: flags
+    kind: single
+    prompt: "What does the flags value 06 mean?"
+    options:
+      - { id: gen, text: "LE General Discoverable, and BR/EDR (classic Bluetooth) not supported" }
+      - { id: limited, text: "LE Limited Discoverable only" }
+      - { id: encrypted, text: "Encrypted advertising" }
+      - { id: connect, text: "Not connectable" }
+    answer: gen
+    explanation: "Bit 1 (0x02) is general discoverable; bit 2 (0x04) is BR/EDR not supported."
+  - id: state
+    kind: single
+    prompt: A smart lock's manufacturer data has one byte that changes between 01 and 00 as you lock and unlock it. Why is that a finding?
+    options:
+      - { id: state, text: "Anyone nearby can tell whether the door is locked, without connecting" }
+      - { id: battery, text: "It wastes battery" }
+      - { id: nothing, text: "It isn't; advertising is private" }
+      - { id: crypto, text: "It breaks the lock's encryption" }
+    answer: state
+    explanation: "Broadcast only what's needed, or encrypt state for bonded devices."
+  - id: scanresp
+    kind: single
+    prompt: Why use active scanning when surveying a device's advertisements?
+    options:
+      - { id: scanrsp, text: "So the device sends its scan response, which can hold another 31 bytes of data" }
+      - { id: connect, text: "To connect automatically" }
+      - { id: pair, text: "To pair with it" }
+      - { id: faster, text: "To make it advertise faster" }
+    answer: scanrsp
+    explanation: "Names and vendor data are often in the scan response."
+  - id: beacon
+    kind: single
+    prompt: A building's check-in system accepts anyone whose phone hears its iBeacon. What's the weakness?
+    options:
+      - { id: clone, text: "The beacon's advertisement is public and trivially cloned or relayed, so it proves nothing" }
+      - { id: range, text: "iBeacons have no range" }
+      - { id: battery, text: "Beacons need batteries" }
+      - { id: none, text: "There's none; beacons are encrypted" }
+    answer: clone
+    explanation: "Presence near a static beacon isn't authentication."

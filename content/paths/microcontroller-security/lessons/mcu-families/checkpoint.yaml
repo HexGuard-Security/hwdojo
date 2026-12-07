@@ -1,0 +1,51 @@
+questions:
+  - id: external
+    kind: multiple
+    prompt: "Which families keep their firmware in external SPI or QSPI flash? Choose all that apply."
+    options:
+      - { id: esp32, text: "ESP32" }
+      - { id: rp2040, text: "RP2040" }
+      - { id: stm32, text: "STM32F4" }
+      - { id: nrf52, text: "nRF52840" }
+    answer: [esp32, rp2040]
+    explanation: "STM32 and nRF52 have internal flash."
+  - id: io0
+    kind: single
+    prompt: Pads labelled IO0 and EN next to a metal-can module suggest what?
+    options:
+      - { id: esp, text: "An ESP32 or ESP8266 module, with IO0 used to select download mode" }
+      - { id: stm, text: "An STM32 SWD port" }
+      - { id: avr, text: "An AVR ISP header" }
+      - { id: nrf, text: "An nRF52 antenna" }
+    answer: esp
+    explanation: "Holding IO0 low at reset enters the ROM's UART download mode."
+  - id: rp2040prot
+    kind: single
+    prompt: What readout protection does an RP2040 offer for its firmware?
+    options:
+      - { id: none, text: "None: the code is in external flash that anyone can read" }
+      - { id: rdp2, text: "RDP level 2" }
+      - { id: approtect, text: "APPROTECT" }
+      - { id: efuse, text: "Flash encryption in eFuses" }
+    answer: none
+    explanation: "The RP2350 added OTP-based secure boot and debug locking."
+  - id: clone
+    kind: single
+    prompt: A board carries a GD32F103 in place of an STM32F103. What should you remember?
+    options:
+      - { id: differ, text: "Its protection and tools may differ from the STM32's even if registers look the same; check its own datasheet and ID" }
+      - { id: same, text: "It's identical in every way" }
+      - { id: fake, text: "It's always counterfeit" }
+      - { id: nodebug, text: "It has no debug port" }
+    answer: differ
+    explanation: "Pin-compatible doesn't mean protection-compatible."
+  - id: possible
+    kind: single
+    prompt: A product's MCU supports secure boot. What does that tell you about the product?
+    options:
+      - { id: possible, text: "Only that secure boot was available; whether it's enabled must be checked" }
+      - { id: enabled, text: "That secure boot is enabled" }
+      - { id: encrypted, text: "That its flash is encrypted" }
+      - { id: locked, text: "That debug is locked" }
+    answer: possible
+    explanation: "Capability isn't configuration."

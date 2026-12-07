@@ -1,0 +1,66 @@
+questions:
+  - id: level1
+    kind: single
+    prompt: An STM32 is at RDP level 1. What can a debugger still do?
+    options:
+      - { id: ram, text: "Connect, halt the core and read RAM and peripherals, but not flash" }
+      - { id: all, text: "Read everything, including flash" }
+      - { id: none, text: "Nothing at all; debug is disabled" }
+      - { id: flash, text: "Read flash but not RAM" }
+    answer: ram
+    explanation: "Level 2 disables debug entirely."
+  - id: regress
+    kind: single
+    prompt: What happens when an STM32 is moved from RDP level 1 back to level 0?
+    options:
+      - { id: erase, text: "The flash is mass-erased" }
+      - { id: readable, text: "The firmware becomes readable" }
+      - { id: brick, text: "The chip is destroyed" }
+      - { id: nothing, text: "Nothing" }
+    answer: erase
+    explanation: "That's what makes level 1 meaningful."
+  - id: cc
+    kind: short
+    prompt: "Which RDP option byte value selects level 2 on classic STM32 families? (two hex digits)"
+    accepted: ["CC", "cc", "0xCC", "0xcc"]
+    explanation: "AA is level 0; any other value is level 1."
+  - id: approtect
+    kind: single
+    prompt: An nRF52 has APPROTECT enabled. Which debug access remains?
+    options:
+      - { id: ctrlap, text: "The CTRL-AP, which can report status and run ERASEALL" }
+      - { id: ahb, text: "The AHB-AP, for reading flash" }
+      - { id: uart, text: "A UART console" }
+      - { id: none, text: "None at all" }
+    answer: ctrlap
+    explanation: "ERASEALL removes protection by erasing everything."
+  - id: check
+    kind: single
+    prompt: How should you confirm an STM32's protection level during an assessment?
+    options:
+      - { id: read, text: "Read the option bytes and observe what debug access allows" }
+      - { id: unprotect, text: "Run Readout Unprotect and see if it erases" }
+      - { id: erase, text: "Chip-erase it first" }
+      - { id: guess, text: "Assume level 2" }
+    answer: read
+    explanation: "Never regress protection: it destroys the firmware."
+  - id: gaps
+    kind: multiple
+    prompt: "An MCU's flash is fully read-protected. Which could still expose firmware or secrets? Choose all that apply."
+    options:
+      - { id: eeprom, text: "Settings kept in an unencrypted external EEPROM" }
+      - { id: update, text: "The same firmware published as an update file" }
+      - { id: console, text: "A UART command that dumps memory" }
+      - { id: colour, text: "The colour of the board" }
+    answer: [eeprom, update, console]
+    explanation: "Readout protection only covers the debug port and bootloader."
+  - id: avr
+    kind: single
+    prompt: Which AVR lock mode prevents reading the flash over ISP?
+    options:
+      - { id: m3, text: "Mode 3: programming and verification disabled" }
+      - { id: m2, text: "Mode 2: further programming disabled" }
+      - { id: m1, text: "Mode 1: no protection" }
+      - { id: none, text: "AVRs can't block reads" }
+    answer: m3
+    explanation: "Only a chip erase clears lock bits."
