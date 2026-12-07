@@ -1,0 +1,61 @@
+questions:
+  - id: order
+    kind: single
+    prompt: Why must "adapter speed" and "transport select" come before the target config file on the command line?
+    options:
+      - { id: build, text: "The target file builds on the adapter and transport, so they must be set up first" }
+      - { id: alpha, text: "OpenOCD reads options alphabetically" }
+      - { id: none, text: "Order never matters" }
+      - { id: gdb, text: "GDB needs them first" }
+    answer: build
+    explanation: "Config files build the layers from the bottom up."
+  - id: dump
+    kind: single
+    prompt: Which OpenOCD command saves 128 KB of RAM starting at 0x20000000 to a file?
+    options:
+      - { id: dump, text: "dump_image ram.bin 0x20000000 0x20000" }
+      - { id: mdw, text: "mdw 0x20000000 0x20000" }
+      - { id: program, text: "program ram.bin 0x20000000" }
+      - { id: load, text: "load_image ram.bin 0x20000000" }
+    answer: dump
+    explanation: "0x20000 bytes is 128 KB; mdw prints words, load_image writes."
+  - id: underreset
+    kind: single
+    prompt: OpenOCD connects for a moment after power-on, then loses the target as the firmware starts. What should you try?
+    options:
+      - { id: reset, text: "Connect under reset with the probe's reset line wired, so the debugger attaches before firmware runs" }
+      - { id: faster, text: "Raise the adapter speed" }
+      - { id: erase, text: "Mass-erase the chip" }
+      - { id: jtag, text: "Switch to JTAG on a SWD-only chip" }
+    answer: reset
+    explanation: "Firmware may reconfigure the debug pins or sleep."
+  - id: idr
+    kind: single
+    prompt: "OpenOCD reports \"Error connecting DP: cannot read IDR\". What do you check first?"
+    options:
+      - { id: wiring, text: "Ground, SWDIO, SWCLK, target power and VTref, and the transport setting" }
+      - { id: firmware, text: "The firmware's version" }
+      - { id: rdp, text: "RDP level 2 only" }
+      - { id: gdb, text: "GDB's version" }
+    answer: wiring
+    explanation: "No IDR read means the debug port isn't answering at all."
+  - id: halt
+    kind: single
+    prompt: "\"Target not halted\" appears when you run flash read_bank. What's the fix?"
+    options:
+      - { id: halt, text: "Run halt first" }
+      - { id: reset, text: "Unplug the probe" }
+      - { id: erase, text: "Erase the bank" }
+      - { id: speed, text: "Lower the speed" }
+    answer: halt
+    explanation: "Memory and flash operations need a stopped core."
+  - id: rpc
+    kind: single
+    prompt: Which port lets a Python script send OpenOCD commands?
+    options:
+      - { id: p6666, text: "6666 (TCL RPC)" }
+      - { id: p3333, text: "3333 (GDB)" }
+      - { id: p80, text: "80" }
+      - { id: p22, text: "22" }
+    answer: p6666
+    explanation: "Telnet is 4444 and GDB 3333."

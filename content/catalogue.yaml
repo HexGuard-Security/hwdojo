@@ -8,6 +8,7 @@ CHH:
   - memory-chips
   - firmware-analysis
   - firmware-reverse-engineering
+  - debugging-firmware
   - advanced-firmware-reverse-engineering
   - microcontroller-security
   - embedded-security

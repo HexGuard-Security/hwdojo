@@ -1,0 +1,56 @@
+questions:
+  - id: rtt
+    kind: single
+    prompt: How can you tell from a RAM dump that firmware still has SEGGER RTT logging?
+    options:
+      - { id: text, text: "Search it for the text SEGGER RTT, which starts the control block" }
+      - { id: swo, text: "Check the SWO pin's voltage" }
+      - { id: flash, text: "Look for a file called rtt.log" }
+      - { id: cannot, text: "You can't tell" }
+    answer: text
+    explanation: "The control block lives in RAM and starts with that ID."
+  - id: semihost
+    kind: single
+    prompt: Firmware runs with a debugger attached but hangs or faults without one. What's a likely cause?
+    options:
+      - { id: semi, text: "It still contains semihosting calls, which need a debugger to service them" }
+      - { id: rtt, text: "RTT buffers are full" }
+      - { id: rdp, text: "RDP level 2" }
+      - { id: clock, text: "The crystal is missing" }
+    answer: semi
+    explanation: "A semihosting BKPT with no debugger causes a fault."
+  - id: pc
+    kind: short
+    prompt: "In the eight-word exception frame, which word (counting from 1 at SP) holds the faulting pc? (number only)"
+    accepted: ["7", "seventh"]
+    explanation: "r0, r1, r2, r3, r12, lr, pc, xPSR: pc is the seventh, at SP + 0x18."
+  - id: excret
+    kind: single
+    prompt: "In a fault handler, lr is 0xFFFFFFFD. Where is the exception frame?"
+    options:
+      - { id: psp, text: "On the process stack (PSP)" }
+      - { id: msp, text: "On the main stack (MSP)" }
+      - { id: flash, text: "In flash" }
+      - { id: none, text: "There's no frame" }
+    answer: psp
+    explanation: "0xFFFFFFF9 means MSP."
+  - id: invstate
+    kind: single
+    prompt: "CFSR shows INVSTATE after you sent a malformed packet. What does it suggest?"
+    options:
+      - { id: thumb, text: "Execution jumped to an address with the Thumb bit clear: a corrupted pointer or return address" }
+      - { id: div, text: "A division by zero" }
+      - { id: bus, text: "A bad memory read" }
+      - { id: normal, text: "Normal operation" }
+    answer: thumb
+    explanation: "It's a sign the input influenced where code jumped."
+  - id: cyccnt
+    kind: single
+    prompt: What is the DWT's CYCCNT register useful for in security work?
+    options:
+      - { id: time, text: "Measuring how many cycles code takes, for example to test whether a comparison leaks timing" }
+      - { id: crypto, text: "Encrypting flash" }
+      - { id: reset, text: "Resetting the core" }
+      - { id: uart, text: "Setting the baud rate" }
+    answer: time
+    explanation: "It counts core clock cycles."

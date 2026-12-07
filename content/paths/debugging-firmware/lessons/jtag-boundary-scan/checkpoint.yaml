@@ -1,0 +1,66 @@
+questions:
+  - id: reset
+    kind: single
+    prompt: How does a tool force a JTAG TAP into Test-Logic-Reset from any state?
+    options:
+      - { id: tms, text: "Clock TCK five times with TMS held high" }
+      - { id: tdi, text: "Send all ones on TDI" }
+      - { id: power, text: "Power-cycle the board" }
+      - { id: tdo, text: "Pull TDO low" }
+    answer: tms
+    explanation: "TRST, if present, also resets it."
+  - id: bit0
+    kind: single
+    prompt: Which bit of every valid IDCODE is always 1?
+    options:
+      - { id: b0, text: "Bit 0" }
+      - { id: b31, text: "Bit 31" }
+      - { id: b12, text: "Bit 12" }
+      - { id: none, text: "None" }
+    answer: b0
+    explanation: "Pin scanners use it to reject noise."
+  - id: mfg
+    kind: short
+    prompt: "What manufacturer code (bits 11–1) is in IDCODE 0x06413041? (hex, like 0x123)"
+    accepted: ["0x020", "0x20", "020", "20"]
+    explanation: "0x041 >> 1 = 0x020, STMicroelectronics."
+  - id: sample
+    kind: single
+    prompt: Which boundary scan instruction captures pin states without disturbing the running chip?
+    options:
+      - { id: sample, text: "SAMPLE/PRELOAD" }
+      - { id: extest, text: "EXTEST" }
+      - { id: bypass, text: "BYPASS" }
+      - { id: idcode, text: "IDCODE" }
+    answer: sample
+    explanation: "EXTEST takes the pins away from the chip's logic."
+  - id: bsdl
+    kind: single
+    prompt: What does a chip's BSDL file give you?
+    options:
+      - { id: map, text: "Its instruction codes and which boundary scan cell belongs to which pin" }
+      - { id: firmware, text: "Its firmware" }
+      - { id: keys, text: "Its debug keys" }
+      - { id: schematic, text: "The board's schematic" }
+    answer: map
+    explanation: "Without it, the boundary register is just a long string of bits."
+  - id: scan
+    kind: single
+    prompt: Which pins does a JTAGulator-style IDCODE scan need to find?
+    options:
+      - { id: three, text: "TCK, TMS and TDO" }
+      - { id: tdi, text: "TDI only" }
+      - { id: all, text: "TCK, TMS, TDI, TDO and TRST" }
+      - { id: power, text: "VCC and GND" }
+    answer: three
+    explanation: "A BYPASS scan then finds TDI."
+  - id: locked
+    kind: single
+    prompt: A device's MCU has debug locked. Why still check its JTAG port?
+    options:
+      - { id: bscan, text: "On some chips boundary scan still works, letting someone read and drive pins, for example to reach an external flash" }
+      - { id: unlock, text: "JTAG always unlocks debug" }
+      - { id: none, text: "There's no reason" }
+      - { id: speed, text: "To measure its speed" }
+    answer: bscan
+    explanation: "Boundary scan and debug are separate functions on the same port."
