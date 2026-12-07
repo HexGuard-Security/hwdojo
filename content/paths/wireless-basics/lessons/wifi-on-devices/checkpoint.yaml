@@ -39,3 +39,23 @@ questions:
       - { id: battery, text: "It uses more battery" }
     answer: anyone
     explanation: Obscurity isn't access control. Any device on the network can find and use the API.
+  - id: at
+    kind: single
+    prompt: A logic analyzer on the UART between a device's microcontroller and its Wi-Fi module shows AT+CWJAP="HomeNet","…". What has it captured?
+    options:
+      - { id: creds, text: "The home network's name and password, sent in plain text to the module" }
+      - { id: firmware, text: "The module's firmware" }
+      - { id: key, text: "The WPA3 session key" }
+      - { id: mac, text: "The MAC address only" }
+    answer: creds
+    explanation: "AT-command modules receive network credentials over a plain UART; anyone with the board can read them."
+  - id: wpa
+    kind: single
+    prompt: What does WPA3-SAE improve over WPA2-PSK?
+    options:
+      - { id: offline, text: "A captured handshake no longer allows offline guessing of the passphrase" }
+      - { id: range, text: "Longer range" }
+      - { id: speed, text: "Higher speed" }
+      - { id: nopass, text: "No passphrase is needed" }
+    answer: offline
+    explanation: "SAE's key exchange resists offline dictionary attacks; WPA2-PSK handshakes can be guessed against offline."

@@ -39,3 +39,23 @@ questions:
       - { id: one, text: "It's built for one protocol" }
     answer: software
     explanation: The same hardware covers different protocols because the protocol-specific work happens in software.
+  - id: dbm
+    kind: single
+    prompt: A received signal goes from −60 dBm to −70 dBm. How much weaker is it?
+    options:
+      - { id: ten, text: "Ten times weaker in power" }
+      - { id: tenth, text: "10% weaker" }
+      - { id: double, text: "Half as strong" }
+      - { id: same, text: "The same" }
+    answer: ten
+    explanation: "Every 10 dB is a factor of ten in power; every 3 dB roughly a factor of two."
+  - id: samplerate
+    kind: single
+    prompt: Your SDR is tuned to 433.92 MHz with a sample rate of 2 MS/s. Can it see a signal at 436 MHz?
+    options:
+      - { id: no, text: "No: it sees about 2 MHz of spectrum around the centre, roughly 432.9 to 434.9 MHz" }
+      - { id: yes, text: "Yes: the sample rate doesn't limit what it sees" }
+      - { id: only, text: "Only if the signal is strong" }
+      - { id: aliased, text: "Yes, always at its true frequency" }
+    answer: no
+    explanation: "The sample rate sets the width of the slice; retune or widen it to see 436 MHz."

@@ -39,3 +39,23 @@ questions:
       - { id: nothing, text: "It protects against everything" }
     answer: mitm
     explanation: Without a passkey or numeric comparison, the user has no way to confirm who they paired with.
+  - id: legacy
+    kind: single
+    prompt: You capture a BLE pairing exchange and the Pairing Request doesn't set the Secure Connections flag. What does that mean?
+    options:
+      - { id: legacy, text: "It's legacy pairing, so the captured exchange can reveal the keys" }
+      - { id: secure, text: "It uses elliptic-curve Diffie–Hellman and is safe from capture" }
+      - { id: none, text: "No pairing happened" }
+      - { id: wifi, text: "It's a Wi-Fi device" }
+    answer: legacy
+    explanation: "Without LE Secure Connections, pairing uses a short temporary key that a captured exchange can recover."
+  - id: snoop
+    kind: single
+    prompt: What's the quickest way to learn which bytes a vendor's app writes to your BLE device?
+    options:
+      - { id: snoop, text: "Enable Android's HCI snoop log, use the app, and open the log in Wireshark" }
+      - { id: guess, text: "Write random bytes until something happens" }
+      - { id: vendor, text: "Ask the vendor's servers" }
+      - { id: sdr, text: "Use a 433 MHz receiver" }
+    answer: snoop
+    explanation: "The phone logs every BLE packet it sends and receives, including the app's commands."

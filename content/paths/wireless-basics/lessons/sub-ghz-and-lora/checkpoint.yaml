@@ -39,3 +39,23 @@ questions:
       - { id: nowhere, text: "Nowhere: they don't exist" }
     answer: device
     explanation: LoRaWAN traffic is encrypted, but the keys are provisioned onto each device, where hardware attacks can reach them.
+  - id: manchester
+    kind: single
+    prompt: A decoded signal never stays at one level for more than two bit-times, and has a transition in the middle of every bit. What encoding is it?
+    options:
+      - { id: manchester, text: "Manchester" }
+      - { id: pwm, text: "Pulse-width" }
+      - { id: nrz, text: "NRZ" }
+      - { id: ook, text: "It isn't encoded" }
+    answer: manchester
+    explanation: "Manchester encodes each bit as a mid-bit transition, so the signal always changes regularly."
+  - id: abp
+    kind: single
+    prompt: A LoRaWAN sensor uses ABP and resets its frame counter to zero every time its battery is changed. Why is that a problem?
+    options:
+      - { id: replay, text: "The network either rejects it or must relax counter checks, which weakens protection against replayed messages" }
+      - { id: range, text: "It reduces the radio range" }
+      - { id: battery, text: "It drains the battery" }
+      - { id: none, text: "It isn't a problem" }
+    answer: replay
+    explanation: "Frame counters stop old messages being accepted again; resetting them undermines that."

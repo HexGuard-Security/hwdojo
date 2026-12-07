@@ -39,3 +39,23 @@ questions:
       - { id: phone, text: "In the user's phone" }
     answer: firmware
     explanation: The tag holds data; the device's logic decides whether that data is enough, and that logic can be read and reasoned about.
+  - id: wiegand
+    kind: single
+    prompt: A building uses AES-based cards, but its readers connect to the controller over Wiegand. What's the weakness?
+    options:
+      - { id: wires, text: "The card number travels unencrypted on the reader's wires, readable by anyone with access to them" }
+      - { id: cards, text: "The AES cards are weak" }
+      - { id: range, text: "The reading range is too long" }
+      - { id: none, text: "There's no weakness" }
+    answer: wires
+    explanation: "Wiegand has no security; strong cards don't help if the reader passes their numbers on in the clear."
+  - id: ndef
+    kind: single
+    prompt: A device configures its Wi-Fi from an unlocked NTAG sticker that anyone can rewrite. Why is that a finding?
+    options:
+      - { id: rewrite, text: "Anyone nearby can rewrite the tag, pointing the device at their own network" }
+      - { id: battery, text: "The tag drains the device's battery" }
+      - { id: range, text: "NFC works at kilometres" }
+      - { id: none, text: "It isn't" }
+    answer: rewrite
+    explanation: "An unlocked tag has no protection; whatever trusts its contents trusts whoever wrote them last."

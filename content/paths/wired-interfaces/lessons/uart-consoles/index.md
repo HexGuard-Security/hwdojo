@@ -197,6 +197,14 @@ Not every device runs Linux. A microcontroller with an RTOS prints something sho
 | Device resets when you connect | Back-powering through TX, or a ground loop | Connect TX after power-on; never connect VCC; use one ground. |
 | Characters doubled or missing when typing | Local echo or line-ending settings | Turn off local echo; set Enter to send CR (most consoles) or CR+LF. |
 
+## Once you have a prompt
+
+A console that asks for a login is not the end. Try what the device's documentation and default settings suggest: many products ship with the same default credentials on every unit, and they are often printed in manuals or public forums. Once in, look around:
+
+- Run `help`, but don't trust it to be complete. Maintenance and factory commands are often left in the firmware and left out of the help text.
+- Note anything you find, as you go, in your lab notebook.
+- Remember the rules from [Legal and ethical ground rules](lesson:getting-started/legal-and-ethics): a console on your own device is yours to explore; a console on someone else's needs their written permission.
+
 ## Try it on the Bench
 
 [Find and talk to a UART console](lab:uart-console) gives you a camera board with four unlabelled pads, a multimeter, a logic analyzer and a UART adapter. Find ground, find TX, measure the baud rate, read the boot log, log in, and find the command the help leaves out.
