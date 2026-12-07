@@ -10,6 +10,7 @@ modules:
     items:
       - lesson: openocd-in-depth
       - lesson: gdb-on-a-target
+      - lab: flip-a-flag-in-ram
   - slug: under-the-hood
     title: Under the hood
     items:

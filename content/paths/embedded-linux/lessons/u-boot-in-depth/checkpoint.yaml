@@ -1,0 +1,71 @@
+questions:
+  - id: bootargs
+    kind: single
+    prompt: Which U-Boot variable holds the kernel command line?
+    options:
+      - { id: bootargs, text: "bootargs" }
+      - { id: bootcmd, text: "bootcmd" }
+      - { id: bootdelay, text: "bootdelay" }
+      - { id: ethaddr, text: "ethaddr" }
+    answer: bootargs
+    explanation: "bootcmd holds the commands run at autoboot."
+  - id: console
+    kind: single
+    prompt: Why is an unprotected U-Boot console a serious finding?
+    options:
+      - { id: control, text: "It can read and write memory and flash, load images and change how the kernel starts: full control of the device" }
+      - { id: slow, text: "It slows booting" }
+      - { id: name, text: "It shows the device's name" }
+      - { id: none, text: "It isn't; consoles are harmless" }
+    answer: control
+    explanation: "Whoever controls the bootloader controls everything after it."
+  - id: delay
+    kind: single
+    prompt: Which bootdelay setting boots without checking for a key press?
+    options:
+      - { id: m2, text: "-2" }
+      - { id: zero, text: "0" }
+      - { id: m1, text: "-1" }
+      - { id: three, text: "3" }
+    answer: m2
+    explanation: "-1 waits forever; 0 may still check for a key on some builds."
+  - id: conf
+    kind: single
+    prompt: Why sign FIT configurations rather than only individual images?
+    options:
+      - { id: mix, text: "So an attacker can't combine a signed kernel with a different signed device tree or initramfs" }
+      - { id: faster, text: "It's faster" }
+      - { id: smaller, text: "Signatures are smaller" }
+      - { id: none, text: "There's no difference" }
+    answer: mix
+    explanation: "Configuration signatures bind the parts together."
+  - id: keyloc
+    kind: single
+    prompt: Where does U-Boot's verified boot keep the public key, and what does that imply?
+    options:
+      - { id: inside, text: "In U-Boot's own device tree, so the stage before U-Boot must verify U-Boot or the key can be replaced" }
+      - { id: env, text: "In the environment, which is safe" }
+      - { id: kernel, text: "In the kernel" }
+      - { id: cloud, text: "In the cloud" }
+    answer: inside
+    explanation: "The chain of trust must start below U-Boot."
+  - id: env
+    kind: single
+    prompt: "A device's Linux system can change the U-Boot environment with fw_setenv, and U-Boot honours every variable. Why is that a finding?"
+    options:
+      - { id: persist, text: "Anyone who compromises the running system can change how the device boots, and keep that change across reboots" }
+      - { id: crc, text: "The CRC becomes invalid" }
+      - { id: none, text: "It isn't" }
+      - { id: speed, text: "It slows booting" }
+    answer: persist
+    explanation: "Accept only a write-list of harmless variables, or build the environment in."
+  - id: uimage
+    kind: single
+    prompt: "A legacy uImage starts with 27 05 19 56. What protects its contents?"
+    options:
+      - { id: crc, text: "Only a CRC32" }
+      - { id: rsa, text: "An RSA signature" }
+      - { id: aes, text: "AES encryption" }
+      - { id: hmac, text: "An HMAC" }
+    answer: crc
+    explanation: "Use signed FIT images for authenticity."

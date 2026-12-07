@@ -75,7 +75,7 @@ If GDB complains it can't set a breakpoint, you've run out of comparators: delet
 | `set {int}0x20000410 = 5` | Change memory |
 | `monitor reset halt` | Start again |
 
-Changing registers and memory at runtime is how you **test a hypothesis** without patching flash: "if this function returned 1, would the door open?" On a device you're authorised to test, it's the live equivalent of [patching firmware](lesson:firmware-reverse-engineering/patching-firmware), and it leaves the flash unchanged.
+Changing registers and memory at runtime is how you **test a hypothesis** without patching flash: "if this function returned 1, would the door open?" On a device you're authorised to test, it's the live equivalent of [patching firmware](lesson:firmware-reverse-engineering/patching-firmware), and the flash stays unchanged. The Lab [Flip a flag in RAM](lab:flip-a-flag-in-ram) is built around it.
 
 ## Worked session: where is the PIN compared?
 

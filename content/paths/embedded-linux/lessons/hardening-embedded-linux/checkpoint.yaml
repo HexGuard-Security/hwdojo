@@ -1,0 +1,61 @@
+questions:
+  - id: order
+    kind: single
+    prompt: A device has a read-only root filesystem with dm-verity, but an interruptible U-Boot console. What should the report recommend first?
+    options:
+      - { id: uboot, text: "Locking U-Boot down, because control of the bootloader bypasses the protections above it" }
+      - { id: services, text: "Changing the web interface's colours" }
+      - { id: kernel, text: "Upgrading the kernel only" }
+      - { id: none, text: "Nothing; dm-verity is enough" }
+    answer: uboot
+    explanation: "Fix lower layers first."
+  - id: verity
+    kind: single
+    prompt: What does dm-verity add over a read-only root filesystem?
+    options:
+      - { id: detect, text: "It detects any modification of the filesystem on flash when blocks are read, as long as its root hash is covered by the signed boot chain" }
+      - { id: encrypt, text: "It encrypts the root filesystem" }
+      - { id: faster, text: "It makes reads faster" }
+      - { id: compress, text: "It compresses the filesystem" }
+    answer: detect
+    explanation: "Read-only only stops runtime writes, not offline modification of the flash."
+  - id: devmem
+    kind: single
+    prompt: Why disable /dev/mem (or enable CONFIG_STRICT_DEVMEM)?
+    options:
+      - { id: phys, text: "So userspace can't read or write physical memory directly" }
+      - { id: speed, text: "To save RAM" }
+      - { id: flash, text: "To protect flash from wear" }
+      - { id: none, text: "It has no security effect" }
+    answer: phys
+    explanation: "Raw physical memory access undermines kernel protections."
+  - id: rollback
+    kind: single
+    prompt: Signed updates are in place. What stops someone installing an older, vulnerable signed version?
+    options:
+      - { id: counter, text: "Rollback protection: a monotonic version counter in fuses, RPMB or a TPM" }
+      - { id: sig, text: "The signature alone" }
+      - { id: crc, text: "A CRC" }
+      - { id: name, text: "The file name" }
+    answer: counter
+    explanation: "Old images are validly signed too."
+  - id: perdevice
+    kind: single
+    prompt: Why provision per-device secrets instead of shipping one key in the firmware?
+    options:
+      - { id: one, text: "Extracting the key from one unit then compromises only that unit" }
+      - { id: speed, text: "It's faster" }
+      - { id: size, text: "Firmware gets smaller" }
+      - { id: none, text: "There's no benefit" }
+    answer: one
+    explanation: "Shared secrets turn one teardown into a fleet-wide compromise."
+  - id: services
+    kind: multiple
+    prompt: "Which are good service-layer controls? Choose all that apply."
+    options:
+      - { id: users, text: "Each daemon running as its own unprivileged user" }
+      - { id: fw, text: "A default-deny firewall with management only on the LAN" }
+      - { id: telnet, text: "Telnet enabled for support staff" }
+      - { id: debug, text: "No debug services that a file or setting can switch on" }
+    answer: [users, fw, debug]
+    explanation: "Telnet is a remote shell protected by a password at best."

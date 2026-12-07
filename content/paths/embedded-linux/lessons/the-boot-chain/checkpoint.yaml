@@ -1,0 +1,61 @@
+questions:
+  - id: order
+    kind: single
+    prompt: In what order do these run on a typical Arm embedded Linux device?
+    options:
+      - { id: right, text: "Boot ROM, SPL, U-Boot, kernel, init" }
+      - { id: wrong1, text: "U-Boot, boot ROM, kernel, init, SPL" }
+      - { id: wrong2, text: "Kernel, U-Boot, init, boot ROM" }
+      - { id: wrong3, text: "init, kernel, U-Boot" }
+    answer: right
+    explanation: "Each stage loads the next."
+  - id: spl
+    kind: single
+    prompt: Why is there a first-stage loader (such as U-Boot SPL) before U-Boot itself?
+    options:
+      - { id: dram, text: "The boot ROM can only use small on-chip SRAM, so a small first stage initialises DRAM to make room for U-Boot" }
+      - { id: speed, text: "To make booting faster" }
+      - { id: wifi, text: "To start Wi-Fi" }
+      - { id: none, text: "It's never needed" }
+    answer: dram
+    explanation: "U-Boot is too big for on-chip SRAM."
+  - id: checksum
+    kind: single
+    prompt: "U-Boot prints \"Verifying Checksum ... OK\" before starting the kernel. What does that prove?"
+    options:
+      - { id: corrupt, text: "Only that the image wasn't corrupted; anyone can compute a checksum for a modified kernel" }
+      - { id: signed, text: "That the kernel is signed by the vendor" }
+      - { id: secure, text: "That secure boot is enabled" }
+      - { id: latest, text: "That the kernel is the latest version" }
+    answer: corrupt
+    explanation: "Verified boot needs a signature check with a key the attacker doesn't have."
+  - id: map
+    kind: single
+    prompt: Where in the boot log is the flash partition map?
+    options:
+      - { id: mtd, text: "In the kernel's MTD partition lines (offsets and names)" }
+      - { id: dram, text: "In the DRAM line" }
+      - { id: cpu, text: "In the CPU line" }
+      - { id: init, text: "In the init line" }
+    answer: mtd
+    explanation: "The kernel gets it from the device tree or mtdparts."
+  - id: init
+    kind: single
+    prompt: "The log ends with \"procd: - init -\". What does that tell you?"
+    options:
+      - { id: openwrt, text: "The device runs OpenWrt's procd as its init system, so start-up scripts follow OpenWrt's layout" }
+      - { id: systemd, text: "It runs systemd" }
+      - { id: android, text: "It's Android" }
+      - { id: crash, text: "It crashed" }
+    answer: openwrt
+    explanation: "Knowing the init system tells you where services are configured."
+  - id: fit
+    kind: single
+    prompt: What does a FIT image add over a plain kernel image?
+    options:
+      - { id: fit, text: "It packages kernel, device tree and initramfs together with hashes and optional signatures" }
+      - { id: speed, text: "It makes the kernel faster" }
+      - { id: compress, text: "Only compression" }
+      - { id: nothing, text: "Nothing" }
+    answer: fit
+    explanation: "Signed FIT images are how U-Boot verified boot works."
