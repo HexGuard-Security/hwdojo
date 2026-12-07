@@ -147,6 +147,15 @@ function rehypeHwdojoLinksAndMedia(ctx: RenderContext) {
   };
 }
 
+/** Code blocks scroll sideways when a line is long, so every one is keyboard-focusable (Shiki marks the ones it highlights; this covers the rest). */
+function rehypeFocusableCode() {
+  return (tree: HastRoot) => {
+    visit(tree, 'element', (node) => {
+      if (node.tagName === 'pre' && node.properties.tabIndex === undefined) node.properties.tabIndex = 0;
+    });
+  };
+}
+
 /** Renders a Markdown body to HTML with the hwdojo rules applied. Raw HTML in Markdown is dropped. */
 export async function renderMarkdown(body: string, ctx: RenderContext): Promise<string> {
   const file = await unified()
@@ -158,6 +167,7 @@ export async function renderMarkdown(body: string, ctx: RenderContext): Promise<
     .use(rehypeSlug)
     .use(rehypeHwdojoLinksAndMedia, ctx)
     .use(rehypeShiki, { themes: { light: 'github-light-default', dark: 'github-dark-default' }, defaultColor: false })
+    .use(rehypeFocusableCode)
     .use(rehypeStringify)
     .process(body);
   return String(file);

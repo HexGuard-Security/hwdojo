@@ -24,7 +24,11 @@ modules:
       - lesson: jtag-and-swd
       - lab: swd-dump
       - lab: swd-patch
+  - slug: unknown-pins
+    title: Putting it together
+    items:
+      - lesson: identifying-unknown-pins
 ---
-Most devices keep two doors that engineers used in the factory: a serial console that prints the boot log, and a debug port that can stop the processor and read its memory. This Path shows you how to find both on a board and walk through them.
+Most devices keep two doors that engineers used in the factory: a serial console that prints the boot log, and a debug port that can stop the processor and read its memory. This Path shows you how to find both on a board and walk through them, along with the I2C bus that holds a device's settings and the SPI flash that holds its firmware. It ends with a method for identifying any unlabelled group of pads.
 
 The serial console Lab is free. The two debug port Labs need a Pass. Every Lesson is open to everyone.

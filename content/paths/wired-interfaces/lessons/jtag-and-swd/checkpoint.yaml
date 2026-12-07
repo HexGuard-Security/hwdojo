@@ -43,3 +43,23 @@ questions:
     prompt: At what address does the RP2040's flash window start? Answer in hex.
     accepted: ["0x10000000", "10000000", "0x1000_0000"]
     explanation: The RP2040 reads its external flash through an execute-in-place window starting at 0x10000000. Its RAM starts at 0x20000000.
+  - id: idcode
+    kind: single
+    prompt: OpenOCD reads the IDCODE 0x4BA00477. What does it tell you?
+    options:
+      - { id: arm, text: "Manufacturer 0x23B, Arm: an Arm debug port, so the chip is Arm-based" }
+      - { id: flash, text: "The flash size is 0x477 bytes" }
+      - { id: locked, text: "The port is locked" }
+      - { id: baud, text: "The probe speed to use" }
+    answer: arm
+    explanation: "Bits 11–1 hold the JEP106 manufacturer code; 0x23B is Arm. A vendor TAP later in the chain, or the chip's own ID register, identifies the exact part."
+  - id: refuses
+    kind: single
+    prompt: Over SWD, the probe reads the debug port's IDCODE, but every memory read fails. What does that most likely mean?
+    options:
+      - { id: locked, text: "The wiring works, but memory access is locked by the chip's protection settings" }
+      - { id: wiring, text: "SWDIO and SWCLK are swapped" }
+      - { id: nochip, text: "There's no chip on the board" }
+      - { id: voltage, text: "The probe's voltage is too high" }
+    answer: locked
+    explanation: "Reading the DP proves the wiring and protocol work. Refused access at the memory AP is what readout protection and APPROTECT look like from outside."

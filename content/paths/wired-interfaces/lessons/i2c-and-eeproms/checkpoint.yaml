@@ -49,3 +49,23 @@ questions:
       - { id: fast, text: "Raise the bus speed to 1 MHz" }
     answer: dump
     explanation: A full dump is your way back if the change stops the device from booting. EEPROMs don't need erasing before a write, and the board's ground must stay connected to your adapter's.
+  - id: size
+    kind: single
+    prompt: How much data does a 24C256 EEPROM hold?
+    options:
+      - { id: k32, text: "32 KB: the number is the size in kilobits" }
+      - { id: b256, text: "256 bytes" }
+      - { id: k256, text: "256 KB" }
+      - { id: b32, text: "32 bytes" }
+    answer: k32
+    explanation: "256 kilobits is 32 kilobytes. A 24C02 is 2 kilobits, or 256 bytes."
+  - id: checksum
+    kind: single
+    prompt: You change one flag byte in a settings EEPROM, and at the next boot the device reports a configuration error and loads its defaults. What's the most likely reason?
+    options:
+      - { id: sum, text: "The settings are protected by a checksum you didn't update" }
+      - { id: wp, text: "The chip is write-protected" }
+      - { id: address, text: "You wrote to the wrong I2C address" }
+      - { id: speed, text: "The bus speed was wrong" }
+    answer: sum
+    explanation: "Your write took effect, since the device noticed it. Firmware that checks its settings falls back to defaults when the checksum doesn't match; recompute it."

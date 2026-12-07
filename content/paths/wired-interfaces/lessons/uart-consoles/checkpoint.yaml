@@ -43,3 +43,33 @@ questions:
       - { id: nothing, text: "A console with so few commands isn't worth exploring" }
     answer: maybe-more
     explanation: Maintenance and factory commands are often left in the firmware but left out of the help text. The strings in a firmware dump, or a manual for a related product, can reveal them.
+  - id: rs232
+    kind: single
+    prompt: A device has a DB9 serial port on its back, next to a MAX3232 chip on the board. Can you plug a 3.3 V USB-to-TTL adapter into the DB9?
+    options:
+      - { id: no, text: "No: that's RS-232, which swings to about ±12 V and can destroy a 3.3 V adapter" }
+      - { id: yes, text: "Yes: all serial ports are the same" }
+      - { id: five, text: "Only if you set the adapter to 5 V" }
+      - { id: rx, text: "Yes, as long as you only connect RX" }
+    answer: no
+    explanation: "RS-232 uses inverted, much larger voltages. Use a USB-to-RS-232 adapter, or tap the TTL side of the level shifter chip instead."
+  - id: frame
+    kind: single
+    prompt: In an 8N1 UART frame, in what order do the data bits of a byte go out on the wire?
+    options:
+      - { id: lsb, text: "Least significant bit first, after a low start bit" }
+      - { id: msb, text: "Most significant bit first, after a high start bit" }
+      - { id: clock, text: "Together with a clock pulse for each bit" }
+      - { id: parity, text: "Parity bit first, then the data" }
+    answer: lsb
+    explanation: "The line idles high, a low start bit begins the frame, the eight data bits follow LSB first, and a high stop bit ends it. There's no clock line and, in 8N1, no parity bit."
+  - id: level
+    kind: single
+    prompt: A console's TX pad idles at 1.8 V. What should you do before connecting your usual 3.3 V adapter?
+    options:
+      - { id: shift, text: "Use an adapter with a 1.8 V setting, or a level shifter between them" }
+      - { id: fine, text: "Nothing: 3.3 V adapters work with any voltage" }
+      - { id: vcc, text: "Connect the adapter's VCC to raise the board to 3.3 V" }
+      - { id: five, text: "Switch the adapter to 5 V" }
+    answer: shift
+    explanation: "The adapter's 3.3 V output can overstress a 1.8 V input, and its receiver may not read 1.8 V reliably as a high."

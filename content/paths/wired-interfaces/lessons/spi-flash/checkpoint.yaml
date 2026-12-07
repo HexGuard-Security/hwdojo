@@ -49,3 +49,23 @@ questions:
       - { id: speed, text: "It uses a different clock speed for each chip" }
     answer: cs
     explanation: SPI has no addresses or acknowledgements. Each chip has its own chip-select line, and only the chip whose CS# is low responds.
+  - id: bp-bits
+    kind: single
+    prompt: flashrom's write keeps failing its verify in the top 64 KB of a chip, and nowhere else. What should you check first?
+    options:
+      - { id: bp, text: "The status register's block-protect bits, and whether WP# is holding them locked" }
+      - { id: clip, text: "The test clip's orientation" }
+      - { id: baud, text: "The baud rate" }
+      - { id: read, text: "Whether the chip has read protection" }
+    answer: bp
+    explanation: "Block protection makes a region read-only for programming and erasing. SPI NOR flash has no read protection."
+  - id: quad
+    kind: single
+    prompt: A processor reads its flash in quad mode. What does that change about reading the chip with your programmer?
+    options:
+      - { id: nothing, text: "Nothing: your programmer uses ordinary single-bit reads, which every chip supports" }
+      - { id: cant, text: "You can't read it without a quad programmer" }
+      - { id: key, text: "You need the processor's key" }
+      - { id: half, text: "You only get half the data" }
+    answer: nothing
+    explanation: "Quad mode is a faster way to read, not a lock. Sniffing a quad read needs all six lines, but reading the chip yourself doesn't."

@@ -61,8 +61,8 @@ describe('the Wired interfaces Path', () => {
     const { content } = await built;
     const lessons = content.lessons.filter((l) => l.pathSlug === 'wired-interfaces');
     expect(lessons.map((l) => [l.slug, l.checkpoint?.questions.length ?? 0]).sort()).toEqual([
-      ['jtag-and-swd', 5],
-      ['uart-consoles', 5],
+      ['jtag-and-swd', 7],
+      ['uart-consoles', 8],
     ]);
     for (const l of lessons) expect(l.html).toMatch(/<img\b[^>]*\balt="[^"]{20,}"[^>]*>/);
   });

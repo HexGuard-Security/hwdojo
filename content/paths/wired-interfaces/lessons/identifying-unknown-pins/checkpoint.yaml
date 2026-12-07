@@ -1,0 +1,51 @@
+questions:
+  - id: order
+    kind: single
+    prompt: What's the safest order for working out an unknown header?
+    options:
+      - { id: safe, text: "Look, measure unpowered, measure powered, capture, then confirm with a protocol tool" }
+      - { id: scanner, text: "Connect a pin scanner first, then measure" }
+      - { id: power, text: "Connect an adapter to every pad and see what answers" }
+      - { id: guess, text: "Assume the most common pinout" }
+    answer: safe
+    explanation: "Passive steps come first; tools that drive pads come last, once you know the voltage and which pads are ground and supply."
+  - id: pullup
+    kind: single
+    prompt: With the board unpowered, a pad measures about 4.7 kΩ to the 3.3 V rail. What does that suggest?
+    options:
+      - { id: pullup, text: "A pull-up resistor, as on I2C lines, UART RX or JTAG TMS" }
+      - { id: ground, text: "It's ground" }
+      - { id: supply, text: "It's the supply itself" }
+      - { id: dead, text: "It isn't connected to anything" }
+    answer: pullup
+    explanation: "A few kilohms to the rail is a pull-up. A short would be the supply; an open reading would be an unconnected pad."
+  - id: signature
+    kind: single
+    prompt: On a capture, one line goes low, a fast regular clock runs on another line only while the first is low, and a third line changes in step. Which bus is it?
+    options:
+      - { id: spi, text: "SPI, framed by its chip-select line" }
+      - { id: uart, text: "UART" }
+      - { id: i2c, text: "I2C" }
+      - { id: swd, text: "SWD" }
+    answer: spi
+    explanation: "A select line framing a burst of clock is SPI. I2C has no select line, and UART has no clock."
+  - id: quiet
+    kind: single
+    prompt: Two pads near the processor never change during boot. A datasheet says those pins can be SWDIO and SWCLK. Is their silence a reason to rule them out?
+    options:
+      - { id: no, text: "No: debug pins are quiet until a probe drives them" }
+      - { id: yes, text: "Yes: every bus is active at boot" }
+      - { id: broken, text: "Yes: they must be broken" }
+      - { id: ground, text: "No: they must be ground" }
+    answer: no
+    explanation: "SWD and JTAG only move when a debugger talks to them. Confirm with a probe and look for a debug port IDCODE."
+  - id: confirm
+    kind: single
+    prompt: You think two pads are I2C. What confirms it?
+    options:
+      - { id: scan, text: "A bus scan that finds an address which acknowledges" }
+      - { id: voltage, text: "Both read 3.3 V" }
+      - { id: photo, text: "A photo of the board" }
+      - { id: count, text: "There are exactly two pads" }
+    answer: scan
+    explanation: "Idle-high lines fit I2C but also many other things; an ACK from a real address proves it."
