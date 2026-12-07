@@ -39,3 +39,23 @@ questions:
       - { id: nothing, text: "Unimportant padding" }
     answer: per-device
     explanation: Identical images with a small differing region point straight at what was written per unit in manufacturing.
+  - id: compare
+    kind: single
+    prompt: Two units' full flash dumps are identical except for 70 bytes. A TLS private key found in the firmware is in the identical part. What does that tell you?
+    options:
+      - { id: shared, text: "The TLS key is shared by every unit: extracting it once compromises all of them" }
+      - { id: unique, text: "The key is unique to each unit" }
+      - { id: encrypted, text: "The key is encrypted" }
+      - { id: nothing, text: "Nothing: dumps always match" }
+    answer: shared
+    explanation: "Only the differing bytes are per-device. Anything identical across units, including keys, is shared."
+  - id: pairing
+    kind: single
+    prompt: A secure element is paired with its processor using a shared secret set at manufacture. What does that protect against?
+    options:
+      - { id: bus, text: "Reading or replaying its I2C traffic with a logic analyzer, and swapping in a different chip" }
+      - { id: power, text: "Power loss" }
+      - { id: update, text: "Firmware updates" }
+      - { id: radio, text: "Radio interference" }
+    answer: bus
+    explanation: "With the bus encrypted and authenticated, sniffing reveals nothing and a substitute chip can't answer correctly."

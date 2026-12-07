@@ -49,3 +49,23 @@ questions:
       - { id: log, text: "Printing the result to the console" }
     answer: [twice, magic, delay]
     explanation: Redundancy means two faults are needed, multi-bit success values resist single bit flips, and random delays spoil the timing. Printing changes nothing.
+  - id: scope
+    kind: single
+    prompt: You're assessing a low-cost smart bulb. Should laser fault injection be in scope?
+    options:
+      - { id: no, text: "Usually not: its threat model rarely includes a well-equipped lab attacker, and the report should say what was in scope" }
+      - { id: yes, text: "Yes: every assessment must include every attack" }
+      - { id: legal, text: "No, because it's always illegal" }
+      - { id: cheap, text: "Yes, because lasers are cheap" }
+    answer: no
+    explanation: "Scope follows the threat model. High-end physical attacks matter for payment, identity and high-value keys."
+  - id: certified
+    kind: single
+    prompt: Why store a device's most valuable key in a certified secure element rather than a general-purpose microcontroller?
+    options:
+      - { id: tested, text: "Certified secure elements have been tested against side-channel and fault attacks; most microcontrollers haven't" }
+      - { id: faster, text: "Secure elements are always faster" }
+      - { id: cheaper, text: "Secure elements are cheaper than any microcontroller" }
+      - { id: bigger, text: "They have more memory" }
+    answer: tested
+    explanation: "High-assurance certifications include physical attack testing by accredited labs."

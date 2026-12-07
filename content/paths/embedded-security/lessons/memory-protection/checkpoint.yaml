@@ -39,3 +39,23 @@ questions:
       - { id: none, text: "It doesn't need to be" }
     answer: random
     explanation: The canary only works if the attacker can't predict it. A fixed value is just more bytes to include in the payload.
+  - id: checksec
+    kind: single
+    prompt: checksec reports a router's web server has no canary, NX disabled and no PIE. What does that mean for a buffer overflow bug in it?
+    options:
+      - { id: easier, text: "It's much easier to turn into code execution, because none of the usual mitigations are in the way" }
+      - { id: impossible, text: "It can't be exploited" }
+      - { id: same, text: "Mitigations make no difference" }
+      - { id: crash, text: "It will only ever crash the program" }
+    answer: easier
+    explanation: "Mitigations raise the cost of exploitation; with all of them off, a memory bug is close to the worst case."
+  - id: mpu-writes
+    kind: single
+    prompt: A Cortex-M4 image never writes to the MPU registers around 0xE000ED90. What can you conclude?
+    options:
+      - { id: off, text: "The MPU isn't configured, so all memory is accessible to all code" }
+      - { id: on, text: "The MPU is on by default" }
+      - { id: trustzone, text: "TrustZone is enabled" }
+      - { id: secure, text: "The firmware is memory-safe" }
+    answer: off
+    explanation: "The MPU does nothing until firmware sets up its regions and enables it."

@@ -39,3 +39,23 @@ questions:
       - { id: open, text: "It opens debug for anyone after a delay" }
     answer: service
     explanation: A fuse closes the port for everyone, forever. A challenge-response unlock keeps a controlled way in for the key holder.
+  - id: dp-vs-ap
+    kind: single
+    prompt: A probe reads the debug port's IDCODE, but every memory read fails. What's the best description?
+    options:
+      - { id: locked, text: "The port is alive but memory access is locked by the chip's protection" }
+      - { id: wiring, text: "The wiring is wrong" }
+      - { id: open, text: "Debug is fully open" }
+      - { id: nochip, text: "There's no chip" }
+    answer: locked
+    explanation: "A readable IDCODE proves the wiring; refused memory access is what protection looks like."
+  - id: unlock-erases
+    kind: single
+    prompt: During an assessment, a vendor tool offers to unlock a protected chip. Why not run it?
+    options:
+      - { id: erase, text: "Unlocking usually mass-erases the chip, destroying the firmware and the evidence" }
+      - { id: legal, text: "Unlocking is always illegal" }
+      - { id: slow, text: "It takes too long" }
+      - { id: none, text: "There's no reason not to" }
+    answer: erase
+    explanation: "Mass erase on unlock is the defence working as designed. Report the protection; don't trigger it."
