@@ -73,9 +73,33 @@ Two other adapters follow the same pattern of ground first, matching voltage, an
 - A **debug probe** speaks JTAG or SWD, the ports used to halt a processor and read its memory. You will use one on the Bench in later Labs.
 - A **flash programmer** reads memory chips over SPI, either on or off the board. When you clip onto a chip in place, the programmer's power can also start up the rest of the board, which then fights for the chip. Later Lessons show how to deal with that.
 
+## Choosing a logic analyzer
+
+| Type | Channels | Sample rate | Notes |
+| --- | --- | --- | --- |
+| Low-cost USB analyzers (FX2-based clones) | 8 | Up to 24 MHz | Work with the free PulseView/sigrok; fine for UART, I2C and slow SPI; check input voltage limits |
+| Mid-range open hardware (DSLogic and similar) | 16 | 100 MHz–1 GHz with buffer | Faster SPI and SD; adjustable thresholds |
+| Commercial analyzers (Saleae and others) | 8–16 | Up to 500 MHz digital, plus analog | Polished software, analog channels, wide voltage range |
+| Oscilloscope with digital channels | 2–4 analog + 8–16 digital | High | Shows signal quality as well as logic |
+
+Sample at least 4 times (better 10 times) the fastest signal you want to decode.
+
+## Protocol decoders you'll use
+
+| Decoder | Needs | Settings to get right |
+| --- | --- | --- |
+| UART | One channel per direction | Baud rate, bits, parity, stop bits, idle level |
+| I2C | SCL and SDA | Which channel is which; 7-bit or 8-bit address display |
+| SPI | SCLK, MOSI, MISO, CS | Mode (clock polarity and phase), bit order, CS active low |
+| 1-Wire, CAN, SWD, JTAG, USB low/full speed | As named | Each has its own options; PulseView ships decoders for all of these |
+
+Decoders can be stacked: an SPI decoder feeding a SPI-flash decoder shows `Read Data at 0x050000` instead of raw bytes.
+
 ## Recap
 
 - A logic analyzer samples digital levels over time. Set a sample rate of at least four times the bit rate, capture long enough, and always connect ground first.
 - A UART line idles high, and each byte starts with a low start bit. The baud rate is one over the shortest bit time.
 - Wire a USB-UART adapter ground to ground, TX to RX crossed over, and leave VCC disconnected on a powered target.
 - Match the adapter's logic level to the target's measured idle voltage.
+- Choose an analyzer by channels, sample rate and voltage range; sample 4–10 times faster than the signal.
+- Decoders turn captures into protocol messages, and stack into higher-level decoders.

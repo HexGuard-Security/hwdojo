@@ -84,9 +84,23 @@ Now your adapter's clips have something solid to hold.
 
 Practise on scrap boards before you work on anything you care about. Old electronics are full of pads to practise on.
 
+## Settings and supplies
+
+| Item | Typical choice | Notes |
+| --- | --- | --- |
+| Lead-free solder (SAC305) | Iron at about 350 °C | Melts at about 217 °C; needs more heat and flux |
+| Leaded solder (63/37) | Iron at about 320 °C | Melts at 183 °C; flows easily; wash hands after |
+| Low-melt solder (bismuth alloys) | About 200 °C | For removing parts gently by mixing with existing solder |
+| Flux | No-clean flux pen or gel | Makes solder flow; clean residue with isopropyl alcohol |
+| Desoldering braid | 1.5–2.5 mm wide | Removing solder from pads |
+| Tips | Chisel (2 mm) for most work; fine conical for tiny pads | A clean, tinned tip matters more than its shape |
+
+Raise the temperature for large ground pads and connectors, which draw heat away; lower it for small parts that could be damaged.
+
 ## Recap
 
 - Heat the pad and the pin together, feed solder into the joint, then remove the solder before the iron.
 - Flux removes oxide so solder can flow. A clean, tinned tip transfers heat well.
 - Recognise good joints, cold joints and bridges, and fix bad ones with reheating, flux or braid.
 - Clear filled holes with braid or a sucker, tack one header pin first, and check for shorts before powering up.
+- Set the iron for your solder (about 350 °C lead-free, 320 °C leaded), use flux, and keep the tip clean and tinned.

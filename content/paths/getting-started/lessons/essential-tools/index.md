@@ -83,9 +83,28 @@ Buy tools when a project needs them, and favour versatile tools over specialised
 
 You do not need any of it for hwdojo's Labs. The Bench gives you emulated Tools, such as a UART adapter, a multimeter and an SWD probe, that behave like the real ones. Real tools become important when you start working on real devices.
 
+## The software toolkit
+
+Almost everything you need is free:
+
+| Tool | Use | Covered in |
+| --- | --- | --- |
+| A terminal program (picocom, screen, tio, PuTTY) | Serial consoles | [Wired interfaces](lesson:wired-interfaces/uart-consoles) |
+| PulseView / sigrok, or your analyzer's software | Logic captures and protocol decoding | [Logic analyzers and serial adapters](lesson:getting-started/logic-analyzers-and-adapters) |
+| flashrom | Reading and writing SPI flash | SPI and flash chips |
+| OpenOCD, GDB | Debug probes | [Debug ports](lesson:wired-interfaces/jtag-and-swd) |
+| binwalk, unblob, unsquashfs | Unpacking firmware | Firmware analysis |
+| Ghidra | Disassembly and decompiling | Firmware reverse engineering |
+| Wireshark | Network, USB, BLE and CAN captures | Several Paths |
+| An SDR receiver program, rtl_433, URH | Radio | Wireless basics |
+| Python | Scripts for everything else | Throughout |
+
+A Linux machine (or a virtual machine) runs all of them; most also run on macOS and Windows.
+
 ## Recap
 
 - Choose tools by the job they do: measuring, interfacing, modifying or analysing.
 - A multimeter, a serial adapter and a small logic analyzer cover most beginner access work.
 - Check signal voltages on adapters and programmers before connecting them to a target.
 - Build your kit in stages, starting with versatile tools and practice targets you are allowed to break.
+- Nearly all the software is free: terminal, PulseView, flashrom, OpenOCD, binwalk, Ghidra, Wireshark, SDR tools and Python.

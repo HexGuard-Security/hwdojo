@@ -79,9 +79,26 @@ Something legal can still be wrong. A few principles hold up across countries an
 
 Every Lab on hwdojo runs on the Bench: emulated boards built for practice, so you are authorised by design. The habits still matter. Each Lab ends in a Flag that is made for your Account alone, so it only ever completes the Lab for you. Don't share Flags or walkthroughs that reveal them; talking about techniques is welcome. And use the skills you build here only on devices you own or have written permission to test.
 
+## Common situations
+
+General guidance only; local law varies, and this isn't legal advice.
+
+| Situation | Generally |
+| --- | --- |
+| Opening, measuring and dumping a device you own | Fine for research and repair in most places |
+| Publishing photos and your analysis of your own device | Usually fine; avoid publishing the vendor's complete firmware or keys |
+| Testing a device at work | Only with written permission from whoever owns and is responsible for it |
+| Using credentials found in firmware on the vendor's servers | Not without the vendor's permission: that's accessing their systems |
+| Scanning or probing other people's devices on the internet | Not without permission |
+| Listening to radio signals | Broadly legal in many countries, with exceptions (some services may not be decoded or disclosed) |
+| Transmitting, jamming or replaying radio signals | Licensed and regulated; jamming is illegal almost everywhere |
+| Bypassing a protection to repair or research your own device | Depends on local anti-circumvention law; research and repair exemptions vary |
+| Reporting a vulnerability to a vendor | Encouraged; follow coordinated disclosure |
+
 ## Recap
 
 - Authorisation, not skill, separates research from crime. For anyone else's system, get it in writing with a clear scope.
 - Owning a device does not make you the owner of its firmware, its cloud services, or the data on it.
 - Know the law families: computer misuse, anti-circumvention, contracts, sector rules and data protection.
 - Report vulnerabilities through coordinated disclosure, keep records, and minimise harm to others.
+- Most everyday situations have a clear answer: your own device is yours; other people's systems, servers and the radio spectrum need permission or licences.

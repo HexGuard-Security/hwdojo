@@ -90,9 +90,23 @@ This is a strong first hypothesis, not a final answer. A logic analyzer, covered
 - **Mind the probe tips.** A slipped probe can bridge two adjacent pins on a powered board and short them. Use probe clips or hooks on small pins, and keep one hand away from the board when you can.
 - **Check the battery.** A weak meter battery can give wrong readings without warning.
 
+## Choosing a multimeter
+
+| Feature | Why it matters |
+| --- | --- |
+| Fast continuity beeper | Saves time when probing many pads |
+| Auto-ranging | Fewer mistakes switching ranges |
+| Diode test mode | Finding live pads and checking diodes |
+| True RMS | Accurate AC readings (less important for low-voltage digital work) |
+| Safety category (CAT II, CAT III) and fused current inputs | Protection if you ever measure mains; buy from a reputable brand |
+| Fine probe tips or swappable tips | Reaching fine-pitch pins and small pads |
+
+A mid-priced meter from a known brand is a better investment than a cheap one: it lasts, it's safer, and its readings are trustworthy.
+
 ## Recap
 
 - Black lead in COM, red in VΩ for nearly everything. Check the red lead before every measurement.
 - Measure voltage with the board powered, across a point and ground. Measure continuity and resistance with it unpowered.
 - A rapidly switching data line shows as a wandering reading, often just below the supply voltage.
 - Pin hypotheses for a header come from continuity to ground, steady supply voltages and lines that flicker during boot.
+- Choose a meter with a fast beeper, diode mode, auto-ranging, a real safety rating and fine probe tips.

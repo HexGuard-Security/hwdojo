@@ -65,9 +65,38 @@ It is worth thinking about the numbers while you watch. At 9600 8N1, each charac
 
 In later Labs you will do the opposite: start with a device whose firmware you did not write, find its serial port, recover its baud rate, wire an adapter, and get a console. Everything in this Path has been building towards that.
 
+## The Bench's tools
+
+| Tool | Does | First used in |
+| --- | --- | --- |
+| Multimeter | Continuity, voltage, finding ground and supply | [Find and talk to a UART console](lab:uart-console) |
+| Logic analyzer | Captures signals over time and decodes UART, I2C and SPI | Find and talk to a UART console |
+| UART adapter | A serial terminal to the board's console | [Blink and serial](lab:blink-serial) |
+| SWD probe | Halts the processor, reads and writes memory and flash (OpenOCD-style commands) | [Dump a locked device over SWD](lab:swd-dump) |
+| SPI programmer | Reads and writes SPI flash chips on a test clip | Dump a router's SPI flash |
+| I2C adapter | Scans, reads and writes I2C devices such as EEPROMs | Unlock a keypad through its settings EEPROM |
+| CAN adapter | Linux-style `ip link`, `candump` and `cansend` on a CAN bus | Decode a sensor node's CAN bus |
+
+## Labs by Path
+
+| Path | Labs |
+| --- | --- |
+| Getting started | Blink and serial |
+| Wired interfaces | UART console, I2C EEPROM, SPI flash dump, SWD dump, SWD patch |
+| Firmware analysis | From flash dump to console login |
+| Firmware reverse engineering | Reverse a door lock's PIN, Patch a door lock's PIN check |
+| Advanced firmware RE | Find what the update fixed |
+| Embedded security | Get past a door lock's secure boot |
+| USB, Ethernet and CAN | Decode a sensor node's CAN bus |
+| Physical access and the supply chain | Is this the firmware the vendor shipped? |
+| Assessing a device | Assess a door keypad end to end |
+
+Labs build on each other: the later ones assume you can find a console, read a flash chip and use a debug probe.
+
 ## Recap
 
 - hwdojo Labs run real firmware in an emulator in your browser, so wiring and settings fail like real hardware.
 - Each Step is marked met by its Check when the Bench reaches the right state. Hints are free, and Steps never gate the Flag.
 - Flags look like `hwdojo{…}`, are made for your Account alone, and must never be shared.
 - Blink and serial has three Steps: see the LED on and off, read the serial console, and find the Flag in the boot banner.
+- The Bench has seven tools; each Path's Labs practise its skills, and later Labs assume the earlier ones.

@@ -70,9 +70,35 @@ A capable beginner's bench costs in the low hundreds of US dollars: a decent mul
 
 You need none of this for hwdojo's Labs, which run on the Bench in your browser. A real bench matters when you move on to real devices.
 
+## Hazards at a glance
+
+| Hazard | Where you meet it | Precaution |
+| --- | --- | --- |
+| Mains voltage | Inside anything that plugs into the wall: smart plugs, chargers, appliances | Don't open mains-powered devices while connected; work on the low-voltage board from a bench supply; leave mains repair to qualified people |
+| Stored charge | Large capacitors in power supplies, camera flashes | Wait, then measure before touching; discharge through a resistor |
+| Lithium batteries | Phones, wearables, power banks | Disconnect before working; never puncture, short or overheat; a fire-safe container for damaged cells |
+| Heat | Soldering irons, hot air, heated parts | A stand for the iron; switch off when you leave; mind where cords run |
+| Fumes | Flux smoke, burning plastic | Extraction or ventilation; don't lean over the joint |
+| Lead | Older solder, some boards | Wash hands; no food at the bench |
+| Static | Your body, carpets, plastic | Wrist strap and mat when handling bare boards |
+| Sharp edges and springs | Cases, shields, clips | Eye protection when prying; work slowly |
+| Radio transmissions | SDRs and other transmitters | Receive by default; transmit only where licensed and into a dummy load or shielded box when testing |
+
+## A starter bench, costed
+
+| Item | Rough cost tier | Why |
+| --- | --- | --- |
+| Anti-static mat and wrist strap | Low | Protects boards you can't replace |
+| Bench power supply with current limit | Medium | Powers boards safely; the current display shows activity |
+| Good light and a magnifier or USB microscope | Low to medium | Reading markings and fine pitch work |
+| Fume extractor or fan with filter | Low | Soldering safely |
+| Fire-safe container for batteries | Low | Damaged lithium cells |
+| Labelled boxes and bags | Low | Keeping parts and evidence organised |
+
 ## Recap
 
 - A safe bench needs good light, a clear work area, organised storage and ESD protection.
 - Treat mains voltage and lithium batteries as real hazards. Beginners should stay on the low-voltage side.
 - A current-limited bench supply protects boards from wiring mistakes and shorts.
 - Keep targets off your main network, and record everything in a lab notebook from the start.
+- Know the hazards (mains, stored charge, lithium, heat, fumes, lead, static, radio) and the precaution for each.

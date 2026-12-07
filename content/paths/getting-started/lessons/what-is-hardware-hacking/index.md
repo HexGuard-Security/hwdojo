@@ -68,9 +68,40 @@ Hardware hacking draws on several fields at once. You do not need to master them
 
 This Path gets you ready to work. Next you will learn [the legal and ethical rules](lesson:getting-started/legal-and-ethics) that hardware hacking runs on. Then you will set up a safe bench, meet the core tools, measure with a multimeter, and use a logic analyzer and serial adapter. It ends with [your first Lab](lab:blink-serial) on hwdojo's Bench, where real firmware runs on an emulated board and you watch it talk.
 
+## Where the skills lead
+
+Hardware security work appears in many roles:
+
+| Role | What they do | Where this course helps |
+| --- | --- | --- |
+| Product security engineer at a device maker | Reviews designs, tests products before launch, handles vulnerability reports | Every Path; especially Embedded security and Assessing a device |
+| Penetration tester or consultant | Assesses clients' devices against an agreed scope | Wired interfaces, Firmware analysis, Assessing a device |
+| Vulnerability researcher | Finds and discloses new vulnerabilities, often in widely used products | Firmware reverse engineering, Advanced firmware RE |
+| Embedded developer | Builds firmware and boards that resist these attacks | Embedded security; seeing the attacker's view of their own design |
+| Incident responder or forensic analyst | Examines compromised or seized devices | Firmware analysis, Keeping evidence |
+| Certification lab engineer | Tests products against standards (Common Criteria, FIPS, PSA, ETSI EN 303 645) | Embedded security, Physical access |
+
+## How the Paths fit together
+
+| Path | Builds on | Gives you |
+| --- | --- | --- |
+| Getting started | Nothing | Safety, tools, measurement, the Bench |
+| Wired interfaces | Getting started | Consoles, I2C, SPI flash, debug ports |
+| PCB reverse engineering | Getting started | Reading boards, finding parts and interfaces |
+| Firmware analysis | Wired interfaces | Unpacking images, finding secrets and services |
+| Firmware reverse engineering | Firmware analysis | Reading and patching machine code |
+| Advanced firmware RE | Firmware RE | Peripherals, RTOS, emulation, diffing, fuzzing |
+| Embedded security | Wired interfaces, Firmware RE | How defences work and fail |
+| Wireless basics, Smart-home radios | Getting started | Radios, from SDR to Zigbee and TLS |
+| USB, Ethernet and CAN | Wired interfaces | The other buses |
+| Physical access and the supply chain | Embedded security | Physical threats and verification |
+| Devices and their ecosystems | Firmware analysis | Cloud, apps, updates, local services |
+| Assessing a device | All of the above | Scoping, testing, evidence, reports, disclosure |
+
 ## Recap
 
 - Hardware hacking studies a device through its physical parts: boards, chips, connections and the firmware they run.
 - Physical access breaks many software assumptions, often through leftover debug ports, unencrypted flash, or readable traffic between chips.
 - The work follows five phases in a loop: reconnaissance, identification, access, exploitation and documentation.
 - Most first findings come from knowing where to look and how to measure, not from exotic exploits.
+- Hardware security skills lead to product security, consulting, research, development, forensics and certification work; the Paths build on each other towards a full assessment.
