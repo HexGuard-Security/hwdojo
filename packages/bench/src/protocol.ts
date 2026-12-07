@@ -51,7 +51,7 @@ export type BenchEvent =
       edges: { us: number; level: 0 | 1 }[];
       measurements: import('./uart.ts').Measurements | null;
       /** The decoder used, every channel's level, and what it decoded (I2C and SPI). */
-      decoder?: 'uart' | 'i2c' | 'spi';
+      decoder?: 'uart' | 'i2c' | 'spi' | 'wiegand';
       channels?: { lead: string; pad: string | null; idle: 0 | 1; edges: { us: number; level: 0 | 1 }[] }[];
       annotations?: import('./analyzer.ts').Annotation[];
       decoded?: string;

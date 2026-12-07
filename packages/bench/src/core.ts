@@ -56,12 +56,14 @@ export class BenchCore {
           const canBus = board.pads.some((p) => p.signal === 'can-h') ? new CanBus() : null;
           const controller = canBus ? new Mcp2515(canBus) : null;
           this.gateway = canBus ? new Gateway(canBus) : null;
+          const wiegand = board.pads.some((p) => p.signal === 'wiegand-d0');
           let rack: ToolRack | null = null;
           const build = () => {
             const b = new Rp2040Board(board.id, flash, emit, {
               onTx: (byte, cycle) => rack?.onDeviceTx(byte, cycle),
               ...(bus ? { i2c: bus } : {}),
               ...(controller ? { can: controller } : {}),
+              ...(wiegand ? { onWiegand: (line: 0 | 1, level: 0 | 1, cycle: number) => rack?.onWiegand(line, level, cycle) } : {}),
             });
             return {
               id: b.id,

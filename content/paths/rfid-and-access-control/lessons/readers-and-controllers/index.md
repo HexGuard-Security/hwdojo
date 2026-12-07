@@ -53,7 +53,7 @@ Readers are often configured by presenting **configuration cards**, by a phone a
 | Direction | Reader to controller only (plus LED and buzzer lines back) |
 | Security | None: no encryption, no integrity beyond the format's parity, no supervision |
 
-Because it's so simple, decoding Wiegand with a logic analyzer is a good exercise on your own equipment: capture D0 on one channel and D1 on another, list which line pulsed in order, and you have the card's bits. Then decode them as in [Low-frequency credentials](lesson:rfid-and-access-control/low-frequency-credentials).
+Because it's so simple, decoding Wiegand with a logic analyzer is a good exercise on your own equipment: capture D0 on one channel and D1 on another, list which line pulsed in order, and you have the card's bits. Then decode them as in [Low-frequency credentials](lesson:rfid-and-access-control/low-frequency-credentials). The Lab [Sniff a reader's Wiegand line](lab:sniff-the-wiegand) does exactly this on the Bench.
 
 The same simplicity is the problem. Anyone who can reach the reader's wires (by unscrewing the reader on the unsecured side) can record every card number that passes and replay one later. Small devices that sit inline on Wiegand wires and do exactly that have been publicly demonstrated at security conferences for years. And because Wiegand isn't supervised, a controller usually can't tell that a reader has been removed or replaced, unless a tamper switch is wired and monitored.
 

@@ -226,6 +226,7 @@ export const en = {
   'tools.decoder.uart': 'UART (TX on CH0)',
   'tools.decoder.i2c': 'I2C (SDA on CH0, SCL on CH1)',
   'tools.decoder.spi': 'SPI (CS, CLK, MOSI, MISO on CH0–CH3)',
+  'tools.decoder.wiegand': 'Wiegand (D0 on CH0, D1 on CH1)',
   'tools.decoderUsed': 'Decoder',
   'tools.decodedBus': 'Decoded',
   'tools.nothingDecoded': 'Nothing decoded: check the leads are on the right pads for this decoder, and capture just after the bus is busy.',

@@ -23,6 +23,9 @@ export const IDCODE = 0x0bc12477; // the RP2040's SW-DP DPIDR
 export const LED_PIN = 25;
 /** The CAN controller's chip select (SPI0's CSn pin, driven as a GPIO). */
 export const CAN_CS_PIN = 17;
+/** A door reader's Wiegand lines, driven by the door controller's firmware as plain GPIOs (open-collector style, idle high). */
+export const WIEGAND_D0_PIN = 2;
+export const WIEGAND_D1_PIN = 3;
 
 export const REGIONS = {
   rom: { start: 0x0000_0000, size: 16 * 1024 },
@@ -193,7 +196,7 @@ export class Rp2040Board implements BoardEngine, DebugPort {
    * the probe's writes land in it, so they outlive a target reset, as on a real
    * chip.
    */
-  constructor(id: string, flash: Uint8Array, emit: EngineListener, opts: { onTx?(byte: number, cycle: number): void; i2c?: I2cBus; can?: Mcp2515 } = {}) {
+  constructor(id: string, flash: Uint8Array, emit: EngineListener, opts: { onTx?(byte: number, cycle: number): void; i2c?: I2cBus; can?: Mcp2515; onWiegand?(line: 0 | 1, level: 0 | 1, cycle: number): void } = {}) {
     this.id = id;
     const mcu = new RP2040();
     mcu.logger = { debug() {}, info() {}, warn() {}, error() {} } as unknown as RP2040['logger'];
@@ -245,6 +248,21 @@ export class Rp2040Board implements BoardEngine, DebugPort {
           can.select(low);
         }
       });
+    }
+    // Wiegand D0 (GP2) and D1 (GP3): every level change goes to the Tools with its cycle.
+    const onWiegand = opts.onWiegand;
+    if (onWiegand) {
+      for (const [line, pin] of [[0, WIEGAND_D0_PIN], [1, WIEGAND_D1_PIN]] as const) {
+        const gpio = mcu.gpio[pin];
+        let level: 0 | 1 = 1;
+        gpio?.addListener(() => {
+          const now: 0 | 1 = gpio.value === GPIOPinState.Low ? 0 : 1;
+          if (now !== level) {
+            level = now;
+            onWiegand(line, now, mcu.core.cycles);
+          }
+        });
+      }
     }
     mcu.gpio[LED_PIN]?.addListener(() => {
       const on = mcu.gpio[LED_PIN]?.value === GPIOPinState.High;

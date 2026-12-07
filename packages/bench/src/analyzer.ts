@@ -213,4 +213,13 @@ export function decodeSpi(cs: Edge[], clk: Edge[], mosi: Edge[], miso: Edge[], i
 }
 
 /** The decoded marks as one line of text, as an analyzer's protocol list shows them. */
+/**
+ * Wiegand: each low pulse is one bit, a 0 on D0 (CH0) or a 1 on D1 (CH1), marked where it starts.
+ * The marks are just the bits, in order; the format (26-bit H10301 and others) is the Learner's to read.
+ */
+export function decodeWiegand(d0: Edge[], d1: Edge[]): Annotation[] {
+  const falls = (edges: Edge[], bit: string) => edges.filter((e) => e.level === 0).map((e) => ({ us: e.us, label: bit }));
+  return [...falls(d0, '0'), ...falls(d1, '1')].sort((a, b) => a.us - b.us);
+}
+
 export const decodedText = (marks: Annotation[]) => marks.map((m) => m.label).join(' ');

@@ -5,11 +5,11 @@ import { CanAdapter, type CanBus } from './can.ts';
 import { I2cAdapter, type I2cBus } from './i2c.ts';
 import { type SpiChip, SpiProgrammer } from './spi.ts';
 import { SwdProbe } from './swd.ts';
-import { type Annotation, decodeI2c, decodeSpi, decodedText, i2cWaves, type Level, type SpiTransaction, spiWaves, type Edge as WireEdge } from './analyzer.ts';
+import { type Annotation, decodeI2c, decodeSpi, decodeWiegand, decodedText, i2cWaves, type Level, type SpiTransaction, spiWaves, type Edge as WireEdge } from './analyzer.ts';
 import { type Edge, frameEdges, measure, receive } from './uart.ts';
 
 /** The logic analyzer's protocol decoders, and the channels each reads (shown next to the setting). */
-export const DECODERS = ['uart', 'i2c', 'spi'] as const;
+export const DECODERS = ['uart', 'i2c', 'spi', 'wiegand'] as const;
 export type Decoder = (typeof DECODERS)[number];
 const ANALYZER_CHANNELS = ['CH0', 'CH1', 'CH2', 'CH3'] as const;
 
@@ -51,12 +51,14 @@ export class ToolRack {
   /** tool → lead → pad id */
   private wiring = new Map<string, Map<string, string | null>>();
   private adapterBaud = 9600;
-  /** The logic analyzer's decoder: UART on CH0; I2C with SDA on CH0 and SCL on CH1; SPI with CS, CLK, MOSI, MISO on CH0–CH3. */
+  /** The logic analyzer's decoder: UART on CH0; I2C with SDA on CH0 and SCL on CH1; SPI with CS, CLK, MOSI, MISO on CH0–CH3; Wiegand with D0 on CH0 and D1 on CH1. */
   private decoder: Decoder = 'uart';
   /** SPI transactions on the flash chip's pins (the latest 8), for the logic analyzer. */
   private spiTransactions: SpiTransaction[] = [];
   /** The device's UART TX line as it really toggled. */
   private txEdges: Edge[] = [];
+  /** A door reader's Wiegand D0 and D1 lines as they really toggled (the latest few thousand edges). */
+  private wiegandEdges: [Edge[], Edge[]] = [[], []];
 
   constructor(
     board: BoardInfo,
@@ -251,6 +253,13 @@ export class ToolRack {
     this.emit({ type: 'meter', tool: 'multimeter', volts: volts === null ? null : Math.round(volts * 100) / 100, at: this.engine.millis() });
   }
 
+  /** A level change on a Wiegand line (0 = D0, 1 = D1), from the Board. */
+  onWiegand(line: 0 | 1, level: 0 | 1, cycle: number): void {
+    const edges = this.wiegandEdges[line];
+    edges.push({ cycle, level });
+    if (edges.length > MAX_EDGES) edges.splice(0, edges.length - MAX_EDGES);
+  }
+
   /** A pad's resting level on the analyzer: ground, held clocks and a held reset read low; the rest (and a loose lead) idle high. */
   private restLevel(signal: PadSignal | null): Level {
     if (!signal || signal === 'nc') return 1;
@@ -294,6 +303,19 @@ export class ToolRack {
       const waves = i2cWaves(burst, 20);
       durationUs = Math.max(200, waves.endUs + 20);
       lines = { 'i2c-sda': waves.sda, 'i2c-scl': waves.scl };
+    } else if (this.decoder === 'wiegand') {
+      // The latest frame on the reader's lines: back from the last edge to the first gap of 20 ms or more.
+      const [d0, d1] = this.wiegandEdges;
+      const all = [...d0, ...d1].sort((a, b) => a.cycle - b.cycle);
+      const gap = CPU_HZ / 50;
+      let first = all.length - 1;
+      while (first > 0 && all[first]!.cycle - all[first - 1]!.cycle < gap) first--;
+      const startCycle = all.length ? all[first]!.cycle - CPU_HZ / 2000 : this.engine.cycles();
+      const endCycle = all.length ? all.at(-1)!.cycle + CPU_HZ / 2000 : startCycle + (CAPTURE_MS / 1000) * CPU_HZ;
+      const toUs = (e: Edge) => ({ us: Math.round(((e.cycle - startCycle) / CPU_HZ) * 1e6 * 100) / 100, level: e.level });
+      const inFrame = (e: Edge) => e.cycle >= startCycle && e.cycle <= endCycle;
+      durationUs = ((endCycle - startCycle) / CPU_HZ) * 1e6;
+      lines = { 'wiegand-d0': d0.filter(inFrame).map(toUs), 'wiegand-d1': d1.filter(inFrame).map(toUs) };
     } else {
       const burst = this.spiTransactions.slice(-2);
       const waves = spiWaves(burst, 10);
@@ -311,6 +333,7 @@ export class ToolRack {
     if (grounded) {
       const ch = (i: number) => channels[i]!;
       if (this.decoder === 'i2c') annotations = decodeI2c(ch(0).edges, ch(1).edges, { sda: ch(0).idle, scl: ch(1).idle });
+      if (this.decoder === 'wiegand') annotations = decodeWiegand(ch(0).edges, ch(1).edges);
       if (this.decoder === 'spi') annotations = decodeSpi(ch(0).edges, ch(1).edges, ch(2).edges, ch(3).edges, { cs: ch(0).idle, clk: ch(1).idle, mosi: ch(2).idle, miso: ch(3).idle });
     }
     const first = channels[0]!;

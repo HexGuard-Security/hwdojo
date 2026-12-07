@@ -16,6 +16,7 @@ modules:
     title: Readers and systems
     items:
       - lesson: readers-and-controllers
+      - lab: sniff-the-wiegand
       - lesson: assessing-access-control
 ---
 Contactless cards open doors, pay for trains, unlock printers and tell a coffee machine its capsule is genuine. Most people never think about what's inside them. For a hardware hacker, they're a perfect study: a tiny chip, a radio link a few centimetres long, a reader that's an embedded device on a wall, and a system whose security depends on what that reader actually checks.

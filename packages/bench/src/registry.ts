@@ -5,7 +5,7 @@
  */
 
 /** What a pad carries electrically. */
-export type PadSignal = 'gnd' | 'vcc' | 'uart-tx' | 'uart-rx' | 'swdio' | 'swclk' | 'nc' | 'spi-cs' | 'spi-clk' | 'spi-mosi' | 'spi-miso' | 'reset' | 'i2c-sda' | 'i2c-scl' | 'can-h' | 'can-l';
+export type PadSignal = 'gnd' | 'vcc' | 'uart-tx' | 'uart-rx' | 'swdio' | 'swclk' | 'nc' | 'spi-cs' | 'spi-clk' | 'spi-mosi' | 'spi-miso' | 'reset' | 'i2c-sda' | 'i2c-scl' | 'can-h' | 'can-l' | 'wiegand-d0' | 'wiegand-d1';
 
 export interface PadInfo {
   id: string;
@@ -141,6 +141,25 @@ export const BOARDS: Record<string, BoardInfo> = {
       { id: 'J1', signal: 'gnd' },
       { id: 'J2', signal: 'uart-tx' },
       { id: 'J3', signal: 'uart-rx' },
+    ],
+    usbSerial: false,
+  },
+  'hwdojo-door': {
+    id: 'hwdojo-door',
+    name: 'hwdojo-door access controller',
+    engine: 'rp2040js',
+    mcu: 'RP2040',
+    tools: ['logic-analyzer', 'multimeter', 'uart-adapter'],
+    // The reader's cable on terminal block X1 (Wiegand D0 and D1 from the door reader, ground, the
+    // reader's supply), then the controller's console header, in no guessable order.
+    pads: [
+      { id: 'X1-1', signal: 'vcc' },
+      { id: 'X1-2', signal: 'wiegand-d1' },
+      { id: 'X1-3', signal: 'gnd' },
+      { id: 'X1-4', signal: 'wiegand-d0' },
+      { id: 'J1', signal: 'uart-rx' },
+      { id: 'J2', signal: 'gnd' },
+      { id: 'J3', signal: 'uart-tx' },
     ],
     usbSerial: false,
   },
