@@ -39,3 +39,23 @@ questions:
       - { id: loud, text: "The device makes noise" }
     answer: reference
     explanation: Without a reference, a changed device looks like the normal one.
+  - id: blacktop
+    kind: single
+    prompt: A microcontroller's top surface looks freshly coated and its date code is from after the part was discontinued. What's the likely explanation?
+    options:
+      - { id: counterfeit, text: "A remarked counterfeit: an older or different part resurfaced and relabelled" }
+      - { id: new, text: "A new production run" }
+      - { id: normal, text: "Normal variation between lots" }
+      - { id: none, text: "There's nothing unusual" }
+    answer: counterfeit
+    explanation: "Blacktopping hides the original marking; impossible date codes are a common giveaway."
+  - id: build
+    kind: single
+    prompt: Why isn't firmware signing enough if an attacker controls the vendor's build server?
+    options:
+      - { id: signed, text: "The malicious firmware gets built and signed through the normal process, so devices accept it" }
+      - { id: https, text: "Because HTTPS is disabled" }
+      - { id: size, text: "Because signed images are larger" }
+      - { id: none, text: "It is enough" }
+    answer: signed
+    explanation: "Signing proves the vendor's process produced the image; protecting that process (keys, builds) matters as much."

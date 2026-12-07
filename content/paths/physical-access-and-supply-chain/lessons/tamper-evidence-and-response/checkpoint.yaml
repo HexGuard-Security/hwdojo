@@ -39,3 +39,23 @@ questions:
       - { id: lock, text: "Locks the case" }
     answer: zero
     explanation: Wiping the keys removes the prize; the attacker is left with encrypted or useless data.
+  - id: fips-level
+    kind: single
+    prompt: Which FIPS 140-3 physical security level first requires tamper response that zeroises keys when covers are removed?
+    options:
+      - { id: three, text: "Level 3" }
+      - { id: one, text: "Level 1" }
+      - { id: two, text: "Level 2" }
+      - { id: none, text: "None of them" }
+    answer: three
+    explanation: "Level 2 requires tamper evidence; level 3 adds resistance and response with zeroisation."
+  - id: inspected
+    kind: single
+    prompt: A product uses numbered tamper seals, but nobody records the numbers or inspects them. What's the real protection?
+    options:
+      - { id: none, text: "Close to none: evidence only works if someone checks it" }
+      - { id: strong, text: "Strong: seals stop opening" }
+      - { id: response, text: "It wipes the keys when opened" }
+      - { id: encrypted, text: "The firmware is encrypted" }
+    answer: none
+    explanation: "Tamper evidence shows opening; without inspection and records, nobody sees it."

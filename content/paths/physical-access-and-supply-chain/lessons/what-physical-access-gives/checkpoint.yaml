@@ -39,3 +39,23 @@ questions:
       - { id: colour, text: "What colour the case is" }
     answer: [long, often, noticed]
     explanation: Time, repetition and stealth decide which attacks are realistic. The case colour doesn't.
+  - id: bought-unit
+    kind: single
+    prompt: Which question best tests whether a design survives an attacker who buys a unit?
+    options:
+      - { id: others, text: "Does anything learned from that unit let them attack other people's devices or the service?" }
+      - { id: open, text: "Can the case be opened?" }
+      - { id: price, text: "Is the unit expensive?" }
+      - { id: screws, text: "Does it use security screws?" }
+    answer: others
+    explanation: "A bought unit gives unlimited time; the design goal is that what's learned stays confined to that unit."
+  - id: corridor
+    kind: single
+    prompt: Reviewing a hotel door lock, what's the most important question about a service port on its edge?
+    options:
+      - { id: auth, text: "Is it reachable from the corridor, and does it require authentication?" }
+      - { id: colour, text: "What colour is it?" }
+      - { id: usb, text: "Is it USB 3?" }
+      - { id: none, text: "Service ports never matter" }
+    answer: auth
+    explanation: "Anyone passing has seconds to minutes there; an unauthenticated port within reach is the risk."

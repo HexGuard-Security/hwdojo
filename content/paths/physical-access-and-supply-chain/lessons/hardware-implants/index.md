@@ -1,7 +1,7 @@
 ---
 title: Hardware implants
 summary: What hardware implants are, where they sit, what they can do from inside a cable or a board, and how they're found.
-minutes: 8
+minutes: 12
 status: draft
 ---
 ## Hardware that works for someone else
@@ -33,8 +33,41 @@ An implant on a bus between a processor and its boot flash is particularly power
 - **Measure:** unexpected current draw when idle, or a cable that enumerates as more than one USB device.
 - **Watch the radio:** an implant that phones home must transmit.
 
+## A detection checklist
+
+| Method | Catches | Cost and effort |
+| --- | --- | --- |
+| Visual comparison with a known-good unit, both sides, under magnification | Extra parts, changed markings, rework, flux residue, bodge wires | Low; needs a reference unit or vendor photos |
+| Weighing the device or cable | Added parts or batteries (grams matter for cables) | Very low; needs a reference |
+| Current draw at idle and during use | Extra active electronics, especially radios | Low; a USB power meter or bench supply |
+| USB enumeration (`lsusb -v`, a USB cable tester) | Cables or devices that present extra interfaces, such as a keyboard inside a "charging" cable | Low |
+| RF survey with an SDR or spectrum analyser | Implants that transmit | Medium |
+| X-ray | Hidden chips in cables, under parts, inside packages | High; specialist service |
+| Firmware and flash comparison | Modified firmware served by an implant or a swapped part | Medium; see [Verifying hardware](lesson:physical-access-and-supply-chain/verifying-hardware) |
+
+## A worked example: checking a cable
+
+A USB cable left on a shared desk:
+
+1. Plug it into a **USB data blocker** or a cable tester, not straight into a computer.
+2. Its weight is 6 g heavier than the same model from the shop: something is in it.
+3. On an isolated test machine running `lsusb`, it enumerates as a **HID keyboard** plus a vendor-specific device, rather than appearing as nothing (a plain cable is invisible to the host).
+4. A USB power meter shows it drawing current with nothing on the other end.
+
+Each check is cheap and none requires cutting the cable. Report it, keep it as evidence, and don't plug it into anything else.
+
+## Defences
+
+- **Buy from controlled sources** and keep spares that can serve as reference units.
+- **Restrict USB devices** on computers (device authorisation, blocking unknown keyboards).
+- **Use data blockers or charge-only cables** for charging from shared ports.
+- **Inspect** devices that have been out of your control, with the checks above.
+- **Design devices to verify firmware every boot and keep it encrypted**, so a part on the bus learns and changes less.
+
 ## Recap
 
 - Implants add hidden behaviour in cables, in line with connections, on boards or as replaced parts.
 - What they can do depends on where they sit: keyboards, memory buses, debug lines.
 - Find them by comparing with a known-good unit, X-ray, current and USB enumeration checks, and radio monitoring.
+- Cheap checks (weight, current, enumeration through a blocker) catch many cable implants without opening anything.
+- Controlled sourcing, USB restrictions, inspection and firmware verified at every boot are the defences.

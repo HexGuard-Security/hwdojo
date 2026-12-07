@@ -39,3 +39,23 @@ questions:
       - { id: update, text: "Install the latest update" }
     answer: preserve
     explanation: Evidence is lost once you change the device. Record it, then report it.
+  - id: hash-mismatch
+    kind: single
+    prompt: A root filesystem partition's hash doesn't match the vendor's published value. What should you check before concluding it was modified?
+    options:
+      - { id: innocent, text: "That it's the same release, the partition boundaries match what the vendor hashed, and you didn't include a writable area" }
+      - { id: nothing, text: "Nothing: a mismatch proves tampering" }
+      - { id: rehash, text: "Hash it with MD5 instead" }
+      - { id: vendor, text: "Ask the vendor to change their hash" }
+    answer: innocent
+    explanation: "Wrong versions and boundaries cause mismatches too; rule them out, then compare files to find the real difference."
+  - id: layered
+    kind: single
+    prompt: Which approach catches most real-world problems at reasonable cost?
+    options:
+      - { id: layers, text: "Several cheap checks together: visual comparison, chip IDs and firmware hashes" }
+      - { id: xray, text: "X-ray every device" }
+      - { id: one, text: "A single visual check" }
+      - { id: none, text: "No checks: they can all be fooled" }
+    answer: layers
+    explanation: "Each cheap check misses something different; together they cover most cases."

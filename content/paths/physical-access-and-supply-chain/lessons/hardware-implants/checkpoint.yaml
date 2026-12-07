@@ -39,3 +39,23 @@ questions:
       - { id: charge, text: "Fast charging" }
     answer: implant
     explanation: A cable has no reason to enumerate as any USB device, let alone several.
+  - id: plain-cable
+    kind: single
+    prompt: What should an ordinary USB charging cable look like to a computer's USB enumeration?
+    options:
+      - { id: nothing, text: "Like nothing at all: a plain cable has no electronics to enumerate" }
+      - { id: keyboard, text: "Like a keyboard" }
+      - { id: storage, text: "Like a USB stick" }
+      - { id: hub, text: "Like a hub" }
+    answer: nothing
+    explanation: "Only devices enumerate. A cable that shows up as a keyboard contains electronics."
+  - id: blocker
+    kind: single
+    prompt: Why test a suspicious cable through a data blocker or cable tester first?
+    options:
+      - { id: safe, text: "So any hidden keyboard or device can't reach a real computer while you check it" }
+      - { id: faster, text: "It charges faster" }
+      - { id: legal, text: "It's legally required" }
+      - { id: none, text: "There's no reason" }
+    answer: safe
+    explanation: "A blocker passes power but not data; a tester shows what's inside without exposing your machine."
