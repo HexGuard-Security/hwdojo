@@ -37,7 +37,7 @@ const strings = {
     {
       slides.map((s, i) => (
         <div class:list={['slide', s.tone ?? 'tint']} role="group" aria-roledescription={t('carousel.slide')} aria-label={t('carousel.position', { n: i + 1, total: slides.length })} data-slide>
-          <a href={s.href} class="card" aria-labelledby={`slide-${s.id}-title`} aria-describedby={`slide-${s.id}-text`}>
+          <a href={s.href} class:list={['card', { solo: !s.image && !s.icon }]} aria-labelledby={`slide-${s.id}-title`} aria-describedby={`slide-${s.id}-text`}>
             <div class="text">
               <p class="eyebrow">{s.eyebrow}</p>
               <h2 class="title" id={`slide-${s.id}-title`}>{s.title}</h2>
@@ -46,21 +46,23 @@ const strings = {
                 {s.cta} <span aria-hidden="true">›</span>
               </span>
             </div>
-            <div class="visual" aria-hidden={s.image ? undefined : 'true'}>
-              {s.image ? (
-                <picture>
-                  <source type="image/avif" srcset={s.image.avif} sizes="14rem" />
-                  <source type="image/webp" srcset={s.image.webp} sizes="14rem" />
-                  <img src={s.image.src} width={s.image.width} height={s.image.height} alt={s.image.alt} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" />
-                </picture>
-              ) : (
-                s.icon && (
-                  <span class="glyph">
-                    <Icon name={s.icon} size={56} />
-                  </span>
-                )
-              )}
-            </div>
+            {(s.image || s.icon) && (
+              <div class="visual" aria-hidden={s.image ? undefined : 'true'}>
+                {s.image ? (
+                  <picture>
+                    <source type="image/avif" srcset={s.image.avif} sizes="14rem" />
+                    <source type="image/webp" srcset={s.image.webp} sizes="14rem" />
+                    <img src={s.image.src} width={s.image.width} height={s.image.height} alt={s.image.alt} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" />
+                  </picture>
+                ) : (
+                  s.icon && (
+                    <span class="glyph">
+                      <Icon name={s.icon} size={56} />
+                    </span>
+                  )
+                )}
+              </div>
+            )}
           </a>
         </div>
       ))
@@ -123,6 +125,17 @@ const strings = {
     border-radius: var(--radius-l);
     color: inherit;
     text-decoration: none;
+  }
+  /* A slide with no picture: the text has the whole card. */
+  .card.solo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .solo .title {
+    font-size: clamp(1.75rem, 3.2vw, 2.375rem);
+  }
+  .solo .body {
+    max-inline-size: 30rem;
+    font-size: var(--text-m);
   }
   .card:focus-visible {
     outline: 3px solid var(--accent);
