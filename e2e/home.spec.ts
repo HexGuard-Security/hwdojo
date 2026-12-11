@@ -43,3 +43,37 @@ test('unknown URLs get the 404 page', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: 'Home', exact: true })).toBeVisible();
 });
+
+test.describe('the hero carousel', () => {
+  test('sits beside the pitch on wide screens, and its controls move between slides', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    const carousel = page.getByRole('region', { name: 'What’s on hwdojo' });
+    const h1Box = await page.getByRole('heading', { level: 1 }).boundingBox();
+    const box = await carousel.boundingBox();
+    expect(box!.x).toBeGreaterThan(h1Box!.x + h1Box!.width - 1);
+    await expect(carousel.getByRole('link', { name: 'SHURIKEN Mk.I' })).toHaveAttribute('href', '/arsenal/shuriken-mk1');
+    await carousel.getByRole('button', { name: 'Next slide' }).click();
+    await expect(carousel.getByRole('button', { name: 'Show “Real firmware, running in your browser”' })).toHaveAttribute('aria-current', 'true');
+    const toggle = carousel.getByRole('button', { name: 'Pause the slides' });
+    await toggle.click();
+    await expect(carousel.getByRole('button', { name: 'Play the slides' })).toBeVisible();
+  });
+
+  test('never moves on its own for reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    const carousel = page.getByRole('region', { name: 'What’s on hwdojo' });
+    await expect(carousel.getByRole('button', { name: 'Play the slides' })).toBeVisible();
+  });
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+    test('is a row of slides with no controls', async ({ page }) => {
+      await page.goto('/');
+      const carousel = page.getByRole('region', { name: 'What’s on hwdojo' });
+      await expect(carousel.getByRole('link', { name: 'SHURIKEN Mk.I' })).toBeVisible();
+      await expect(carousel.getByRole('button')).toHaveCount(0);
+    });
+  });
+});

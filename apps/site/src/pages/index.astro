@@ -4,6 +4,7 @@ import Footer from '../components/Footer.astro';
 import TabBar from '../components/TabBar.astro';
 import TopBar from '../components/TopBar.astro';
 import ScopeCapture from '../components/ScopeCapture.astro';
+import HeroCarousel, { type Slide } from '../components/HeroCarousel.astro';
 import { content, listedArticles, listedTerms } from '../content.ts';
 import { siteSearch } from '../lib/site-search.ts';
 import { ORIGIN, organization } from '../lib/seo.ts';
@@ -33,6 +34,23 @@ const steps = [
 ] as const;
 const hasGlossary = listedTerms().length > 0;
 const shuriken = SHURIKEN_RENDERS.angle;
+const slide = (id: string, href: string, extra: Partial<Slide>, vars: Record<string, string | number> = {}): Slide => ({
+  id,
+  href,
+  eyebrow: t(`landing.slide.${id}.eyebrow` as MessageKey),
+  title: t(`landing.slide.${id}.title` as MessageKey),
+  text: t(`landing.slide.${id}.text` as MessageKey, vars),
+  cta: t(`landing.slide.${id}.cta` as MessageKey),
+  ...extra,
+});
+const slides: Slide[] = [
+  slide('shuriken', SHURIKEN_URL, { tone: 'dark', image: { ...shuriken, alt: '' } }),
+  slide('bench', '/labs', { icon: 'practise' }),
+  slide('paths', '/paths', { icon: 'paths' }, { paths: paths.length, lessons: lessonCount }),
+  slide('labs', '/labs', { icon: 'labs' }, { labs: labCount }),
+  ...(firstPath ? [slide('cert', firstPath.url, { icon: 'prove', tone: 'brand' })] : []),
+  slide('pass', '/pricing', { icon: 'read' }, { amount: fromMonthly }),
+];
 ---
 
 <Base
@@ -61,6 +79,7 @@ const shuriken = SHURIKEN_RENDERS.angle;
           <li>{t('landing.stat.install')}</li>
         </ul>
       </div>
+      <HeroCarousel slides={slides} />
     </section>
 
     <section class="band" aria-labelledby="how-heading">
@@ -196,8 +215,20 @@ const shuriken = SHURIKEN_RENDERS.angle;
   }
   .hero {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2.5rem;
     padding-block: 2rem 0;
+  }
+  /* The capture spans the top; the pitch and the carousel share the row below it. */
+  @media (min-width: 64rem) {
+    .hero {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: 2.5rem 3rem;
+      align-items: center;
+    }
+    .hero > :global(.scope) {
+      grid-column: 1 / -1;
+    }
   }
   .pitch {
     display: grid;
@@ -420,5 +451,10 @@ const shuriken = SHURIKEN_RENDERS.angle;
   .price {
     border: 1px solid var(--line);
     background: var(--surface);
+  }
+  @media (min-width: 64rem) {
+    h1 {
+      font-size: clamp(2.25rem, 3.7vw, 3.25rem);
+    }
   }
 </style>
