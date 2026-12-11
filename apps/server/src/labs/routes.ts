@@ -20,7 +20,7 @@ type Env = { Variables: { userId: string } };
  *   GET  /:lab/steps          Step bodies, hints, and the Learner's met Steps (Bench-only material)
  *   GET  /:lab/checks.js      the Lab's Checks module
  *   POST /:lab/steps/:step/met  record a met Step (unverified, ADR 0008)
- * Paid-access checks and per-Learner Flag patching arrive with their own tickets.
+ * A Paid Lab's routes need a current Pass, and the firmware carries the Learner's own Flag (ADR 0003).
  */
 export function labRoutes(
   manifest: ServerManifest,

@@ -217,6 +217,19 @@ install -m 0644 "$HERE/lib.sh" /usr/local/lib/hwdojo/lib.sh
 install -m 0755 "$HERE/reboot-check.sh" /usr/local/lib/hwdojo/reboot-check.sh
 install -m 0644 "$HERE/systemd/hwdojo-reboot-check.service" "$HERE/systemd/hwdojo-reboot-check.timer" /etc/systemd/system/
 
+# ---- Cloudflare Tunnel ----
+# cloudflared from Cloudflare's signed apt repository, upgraded daily by cloudflared-update.timer
+# (which restarts the tunnel only when the version changes). The connector runs sandboxed as a
+# throwaway user; its token (/etc/cloudflared-hwdojo/token, root-only) is put there by hand.
+if [ ! -f /etc/apt/sources.list.d/cloudflared.list ]; then
+  curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg -o /usr/share/keyrings/cloudflare-main.gpg
+  echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' >/etc/apt/sources.list.d/cloudflared.list
+  apt-get update -qq
+fi
+dpkg -s cloudflared >/dev/null 2>&1 || apt-get install -y -qq cloudflared >/dev/null
+install -m 0755 "$HERE/cloudflared-update.sh" /usr/local/lib/hwdojo/cloudflared-update.sh
+install -m 0644 "$HERE/systemd/cloudflared-hwdojo.service" "$HERE/systemd/cloudflared-update.service" "$HERE/systemd/cloudflared-update.timer" /etc/systemd/system/
+
 # ---- systemd units ----
 for env in "${ENVS[@]}"; do
   sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo.service.in" >"/etc/systemd/system/hwdojo-$env.service"
@@ -243,6 +256,9 @@ systemctl enable --now hwdojo-staging-cleanup.timer >/dev/null
 # Retention runs in every environment (a no-op until that environment has a release).
 for env in "${ENVS[@]}"; do systemctl enable --now "hwdojo-$env-retention.timer" "hwdojo-$env-reminders.timer" "hwdojo-$env-link-check.timer" "hwdojo-$env-search-console.timer" "hwdojo-$env-content-release.timer" "hwdojo-$env-campaigns.timer" >/dev/null; done
 systemctl enable --now hwdojo-reboot-check.timer >/dev/null
+# The tunnel unit may have changed: restart it only if it is running (a fresh box starts it once the token is in place).
+systemctl enable --now cloudflared-update.timer >/dev/null
+if [ -f /etc/cloudflared-hwdojo/token ]; then systemctl enable cloudflared-hwdojo.service >/dev/null; systemctl try-restart cloudflared-hwdojo.service; fi
 
 # Browser dependencies for the smoke suite (run by the deploy user).
 if [ ! -f /var/lib/hwdojo-playwright-deps ]; then

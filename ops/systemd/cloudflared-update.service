@@ -1,0 +1,8 @@
+[Unit]
+Description=Update cloudflared from Cloudflare's apt repository, then restart the hwdojo tunnel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/hwdojo/cloudflared-update.sh

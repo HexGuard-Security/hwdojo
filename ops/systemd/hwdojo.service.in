@@ -28,6 +28,18 @@ ProtectControlGroups=true
 RestrictSUIDSGID=true
 LockPersonality=true
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+ProtectKernelLogs=true
+ProtectClock=true
+ProtectHostname=true
+SystemCallArchitectures=native
+# Node's JIT needs writable-executable memory, so no MemoryDenyWriteExecute.
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0027
 ReadOnlyPaths=/srv/hwdojo/@ENV@
 # …except the media library's originals, which uploads add to (#153).
 ReadWritePaths=-/srv/hwdojo/@ENV@/media

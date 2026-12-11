@@ -105,7 +105,15 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
 
   // strict-origin-when-cross-origin (the browser default): other sites get only our origin, never full URLs;
   // with no-referrer, same-origin form posts would arrive with "Origin: null" and fail the Origin check.
-  app.use(secureHeaders({ contentSecurityPolicy, referrerPolicy: 'strict-origin-when-cross-origin' }));
+  // Permissions-Policy: hwdojo uses none of the device features, so no page (or anything injected
+  // into one) may ask for them. Payment stays allowed for a provider's checkout.
+  app.use(
+    secureHeaders({
+      contentSecurityPolicy,
+      referrerPolicy: 'strict-origin-when-cross-origin',
+      permissionsPolicy: { camera: [], microphone: [], geolocation: [], usb: [], serial: [], bluetooth: [], hid: [], midi: [], browsingTopics: [] },
+    }),
+  );
   app.use(async (c, next) => {
     c.set('clock', clock);
     await next();
