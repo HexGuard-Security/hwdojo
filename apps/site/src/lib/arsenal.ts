@@ -1,13 +1,32 @@
 /**
- * The Arsenal: hardware hwdojo designs and will sell. SHURIKEN Mk.I is the first tool and has its
- * own page; the rest are announced as Coming soon, with no page and no link. Copy lives in the
- * message catalogue (arsenal.*, shuriken.*); the images are in public/images/arsenal.
+ * The Arsenal: hardware hwdojo designs and will sell. SHURIKEN Mk.I is the first and has its own
+ * page; the rest are announced as Coming soon, with no page and no link. Copy lives in the message
+ * catalogue (arsenal.*, shuriken.*); the images are in public/images/arsenal.
  */
 export const ARSENAL_URL = '/arsenal';
 export const SHURIKEN_URL = '/arsenal/shuriken-mk1';
 
 /** Tools not yet available, in the order the Arsenal lists them (arsenal.tool.<id> and .text). */
-export const COMING_SOON = ['debug-probe', 'logic-analyzer', 'glitcher', 'flash-programmer', 'uart-adapter', 'can-interface', 'emmc-reader', 'power-analysis'] as const;
+export const COMING_SOON_TOOLS = ['dojo-probe', 'glitcher'] as const;
+
+/**
+ * Practice targets: real boards to do the Labs on, most of them physical versions of a Bench Board.
+ * `labs` are the slugs of the Labs that run on that Board (checked against content/labs in
+ * arsenal.test.ts); a target with none has its Labs still to come. Copy is arsenal.target.<id>.
+ */
+export const PRACTICE_TARGETS = [
+  { id: 'hwdojo-doorlock', labs: ['reverse-the-pin', 'patch-the-check', 'swd-patch', 'flip-a-flag-in-ram', 'find-the-fix', 'skip-the-signature'] },
+  { id: 'hwdojo-router', labs: ['spi-flash-dump', 'find-the-hidden-partition', 'config-log', 'dump-to-login', 'verify-the-firmware'] },
+  { id: 'hwdojo-keypad', labs: ['i2c-eeprom', 'assess-a-keypad'] },
+  { id: 'hwdojo-securegate', labs: ['swd-dump'] },
+  { id: 'hwdojo-cam', labs: ['uart-console'] },
+  { id: 'hwdojo-door', labs: ['sniff-the-wiegand'] },
+  { id: 'hwdojo-node', labs: ['decode-the-can-bus'] },
+  { id: 'hwdojo-plug', labs: ['decode-the-nvs'] },
+  { id: 'hwdojo-thermostat', labs: ['measure-before-you-connect'] },
+  { id: 'glitch-target', labs: [] },
+  { id: 'pcb-re-board', labs: [] },
+] as const satisfies readonly { id: string; labs: readonly string[] }[];
 
 const IMAGES = '/images/arsenal';
 

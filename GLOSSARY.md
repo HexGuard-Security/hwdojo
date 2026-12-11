@@ -153,3 +153,6 @@ _Avoid_: Invoice (until GST-registered), bill
 **Arsenal**:
 The physical hardware hwdojo designs and will sell, shown on the Arsenal page. SHURIKEN Mk.I is the first; the others are announced as Coming soon. Visitors' copy may call these "tools", but in code and specs an item of the Arsenal is never a Tool, which is always emulated on the Bench.
 _Avoid_: Shop, store, products
+
+**Practice target**:
+An item of the Arsenal that is a real, physical version of a Board, running the same firmware as that Board's Labs so a Learner can do them with real probes. A few have no Board yet (the glitch target, the PCB reverse-engineering board). It is never itself called a Board: a Board is always emulated.
