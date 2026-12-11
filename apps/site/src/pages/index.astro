@@ -44,7 +44,6 @@ const slide = (id: string, href: string, extra: Partial<Slide>, vars: Record<str
   ...extra,
 });
 const slides: Slide[] = [
-  slide('shuriken', SHURIKEN_URL, { tone: 'dark' }),
   slide('bench', '/labs', { icon: 'practise' }),
   slide('paths', '/paths', { icon: 'paths' }, { paths: paths.length, lessons: lessonCount }),
   slide('labs', '/labs', { icon: 'labs' }, { labs: labCount }),

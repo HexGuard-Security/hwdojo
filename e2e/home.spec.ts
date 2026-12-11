@@ -52,9 +52,10 @@ test.describe('the hero carousel', () => {
     const h1Box = await page.getByRole('heading', { level: 1 }).boundingBox();
     const box = await carousel.boundingBox();
     expect(box!.x).toBeGreaterThan(h1Box!.x + h1Box!.width - 1);
-    await expect(carousel.getByRole('link', { name: 'SHURIKEN Mk.I' })).toHaveAttribute('href', '/arsenal/shuriken-mk1');
+    await expect(carousel.getByRole('link', { name: 'Real firmware, running in your browser' })).toHaveAttribute('href', '/labs');
+    await expect(carousel.getByRole('link', { name: /SHURIKEN/ })).toHaveCount(0);
     await carousel.getByRole('button', { name: 'Next slide' }).click();
-    await expect(carousel.getByRole('button', { name: 'Show “Real firmware, running in your browser”' })).toHaveAttribute('aria-current', 'true');
+    await expect(carousel.getByRole('button', { name: 'Show “From your first multimeter reading to dumping firmware”' })).toHaveAttribute('aria-current', 'true');
     const toggle = carousel.getByRole('button', { name: 'Pause the slides' });
     await toggle.click();
     await expect(carousel.getByRole('button', { name: 'Play the slides' })).toBeVisible();
@@ -72,7 +73,7 @@ test.describe('the hero carousel', () => {
     test('is a row of slides with no controls', async ({ page }) => {
       await page.goto('/');
       const carousel = page.getByRole('region', { name: 'What’s on hwdojo' });
-      await expect(carousel.getByRole('link', { name: 'SHURIKEN Mk.I' })).toBeVisible();
+      await expect(carousel.getByRole('link', { name: 'Real firmware, running in your browser' })).toBeVisible();
       await expect(carousel.getByRole('button')).toHaveCount(0);
     });
   });
