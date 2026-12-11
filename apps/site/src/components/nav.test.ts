@@ -7,6 +7,8 @@ describe('sectionOf', () => {
     expect(sectionOf('/paths')).toBe('paths');
     expect(sectionOf('/paths/getting-started/legal-and-ethics')).toBe('paths');
     expect(sectionOf('/labs/swd-dump')).toBe('labs');
+    expect(sectionOf('/arsenal')).toBe('arsenal');
+    expect(sectionOf('/arsenal/shuriken-mk1')).toBe('arsenal');
     expect(sectionOf('/pricing')).toBe('pricing');
     expect(sectionOf('/account')).toBe('account');
   });

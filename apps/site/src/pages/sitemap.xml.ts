@@ -6,7 +6,7 @@ import { content, listedArticles, listedTerms } from '../content.ts';
  * Retired pages, nor pages hidden from search (#157); lastmod is the content folder's last git commit.
  */
 const ORIGIN = 'https://hwdojo.com';
-const PAGES = ['/', '/paths', '/labs', '/pricing', '/contact'];
+const PAGES = ['/', '/paths', '/labs', '/arsenal', '/arsenal/shuriken-mk1', '/pricing', '/contact'];
 
 export const GET: APIRoute = () => {
   const entries: { loc: string; lastmod: string | null }[] = [

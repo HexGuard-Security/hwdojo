@@ -12,6 +12,7 @@ import { formatMoney, t, type MessageKey } from '@hwdojo/shared';
 import ArticleCard from '../components/ArticleCard.astro';
 import Icon from '../components/Icon.astro';
 import PathCard from '../components/PathCard.astro';
+import { ARSENAL_URL, SHURIKEN_RENDERS, SHURIKEN_URL } from '../lib/arsenal.ts';
 import '../styles/lists.css';
 
 const search = siteSearch('home');
@@ -31,6 +32,7 @@ const steps = [
   { icon: 'prove', title: 'landing.how.prove', text: 'landing.how.proveText' },
 ] as const;
 const hasGlossary = listedTerms().length > 0;
+const shuriken = SHURIKEN_RENDERS.angle;
 ---
 
 <Base
@@ -78,6 +80,24 @@ const hasGlossary = listedTerms().length > 0;
           ))
         }
       </ol>
+    </section>
+
+    <section class="arsenal" aria-labelledby="arsenal-heading">
+      <picture class="arsenal-image">
+        <source type="image/avif" srcset={shuriken.avif} sizes="(min-width: 56rem) 26rem, 100vw" />
+        <source type="image/webp" srcset={shuriken.webp} sizes="(min-width: 56rem) 26rem, 100vw" />
+        <img src={shuriken.src} width={shuriken.width} height={shuriken.height} alt={t('shuriken.img.angle')} loading="lazy" decoding="async" />
+      </picture>
+      <div class="arsenal-text">
+        <p class="eyebrow">{t('arsenal.home.eyebrow')}</p>
+        <h2 id="arsenal-heading">{t('arsenal.home.title')}</h2>
+        <p class="arsenal-lede">{t('arsenal.home.text')}</p>
+        <p class="arsenal-bands">{t('shuriken.bands')}</p>
+        <div class="ctas">
+          <a class="button primary" href={SHURIKEN_URL}>{t('arsenal.home.cta')}</a>
+          <a class="button arsenal-secondary" href={ARSENAL_URL}>{t('arsenal.home.all')}</a>
+        </div>
+      </div>
     </section>
 
     {
@@ -302,6 +322,75 @@ const hasGlossary = listedTerms().length > 0;
   }
   .tool-name {
     font-weight: 700;
+  }
+  /* The Arsenal: dark in either appearance, to sit with the board renders (on black). */
+  .arsenal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: hidden;
+    border-radius: var(--radius-l);
+    background: #000;
+    color: #f2f4f5;
+  }
+  @media (min-width: 56rem) {
+    .arsenal {
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      align-items: center;
+    }
+  }
+  .arsenal-image {
+    display: grid;
+    place-items: center;
+    padding: clamp(1.25rem, 4vw, 2.5rem) clamp(1.25rem, 4vw, 2.5rem) 0;
+  }
+  @media (min-width: 56rem) {
+    .arsenal-image {
+      padding-block-end: clamp(1.25rem, 4vw, 2.5rem);
+    }
+  }
+  .arsenal-image img {
+    inline-size: 100%;
+    max-inline-size: 26rem;
+    block-size: auto;
+  }
+  .arsenal-text {
+    display: grid;
+    gap: 0.875rem;
+    padding: clamp(1.5rem, 4vw, 3rem);
+  }
+  .eyebrow {
+    color: #e7c64a;
+    font-size: var(--text-s);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .arsenal h2 {
+    font-size: clamp(1.625rem, 3.4vw, 2.375rem);
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+  }
+  .arsenal-lede {
+    color: #c9d1d7;
+    font-size: var(--text-m);
+    max-inline-size: 36rem;
+  }
+  .arsenal-bands {
+    color: #97a6b4;
+    font-size: var(--text-s);
+    font-weight: 600;
+  }
+  .arsenal .ctas {
+    margin-block-start: 0.5rem;
+  }
+  .arsenal .button.primary {
+    background: #e7c64a;
+    border-color: #e7c64a;
+    color: #16120a;
+  }
+  .arsenal-secondary {
+    background: transparent;
+    border-color: #4a5560;
+    color: #f2f4f5;
   }
   .cert,
   .price {

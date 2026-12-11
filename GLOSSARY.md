@@ -147,3 +147,9 @@ _Avoid_: Chargeback, cancellation
 **Receipt**:
 hwdojo's own numbered record of an INR Purchase, sent to the Learner and downloadable from their Account. Becomes the tax invoice once hwdojo is GST-registered. USD Purchases get the payment provider's invoice instead.
 _Avoid_: Invoice (until GST-registered), bill
+
+## Hardware
+
+**Arsenal**:
+The physical hardware hwdojo designs and will sell, shown on the Arsenal page. SHURIKEN Mk.I is the first; the others are announced as Coming soon. Visitors' copy may call these "tools", but in code and specs an item of the Arsenal is never a Tool, which is always emulated on the Bench.
+_Avoid_: Shop, store, products

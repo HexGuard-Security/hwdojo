@@ -1,19 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // The one adaptive shell (spec #95, ticket #97).
-const templates = ['/', '/paths', '/paths/getting-started', '/paths/getting-started/measuring-with-a-multimeter', '/labs', '/labs/swd-dump', '/pricing', '/sign-in', '/contact', '/legal/terms', '/accessibility', '/no/such/page'];
+const templates = ['/', '/paths', '/paths/getting-started', '/paths/getting-started/measuring-with-a-multimeter', '/labs', '/labs/swd-dump', '/arsenal', '/arsenal/shuriken-mk1', '/pricing', '/sign-in', '/contact', '/legal/terms', '/accessibility', '/no/such/page'];
 
 const topBar = (page: Page) => page.getByRole('banner');
 
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('every page has the one top bar with Paths, Labs, Articles and Pricing, and one footer with the legal links', async ({ page }) => {
+  test('every page has the one top bar with Paths, Labs, Articles, Arsenal and Pricing, and one footer with the legal links', async ({ page }) => {
     for (const path of templates) {
       await page.goto(path);
       await expect(topBar(page), path).toHaveCount(1);
       const sections = topBar(page).getByRole('navigation', { name: 'Main' });
-      for (const name of ['Paths', 'Labs', 'Articles', 'Pricing']) await expect(sections.getByRole('link', { name }), `${path} ${name}`).toBeVisible();
+      for (const name of ['Paths', 'Labs', 'Articles', 'Arsenal', 'Pricing']) await expect(sections.getByRole('link', { name }), `${path} ${name}`).toBeVisible();
       await expect(topBar(page).getByRole('link', { name: 'hwdojo' })).toHaveAttribute('href', '/');
       // Legal links live only in the footer.
       await expect(page.getByRole('navigation', { name: 'Legal and help' }), path).toHaveCount(1);
@@ -22,11 +22,11 @@ test.describe('desktop', () => {
   });
 
   test('the current section is marked in the bar', async ({ page }) => {
-    for (const [path, current] of [['/paths/getting-started', 'Paths'], ['/labs/swd-dump', 'Labs'], ['/pricing', 'Pricing']] as const) {
+    for (const [path, current] of [['/paths/getting-started', 'Paths'], ['/labs/swd-dump', 'Labs'], ['/arsenal/shuriken-mk1', 'Arsenal'], ['/pricing', 'Pricing']] as const) {
       await page.goto(path);
       const sections = topBar(page).getByRole('navigation', { name: 'Main' });
       await expect(sections.getByRole('link', { name: current }), path).toHaveAttribute('aria-current', 'page');
-      for (const other of ['Paths', 'Labs', 'Articles', 'Pricing'].filter((n) => n !== current)) {
+      for (const other of ['Paths', 'Labs', 'Articles', 'Arsenal', 'Pricing'].filter((n) => n !== current)) {
         await expect(sections.getByRole('link', { name: other }), path).not.toHaveAttribute('aria-current', 'page');
       }
     }
