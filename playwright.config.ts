@@ -17,8 +17,10 @@ const databaseUrl = e2eDatabaseUrl();
 export const E2E_SINK_TOKEN = 'e2e-sink-token';
 
 export default defineConfig({
-  testDir: 'e2e',
-  testIgnore: ['smoke/**', 'smoke-production/**'],
+  // The Labs' own browser tests live with the Labs, in the private content/labs repository.
+  testDir: '.',
+  testMatch: ['e2e/**/*.spec.ts', 'content/labs/_tests/e2e/**/*.spec.ts'],
+  testIgnore: ['e2e/smoke/**', 'e2e/smoke-production/**', '**/node_modules/**'],
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',

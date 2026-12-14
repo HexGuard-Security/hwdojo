@@ -7,7 +7,7 @@ const LABS = new URL('../../../../content/labs/', import.meta.url);
 /** Each Lab's slug and the Board it runs on, from its lab.md front matter. */
 function boards(): Map<string, string> {
   const out = new Map<string, string>();
-  for (const slug of readdirSync(LABS)) {
+  for (const slug of readdirSync(LABS).filter((n) => !/^[_.]/.test(n))) {
     const md = readFileSync(new URL(`${slug}/lab.md`, LABS), 'utf8');
     const board = /^board:\s*(\S+)/m.exec(md)?.[1];
     if (board) out.set(slug, board);

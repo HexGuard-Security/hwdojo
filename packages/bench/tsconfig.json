@@ -1,5 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "outDir": "../../.tsbuild/bench", "rootDir": ".", "lib": ["es2024", "dom", "webworker"] },
-  "include": ["src", "test"]
+  "compilerOptions": { "outDir": "../../.tsbuild/bench", "rootDir": "../..", "lib": ["es2024", "dom", "webworker"] },
+  // The Labs' own Bench tests live with the Labs, in the private content/labs repository.
+  "include": ["src", "test", "../../content/labs/_tests/bench"]
 }

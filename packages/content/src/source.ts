@@ -96,8 +96,9 @@ export interface SourceLab {
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/** Content folders in a directory. Names starting with _ or . are not content (content/labs/_tests holds the Labs' own tests). */
 const listDirs = (dir: string) =>
-  existsSync(dir) ? readdirSync(dir).filter((name) => statSync(join(dir, name)).isDirectory()).sort() : [];
+  existsSync(dir) ? readdirSync(dir).filter((name) => !/^[_.]/.test(name) && statSync(join(dir, name)).isDirectory()).sort() : [];
 
 /** Date of the last git commit touching a file or folder, or null (not in git, or uncommitted). */
 export function gitUpdated(path: string): string | null {
