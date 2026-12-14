@@ -4,8 +4,8 @@
   "description": "Hardware hacking, hands-on: Paths, Lessons and Labs on emulated boards.",
   "start_url": "/",
   "display": "browser",
-  "background_color": "#121212",
-  "theme_color": "#121212",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "icons": [
     {
       "src": "/icon-192.png",

@@ -219,12 +219,7 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
     border-inline-start-color: var(--ok);
   }
   .result[data-correct='false'] {
-    border-inline-start-color: #b8420b;
-  }
-  @media (prefers-color-scheme: dark) {
-    .result[data-correct='false'] {
-      border-inline-start-color: #f08a4b;
-    }
+    border-inline-start-color: #f08a4b;
   }
   .status:empty {
     display: none;

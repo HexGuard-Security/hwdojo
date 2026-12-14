@@ -11,10 +11,8 @@ function block(selectorStart: string): Record<string, string> {
   const body = css.slice(open, css.indexOf('}', open));
   return Object.fromEntries([...body.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1]!, m[2]!.toLowerCase()]));
 }
-const light = block(':root {');
-const dark = { ...light, ...block('@media (prefers-color-scheme: dark)') };
-const lightMore = { ...light, ...block('@media (prefers-contrast: more) {') };
-const darkMore = { ...dark, ...block('@media (prefers-contrast: more) and (prefers-color-scheme: dark)') };
+const dark = block(':root {');
+const darkMore = { ...dark, ...block('@media (prefers-contrast: more) {') };
 
 const luminance = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [number, number, number];
@@ -36,9 +34,7 @@ const pairs: [string, string, number][] = [
 ];
 
 describe.each([
-  ['light', light],
   ['dark', dark],
-  ['light, more contrast', lightMore],
   ['dark, more contrast', darkMore],
 ])('%s tokens', (_name, tokens) => {
   it.each(pairs)('%s on %s meets %s:1', (text, bg, min) => {
@@ -53,7 +49,32 @@ describe.each([
     expect(Math.max(contrast(tokens.wire!, tokens.bg!), contrast(tokens['wire-edge']!, tokens.bg!))).toBeGreaterThanOrEqual(3);
   });
 
-  it('uses the brand Bone and Ink for the page', () => {
-    expect(tokens.bg).toBe(tokens === dark || tokens === darkMore ? '#121212' : '#ede9e1');
+  it('puts the page on brand Void and raises surfaces to Ink', () => {
+    expect(tokens.bg).toBe('#000000');
+    expect(tokens.surface).toBe('#121212');
+  });
+});
+
+describe('the site is dark only', () => {
+  const site = new URL('../../', import.meta.url);
+  const read = (path: string) => readFileSync(new URL(path, site), 'utf8');
+
+  it('declares a dark colour scheme and has no light palette', () => {
+    expect(css).toMatch(/color-scheme:\s*dark;/);
+    expect(css).not.toContain('prefers-color-scheme');
+  });
+
+  it('tells the browser it is black, whatever the system setting', () => {
+    const base = read('src/layouts/Base.astro');
+    expect(base).toContain('<meta name="color-scheme" content="dark" />');
+    expect(base).toContain('<meta name="theme-color" content="#000000" />');
+    expect(base).not.toContain('prefers-color-scheme');
+    const manifest = JSON.parse(read('public/site.webmanifest'));
+    expect(manifest.theme_color).toBe('#000000');
+    expect(manifest.background_color).toBe('#000000');
+  });
+
+  it.each(['src/styles/prose.css', 'src/styles/admin-search.css', 'src/components/LessonProgress.astro', 'src/pages/admin/index.astro'])('%s has no light/dark switch', (path) => {
+    expect(read(path)).not.toContain('prefers-color-scheme');
   });
 });
