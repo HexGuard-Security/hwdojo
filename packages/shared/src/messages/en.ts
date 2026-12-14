@@ -4,7 +4,7 @@
  * not hunting through the code. Keys are grouped by area with dots.
  */
 export const en = {
-  'brand.name': 'hwdojo',
+  'brand.name': 'HWDOJO',
   'brand.tagline': "The Hardware Hacker's Workbench",
 
   'nav.main': 'Main',

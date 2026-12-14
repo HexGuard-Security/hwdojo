@@ -1,57 +1,83 @@
 /*
- * Design tokens: the bench-mat identity (spec #95, map #87).
- * Light is the ESD mat (blue-grey, dot grid) with white surfaces lying on it; dark is
- * pitch black with surfaces one step lighter. Solder-mask green is the one accent: primary
- * actions, the current place, met. Copper is for the logo only. The scope colours belong
- * to instruments (the landing capture, the Bench console) and stay the same in both modes.
- * `prefers-contrast: more` swaps in a higher-contrast set for both.
+ * Design tokens: the HWDOJO brand (github.com/HexGuard-Security/hwdojo-brand, tokens/colors.css).
+ * Light is Bone with Paper surfaces lying on it and Ink text; dark is Ink with surfaces one step
+ * lighter and Bone text. Signal orange is the one accent: primary actions, links, the current place.
+ * Brand Signal (#FF5A1F) is too light for small text on Bone, so light mode uses a deeper Signal for
+ * text and fills; the mark itself (--brand) is always true Signal. Green is kept only for "met" and
+ * success (--ok). The scope colours belong to instruments (the landing capture, the Bench console)
+ * and stay the same in both modes. `prefers-contrast: more` swaps in a higher-contrast set for both.
+ *
+ * Type: Archivo for text, Archivo ExtraBold condensed in capitals for headlines (--font-display),
+ * IBM Plex Mono for labels and code.
  *
  * Every text pair is checked against WCAG 2.2 AA by tokens.test.ts.
  */
 @font-face {
-  font-family: 'Atkinson Hyperlegible Next';
-  src: url('/fonts/hwdojo-text.woff2') format('woff2');
-  font-weight: 200 800;
+  font-family: 'Archivo';
+  src: url('/fonts/archivo.woff2') format('woff2');
+  font-weight: 400 800;
+  font-stretch: 75% 100%;
   /* optional, not swap: every page preloads this file, so it is normally there for first paint; if a
      slow first visit misses it, that page keeps the fallback instead of reflowing (layout shift), and
      the next page uses it from cache. */
   font-display: optional;
 }
-/* A local fallback sized to Atkinson's metrics, so the swap when the web font arrives barely
-   moves anything (layout shift on slow phones). Values computed from the font's own tables. */
+/* A local fallback sized to Archivo's metrics, so the swap when the web font arrives barely moves
+   anything (layout shift on slow phones). Values computed from the font's own tables. */
 @font-face {
-  font-family: 'Atkinson Fallback';
+  font-family: 'Archivo Fallback';
   src: local('Arial'), local('Helvetica'), local('Liberation Sans'), local('Roboto');
-  size-adjust: 99.46%;
-  ascent-override: 98.94%;
-  descent-override: 31.77%;
+  size-adjust: 99.27%;
+  ascent-override: 88.44%;
+  descent-override: 21.15%;
   line-gap-override: 0%;
 }
+/* IBM Plex Mono is served whole (only converted to WOFF2): its licence reserves the name "Plex",
+   so a subset would have to be renamed. */
 @font-face {
-  font-family: 'Atkinson Hyperlegible Mono';
-  src: url('/fonts/hwdojo-mono.woff2') format('woff2');
-  font-weight: 200 800;
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/ibm-plex-mono-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/ibm-plex-mono-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/ibm-plex-mono-SemiBold.woff2') format('woff2');
+  font-weight: 600 800;
   font-display: swap;
 }
 
 :root {
   color-scheme: light dark;
 
-  --font-system: 'Atkinson Hyperlegible Next', 'Atkinson Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: 'Atkinson Hyperlegible Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font-system: 'Archivo', 'Archivo Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Archivo', 'Archivo Fallback', 'Arial Narrow', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
-  --bg: #d9e0e5;
-  --mat-dot: #b9c4cc;
-  --side: #cfd7dd;
-  --surface: #ffffff;
-  --fg: #16212a;
-  --muted: #46535e;
-  --line: #bcc7cf;
-  --accent: #17633f;
-  --accent-fg: #ffffff;
+  /* The brand palette, for the few places that need the exact colour whatever the mode. */
+  --ink: #121212;
+  --bone: #ede9e1;
+  --paper: #f7f5f0;
+  --signal: #ff5a1f;
+
+  --bg: #ede9e1;
+  --mat-dot: #dcd6ca;
+  --side: #e5e0d6;
+  --surface: #f7f5f0;
+  --fg: #121212;
+  --muted: #4d4840;
+  --line: #d3ccbf;
+  --accent: #a3360b;
+  --accent-fg: #f7f5f0;
   --ok: #17633f;
-  --tint: #dcefe4;
-  --brand: #b8733a;
+  --tint: #fbe4d8;
+  --brand: #ff5a1f;
 
   /* Instruments: the same in both modes. */
   --scope-bg: #090e13;
@@ -72,19 +98,20 @@
   --wire: #e7c64a;
   --wire-edge: #3d3000;
 
-  --shadow-window: 0 1.25rem 3rem rgb(20 40 50 / 0.14);
-  --shadow-part: 0 1px 0 var(--line), 0 0.5rem 1.5rem rgb(20 40 50 / 0.08);
+  --shadow-window: 0 1.25rem 3rem rgb(18 18 18 / 0.12);
+  --shadow-part: 0 1px 0 var(--line), 0 0.5rem 1.5rem rgb(18 18 18 / 0.06);
 
-  --radius-s: 0.5rem;
-  --radius-m: 0.625rem;
-  --radius-l: 1rem;
+  /* Cut, not rounded: the brand's panels are near-square. */
+  --radius-s: 0.125rem;
+  --radius-m: 0.25rem;
+  --radius-l: 0.375rem;
 
   /* 17 px body (Apple's default reading size); nothing below 13 px. */
   --text-xs: 0.8125rem;
   --text-s: 0.9375rem;
   --text-m: 1.0625rem;
   --text-l: 1.0625rem;
-  --text-xl: 2rem;
+  --text-xl: 2.25rem;
 
   --sidebar-width: 15.5rem;
   /* Page width: a centred frame, wider for the admin's tables; reading text keeps a comfortable
@@ -99,18 +126,18 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #000000;
-    --mat-dot: #121a1f;
-    --side: #000000;
-    --surface: #0e1316;
-    --fg: #e8eef2;
-    --muted: #a2b0ba;
-    --line: #222b31;
-    --accent: #5cc48f;
-    --accent-fg: #0d1a13;
+    --bg: #121212;
+    --mat-dot: #1f1e1c;
+    --side: #121212;
+    --surface: #1c1b19;
+    --fg: #ede9e1;
+    --muted: #a39c90;
+    --line: #34312c;
+    --accent: #ff5a1f;
+    --accent-fg: #121212;
     --ok: #5cc48f;
-    --tint: #10261b;
-    --brand: #e0a066;
+    --tint: #2a1a12;
+    --brand: #ff5a1f;
     --shadow-window: 0 1.25rem 3rem rgb(0 0 0 / 0.6);
     --shadow-part: 0 0 0 1px var(--line);
   }
@@ -118,18 +145,18 @@
 
 @media (prefers-contrast: more) {
   :root {
-    --muted: #2f3a43;
-    --line: #6b7883;
-    --accent: #0f4d30;
+    --muted: #2f2b26;
+    --line: #6e665a;
+    --accent: #7f2a08;
     --ok: #0f4d30;
   }
 }
 
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
   :root {
-    --muted: #c7d2da;
-    --line: #6d7b85;
-    --accent: #7fe0ac;
+    --muted: #c9c2b6;
+    --line: #7a7368;
+    --accent: #ff7a45;
     --ok: #7fe0ac;
   }
 }

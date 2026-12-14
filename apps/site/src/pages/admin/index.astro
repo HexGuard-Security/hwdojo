@@ -144,35 +144,35 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     margin: 0;
     font-size: var(--text-s);
   }
-  /* The Overview dashboard (#282). Chart colours are the brand green, one hue light to dark,
+  /* The Overview dashboard (#282). Chart colours are brand Signal, one hue light to dark,
      checked with the data-viz validator in both modes (ordinal ramp clears 2:1 on the surface). */
   .dashboard {
-    --viz-line: #17633f;
-    --viz-fill: rgb(23 99 63 / 0.12);
-    --viz-grid: #e3e8ec;
-    --viz-empty: #e6eaed;
-    --viz-border: #ffffff;
-    --viz-1: #84c09e;
-    --viz-2: #5daa80;
-    --viz-3: #2f8a5a;
-    --viz-4: #1a6b42;
-    --viz-5: #0c4a2c;
+    --viz-line: #a3360b;
+    --viz-fill: rgb(163 54 11 / 0.12);
+    --viz-grid: #e2ddd3;
+    --viz-empty: #e5e0d6;
+    --viz-border: #f7f5f0;
+    --viz-1: #f4b394;
+    --viz-2: #ec8a5e;
+    --viz-3: #d4602d;
+    --viz-4: #a3360b;
+    --viz-5: #6b2306;
     display: grid;
     gap: 1rem;
     margin-block-end: 2rem;
   }
   @media (prefers-color-scheme: dark) {
     .dashboard {
-      --viz-line: #5cc48f;
-      --viz-fill: rgb(92 196 143 / 0.16);
-      --viz-grid: #222b31;
-      --viz-empty: #1d252b;
-      --viz-border: #0e1316;
-      --viz-1: #1f6e45;
-      --viz-2: #2f9160;
-      --viz-3: #4fb37f;
-      --viz-4: #84d2a8;
-      --viz-5: #c0ecd3;
+      --viz-line: #ff5a1f;
+      --viz-fill: rgb(255 90 31 / 0.16);
+      --viz-grid: #34312c;
+      --viz-empty: #262421;
+      --viz-border: #1c1b19;
+      --viz-1: #7a2a0c;
+      --viz-2: #b23e10;
+      --viz-3: #e5541c;
+      --viz-4: #ff8a5c;
+      --viz-5: #ffc2a6;
     }
   }
   .dash-head {

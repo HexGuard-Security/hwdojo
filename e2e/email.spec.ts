@@ -16,12 +16,12 @@ test('the email logo is served by the site at 1× and 2×', async ({ request }) 
 test.describe('the mail sink', () => {
   test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
 
-  test('holds a sign-in code email in the new frame, with the code on the green panel and a plain-text part', async ({ page }) => {
+  test('holds a sign-in code email in the new frame, with the code on the Signal panel and a plain-text part', async ({ page }) => {
     const email = await signIn(page, '/');
     const sent = await sinkEmail(page, email, 'sign-in-code');
     expectEmailFrame(sent.html);
     const code = /\b(\d{6})\b/.exec(sent.text)?.[1];
     expect(code).toBeTruthy();
-    expect(sent.html).toMatch(new RegExp(`class="code"[^>]*background-color:#dcefe4[^>]*>${code}<`));
+    expect(sent.html).toMatch(new RegExp(`class="code"[^>]*background-color:#fbe4d8[^>]*>${code}<`));
   });
 });

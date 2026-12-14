@@ -12,23 +12,24 @@ const KINDS: [string, OgCard][] = [
   ['Lab · Paid', { kind: 'Lab · Paid', title: 'Dump a locked device over SWD', subtitle: 'SecureGate access controller (RP2040) · 35 min', lab: true }],
 ];
 
-describe('the Mat card', () => {
+describe('the social card', () => {
   it.each(KINDS)('%s renders a 1200×630 PNG', async (_kind, card) => {
     const png = await ogPng(card);
     expect(png.subarray(1, 4).toString()).toBe('PNG');
     expect(size(png)).toEqual({ width: 1200, height: 630 });
   });
 
-  it('carries the ensō, "hwdojo" and the kind pill; Labs end in the scope strip, others in a green rule', async () => {
+  it('carries the logo and the kind label; Labs end in the scope strip, others in a Signal rule', async () => {
     const lesson = await ogSvg(KINDS[2]![1], { embedFont: false });
     const lab = await ogSvg(KINDS[4]![1], { embedFont: false });
-    for (const svg of [lesson, lab]) {
-      expect(svg).toContain('>hwdojo<');
-      expect(svg).toContain('fill="#dcefe4"'); // the pill
+    for (const [svg, kind] of [[lesson, 'Lesson'], [lab, 'Lab · Paid']] as const) {
+      expect(svg).toContain('<image'); // the mark and wordmark
+      expect(svg).toContain(`>${kind.split(' ')[0]!.toUpperCase()}<`); // satori sets each word on its own
+      expect(svg).toContain('fill="#121212"'); // the Ink panel
     }
     expect(lab).toContain('fill="#090e13"'); // the scope strip
     expect(lesson).not.toContain('fill="#090e13"');
-    expect(lesson).toContain('fill="#17633f"'); // the rule (and the pill's text)
+    expect(lesson).toContain('fill="#ff5a1f"'); // the rule
   });
 });
 

@@ -235,9 +235,8 @@ const slides: Slide[] = [
     max-inline-size: 48rem;
   }
   h1 {
-    font-size: clamp(2.25rem, 5.5vw, 3.75rem);
-    line-height: 1.04;
-    letter-spacing: -0.025em;
+    font-size: clamp(2.75rem, 7vw, 4.75rem);
+    line-height: 0.98;
   }
   .lede {
     font-size: 1.1875rem;
@@ -315,7 +314,7 @@ const slides: Slide[] = [
     place-items: center;
     inline-size: 2.75rem;
     block-size: 2.75rem;
-    border-radius: 0.75rem;
+    border-radius: var(--radius-l);
     background: var(--tint);
     color: var(--accent);
   }
@@ -360,7 +359,7 @@ const slides: Slide[] = [
     overflow: hidden;
     border-radius: var(--radius-l);
     background: #000;
-    color: #f2f4f5;
+    color: var(--bone);
   }
   @media (min-width: 56rem) {
     .arsenal {
@@ -389,23 +388,29 @@ const slides: Slide[] = [
     padding: clamp(1.5rem, 4vw, 3rem);
   }
   .eyebrow {
-    color: #e7c64a;
-    font-size: var(--text-s);
-    font-weight: 700;
-    letter-spacing: 0.02em;
+    color: var(--signal);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
   }
   .arsenal h2 {
-    font-size: clamp(1.625rem, 3.4vw, 2.375rem);
-    line-height: 1.12;
-    letter-spacing: -0.02em;
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 4.2vw, 3rem);
+    font-stretch: 75%;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.005em;
+    text-transform: uppercase;
   }
   .arsenal-lede {
-    color: #c9d1d7;
+    color: #cfc9bf;
     font-size: var(--text-m);
     max-inline-size: 36rem;
   }
   .arsenal-bands {
-    color: #97a6b4;
+    color: #a39c90;
     font-size: var(--text-s);
     font-weight: 600;
   }
@@ -413,14 +418,14 @@ const slides: Slide[] = [
     margin-block-start: 0.5rem;
   }
   .arsenal .button.primary {
-    background: #e7c64a;
-    border-color: #e7c64a;
-    color: #16120a;
+    background: var(--signal);
+    border-color: var(--signal);
+    color: var(--ink);
   }
   .arsenal-secondary {
     background: transparent;
-    border-color: #4a5560;
-    color: #f2f4f5;
+    border-color: #4d4840;
+    color: var(--bone);
   }
   .cert,
   .price {

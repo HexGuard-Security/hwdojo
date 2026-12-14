@@ -87,8 +87,8 @@ function packages(): { notice: Notice; text: string }[] {
 function byHand(): { notice: Notice; text: string }[] {
   const boot = readFileSync(join(site, 'notices', 'rp2040-bootrom.txt'), 'utf8');
   const fonts = [
-    { slug: 'atkinson-hyperlegible-next', name: 'Atkinson Hyperlegible Next', file: 'OFL-atkinson-hyperlegible-next.txt', homepage: 'https://github.com/googlefonts/atkinson-hyperlegible-next' },
-    { slug: 'atkinson-hyperlegible-mono', name: 'Atkinson Hyperlegible Mono', file: 'OFL-atkinson-hyperlegible-mono.txt', homepage: 'https://github.com/googlefonts/atkinson-hyperlegible-next-mono' },
+    { slug: 'archivo', name: 'Archivo', file: 'OFL-archivo.txt', homepage: 'https://github.com/Omnibus-Type/Archivo' },
+    { slug: 'ibm-plex-mono', name: 'IBM Plex Mono', file: 'OFL-ibm-plex-mono.txt', homepage: 'https://github.com/IBM/plex' },
   ];
   return [
     {

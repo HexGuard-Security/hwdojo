@@ -53,7 +53,7 @@ describe.each([
     expect(Math.max(contrast(tokens.wire!, tokens.bg!), contrast(tokens['wire-edge']!, tokens.bg!))).toBeGreaterThanOrEqual(3);
   });
 
-  it('keeps dark mode pitch black', () => {
-    if (tokens === dark || tokens === darkMore) expect(tokens.bg).toBe('#000000');
+  it('uses the brand Bone and Ink for the page', () => {
+    expect(tokens.bg).toBe(tokens === dark || tokens === darkMore ? '#121212' : '#ede9e1');
   });
 });

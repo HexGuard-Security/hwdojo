@@ -6,9 +6,10 @@ import { bodyText, type Inline, parseBody } from '../marketing/body.ts';
 
 /*
  * React Email templates, written with createElement because the server runs TypeScript directly
- * (no JSX transform). One frame for every email (spec #95): a white card on the mat colour, the
- * ensō and "hwdojo" at the top, pitch black in dark mode. Mail clients ignore web fonts, so
- * Atkinson is named for clients that have it and system fonts follow; no remote fonts, no
+ * (no JSX transform). One frame for every email: a Paper card on Bone, the HWDOJO mark and
+ * wordmark at the top, Ink in dark mode (the brand kit, github.com/HexGuard-Security/hwdojo-brand).
+ * Mail clients ignore web fonts, so Archivo and IBM Plex Mono are named for clients that have them
+ * and system fonts follow; no remote fonts, no
  * tracking, one hosted logo with empty alt text beside the text wordmark (it reads with images
  * off), and always a plain-text part.
  */
@@ -16,36 +17,37 @@ import { bodyText, type Inline, parseBody } from '../marketing/body.ts';
 /** The logo is always served by the public site, so it works in every environment's email. */
 export const EMAIL_LOGO = { x1: 'https://hwdojo.com/email/logo.png', x2: 'https://hwdojo.com/email/logo@2x.png', size: 20 } as const;
 
-const font = "'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-const mono = "'Atkinson Hyperlegible Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
-// The site's light tokens: mat, card, ink, muted, line, the pale green panel.
+const font = "'Archivo', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const mono = "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
+// The site's light tokens: Bone, Paper, Ink, Stone, line, the pale Signal panel.
 const styles = {
-  body: { backgroundColor: '#d9e0e5', fontFamily: font, color: '#16212a', margin: 0, padding: '32px 12px' },
-  container: { backgroundColor: '#ffffff', borderRadius: '16px', padding: '28px', maxWidth: '480px', boxShadow: '0 1px 0 #bcc7cf' },
-  brand: { margin: '0 0 20px', fontSize: '17px', lineHeight: '20px', fontWeight: 700, color: '#16212a' },
+  body: { backgroundColor: '#ede9e1', fontFamily: font, color: '#121212', margin: 0, padding: '32px 12px' },
+  container: { backgroundColor: '#f7f5f0', borderRadius: '4px', padding: '28px', maxWidth: '480px', boxShadow: '0 1px 0 #d3ccbf' },
+  brand: { margin: '0 0 20px', fontSize: '17px', lineHeight: '20px', fontWeight: 800, letterSpacing: '0.04em', color: '#121212' },
   logo: { display: 'inline-block', verticalAlign: '-4px', marginRight: '8px', border: 0 },
-  heading: { fontSize: '22px', lineHeight: '1.25', margin: '0 0 12px', color: '#16212a' },
-  text: { fontSize: '17px', lineHeight: '1.5', margin: '0 0 12px', color: '#16212a' },
-  code: { fontSize: '34px', lineHeight: '40px', fontWeight: 700, letterSpacing: '8px', color: '#16212a', backgroundColor: '#dcefe4', borderRadius: '10px', padding: '12px 16px', margin: '8px 0 16px', fontFamily: mono, textAlign: 'center' as const },
-  muted: { fontSize: '15px', lineHeight: '1.5', color: '#46535e', margin: '0' },
+  heading: { fontSize: '22px', lineHeight: '1.25', margin: '0 0 12px', color: '#121212' },
+  text: { fontSize: '17px', lineHeight: '1.5', margin: '0 0 12px', color: '#121212' },
+  code: { fontSize: '34px', lineHeight: '40px', fontWeight: 700, letterSpacing: '8px', color: '#121212', backgroundColor: '#fbe4d8', borderRadius: '4px', padding: '12px 16px', margin: '8px 0 16px', fontFamily: mono, textAlign: 'center' as const },
+  muted: { fontSize: '15px', lineHeight: '1.5', color: '#4d4840', margin: '0' },
 };
 
 /**
- * Dark mode for clients that honour it (Apple Mail, iOS Mail and others): pitch black around a dark
- * card, like the site. It also overrides the background React Email puts on Body's inner table.
+ * Dark mode for clients that honour it (Apple Mail, iOS Mail and others): Ink around a dark card,
+ * like the site. It also overrides the background React Email puts on Body's inner table.
  */
 export const DARK_CSS = `:root{color-scheme:light dark;supported-color-schemes:light dark}
 @media (prefers-color-scheme: dark){
-.b,.b>table,.b>table>tbody>tr>td{background:#000000!important;color:#e8eef2!important}
-.card{background:#0e1316!important;box-shadow:0 1px 0 #222b31!important}
-.t,.brand{color:#e8eef2!important}.m{color:#a2b0ba!important}.code{background:#10261b!important;color:#e8eef2!important}}`;
+.b,.b>table,.b>table>tbody>tr>td{background:#121212!important;color:#ede9e1!important}
+.card{background:#1c1b19!important;box-shadow:0 1px 0 #34312c!important}
+.t,.brand{color:#ede9e1!important}.m{color:#a39c90!important}.code{background:#2a1a12!important;color:#ede9e1!important}
+.cta{background:#ff5a1f!important;color:#121212!important}.a{color:#ff5a1f!important}}`;
 
 const brand = () =>
   h(
     Text,
     { style: styles.brand, className: 'brand' },
     h(Img, { src: EMAIL_LOGO.x2, srcSet: `${EMAIL_LOGO.x1} 1x, ${EMAIL_LOGO.x2} 2x`, width: EMAIL_LOGO.size, height: EMAIL_LOGO.size, alt: '', style: styles.logo }),
-    'hwdojo',
+    'HWDOJO',
   );
 const line = (text: string) => h(Text, { style: styles.text, className: 't' }, text);
 const muted = (text: string) => h(Text, { style: styles.muted, className: 'm' }, text);
@@ -283,7 +285,7 @@ export async function supportReplyEmail(p: { body: string; original: string; sen
     children: [
       h(Section, null, h(Text, { style: { ...styles.text, whiteSpace: 'pre-wrap' }, className: 't' }, p.body)),
       muted(`You wrote on ${p.sentAt}:`),
-      h(Section, null, h(Text, { style: { ...styles.muted, whiteSpace: 'pre-wrap', borderLeft: '3px solid #d0d7dd', paddingLeft: '12px' }, className: 'm' }, p.original)),
+      h(Section, null, h(Text, { style: { ...styles.muted, whiteSpace: 'pre-wrap', borderLeft: '3px solid #d3ccbf', paddingLeft: '12px' }, className: 'm' }, p.original)),
       muted('Reply to this email to answer.'),
     ],
   });
@@ -301,13 +303,13 @@ export async function campaignEmail(p: { subject: string; preview: string; body:
   const parts = (list: Inline[]) =>
     list.map((x, i) => {
       const style = { fontWeight: x.bold ? 700 : undefined, fontStyle: x.italic ? 'italic' : undefined };
-      return x.href ? h('a', { key: i, href: x.href, style: { ...style, color: '#0b6b3a' } }, x.text) : x.bold || x.italic ? h('span', { key: i, style }, x.text) : x.text;
+      return x.href ? h('a', { key: i, href: x.href, className: 'a', style: { ...style, color: '#a3360b' } }, x.text) : x.bold || x.italic ? h('span', { key: i, style }, x.text) : x.text;
     });
   const nodes: ReactNode[] = blocks.map((b, i) => {
     if (b.kind === 'heading') return h(Heading, { key: i, as: 'h2', style: { ...styles.heading, fontSize: '19px', margin: '20px 0 8px' }, className: 't' }, ...parts(b.parts));
     if (b.kind === 'list') return h(b.ordered ? 'ol' : 'ul', { key: i, style: { ...styles.text, paddingLeft: '22px' }, className: 't' }, ...b.items.map((it, j) => h('li', { key: j, style: { margin: '0 0 4px' } }, ...parts(it))));
     if (b.kind === 'button')
-      return h(Section, { key: i, style: { margin: '8px 0 16px' } }, h('a', { href: b.href, style: { display: 'inline-block', backgroundColor: '#0b6b3a', color: '#ffffff', fontWeight: 700, fontSize: '17px', lineHeight: '24px', padding: '12px 20px', borderRadius: '10px', textDecoration: 'none' } }, b.text));
+      return h(Section, { key: i, style: { margin: '8px 0 16px' } }, h('a', { href: b.href, className: 'cta', style: { display: 'inline-block', backgroundColor: '#a3360b', color: '#f7f5f0', fontWeight: 700, fontSize: '17px', lineHeight: '24px', padding: '12px 20px', borderRadius: '4px', textDecoration: 'none' } }, b.text));
     return h(Text, { key: i, style: styles.text, className: 't' }, ...parts(b.parts));
   });
   const first = blocks.find((b) => b.kind === 'paragraph');
@@ -316,7 +318,7 @@ export async function campaignEmail(p: { subject: string; preview: string; body:
     heading: p.subject,
     children: [
       ...nodes,
-      h(Section, { style: { borderTop: '1px solid #d0d7dd', marginTop: '20px', paddingTop: '12px' } }, muted(why), muted(p.address), h(Text, { style: styles.muted, className: 'm' }, h('a', { href: p.unsubscribeUrl, style: { color: '#46535e' } }, 'Unsubscribe'))),
+      h(Section, { style: { borderTop: '1px solid #d3ccbf', marginTop: '20px', paddingTop: '12px' } }, muted(why), muted(p.address), h(Text, { style: styles.muted, className: 'm' }, h('a', { href: p.unsubscribeUrl, className: 'm', style: { color: '#4d4840' } }, 'Unsubscribe'))),
     ],
   });
   return { subject: p.subject, text: [p.subject, '', bodyText(blocks), '', '--', why, p.address, `Unsubscribe: ${p.unsubscribeUrl}`].join('\n'), html };

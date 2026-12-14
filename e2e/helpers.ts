@@ -37,7 +37,7 @@ export const emailText = async (page: Page, email: string, kind: string) => (awa
 
 /** Checks an email's HTML is in the one frame (spec #95): wordmark, hosted 1×/2× logo, dark mode, no remote fonts. */
 export function expectEmailFrame(html: string) {
-  expect(html).toContain('>hwdojo</p>');
+  expect(html).toContain('>HWDOJO</p>');
   expect(html).toContain('https://hwdojo.com/email/logo@2x.png');
   expect(html).toContain('https://hwdojo.com/email/logo.png 1x');
   expect(html).toContain('<meta name="color-scheme" content="light dark"');

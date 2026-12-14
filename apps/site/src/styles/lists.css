@@ -5,7 +5,7 @@
   list-style: none;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-l);
   background: var(--surface);
 }
 
