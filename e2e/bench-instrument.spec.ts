@@ -58,7 +58,7 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(contrast(typed, field)).toBeGreaterThanOrEqual(4.5);
       const send = await style(page, '[data-terminal-input] button', 'color');
       expect(contrast(send, await style(page, '[data-terminal-input] button', 'background-color'))).toBeGreaterThanOrEqual(4.5);
-      expect(await style(page, '[data-terminal]', 'font-family')).toContain('Atkinson Hyperlegible Mono');
+      expect(await style(page, '[data-terminal]', 'font-family')).toContain('IBM Plex Mono');
       expect(await style(page, '.bench-bar', 'backdrop-filter')).toBe('none');
     });
   });

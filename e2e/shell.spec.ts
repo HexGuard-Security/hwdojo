@@ -82,11 +82,11 @@ test.describe('desktop', () => {
   test('keyboard order runs skip link, logo, sections, then the page', async ({ page }) => {
     await page.goto('/paths');
     const order: string[] = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       await page.keyboard.press('Tab');
       order.push(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim() ?? ''));
     }
-    expect(order.slice(0, 6)).toEqual(['Skip to content', 'hwdojo', 'Paths', 'Labs', 'Articles', 'Pricing']);
+    expect(order.slice(0, 7)).toEqual(['Skip to content', 'HWDOJO', 'Paths', 'Labs', 'Articles', 'Arsenal', 'Pricing']);
   });
 });
 

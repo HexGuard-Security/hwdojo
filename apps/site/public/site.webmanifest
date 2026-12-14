@@ -1,13 +1,23 @@
 {
-  "name": "hwdojo",
-  "short_name": "hwdojo",
+  "name": "HWDOJO",
+  "short_name": "HWDOJO",
   "description": "Hardware hacking, hands-on: Paths, Lessons and Labs on emulated boards.",
   "start_url": "/",
   "display": "browser",
-  "background_color": "#d9e0e5",
-  "theme_color": "#d9e0e5",
+  "background_color": "#121212",
+  "theme_color": "#121212",
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
   ]
 }
