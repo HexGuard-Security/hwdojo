@@ -1,6 +1,19 @@
 # hwdojo
 
-The Hardware Hacker's Workbench. Decisions live in `GLOSSARY.md` and `docs/adr/`; the build plan is the spec issue on GitHub.
+Source code for [hwdojo.com](https://hwdojo.com), the Hardware Hacker's Workbench. Decisions live in `GLOSSARY.md` and `docs/adr/`.
+
+Brand assets and design tokens live in [hwdojo-brand](https://github.com/HexGuard-Security/hwdojo-brand).
+
+## The Labs are private
+
+`content/labs` is a git submodule of a private repository: the Lab packages (firmware, steps,
+checks, solutions) and the tests that replay them, kept private because most Labs are paid.
+Without it the code is all here to read, but the content build stops (Paths name Labs that
+aren't there) and so do the tests that need a Lab. With access:
+
+```sh
+git submodule update --init content/labs
+```
 
 ## Running it locally
 
@@ -26,7 +39,7 @@ pnpm dev                   # builds the site, then serves it with the Hono serve
 | `pnpm squawk` | Lints migration SQL |
 | `pnpm test:e2e` | Playwright against a locally built server on port 4190 |
 
-Every pull request runs all of these in CI (`.github/workflows/ci.yml`).
+Every pull request from this repository runs all of these except `pnpm test:e2e` in CI (`.github/workflows/ci.yml`), on GitHub's hosted runners.
 
 ## Layout
 

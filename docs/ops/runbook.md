@@ -18,7 +18,6 @@ Everything here is scripted in `ops/` and idempotent. Decisions: ADR 0006, ADR 0
 | Daily retention (contact messages > 12 months) | `hwdojo-<env>-retention.timer` (03:45 UTC; skipped until the environment has a release) |
 | Pass-expiry reminders | `hwdojo-<env>-reminders.timer` (04:00 UTC = 09:30 IST); pings Healthchecks.io |
 | GitHub Actions runner (deploys) | `hwdojo-deploy` user, label `hwdojo` |
-| GitHub Actions runner (CI) | `hwdojo-ci` user (no sudo, no deploy rights, no `/etc/hwdojo`), label `hwdojo-ci` |
 | Backups (pgBackRest + env files, encrypted, to R2) | `hwdojo-backup.timer` (02:30 UTC), `hwdojo-restore-drill.timer` (1st, 05:00 UTC); see [backups.md](backups.md) |
 
 **The admin has no Cloudflare Access in front (removed 2026-12-06):** `/admin` and `/api/admin` answer 404 to anyone without a role, so outsiders can't tell it exists. Admins should turn on two-step sign-in.
@@ -32,12 +31,10 @@ Everything here is scripted in `ops/` and idempotent. Decisions: ADR 0006, ADR 0
 - **Roll back one release:** `sudo -u hwdojo-deploy -H ops/rollback.sh staging|prod` flips `current` back to `previous` and restarts. Code only: migrations are expand-then-contract. It goes back one step; to go further, release an older tag.
 - **Empty staging's data:** `sudo -u hwdojo-deploy -H ops/reset-staging.sh` (asks for confirmation).
 - **Cloudflare (staging hostname, Access, tunnel rule):** `CLOUDFLARE_API_TOKEN=… ALLOW_EMAILS=… python3 ops/cloudflare_staging.py`. It adds only the staging rule to the tunnel and keeps the existing ones.
-- **CI** (`.github/workflows/ci.yml`) runs on the box too, on its own runner as `hwdojo-ci`, so it costs no GitHub Actions minutes. Pull request code never runs as the deploy user, and only pull requests from this repository run (never a fork's).
-  - **Its own names:** it uses the dev/test cluster (:5433) through a role of its own, with its own template database (`hwdojo_ci_template`), e2e database (`hwdojo_ci_e2e`) and e2e port (4191), so it never collides with a local run.
-  - **Content-only pull requests** (only `content/` or `docs/`) skip the browser suite. Every other check still runs.
-  - **Install or re-register:** `sudo ops/install-ci-runner.sh "$(gh api -X POST repos/seedon198/hwdojo-v2/actions/runners/registration-token --jq .token)"`.
-  - **After launch:** if CI competes with production for the CPU, move this runner to a small separate machine. Nothing in the workflow depends on it sharing the box.
-- **Re-register the runner:** `sudo ops/install-runner.sh "$(gh api -X POST repos/seedon198/hwdojo-v2/actions/runners/registration-token --jq .token)"`.
+- **CI** (`.github/workflows/ci.yml`) runs on GitHub's hosted runners, never on the box: the repository is public, so pull request code must not run here. Only pull requests from this repository run (a fork can't read the private Labs). The box's only runner is the deploy runner, which takes nothing but pushes to `main`.
+  - **Labs:** CI and deploy fetch the private `content/labs` submodule at its pinned commit with the `LABS_DEPLOY_KEY` Actions secret (a read-only deploy key on HexGuard-Security/hwdojo-labs; deploy keys must be allowed in the org settings) or else `LABS_TOKEN` (a fine-grained token with Contents: read on hwdojo-labs only).
+  - **Repository settings that keep the box safe:** Actions → "Require approval for all external contributors", and branch protection on `main`.
+- **Re-register the runner:** `sudo ops/install-runner.sh "$(gh api -X POST repos/HexGuard-Security/hwdojo/actions/runners/registration-token --jq .token)"`.
 - **Logs:** `journalctl --namespace=hwdojo -u hwdojo-staging -f` (hwdojo has its own journal, kept 30 days; see [monitoring.md](monitoring.md)).
 - **Local tests against the dev cluster:** `TEST_DATABASE_URL='postgres://ubuntu@localhost/postgres?host=/var/run/postgresql&port=5433'`.
 

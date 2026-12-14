@@ -46,4 +46,4 @@ The owner hears about problems before Learners do (#56).
   - Create a check `hwdojo reboot pending`, period 1 day, grace 2 hours.
   - Add its ping URL to `secrets.env` as `HC_REBOOT_URL`, then run `sudo ops/provision.sh --secrets …`.
   - The backup checks are in [backups.md](backups.md).
-- [ ] **Renovate:** install the Renovate GitHub App on `seedon198/hwdojo-v2`. `renovate.json` holds the schedule.
+- [ ] **Renovate:** install the Renovate GitHub App on `HexGuard-Security/hwdojo`. `renovate.json` holds the schedule.

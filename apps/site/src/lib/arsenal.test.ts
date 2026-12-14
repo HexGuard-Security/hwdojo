@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PRACTICE_TARGETS } from './arsenal.ts';
 
@@ -7,8 +7,10 @@ const LABS = new URL('../../../../content/labs/', import.meta.url);
 /** Each Lab's slug and the Board it runs on, from its lab.md front matter. */
 function boards(): Map<string, string> {
   const out = new Map<string, string>();
-  for (const slug of readdirSync(LABS).filter((n) => !/^[_.]/.test(n))) {
-    const md = readFileSync(new URL(`${slug}/lab.md`, LABS), 'utf8');
+  for (const slug of readdirSync(LABS)) {
+    const file = new URL(`${slug}/lab.md`, LABS);
+    if (!existsSync(file)) continue;
+    const md = readFileSync(file, 'utf8');
     const board = /^board:\s*(\S+)/m.exec(md)?.[1];
     if (board) out.set(slug, board);
   }

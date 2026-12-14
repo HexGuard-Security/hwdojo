@@ -1,0 +1,3 @@
+[submodule "content/labs"]
+	path = content/labs
+	url = https://github.com/HexGuard-Security/hwdojo-labs.git

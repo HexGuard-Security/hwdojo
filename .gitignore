@@ -19,9 +19,5 @@ apps/site/public/third-party-notices.txt
 build/
 web-vitals/
 
-# Firmware build intermediates (the committed image is the .bin/.hex)
-content/labs/*/firmware/*.o
-content/labs/*/firmware/*.elf
-content/labs/*/firmware/*.raw
-content/labs/*/firmware/*.padded
+# Firmware build intermediates are ignored in the Labs repository (content/labs).
 dist-server/

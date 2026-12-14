@@ -12,23 +12,39 @@ permissions:
 
 jobs:
   checks:
-    # Our own box (ops/install-ci-runner.sh): free and unlimited, as the unprivileged hwdojo-ci user,
-    # never the deploy runner. Only pull requests from this repository run here, never a fork's.
+    # GitHub's hosted runners: the repository is public, so pull request code never runs on our
+    # own box. Only pull requests from this repository run (a fork has no access to the private
+    # Labs, so its checks couldn't pass); outside contributors' runs also need approval.
     if: github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, hwdojo-ci]
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      # The dev/test cluster on the box (:5433), through its socket, as hwdojo-ci.
-      TEST_DATABASE_URL: postgres://hwdojo-ci@localhost/postgres?host=/var/run/postgresql&port=5433
-      # Names and a port of CI's own, so CI never collides with a local run on the same box.
-      TEST_TEMPLATE_DB: hwdojo_ci_template
-      E2E_DB: hwdojo_ci_e2e
-      E2E_PORT: '4191'
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
       ASTRO_TELEMETRY_DISABLED: '1'
     steps:
       # Full history: "Updated" dates and sitemap lastmod come from each content folder's last commit.
       - uses: actions/checkout@v5
         with:
+          fetch-depth: 0
+      # The Labs are a private submodule (content/labs), fetched at the commit this one pins.
+      - id: labs
+        run: echo "sha=$(git rev-parse HEAD:content/labs)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        with:
+          repository: HexGuard-Security/hwdojo-labs
+          ref: ${{ steps.labs.outputs.sha }}
+          path: content/labs
+          # A read-only deploy key on hwdojo-labs, or else a fine-grained token that can read it.
+          ssh-key: ${{ secrets.LABS_DEPLOY_KEY }}
+          token: ${{ secrets.LABS_TOKEN || github.token }}
           fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
@@ -46,5 +62,4 @@ jobs:
         run: CONTENT_SET=production pnpm build
       - name: Release scan (no Draft or Fixture pages, no mail sink)
         run: node packages/content/src/release-scan-cli.ts
-      # The browser suite (pnpm test:e2e, ~5 min) runs locally before every pull request, not here,
-      # so CI stays a few minutes and changes reach staging sooner.
+      # The browser suite (pnpm test:e2e, ~5 min) runs locally before every pull request, not here.

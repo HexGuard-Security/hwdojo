@@ -2,7 +2,8 @@ name: Deploy production
 
 # Every merge to main goes straight to production (staging was retired on 2026-12-06):
 # ops/release.sh checks the migrations and Published URLs, deploys, runs the read-only
-# production smoke, and rolls back automatically if it fails. Runs only on the box's runner.
+# production smoke, and rolls back automatically if it fails. Runs only on the box's runner, and
+# only for a push to main: pull requests never run here (ci.yml runs on GitHub's hosted runners).
 on:
   push:
     branches: [main]
@@ -17,7 +18,7 @@ permissions:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.repository == 'HexGuard-Security/hwdojo'
     runs-on: [self-hosted, hwdojo]
     timeout-minutes: 30
     env:
@@ -26,6 +27,18 @@ jobs:
       # Full history: "Updated" dates and sitemap lastmod come from each content folder's last commit.
       - uses: actions/checkout@v5
         with:
+          fetch-depth: 0
+      # The Labs are a private submodule (content/labs), fetched at the commit this one pins.
+      - id: labs
+        run: echo "sha=$(git rev-parse HEAD:content/labs)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        with:
+          repository: HexGuard-Security/hwdojo-labs
+          ref: ${{ steps.labs.outputs.sha }}
+          path: content/labs
+          # A read-only deploy key on hwdojo-labs, or else a fine-grained token that can read it.
+          ssh-key: ${{ secrets.LABS_DEPLOY_KEY }}
+          token: ${{ secrets.LABS_TOKEN || github.token }}
           fetch-depth: 0
       - name: Deploy production
         run: ops/release.sh

@@ -5,7 +5,7 @@
 source "$(dirname "$0")/lib.sh"
 need_root
 token=${1:?registration token required}
-repo_url=${RUNNER_REPO_URL:-https://github.com/seedon198/hwdojo-v2}
+repo_url=${RUNNER_REPO_URL:-https://github.com/HexGuard-Security/hwdojo}
 dir=/home/$DEPLOY_USER/actions-runner
 
 if [ ! -x "$dir/run.sh" ]; then
