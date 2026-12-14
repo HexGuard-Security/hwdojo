@@ -5,6 +5,7 @@
  * Writes into apps/site/public: favicon.svg, favicon-32.png, apple-touch-icon.png (180, Signal on
  * Ink, like the kit's app icon), icon-192.png and icon-512.png (padded for maskable use), and the
  * email logo, email/logo.png and email/logo@2x.png (20 px, transparent, beside the wordmark).
+ * favicon.ico (16/32/48, the orange mark) is copied as is from the brand kit's favicon folder.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
