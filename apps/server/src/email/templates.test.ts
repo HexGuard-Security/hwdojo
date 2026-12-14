@@ -15,7 +15,7 @@ describe('email templates', () => {
       expect(email.text.trim().length).toBeGreaterThan(20);
 
       // The one frame: the wordmark, dark mode, and the colour-scheme meta.
-      expect(email.html).toContain('>hwdojo</p>');
+      expect(email.html).toContain('>HWDOJO</p>');
       expect(email.html).toContain('<meta name="color-scheme" content="light dark"');
       expect(email.html).toContain('<meta name="supported-color-schemes" content="light dark"');
       expect(email.html).toContain('@media (prefers-color-scheme: dark)');
@@ -33,6 +33,6 @@ describe('email templates', () => {
 
   it('the dark-mode block covers the page, React Email’s inner table, the card, text and the code panel', () => {
     for (const selector of ['.b>table>tbody>tr>td', '.card{', '.t,', '.m{', '.code{']) expect(DARK_CSS).toContain(selector);
-    expect(DARK_CSS).toContain('#000000');
+    expect(DARK_CSS).toContain('#121212');
   });
 });
