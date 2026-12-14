@@ -1,11 +1,9 @@
 /*
  * Design tokens: the HWDOJO brand (github.com/HexGuard-Security/hwdojo-brand, tokens/colors.css).
- * Light is Bone with Paper surfaces lying on it and Ink text; dark is Ink with surfaces one step
- * lighter and Bone text. Signal orange is the one accent: primary actions, links, the current place.
- * Brand Signal (#FF5A1F) is too light for small text on Bone, so light mode uses a deeper Signal for
- * text and fills; the mark itself (--brand) is always true Signal. Green is kept only for "met" and
+ * The site is dark only: the page is Void (#000000), surfaces are raised to Ink (#121212), and text
+ * is Bone. Signal orange is the one accent: primary actions, links, the current place. Green is kept only for "met" and
  * success (--ok). The scope colours belong to instruments (the landing capture, the Bench console)
- * and stay the same in both modes. `prefers-contrast: more` swaps in a higher-contrast set for both.
+ * and keep their own colours. `prefers-contrast: more` swaps in a higher-contrast set.
  *
  * Type: Archivo for text, Archivo ExtraBold condensed in capitals for headlines (--font-display),
  * IBM Plex Mono for labels and code.
@@ -54,32 +52,33 @@
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
   --font-system: 'Archivo', 'Archivo Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-display: 'Archivo', 'Archivo Fallback', 'Arial Narrow', sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   /* The brand palette, for the few places that need the exact colour whatever the mode. */
+  --void: #000000;
   --ink: #121212;
   --bone: #ede9e1;
   --paper: #f7f5f0;
   --signal: #ff5a1f;
 
-  --bg: #ede9e1;
-  --mat-dot: #dcd6ca;
-  --side: #e5e0d6;
-  --surface: #f7f5f0;
-  --fg: #121212;
-  --muted: #4d4840;
-  --line: #d3ccbf;
-  --accent: #a3360b;
-  --accent-fg: #f7f5f0;
-  --ok: #17633f;
-  --tint: #fbe4d8;
+  --bg: #000000;
+  --mat-dot: #1a1917;
+  --side: #000000;
+  --surface: #121212;
+  --fg: #ede9e1;
+  --muted: #a39c90;
+  --line: #34312c;
+  --accent: #ff5a1f;
+  --accent-fg: #121212;
+  --ok: #5cc48f;
+  --tint: #2a1a12;
   --brand: #ff5a1f;
 
-  /* Instruments: the same in both modes. */
+  /* Instruments: scope and console colours. */
   --scope-bg: #090e13;
   --scope-grid: #1c2733;
   --scope-ch1: #f5c518;
@@ -94,12 +93,12 @@
   --console-line: #1c2733;
   --console-edge: #2a3846;
   --console-muted: #97a6b4;
-  /* Jumper leads: yellow with a dark edge, so they read on the pale mat and on black. */
+  /* Jumper leads: yellow with a dark edge, so they read on black. */
   --wire: #e7c64a;
   --wire-edge: #3d3000;
 
-  --shadow-window: 0 1.25rem 3rem rgb(18 18 18 / 0.12);
-  --shadow-part: 0 1px 0 var(--line), 0 0.5rem 1.5rem rgb(18 18 18 / 0.06);
+  --shadow-window: 0 1.25rem 3rem rgb(0 0 0 / 0.6);
+  --shadow-part: 0 0 0 1px var(--line);
 
   /* Cut, not rounded: the brand's panels are near-square. */
   --radius-s: 0.125rem;
@@ -124,35 +123,7 @@
   --tabbar-height: 3.5rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #121212;
-    --mat-dot: #1f1e1c;
-    --side: #121212;
-    --surface: #1c1b19;
-    --fg: #ede9e1;
-    --muted: #a39c90;
-    --line: #34312c;
-    --accent: #ff5a1f;
-    --accent-fg: #121212;
-    --ok: #5cc48f;
-    --tint: #2a1a12;
-    --brand: #ff5a1f;
-    --shadow-window: 0 1.25rem 3rem rgb(0 0 0 / 0.6);
-    --shadow-part: 0 0 0 1px var(--line);
-  }
-}
-
 @media (prefers-contrast: more) {
-  :root {
-    --muted: #2f2b26;
-    --line: #6e665a;
-    --accent: #7f2a08;
-    --ok: #0f4d30;
-  }
-}
-
-@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
   :root {
     --muted: #c9c2b6;
     --line: #7a7368;

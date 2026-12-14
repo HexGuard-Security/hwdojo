@@ -93,10 +93,8 @@
   color: #9b1c15;
   font-weight: 600;
 }
-@media (prefers-color-scheme: dark) {
-  .serp-count.warn {
-    color: #ff9b8f;
-  }
+.serp-count.warn {
+  color: #ff9b8f;
 }
 
 .share-card {

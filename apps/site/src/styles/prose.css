@@ -62,12 +62,10 @@
   background-color: var(--shiki-light-bg);
 }
 
-@media (prefers-color-scheme: dark) {
-  .prose .shiki,
-  .prose .shiki span {
-    color: var(--shiki-dark);
-    background-color: var(--shiki-dark-bg);
-  }
+.prose .shiki,
+.prose .shiki span {
+  color: var(--shiki-dark);
+  background-color: var(--shiki-dark-bg);
 }
 
 .prose figure {
@@ -132,8 +130,6 @@
   border-inline-start-color: var(--muted);
 }
 
-@media (prefers-color-scheme: dark) {
-  .prose .callout-warning {
-    border-inline-start-color: #f08a4b;
-  }
+.prose .callout-warning {
+  border-inline-start-color: #f08a4b;
 }
