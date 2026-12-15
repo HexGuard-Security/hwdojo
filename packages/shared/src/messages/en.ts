@@ -956,6 +956,7 @@ export const en = {
   'admin.support.error.EMPTY': 'Write a reply first.',
   'admin.support.error.TOO_LONG': 'That reply is too long.',
   'admin.support.error.SEND_FAILED': 'The reply couldn’t be sent, so it wasn’t saved. Try again.',
+  'admin.support.error.HW101_MESSAGE': 'This is an HW101 invite: answer it from hello@hw101.me, not from here.',
   'admin.support.notFound': 'That message doesn’t exist, or it has been deleted.',
   'admin.support.account': 'Their Account',
   'admin.support.noAccount': 'No Account uses this address.',

@@ -53,6 +53,19 @@ describe('Invite HW101 to your event', () => {
     expect(INVITE_FROM).toBe('HW101 <no-reply@hw101.me>');
   });
 
+  it('keeps the invite and says it was received when the email can\'t be sent', async () => {
+    const db = database.current.db;
+    const contact = new Contact(db, { send: async () => { throw new Error('domain not verified'); } }, fixedClock(NOW));
+    const app = createHw101App({ staticDir, invite: inviteRoutes({ contact, turnstile: async () => true, origin: ORIGIN, now: () => NOW.getTime() }) });
+    const res = await app.request('http://hw101.me/api/invite', {
+      method: 'POST',
+      headers: { host: 'hw101.me', origin: ORIGIN, 'content-type': 'application/json', 'cf-connecting-ip': '198.51.100.250' },
+      body: JSON.stringify(good),
+    });
+    expect(res.status).toBe(200);
+    expect(await db.select().from(contactMessages)).toHaveLength(1);
+  });
+
   it('never sends an invite to support@hwdojo.com', async () => {
     const { sent, post } = setup();
     await post(good);

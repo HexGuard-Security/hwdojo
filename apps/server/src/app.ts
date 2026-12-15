@@ -123,7 +123,8 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
     if (path.length > 1 && path.endsWith('/')) path = path.replace(/\/+$/, '') || '/';
     if (/^\/(paths|labs)(\/|$)/i.test(path)) path = path.toLowerCase();
     path = moved.get(path) ?? path;
-    return path === url.pathname ? next() : c.redirect(`${path}${url.search}`, 301);
+    // A redirect never starts with "//": browsers would read "//evil.example" as another site.
+    return path === url.pathname ? next() : c.redirect(`${path.replace(/^\/{2,}/, '/')}${url.search}`, 301);
   });
 
   if (!indexable) {

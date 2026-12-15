@@ -13,4 +13,6 @@ export const HW101_REDIRECTS: { from: string; to: string }[] = [
   { from: '/2025/blog.html', to: '/news' },
   { from: '/2025/static/*', to: '/villages/seasides-2025' },
   { from: '/2025/tools/*', to: '/villages/seasides-2025' },
+  // Anything else the old 2025 site had. Exact entries above win.
+  { from: '/2025/*', to: '/villages/seasides-2025' },
 ];

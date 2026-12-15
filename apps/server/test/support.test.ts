@@ -94,4 +94,15 @@ describe('the Support inbox', { timeout: 60_000 }, () => {
     expect((await db.select({ id: contactMessages.id }).from(contactMessages)).map((r) => r.id)).toEqual([answered!.id]);
     expect(quiet).toBeTruthy();
   });
+
+  it('won\'t answer an HW101 invite from support@hwdojo.com: those are answered from hello@hw101.me', async () => {
+    const { db, sent, contact, support } = setup();
+    await contact.submitInvite({ email: 'riya@example.org', name: 'Riya', event: 'NullCon', message: 'A village for two days, please.' });
+    const [row] = await db.select().from(contactMessages);
+    sent.length = 0;
+    expect(await support.reply(row!.id, 'Thanks, we would love to come.', 'admin-1')).toBe('HW101_MESSAGE');
+    expect(sent).toHaveLength(0);
+    const list = await support.list();
+    expect(list.find((m) => m.id === row!.id)?.site).toBe('hw101');
+  });
 });

@@ -54,7 +54,13 @@ export class Contact {
       .values({ email, topic: 'invite', site: 'hw101', message, userId: null, createdAt: now, state: 'new', lastActivityAt: now })
       .returning({ id: contactMessages.id });
     const rendered = await inviteForwardEmail({ from: email, name: input.name, event: input.event, when: input.when ?? '', where: input.where ?? '', message: input.message, id: row?.id ?? 0 });
-    await this.mailer.send({ to: INVITE_ADDRESS, from: INVITE_FROM, replyTo: email, kind: 'hw101-invite', ...rendered });
+    // The invite is stored either way (the crew can read it in the admin); a failed send is logged, not
+    // shown to the organiser, who would otherwise retry and store it again.
+    try {
+      await this.mailer.send({ to: INVITE_ADDRESS, from: INVITE_FROM, replyTo: email, kind: 'hw101-invite', ...rendered });
+    } catch (error) {
+      console.error(JSON.stringify({ msg: 'hw101 invite not emailed', id: row?.id ?? null, error: String(error) }));
+    }
     return 'OK';
   }
 

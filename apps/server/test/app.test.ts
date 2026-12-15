@@ -114,6 +114,14 @@ describe('one URL per page', () => {
     expect((await app().request('/api/nothing/')).status).not.toBe(301);
   });
 
+  it('never redirects to another site from a path that starts with //', async () => {
+    for (const path of ['//evil.example/', '//evil.example/paths/', '///evil.example//', '/\\evil.example/']) {
+      const res = await app().request(`http://hwdojo.com${path}`, { headers: { host: 'hwdojo.com' } });
+      const location = res.headers.get('location');
+      if (location) expect(location, path).toMatch(/^\/(?![/\\])/);
+    }
+  });
+
   it('answers content/redirects.yaml entries with a permanent redirect', async () => {
     expect(await where('/paths/old-name?ref=hn')).toEqual([301, '/paths/new-name?ref=hn']);
     expect(await where('/paths/old-name/')).toEqual([301, '/paths/new-name']);

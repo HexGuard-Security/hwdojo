@@ -55,7 +55,8 @@ export function createHw101App({ staticDir, canonicalHost, indexable = true, red
     if (moved) return c.redirect(moved, 301);
     if (url.pathname.length > 1 && url.pathname.endsWith('/')) {
       const path = url.pathname.replace(/\/+$/, '') || '/';
-      return c.redirect(`${exact.get(path) ?? path}${url.search}`, 301);
+      // A redirect never starts with "//": browsers would read "//evil.example" as another site.
+      return c.redirect(`${(exact.get(path) ?? path).replace(/^\/{2,}/, '/')}${url.search}`, 301);
     }
     return next();
   });

@@ -80,6 +80,14 @@ describe('the hw101 site', () => {
     expect((await get(sites(), '/')).headers.get('x-robots-tag')).toBeNull();
   });
 
+  it('never redirects to another site from a path that starts with //', async () => {
+    for (const path of ['//evil.example/', '//evil.example/villages/', '///evil.example//', '/\\evil.example/']) {
+      const res = await get(sites({ redirects: HW101_REDIRECTS }), path);
+      const location = res.headers.get('location');
+      if (location) expect(location, path).toMatch(/^\/(?![/\\])/);
+    }
+  });
+
   it('removes trailing slashes like HWDOJO', async () => {
     const res = await get(sites(), '/villages/');
     expect(res.status).toBe(301);
@@ -99,6 +107,8 @@ describe('old URLs from the GitHub Pages site', () => {
     ['/2025/static/media/mugshots/seedon.png', '/villages/seasides-2025'],
     ['/2025/tools/hw/serial_terminal.html', '/villages/seasides-2025'],
     ['/index.html', '/'],
+    ['/2025/manifest.json', '/villages/seasides-2025'],
+    ['/2025/anything/deep.html', '/villages/seasides-2025'],
   ])('redirects %s to %s', async (from, to) => {
     const res = await get(sites({ redirects: HW101_REDIRECTS }), from);
     expect(res.status).toBe(301);
