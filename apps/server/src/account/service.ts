@@ -21,6 +21,7 @@ import { consentHistory,
   stepProgress,
   users,
   verifications,
+  communityMembers,
 } from '../schema.ts';
 
 export const CHANGE_CODE_MINUTES = 10;
@@ -146,6 +147,7 @@ export class AccountService {
     const messages = await this.db.select().from(contactMessages).where(eq(contactMessages.userId, userId)).orderBy(asc(contactMessages.createdAt));
     const admin = await this.db.select().from(adminActions).where(eq(adminActions.targetId, userId)).orderBy(asc(adminActions.createdAt));
     const consent = await this.db.select().from(consentHistory).where(eq(consentHistory.userId, userId)).orderBy(asc(consentHistory.createdAt), asc(consentHistory.id));
+    const [member] = await this.db.select().from(communityMembers).where(eq(communityMembers.userId, userId));
     return {
       format: 'hwdojo-account-export',
       version: 1,
@@ -180,6 +182,19 @@ export class AccountService {
       contactMessages: messages.map((m) => ({ topic: m.topic, message: m.message, sentAt: iso(m.createdAt) })),
       // Marketing consent (#169): the setting and every change to it.
       marketing: { subscribed: u.marketingConsent, history: consent.map((h) => ({ granted: h.granted, method: h.method, wording: h.wording, at: iso(h.createdAt) })) },
+      // HW101 on hw101.me (plan 2): the Member's profile and what they accepted on joining.
+      community: member
+        ? {
+            handle: member.handle,
+            displayName: member.displayName,
+            bio: member.bio,
+            links: member.links,
+            joinedAt: iso(member.joinedAt),
+            cocVersion: member.cocVersion,
+            cocAcceptedAt: iso(member.cocAcceptedAt),
+            adultConfirmedAt: iso(member.adultConfirmedAt),
+          }
+        : null,
       // Admin actions on this Account, without naming the Admin.
       adminActions: admin.map((a) => ({ action: a.action, details: a.details, reason: a.reason, at: iso(a.createdAt) })),
     };
