@@ -27,8 +27,8 @@ describe('the social card', () => {
       expect(svg).toContain(`>${kind.split(' ')[0]!.toUpperCase()}<`); // satori sets each word on its own
       expect(svg).toContain('fill="#121212"'); // the Ink panel
     }
-    expect(lab).toContain('fill="#090e13"'); // the scope strip
-    expect(lesson).not.toContain('fill="#090e13"');
+    expect(lab).toContain('fill="#000000"'); // the scope strip, on Void
+    expect(lesson).not.toContain('fill="#000000"');
     expect(lesson).toContain('fill="#ff5a1f"'); // the rule
   });
 });

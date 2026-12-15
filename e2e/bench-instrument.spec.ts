@@ -44,15 +44,15 @@ for (const scheme of ['light', 'dark'] as const) {
       });
     }
 
-    test('the console is a scope screen, dark in both modes: output on channel 1, typing on channel 2, both AA', async ({ page }) => {
+    test('the console is a scope screen on Ink: output in Bone, typing in Signal, both AA', async ({ page }) => {
       await openBench(page, 'uart-console');
       const screen = await style(page, '.console-area', 'background-color');
       const output = await style(page, '[data-terminal]', 'color');
       const field = await style(page, '[data-terminal-input] input', 'background-color');
       const typed = await style(page, '[data-terminal-input] input', 'color');
-      expect(screen).toBe('rgb(9, 14, 19)');
-      expect(output).toBe('rgb(245, 197, 24)');
-      expect(typed).toBe('rgb(63, 200, 228)');
+      expect(screen).toBe('rgb(18, 18, 18)');
+      expect(output).toBe('rgb(237, 233, 225)');
+      expect(typed).toBe('rgb(255, 90, 31)');
       expect(output).not.toBe(typed);
       expect(contrast(output, screen)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(typed, field)).toBeGreaterThanOrEqual(4.5);
