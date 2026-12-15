@@ -39,6 +39,26 @@ _Avoid_: Username
 **Profile**:
 A Member's public page on hw101.me: display name, Handle, bio and links. Never the email. (An Account itself has no profile.)
 
+**Category**:
+One of the HW101 forum's six fixed sections (Start here, Badges & villages, Teardowns & projects, Help, Talks & write-ups, Off topic). Changed only in code.
+
+**Thread**:
+A conversation in a Category: a title and an opening Post, then replies in time order.
+
+**Post**:
+A Member's Markdown in a Thread. Its author can edit it for 24 hours and delete it; a Moderator can hide it. When its author leaves HW101 it stays in place with its text removed.
+_Avoid_: Comment, message
+
+**Report**:
+A Member telling the Moderators a Post breaks the Code of Conduct: a reason (spam, abuse, off-topic, unsafe, other) and an optional note.
+
+**Moderator**:
+A role on an Account that looks after the HW101 forum from the admin's Community section: hides Posts, locks and moves Threads, suspends Members. Sees nothing else in the admin.
+
+**Suspension**:
+A Member barred from posting and reporting on the forum for 1, 7 or 30 days, or until lifted. Their Account, and everything on hwdojo, is unaffected.
+_Avoid_: Ban (that is disabling the Account)
+
 ## Learning
 
 **Certification**:
