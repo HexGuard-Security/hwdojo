@@ -62,11 +62,16 @@ test.describe('accounts on hw101.me', () => {
     await page.locator('[data-account]').getByRole('link', { name: 'Sign in' }).click();
     await expect(page).toHaveURL(/\/sign-in\?next=%2Fvillages/);
     await expect(page.getByText('You must be 18 or over to join HW101.')).toBeVisible();
+    // One step at a time, and no provider buttons when the server offers none.
+    await expect(page.getByLabel('Sign-in code')).toBeHidden();
+    await expect(page.getByLabel('Code from your app, or a backup code')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Continue with GitHub' })).toBeHidden();
     await axe(page);
 
     await page.getByLabel('Email').fill(email);
     await page.getByRole('button', { name: 'Email me a code' }).click();
     await expect(page.getByText(`We sent a 6-digit code to ${email}`)).toBeVisible();
+    await expect(page.getByLabel('Email')).toBeHidden();
     await page.getByLabel('Sign-in code').fill(await codeFor(page, email, 'hw101-sign-in-code'));
     await page.getByRole('button', { name: 'Sign in' }).click();
 
