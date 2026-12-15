@@ -42,14 +42,23 @@ export class Browser {
   cookies = new Map<string, string>();
   private app: { request: (path: string, init?: RequestInit) => Response | Promise<Response> };
   private ip: string;
-  constructor(app: { request: (path: string, init?: RequestInit) => Response | Promise<Response> }, ip = '203.0.113.10') {
+  private origin: string;
+  private codeKind: string;
+  constructor(
+    app: { request: (path: string, init?: RequestInit) => Response | Promise<Response> },
+    ip = '203.0.113.10',
+    /** hw101.me's tests drive the hw101 app: its origin, and its own kind of code email. */
+    site: { origin?: string; codeKind?: string } = {},
+  ) {
     this.app = app;
     this.ip = ip;
+    this.origin = site.origin ?? BASE_URL;
+    this.codeKind = site.codeKind ?? 'sign-in-code';
   }
 
   async fetch(path: string, init: RequestInit & { json?: unknown } = {}): Promise<Response> {
     const headers = new Headers(init.headers);
-    if (!headers.has('origin')) headers.set('origin', BASE_URL);
+    if (!headers.has('origin')) headers.set('origin', this.origin);
     headers.set('cf-connecting-ip', this.ip);
     if (this.cookies.size) headers.set('cookie', [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '));
     let body = init.body;
@@ -79,7 +88,7 @@ export class Browser {
   async signInWithCode(database: Database, email: string): Promise<Response> {
     const sent = await this.sendCode(email);
     if (!sent.ok) throw new Error(`send code failed: ${sent.status} ${await sent.text()}`);
-    const mail = await latestEmail(database.db, email, 'sign-in-code');
+    const mail = await latestEmail(database.db, email, this.codeKind);
     const code = /\b(\d{6})\b/.exec(mail?.text ?? '')?.[1];
     if (!code) throw new Error('no sign-in code in the outbox');
     return this.fetch('/api/auth/sign-in/email-otp', { method: 'POST', json: { email, otp: code } });

@@ -12,7 +12,7 @@ import type { Email, Mailer, SendResult } from './mailer.ts';
  */
 export const RECORD_DAYS = 90;
 /** Kinds whose subject carries a one-time code. */
-const CODE_KINDS = new Set(['sign-in-code', 'email-change-code']);
+const CODE_KINDS = new Set(['sign-in-code', 'hw101-sign-in-code', 'email-change-code']);
 export const recordedSubject = (kind: string, subject: string) => (CODE_KINDS.has(kind) ? subject.replace(/\d{4,}/g, '••••••') : subject);
 
 export function recordEmails(inner: Mailer, db: Db, clock: Clock): Mailer {

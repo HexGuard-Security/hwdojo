@@ -118,6 +118,24 @@ export async function contactForwardEmail(p: { from: string; topic: string; mess
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 
+/** HW101's own plain frame (hw101.me's emails, ADR 0009): Void page, Ink card, the text wordmark. No remote resources. */
+const hw101Frame = (inner: string) => `<!doctype html><html><body style="margin:0;padding:24px;background:#000;color:#ede9e1;font-family:Archivo,Arial,sans-serif">
+<div style="max-width:520px;margin:0 auto;background:#121212;border:1px solid #34312c;padding:24px">
+<p style="margin:0 0 16px;font-weight:800;letter-spacing:.04em">HW<span style="color:#ff5a1f">101</span></p>
+${inner}
+</div></body></html>`;
+
+/** A sign-in code for hw101.me (plan 2), sent from HW101's own address. */
+export async function hw101SignInCodeEmail(code: string, minutes: number): Promise<RenderedEmail> {
+  const subject = `Your HW101 sign-in code: ${code}`;
+  const expiry = `The code expires in ${minutes} minutes. If you didn’t ask for it, you can ignore this email.`;
+  const html = hw101Frame(`<h1 style="font-size:20px;margin:0 0 12px">Sign in to HW101</h1>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.5">Enter this code to finish signing in:</p>
+<p style="margin:0 0 16px;font-family:'IBM Plex Mono',Menlo,monospace;font-size:28px;letter-spacing:.2em;font-weight:700">${esc(code)}</p>
+<p style="margin:0;color:#a39c90;font-size:14px">${expiry}</p>`);
+  return { subject, text: ['Sign in to HW101', '', `Your sign-in code: ${code}`, '', expiry].join('\n'), html };
+}
+
 /**
  * An "Invite HW101 to your event" message, forwarded to hello@hw101.me. HW101's own plain frame,
  * not HWDOJO's: this inbox belongs to the community. The organiser's text is shown as-is.
@@ -126,14 +144,10 @@ export async function inviteForwardEmail(p: { from: string; name: string; event:
   const subject = `HW101 invite: ${p.event}`;
   const meta = [`From: ${p.name} <${p.from}>`, `Event: ${p.event}`, `When: ${p.when || 'not given'}`, `Where: ${p.where || 'not given'}`, `Message #${p.id}`];
   const footer = 'Reply to this email to answer the organiser.';
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#000;color:#ede9e1;font-family:Archivo,Arial,sans-serif">
-<div style="max-width:520px;margin:0 auto;background:#121212;border:1px solid #34312c;padding:24px">
-<p style="margin:0 0 16px;font-weight:800;letter-spacing:.04em">HW<span style="color:#ff5a1f">101</span></p>
-<h1 style="font-size:20px;margin:0 0 12px">Invite to ${esc(p.event)}</h1>
+  const html = hw101Frame(`<h1 style="font-size:20px;margin:0 0 12px">Invite to ${esc(p.event)}</h1>
 ${meta.map((m) => `<p style="margin:0 0 4px;color:#a39c90;font-size:14px">${esc(m)}</p>`).join('')}
 <p style="margin:16px 0;white-space:pre-wrap;font-size:16px;line-height:1.5">${esc(p.message)}</p>
-<p style="margin:0;color:#a39c90;font-size:14px">${footer}</p>
-</div></body></html>`;
+<p style="margin:0;color:#a39c90;font-size:14px">${footer}</p>`);
   return { subject, text: [...meta, '', p.message, '', footer].join('\n'), html };
 }
 

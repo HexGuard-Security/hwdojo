@@ -20,8 +20,12 @@ export interface Config {
   lockQuietMs?: number;
   /** Public origin, e.g. https://hwdojo.com. */
   baseUrl: string;
-  /** hw101.me (ADR 0009): its public origin, its host as requests name it (lowercase, no port) and its static build. */
-  hw101: { baseUrl: string; host: string; staticDir: string };
+  /**
+   * hw101.me (ADR 0009): its public origin, its host as requests name it (lowercase, no port) and its static build.
+   * Its sign-in (plan 2): its own GitHub OAuth app (one app has one callback), and Google (the same client as
+   * hwdojo's) only once hw101.me's callback address is added to it.
+   */
+  hw101: { baseUrl: string; host: string; staticDir: string; github?: { clientId: string; clientSecret: string }; google: boolean };
   authSecret: string;
   google?: { clientId: string; clientSecret: string };
   github?: { clientId: string; clientSecret: string };
@@ -60,7 +64,14 @@ function pair(env: NodeJS.ProcessEnv, prefix: string) {
 
 function hw101Settings(env: NodeJS.ProcessEnv, appEnv: AppEnv): Config['hw101'] {
   const baseUrl = env.HW101_BASE_URL ?? (appEnv === 'production' ? 'https://hw101.me' : `http://hw101.localhost:${env.PORT ?? 4173}`);
-  return { baseUrl, host: new URL(baseUrl).hostname.toLowerCase(), staticDir: resolve(env.HW101_STATIC_DIR ?? resolve(import.meta.dirname, '../../hw101/dist')) };
+  const github = pair(env, 'HW101_GITHUB');
+  return {
+    baseUrl,
+    host: new URL(baseUrl).hostname.toLowerCase(),
+    staticDir: resolve(env.HW101_STATIC_DIR ?? resolve(import.meta.dirname, '../../hw101/dist')),
+    ...(github ? { github } : {}),
+    google: env.HW101_GOOGLE === 'on',
+  };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {

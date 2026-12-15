@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMAIL_PREVIEWS } from './previews.ts';
-import { DARK_CSS, EMAIL_LOGO, inviteForwardEmail } from './templates.ts';
+import { DARK_CSS, EMAIL_LOGO, hw101SignInCodeEmail, inviteForwardEmail } from './templates.ts';
 
 // Every template's subject, plain-text part and HTML part, as sent. Review snapshot diffs like copy changes.
 describe('email templates', () => {
@@ -58,5 +58,32 @@ describe('the HW101 invite email', () => {
     expect(email.html).not.toContain('<script');
     expect(email.html.toLowerCase()).not.toContain('hwdojo');
     expect(email.html).not.toMatch(/\b(src|href)="https?:/);
+  });
+});
+
+// hw101.me's sign-in code (plan 2): the same plain HW101 frame as the invite forward.
+describe('the HW101 sign-in code email', () => {
+  it('is stable', async () => {
+    const email = await hw101SignInCodeEmail('482913', 10);
+    expect(email.subject).toMatchSnapshot('subject');
+    expect(email.text).toMatchSnapshot('text');
+    expect(email.html).toMatchSnapshot('html');
+  });
+
+  it('gives the code and its expiry, and carries nothing of HWDOJO or any remote resource', async () => {
+    const email = await hw101SignInCodeEmail('482913', 10);
+    expect(email.subject).toBe('Your HW101 sign-in code: 482913');
+    expect(email.text).toContain('482913');
+    expect(email.text).toContain('10 minutes');
+    expect(email.html).toContain('482913');
+    expect(email.html).toContain('HW<span style="color:#ff5a1f">101</span>');
+    expect(email.html.toLowerCase()).not.toContain('hwdojo');
+    expect(email.html).not.toMatch(/\b(src|href)="https?:/);
+  });
+
+  it('escapes what it is given', async () => {
+    const email = await hw101SignInCodeEmail('<b>1</b>', 10);
+    expect(email.html).not.toContain('<b>1</b>');
+    expect(email.html).toContain('&lt;b&gt;1&lt;/b&gt;');
   });
 });

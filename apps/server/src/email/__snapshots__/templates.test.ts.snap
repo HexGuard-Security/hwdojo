@@ -414,3 +414,24 @@ Two days,
 
 Reply to this email to answer the organiser."
 `;
+
+exports[`the HW101 sign-in code email > is stable > html 1`] = `
+"<!doctype html><html><body style="margin:0;padding:24px;background:#000;color:#ede9e1;font-family:Archivo,Arial,sans-serif">
+<div style="max-width:520px;margin:0 auto;background:#121212;border:1px solid #34312c;padding:24px">
+<p style="margin:0 0 16px;font-weight:800;letter-spacing:.04em">HW<span style="color:#ff5a1f">101</span></p>
+<h1 style="font-size:20px;margin:0 0 12px">Sign in to HW101</h1>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.5">Enter this code to finish signing in:</p>
+<p style="margin:0 0 16px;font-family:'IBM Plex Mono',Menlo,monospace;font-size:28px;letter-spacing:.2em;font-weight:700">482913</p>
+<p style="margin:0;color:#a39c90;font-size:14px">The code expires in 10 minutes. If you didn’t ask for it, you can ignore this email.</p>
+</div></body></html>"
+`;
+
+exports[`the HW101 sign-in code email > is stable > subject 1`] = `"Your HW101 sign-in code: 482913"`;
+
+exports[`the HW101 sign-in code email > is stable > text 1`] = `
+"Sign in to HW101
+
+Your sign-in code: 482913
+
+The code expires in 10 minutes. If you didn’t ask for it, you can ignore this email."
+`;

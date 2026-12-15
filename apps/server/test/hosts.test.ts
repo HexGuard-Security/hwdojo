@@ -143,6 +143,11 @@ describe('hw101 settings', () => {
   it('take HW101_BASE_URL and HW101_STATIC_DIR, naming the host without its port', async () => {
     const { loadConfig } = await import('../src/config.ts');
     const config = loadConfig({ ...base, APP_ENV: 'test', HW101_BASE_URL: 'http://HW101.localhost:4190', HW101_STATIC_DIR: '/tmp/hw101' });
-    expect(config.hw101).toEqual({ baseUrl: 'http://HW101.localhost:4190', host: 'hw101.localhost', staticDir: '/tmp/hw101' });
+    expect(config.hw101).toEqual({ baseUrl: 'http://HW101.localhost:4190', host: 'hw101.localhost', staticDir: '/tmp/hw101', google: false });
+  });
+  it('take hw101.me\'s own GitHub app, and Google only when switched on (plan 2)', async () => {
+    const { loadConfig } = await import('../src/config.ts');
+    const config = loadConfig({ ...base, APP_ENV: 'test', HW101_GITHUB_CLIENT_ID: 'id', HW101_GITHUB_CLIENT_SECRET: 'secret', HW101_GOOGLE: 'on' });
+    expect(config.hw101).toMatchObject({ github: { clientId: 'id', clientSecret: 'secret' }, google: true });
   });
 });
