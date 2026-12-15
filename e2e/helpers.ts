@@ -46,7 +46,7 @@ export function expectEmailFrame(html: string) {
 }
 
 /** As an Admin, gives `email` a role through the admin API (with a reason), the way the Accounts page does. */
-export async function giveRole(admin: Page, email: string, role: 'editor' | 'reviewer') {
+export async function giveRole(admin: Page, email: string, role: 'editor' | 'reviewer' | 'moderator') {
   const origin = new URL(admin.url()).origin;
   const found = (await (await admin.request.get(`/api/admin/accounts?email=${encodeURIComponent(email)}`)).json()) as { accounts: { id: string }[] };
   const id = found.accounts[0]?.id ?? '';
