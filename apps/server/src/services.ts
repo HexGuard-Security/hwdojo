@@ -3,7 +3,7 @@ import { basename, join, resolve } from 'node:path';
 import type { ServerManifest } from '@hwdojo/content';
 import { type Clock, systemClock } from '@hwdojo/shared';
 import type { AppDeps } from './app.ts';
-import { createAuth } from './auth/auth.ts';
+import { createAuth, createHw101Auth } from './auth/auth.ts';
 import { sendCodeGuard } from './auth/guard.ts';
 import { Mfa } from './auth/mfa.ts';
 import { parseRoles } from './admin/roles.ts';
@@ -15,6 +15,7 @@ import type { Config } from './config.ts';
 import type { Database } from './db.ts';
 import { contactRoutes } from './contact/routes.ts';
 import { inviteRoutes } from './hw101/invite.ts';
+import { communityRoutes } from './community/routes.ts';
 import type { Hono } from 'hono';
 import { Contact } from './contact/service.ts';
 import { resendWebhookRoutes, suppressUndeliverable } from './email/deliverability.ts';
@@ -90,7 +91,7 @@ export async function createServices(
   config: Config,
   database: Database,
   overrides: { mailer?: Mailer; turnstile?: TurnstileVerifier; clock?: Clock; manifest?: ServerManifest } = {},
-): Promise<Omit<AppDeps, 'staticDir'> & { hw101: { invite: Hono } }> {
+): Promise<Omit<AppDeps, 'staticDir'> & { hw101: { invite: Hono; auth: NonNullable<AppDeps['auth']>; community: Hono } }> {
   const clock = overrides.clock ?? systemClock;
   // Every email goes through the undeliverable-address check, whatever the transport.
   // Every email is recorded (#166) whatever happens to it: suppressed, dropped, failed or sent.
@@ -271,7 +272,22 @@ export async function createServices(
     const { latestEmail } = await import('./email/sink.ts');
     deps.testSink = { token: config.testSinkToken, latest: (to, kind) => latestEmail(database.db, to, kind) };
   }
-  // hw101.me (ADR 0009): "Invite HW101 to your event", checked against hw101.me's own origin.
-  const hw101 = { invite: inviteRoutes({ contact: new Contact(database.db, mailer, clock), turnstile, origin: config.hw101.baseUrl, now: () => clock.now().getTime() }) };
+  // hw101.me (ADR 0009): "Invite HW101 to your event", checked against hw101.me's own origin, and its
+  // own sign-in on the same Accounts with the same two-step sign-in, Turnstile and limits (plan 2).
+  const hw101Auth = createHw101Auth({ db: database.db, config, mailer, clock });
+  const hw101RawSessionOf = async (request: Request) => (await hw101Auth.api.getSession({ headers: request.headers })) as RawSession | null;
+  const hw101 = {
+    invite: inviteRoutes({ contact: new Contact(database.db, mailer, clock), turnstile, origin: config.hw101.baseUrl, now: () => clock.now().getTime() }),
+    auth: {
+      handler: (req: Request) => hw101Auth.handler(req),
+      guard: every(mfaGate(hw101RawSessionOf), sendCodeGuard({ db: database.db, turnstile, clock, skipTurnstileForTestAddresses: config.appEnv !== 'production' })),
+    },
+    community: communityRoutes({
+      origin: config.hw101.baseUrl,
+      providers: [...(config.hw101.google && config.google ? (['google'] as const) : []), ...(config.hw101.github ? (['github'] as const) : [])],
+      mfa,
+      rawSessionOf: hw101RawSessionOf,
+    }),
+  };
   return { ...deps, hw101 };
 }

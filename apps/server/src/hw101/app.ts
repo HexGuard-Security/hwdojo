@@ -5,6 +5,7 @@ import { Hono } from 'hono';
 import type { BlankSchema } from 'hono/types';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
+import type { AuthRoutes } from '../app.ts';
 import { secureHeaderOptions } from '../csp.ts';
 import type { ReportError } from '../monitoring.ts';
 import { cacheControlFor } from '../static.ts';
@@ -21,6 +22,11 @@ export interface Hw101Deps {
   /** /api/invite: "Invite HW101 to your event". */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   invite?: Hono<any, BlankSchema, '/'>;
+  /** hw101.me's own sign-in (plan 2): its Better Auth instance and the guard in front of "send me a code". */
+  auth?: AuthRoutes;
+  /** /api/community: sign-in options, two-step sign-in, joining and profiles (plan 2). */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
+  community?: Hono<any, BlankSchema, '/'>;
   /** Where browsers send their error reports, allowed in the Content Security Policy's connect-src. */
   errorReportingOrigin?: string;
   reportError?: ReportError;
@@ -28,10 +34,10 @@ export interface Hw101Deps {
 
 /**
  * hw101.me (ADR 0009): the HW101 community site, served by the same process as hwdojo.com but as its
- * own app. It answers only its own pages and API: nothing of HWDOJO's (sign-in, admin, learning,
- * health) is reachable on this host.
+ * own app. It answers only its own pages and API: its own sign-in on the same Accounts (plan 2), and
+ * nothing of HWDOJO's (account, admin, learning, health) on this host.
  */
-export function createHw101App({ staticDir, canonicalHost, indexable = true, redirects = [], invite, errorReportingOrigin, reportError }: Hw101Deps) {
+export function createHw101App({ staticDir, canonicalHost, indexable = true, redirects = [], invite, auth, community, errorReportingOrigin, reportError }: Hw101Deps) {
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const errorPage = readFileSync(join(staticDir, '500.html'), 'utf8');
   const exact = new Map(redirects.filter((r) => !r.from.endsWith('/*')).map((r) => [r.from, r.to]));
@@ -63,6 +69,17 @@ export function createHw101App({ staticDir, canonicalHost, indexable = true, red
 
   if (!indexable) app.get('/robots.txt', (c) => c.text('User-agent: *\nDisallow: /\n'));
   if (invite) app.route('/api/invite', invite);
+  if (auth) {
+    // Better Auth's own admin endpoints are never exposed, as on hwdojo.com.
+    app.all('/api/auth/admin/*', (c) => c.json({ code: 'NOT_FOUND' }, 404));
+    app.use('/api/auth/*', async (c, next) => {
+      c.header('Cache-Control', 'no-store');
+      await next();
+    });
+    app.use('/api/auth/*', auth.guard);
+    app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
+  }
+  if (community) app.route('/api/community', community);
 
   const staticFiles = serveStatic({ root: staticDir });
   app.use('*', async (c, next) => {

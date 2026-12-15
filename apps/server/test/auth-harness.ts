@@ -1,13 +1,14 @@
 import type { ServerManifest } from '@hwdojo/content';
 import { fixedClock } from '@hwdojo/shared';
 import { createApp } from '../src/app.ts';
+import { createHw101App } from '../src/hw101/app.ts';
 import type { TurnstileVerifier } from '../src/auth/turnstile.ts';
 import { loadConfig } from '../src/config.ts';
 import type { Database } from '../src/db.ts';
 import type { Mailer } from '../src/email/mailer.ts';
 import { latestEmail } from '../src/email/sink.ts';
 import { createServices } from '../src/services.ts';
-import { makeStaticDir } from './static-fixture.ts';
+import { makeHw101StaticDir, makeStaticDir } from './static-fixture.ts';
 
 export const BASE_URL = 'http://localhost:4199';
 export const NOW = new Date('2026-12-01T10:00:00Z');
@@ -36,6 +37,41 @@ export async function authApp(
   const app = createApp({ ...services, staticDir: makeStaticDir() });
   return { app, config, clock };
 }
+
+export const HW101_URL = 'http://hw101.localhost:4199';
+
+/**
+ * Both sites from one set of services, as main.ts wires them (plan 2): `app` is hw101.me's app and
+ * `hwdojo` is hwdojo.com's, sharing the database, clock and two-step sign-in.
+ */
+export async function hw101App(
+  database: Database,
+  opts: { turnstile?: TurnstileVerifier; env?: Record<string, string>; mailer?: Mailer; staticDir?: string } = {},
+) {
+  const config = loadConfig({
+    APP_ENV: 'test',
+    DATABASE_URL: 'postgres://unused',
+    BASE_URL,
+    HW101_BASE_URL: HW101_URL,
+    MAIL_TRANSPORT: 'sink',
+    TERMS_VERSION: '2026-12-01',
+    ...opts.env,
+  });
+  const clock = fixedClock(NOW);
+  const { hw101, ...services } = await createServices(config, database, {
+    clock,
+    manifest: { contentSet: 'test', urls: [], paths: [], redirects: [], termsVersion: null, lessons: [], labs: [], pricing: { placeholder: true, checkoutOpen: false, plans: [] }, checkpoints: {} },
+    ...(opts.turnstile ? { turnstile: opts.turnstile } : {}),
+    ...(opts.mailer ? { mailer: opts.mailer } : {}),
+  });
+  const app = createHw101App({ staticDir: opts.staticDir ?? makeHw101StaticDir(), ...hw101 });
+  const hwdojo = createApp({ ...services, staticDir: makeStaticDir() });
+  return { app, hwdojo, config, clock };
+}
+
+/** A browser on hw101.me: its origin, and its own code email. */
+export const hw101Browser = (app: { request: (path: string, init?: RequestInit) => Response | Promise<Response> }, ip = '203.0.113.10') =>
+  new Browser(app, ip, { origin: HW101_URL, codeKind: 'hw101-sign-in-code' });
 
 /** A tiny cookie jar for driving the app like a browser. */
 export class Browser {

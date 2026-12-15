@@ -23,6 +23,11 @@ const status: Record<AccountError, 400 | 401 | 404 | 409 | 429> = {
   LAST_ADMIN: 409,
 };
 
+/** How two-step sign-in's errors are answered (also on hw101.me, community/routes.ts). */
+export const mfaStatus: Record<MfaError, 400 | 404 | 409 | 429> = { NOT_SET_UP: 409, ALREADY_ON: 409, NOT_ON: 409, WRONG_CODE: 400, LOCKED: 429 };
+/** An authenticator or backup code in a request body. */
+export const codeOf = async (c: { req: { json(): Promise<unknown> } }) => z.object({ code: z.string().trim().min(6).max(20) }).safeParse(await c.req.json().catch(() => null));
+
 /** /api/account/{settings, email, email/confirm, export, delete, marketing}: the signed-in Learner's own Account. */
 export function accountRoutes(
   service: AccountService,
@@ -73,8 +78,6 @@ export function accountRoutes(
   const mfa = opts.mfa;
   const rawSessionOf = opts.rawSessionOf;
   if (mfa && rawSessionOf) {
-    const mfaStatus: Record<MfaError, 400 | 404 | 409 | 429> = { NOT_SET_UP: 409, ALREADY_ON: 409, NOT_ON: 409, WRONG_CODE: 400, LOCKED: 429 };
-    const codeOf = async (c: { req: { json(): Promise<unknown> } }) => z.object({ code: z.string().trim().min(6).max(20) }).safeParse(await c.req.json().catch(() => null));
     app.get('/mfa', async (c) => c.json(await mfa.status(c.get('me').id)));
     app.post('/mfa/setup', async (c) => {
       const result = await mfa.setup(c.get('me').id);
