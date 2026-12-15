@@ -18,9 +18,9 @@ import { SUPPORT_ADDRESS } from '../contact/service.ts';
 export const SUPPORT_FROM = 'hwdojo support <support@mail.hwdojo.com>';
 export const STATES = ['new', 'replied', 'closed'] as const;
 export type State = (typeof STATES)[number];
-export type SupportError = 'NOT_FOUND' | 'EMPTY' | 'TOO_LONG' | 'SEND_FAILED';
+export type SupportError = 'NOT_FOUND' | 'EMPTY' | 'TOO_LONG' | 'SEND_FAILED' | 'HW101_MESSAGE';
 
-const TOPICS: Record<string, string> = { account: 'Account and sign-in', passes: 'Passes and payments', labs: 'Labs and Lessons', privacy: 'Privacy', other: 'Something else' };
+const TOPICS: Record<string, string> = { account: 'Account and sign-in', passes: 'Passes and payments', labs: 'Labs and Lessons', privacy: 'Privacy', other: 'Something else', invite: 'HW101: invite to an event' };
 
 export class Support {
   private readonly db: Db;
@@ -37,12 +37,12 @@ export class Support {
   /** The inbox, newest activity first, filtered by state. */
   async list(state: State | 'all' = 'new') {
     const rows = await this.db
-      .select({ id: contactMessages.id, email: contactMessages.email, topic: contactMessages.topic, message: contactMessages.message, state: contactMessages.state, createdAt: contactMessages.createdAt, lastActivityAt: contactMessages.lastActivityAt })
+      .select({ id: contactMessages.id, email: contactMessages.email, topic: contactMessages.topic, message: contactMessages.message, state: contactMessages.state, createdAt: contactMessages.createdAt, lastActivityAt: contactMessages.lastActivityAt, site: contactMessages.site })
       .from(contactMessages)
       .where(state === 'all' ? undefined : eq(contactMessages.state, state))
       .orderBy(desc(sql`coalesce(${contactMessages.lastActivityAt}, ${contactMessages.createdAt})`), desc(contactMessages.id))
       .limit(200);
-    return rows.map((r) => ({ id: r.id, email: r.email, topic: TOPICS[r.topic] ?? r.topic, preview: r.message.slice(0, 140), state: r.state as State, createdAt: r.createdAt.toISOString(), lastActivityAt: (r.lastActivityAt ?? r.createdAt).toISOString() }));
+    return rows.map((r) => ({ id: r.id, email: r.email, topic: TOPICS[r.topic] ?? r.topic, preview: r.message.slice(0, 140), state: r.state as State, createdAt: r.createdAt.toISOString(), lastActivityAt: (r.lastActivityAt ?? r.createdAt).toISOString(), site: r.site }));
   }
 
   async newCount(): Promise<number> {
@@ -96,6 +96,8 @@ export class Support {
     if (text.length > 10_000) return 'TOO_LONG';
     const [m] = await this.db.select().from(contactMessages).where(eq(contactMessages.id, id));
     if (!m) return 'NOT_FOUND';
+    // HW101 invites (ADR 0009) are answered from hello@hw101.me, never from HWDOJO's support@.
+    if (m.site === 'hw101') return 'HW101_MESSAGE';
     const now = this.clock.now();
     const email = await supportReplyEmail({ body: text, original: m.message, sentAt: formatDate(m.createdAt), topic: TOPICS[m.topic] ?? m.topic });
     try {

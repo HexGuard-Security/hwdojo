@@ -27,13 +27,15 @@ export default defineConfig({
   use: { baseURL },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'pnpm build && node apps/server/test/prepare-e2e-db.ts && node apps/server/src/main.ts',
+    command: 'pnpm build && pnpm build:hw101 && node apps/server/test/prepare-e2e-db.ts && node apps/server/src/main.ts',
     url: `${baseURL}/`,
     reuseExistingServer: !process.env.CI,
     env: {
       PORT: String(port),
       APP_ENV: 'test',
       BASE_URL: baseURL,
+      // hw101.me on the same server (ADR 0009), reached as hw101.localhost (e2e/hw101.spec.ts).
+      HW101_BASE_URL: `http://hw101.localhost:${port}`,
       MAIL_TRANSPORT: 'sink',
       TEST_SINK_TOKEN: E2E_SINK_TOKEN,
       // Take over opens after 3 s of quiet instead of 5 minutes (e2e/soft-lock.spec.ts).

@@ -63,6 +63,11 @@ log "Building the site"
 (cd apps/site && ASTRO_TELEMETRY_DISABLED=1 PUBLIC_TURNSTILE_SITE_KEY="${PUBLIC_TURNSTILE_SITE_KEY:-}" PUBLIC_SENTRY_DSN="$(public_sentry_dsn "$env")" pnpm exec astro build >/dev/null)
 node packages/content/src/leaks-cli.ts
 
+log "Building hw101.me"
+# hw101.me (ADR 0009): its own static build, served by the same server for the hw101.me host.
+(cd apps/hw101 && ASTRO_TELEMETRY_DISABLED=1 PUBLIC_TURNSTILE_SITE_KEY="${PUBLIC_TURNSTILE_SITE_KEY:-}" pnpm exec astro build >/dev/null)
+[ -f apps/hw101/dist/index.html ] || { echo "apps/hw101/dist/index.html is missing: refusing to deploy without hw101.me" >&2; exit 1; }
+
 log "Checking the build"
 built=$(node -p "require('./build/server-manifest.json').contentSet")
 [ "$built" = "$content_set" ] || { echo "the build's manifest says \"$built\", expected \"$content_set\": refusing to deploy" >&2; exit 1; }

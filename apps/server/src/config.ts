@@ -20,6 +20,8 @@ export interface Config {
   lockQuietMs?: number;
   /** Public origin, e.g. https://hwdojo.com. */
   baseUrl: string;
+  /** hw101.me (ADR 0009): its public origin, its host as requests name it (lowercase, no port) and its static build. */
+  hw101: { baseUrl: string; host: string; staticDir: string };
   authSecret: string;
   google?: { clientId: string; clientSecret: string };
   github?: { clientId: string; clientSecret: string };
@@ -54,6 +56,11 @@ function pair(env: NodeJS.ProcessEnv, prefix: string) {
   const clientId = env[`${prefix}_CLIENT_ID`];
   const clientSecret = env[`${prefix}_CLIENT_SECRET`];
   return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+}
+
+function hw101Settings(env: NodeJS.ProcessEnv, appEnv: AppEnv): Config['hw101'] {
+  const baseUrl = env.HW101_BASE_URL ?? (appEnv === 'production' ? 'https://hw101.me' : `http://hw101.localhost:${env.PORT ?? 4173}`);
+  return { baseUrl, host: new URL(baseUrl).hostname.toLowerCase(), staticDir: resolve(env.HW101_STATIC_DIR ?? resolve(import.meta.dirname, '../../hw101/dist')) };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -96,6 +103,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ...(env.MARKETING_RESEND_API_KEY ? { marketing: { resendApiKey: env.MARKETING_RESEND_API_KEY, ...(env.MARKETING_RESEND_WEBHOOK_SECRET ? { webhookSecret: env.MARKETING_RESEND_WEBHOOK_SECRET } : {}) } } : {}),
     ...(appEnv === 'test' && env.CONTENT_LOCK_QUIET_MS ? { lockQuietMs: Number(env.CONTENT_LOCK_QUIET_MS) } : {}),
     baseUrl: env.BASE_URL ?? `http://127.0.0.1:${env.PORT ?? 4173}`,
+    hw101: hw101Settings(env, appEnv),
     authSecret: deployed ? required(env, 'AUTH_SECRET') : (env.AUTH_SECRET ?? 'development-only-secret-not-for-deploys-000'),
     ...(google ? { google } : {}),
     ...(github ? { github } : {}),

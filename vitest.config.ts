@@ -18,6 +18,14 @@ export default defineConfig({
       },
       {
         test: {
+          name: 'hw101',
+          include: ['apps/hw101/test/**/*.test.ts'],
+          globalSetup: ['apps/hw101/test/build.ts'],
+          testTimeout: 30_000,
+        },
+      },
+      {
+        test: {
           name: 'integration',
           include: ['apps/server/test/**/*.test.ts'],
           globalSetup: ['apps/server/test/global-setup.ts'],

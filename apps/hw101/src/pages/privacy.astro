@@ -1,0 +1,21 @@
+---
+import PageHead from '../components/PageHead.astro';
+import Base from '../layouts/Base.astro';
+import { SITE } from '../data/site';
+---
+<Base title="Privacy" description="What hw101.me keeps about you, why, for how long, and who to ask about it." path="/privacy">
+  <PageHead label="Community" title="Privacy" lede="Short version: the public pages keep nothing about you, and the invite form keeps what you send for 12 months." />
+  <section class="wrap prose">
+    <h2>Who is responsible</h2>
+    <p>HW101 is run by HexGuard Security, which is responsible for the personal data on hw101.me. Its legal details are on <a href="https://hexguard.net/about">hexguard.net</a>. Questions go to <a href={`mailto:${SITE.email}`}>{SITE.email}</a>.</p>
+    <h2>Public pages</h2>
+    <p>Reading hw101.me sets no cookies and uses no analytics or advertising trackers. The site is served through Cloudflare, which handles your connection (and your IP address) to deliver pages and stop abuse.</p>
+    <h2>The invite form</h2>
+    <p>When you invite HW101 to an event, we keep your name, email address, the event details and your message, so the crew can read it and reply. We keep it for 12 months after the last message in the conversation, then delete it.</p>
+    <p>The form uses Cloudflare Turnstile to check you are not a bot. Turnstile runs only on that page.</p>
+    <h2>Elsewhere</h2>
+    <p>The Discord, X, Instagram and LinkedIn are run by those companies under their own privacy terms.</p>
+    <h2>Your rights</h2>
+    <p>You can ask to see, correct or delete what we keep about you. Write to <a href={`mailto:${SITE.email}`}>{SITE.email}</a>.</p>
+  </section>
+</Base>

@@ -644,7 +644,7 @@ export function adminRoutes(
       const parsed = z.object({ body: z.string().max(12_000) }).safeParse(await c.req.json().catch(() => null));
       if (!id || !parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
       const result = await support.reply(id, parsed.data.body, c.get('viewer').id);
-      return typeof result === 'string' ? c.json({ code: result }, result === 'NOT_FOUND' ? 404 : result === 'SEND_FAILED' ? 502 : 400) : c.json(result, 201);
+      return typeof result === 'string' ? c.json({ code: result }, result === 'NOT_FOUND' ? 404 : result === 'SEND_FAILED' ? 502 : result === 'HW101_MESSAGE' ? 409 : 400) : c.json(result, 201);
     });
     app.post('/support/:id{[0-9]+}/state', async (c) => {
       const id = supportId(c.req.param('id'));

@@ -1,0 +1,36 @@
+# Talks and workshops by crew and members, newest first on the page whatever the order here.
+- id: farsight-bh-asia-2027
+  title: "Farsight: Turning OSINT into Actionable Attack Surface Intelligence"
+  event: Black Hat Asia Arsenal
+  where: Singapore
+  date: 2027-02-28
+  speakers: ["Adlin Seedon D'Souza"]
+  link: "https://blackhat.com/asia/arsenal/schedule/index.html#farsight-turning-osint-into-actionable-attack-surface-intelligence-58775"
+- id: cloudrift-bh-eu-2026
+  title: "Cloudrift: Cloud Security Exposure & Trust Mapping Engine"
+  event: Black Hat Europe Arsenal
+  where: London
+  date: 2026-12-07
+  speakers: ["Adlin Seedon D'Souza"]
+  link: "https://blackhat.com/europe/arsenal/schedule/#cloudrift-cloud-security-exposure--trust-mapping-engine-55814"
+- id: cloudrift-sector-2026
+  title: "Cloudrift: Cloud Security Exposure & Trust Mapping Engine"
+  event: SecTor Arsenal
+  where: Toronto
+  date: 2026-10-06
+  speakers: ["Adlin Seedon D'Souza"]
+  link: "https://blackhat.com/sector/arsenal/schedule/#cloudrift-cloud-security-exposure-amp-trust-mapping-engine-54871"
+- id: farsight-defcon-34
+  title: "Farsight: Turning OSINT into Actionable Attack Surface Intelligence"
+  event: DEF CON 34, AppSec Village
+  where: Las Vegas
+  date: 2026-08-07
+  speakers: ["Adlin Seedon D'Souza"]
+  link: "https://www.appsecvillage.com/events/dc-2026/farsight-turning-osint-into-actionable-attack-surface-intelligence-1206456"
+- id: farsight-sector-2025
+  title: "Farsight: CLI-Based Recon and Threat Intelligence Framework"
+  event: SecTor Arsenal
+  where: Toronto
+  date: 2025-09-30
+  speakers: ["Adlin Seedon D'Souza"]
+  link: "https://blackhat.com/sector/arsenal/schedule/index.html#farsight-cli-based-recon-and-threat-intelligence-framework-47707"

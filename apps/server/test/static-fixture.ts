@@ -16,3 +16,16 @@ export function makeStaticDir(): string {
   writeFileSync(join(dir, '_astro', 'app.abc123.js'), 'console.log(1)');
   return dir;
 }
+
+/** A minimal stand-in for the hw101 Astro build output. */
+export function makeHw101StaticDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'hw101-static-'));
+  writeFileSync(join(dir, 'index.html'), '<!doctype html><title>HW101</title><h1>HW101 home</h1>');
+  writeFileSync(join(dir, '404.html'), '<!doctype html><title>Not found · HW101</title><h1>HW101 not found</h1>');
+  writeFileSync(join(dir, '500.html'), '<!doctype html><title>Something went wrong · HW101</title><h1>HW101 error</h1>');
+  mkdirSync(join(dir, 'villages'));
+  writeFileSync(join(dir, 'villages', 'index.html'), '<!doctype html><title>Villages · HW101</title><h1>Villages</h1>');
+  mkdirSync(join(dir, '_astro'));
+  writeFileSync(join(dir, '_astro', 'a.js'), 'console.log(1)');
+  return dir;
+}

@@ -1,0 +1,22 @@
+---
+import PageHead from '../components/PageHead.astro';
+import Base from '../layouts/Base.astro';
+import { SITE } from '../data/site';
+---
+<Base title="Code of conduct" description="How we treat each other at HW101: at the villages, on the Discord and on the forum." path="/code-of-conduct">
+  <PageHead label="Community" title="Code of conduct" lede="HW101 is for anyone who wants to hack hardware with other people. These rules keep it that way." />
+  <section class="wrap prose">
+    <p>They apply everywhere HW101 meets: at our villages, on the Discord, on the forum and anywhere else we gather.</p>
+    <h2>Be kind</h2>
+    <p>Everyone was a beginner once. Answer the question someone asked, not the one you wish they had. Nobody gets laughed at for a cold solder joint.</p>
+    <h2>No harassment</h2>
+    <p>No insults, threats, slurs, unwanted contact or sexual content, and no picking on anyone for who they are. That includes jokes.</p>
+    <h2>Hack what you own, or are allowed to</h2>
+    <p>Share techniques freely, but don't attack devices, networks or people without permission, and don't post other people's private data.</p>
+    <h2>No selling</h2>
+    <p>Showing off something you built is welcome. Advertising, recruiting spam and affiliate links are not.</p>
+    <h2>If something is wrong</h2>
+    <p>At a village, tell any crew member. Online, use the report button where there is one, or write to <a href={`mailto:${SITE.email}`}>{SITE.email}</a>. We read every report and keep the reporter's name to ourselves.</p>
+    <p>The crew may remove posts or messages, and ask people to leave a village or the online spaces, for a while or for good.</p>
+  </section>
+</Base>

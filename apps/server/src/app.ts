@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { sitePolicy } from './csp.ts';
+import { secureHeaderOptions } from './csp.ts';
 import { type Clock, type HealthResponse, RETRY_HREF_PLACEHOLDER, systemClock } from '@hwdojo/shared';
 import { type Context, Hono, type MiddlewareHandler, type Next } from 'hono';
 import type { BlankSchema } from 'hono/types';
@@ -98,22 +98,12 @@ async function withNotice(res: Response, text: string | null): Promise<Response>
 }
 
 export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, staffOf, benchAccess, authoring, marketing, account, siteNotice, contact, resendWebhook, marketingWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
-  const contentSecurityPolicy = sitePolicy(errorReportingOrigin);
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const errorPage = readFileSync(join(staticDir, '500.html'), 'utf8');
   const app = new Hono<AppEnv>();
 
-  // strict-origin-when-cross-origin (the browser default): other sites get only our origin, never full URLs;
-  // with no-referrer, same-origin form posts would arrive with "Origin: null" and fail the Origin check.
-  // Permissions-Policy: hwdojo uses none of the device features, so no page (or anything injected
-  // into one) may ask for them. Payment stays allowed for a provider's checkout.
-  app.use(
-    secureHeaders({
-      contentSecurityPolicy,
-      referrerPolicy: 'strict-origin-when-cross-origin',
-      permissionsPolicy: { camera: [], microphone: [], geolocation: [], usb: [], serial: [], bluetooth: [], hid: [], midi: [], browsingTopics: [] },
-    }),
-  );
+  // The same headers on every site this server answers for (csp.ts).
+  app.use(secureHeaders(secureHeaderOptions(errorReportingOrigin)));
   app.use(async (c, next) => {
     c.set('clock', clock);
     await next();
@@ -133,7 +123,8 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
     if (path.length > 1 && path.endsWith('/')) path = path.replace(/\/+$/, '') || '/';
     if (/^\/(paths|labs)(\/|$)/i.test(path)) path = path.toLowerCase();
     path = moved.get(path) ?? path;
-    return path === url.pathname ? next() : c.redirect(`${path}${url.search}`, 301);
+    // A redirect never starts with "//": browsers would read "//evil.example" as another site.
+    return path === url.pathname ? next() : c.redirect(`${path.replace(/^\/{2,}/, '/')}${url.search}`, 301);
   });
 
   if (!indexable) {

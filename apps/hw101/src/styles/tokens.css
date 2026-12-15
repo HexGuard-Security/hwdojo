@@ -1,0 +1,47 @@
+/* HW101 on the HexGuard brand kit (HexGuard-Security/hexguard-brand tokens/colors.css): Void page,
+   Ink surfaces, Bone text, Signal accent, Stone greys. Dark only. Fonts are self-hosted. */
+
+@font-face {
+  font-family: 'Archivo';
+  src: url('/fonts/archivo.woff2') format('woff2');
+  font-weight: 400 800;
+  font-stretch: 75% 100%;
+  font-display: optional;
+}
+@font-face {
+  font-family: 'Archivo Fallback';
+  src: local('Arial'), local('Helvetica'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 99.27%;
+  ascent-override: 88.44%;
+  descent-override: 21.15%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/ibm-plex-mono-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/ibm-plex-mono-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --hg-void: #000000; /* page background: pitch black */
+  --hg-ink: #121212; /* raised surfaces: cards, header, panels */
+  --hg-bone: #ede9e1;
+  --hg-signal: #ff5a1f;
+  --hg-stone-dark: #4d4840;
+  --hg-stone-light: #a39c90;
+  --hg-line: #34312c;
+
+  --hg-font-text: 'Archivo', 'Archivo Fallback', system-ui, sans-serif;
+  --hg-font-mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+
+  --wrap: 72rem;
+  --gutter: clamp(1.25rem, 4vw, 2.5rem);
+}

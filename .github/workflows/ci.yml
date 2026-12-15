@@ -56,10 +56,13 @@ jobs:
       - run: pnpm lint
       - run: pnpm test:unit
       - run: pnpm test:content
+      - run: pnpm test:hw101
       - run: pnpm test:integration
       - run: pnpm squawk
       - name: Production content build
         run: CONTENT_SET=production pnpm build
+      - name: hw101 build
+        run: pnpm build:hw101
       - name: Release scan (no Draft or Fixture pages, no mail sink)
         run: node packages/content/src/release-scan-cli.ts
       # The browser suite (pnpm test:e2e, ~5 min) runs locally before every pull request, not here.

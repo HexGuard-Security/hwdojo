@@ -1,0 +1,116 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--hg-void);
+  color: var(--hg-bone);
+  font-family: var(--hg-font-text);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+a {
+  color: inherit;
+  text-decoration-color: var(--hg-signal);
+  text-underline-offset: 0.2em;
+}
+a:hover {
+  color: var(--hg-signal);
+}
+:focus-visible {
+  outline: 3px solid var(--hg-signal);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+.wrap {
+  max-width: var(--wrap);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+.display {
+  font-family: var(--hg-font-text);
+  font-stretch: 75%;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 0.95;
+}
+.label {
+  font-family: var(--hg-font-mono);
+  font-weight: 500;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  color: var(--hg-stone-light);
+}
+.muted {
+  color: var(--hg-stone-light);
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.8em 1.2em;
+  border: 1px solid var(--hg-bone);
+  font-family: var(--hg-font-mono);
+  font-weight: 500;
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  text-decoration: none;
+}
+.button.primary {
+  background: var(--hg-signal);
+  border-color: var(--hg-signal);
+  color: var(--hg-void);
+}
+.button.primary:hover {
+  background: var(--hg-bone);
+  border-color: var(--hg-bone);
+  color: var(--hg-void);
+}
+.panel {
+  background: var(--hg-ink);
+  border: 1px solid var(--hg-line);
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+.skip {
+  position: absolute;
+  left: -999px;
+}
+.skip:focus {
+  left: 1rem;
+  top: 1rem;
+  z-index: 10;
+  background: var(--hg-signal);
+  color: var(--hg-void);
+  padding: 0.5rem 1rem;
+}
+.prose {
+  max-width: 42rem;
+}
+.prose h2 {
+  font-size: 1.5rem;
+  margin-top: 2.5rem;
+}
+.prose li + li {
+  margin-top: 0.4rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

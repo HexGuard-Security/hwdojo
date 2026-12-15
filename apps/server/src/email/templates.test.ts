@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMAIL_PREVIEWS } from './previews.ts';
-import { DARK_CSS, EMAIL_LOGO } from './templates.ts';
+import { DARK_CSS, EMAIL_LOGO, inviteForwardEmail } from './templates.ts';
 
 // Every template's subject, plain-text part and HTML part, as sent. Review snapshot diffs like copy changes.
 describe('email templates', () => {
@@ -34,5 +34,29 @@ describe('email templates', () => {
   it('the dark-mode block covers the page, React Email’s inner table, the card, text and the code panel', () => {
     for (const selector of ['.b>table>tbody>tr>td', '.card{', '.t,', '.m{', '.code{']) expect(DARK_CSS).toContain(selector);
     expect(DARK_CSS).toContain('#121212');
+  });
+});
+
+// hw101.me's "Invite HW101" forward (ADR 0009): HW101's own plain frame, never HWDOJO's.
+describe('the HW101 invite email', () => {
+  const invite = () =>
+    inviteForwardEmail({ from: 'riya@example.org', name: 'Riya <script>', event: 'NullCon & friends', when: 'March 2027', where: '', message: 'Two days,\n<b>60 people</b>.', id: 7 });
+
+  it('is stable', async () => {
+    const email = await invite();
+    expect(email.subject).toMatchSnapshot('subject');
+    expect(email.text).toMatchSnapshot('text');
+    expect(email.html).toMatchSnapshot('html');
+  });
+
+  it('names the event, escapes what the organiser wrote, and carries nothing of HWDOJO or anyone else', async () => {
+    const email = await invite();
+    expect(email.subject).toBe('HW101 invite: NullCon & friends');
+    expect(email.text).toContain('Where: not given');
+    expect(email.html).toContain('Riya &lt;script&gt;');
+    expect(email.html).toContain('&lt;b&gt;60 people&lt;/b&gt;');
+    expect(email.html).not.toContain('<script');
+    expect(email.html.toLowerCase()).not.toContain('hwdojo');
+    expect(email.html).not.toMatch(/\b(src|href)="https?:/);
   });
 });

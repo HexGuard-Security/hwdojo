@@ -1,0 +1,75 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { iso, longDate, news } from '../../lib/content';
+
+export async function getStaticPaths() {
+  return (await news()).map((post) => ({ params: { slug: post.id }, props: { post } }));
+}
+const { post } = Astro.props;
+const { Content } = await render(post);
+const d = post.data;
+---
+<Base title={d.title} description={d.summary} path={`/news/${post.id}`}>
+  <article class="wrap post" data-write-up={d.writeUp ? "" : undefined}>
+    <header>
+      <p class="label">
+        {d.writeUp ? 'Write-up' : 'News'} · <time datetime={iso(d.date)}>{longDate(d.date)}</time>{d.author && <> · by {d.author}</>}
+      </p>
+      <h1 class="display">{d.title}</h1>
+      {d.writeUp && <p class="muted note">Written by a member for the Seasides 2025 village, kept here as it was published.</p>}
+    </header>
+    {d.cover && <img class="cover" src={d.cover.src} alt={d.cover.alt} />}
+    <div class="prose">
+      <Content />
+    </div>
+    <p class="back"><a href="/news">← All news</a></p>
+  </article>
+</Base>
+<style>
+  .post {
+    padding-top: clamp(3rem, 8vw, 5rem);
+  }
+  h1 {
+    font-size: clamp(2.25rem, 5.5vw, 4rem);
+    margin: 0.75rem 0 1rem;
+    max-width: 22ch;
+  }
+  .note {
+    font-size: 0.95rem;
+  }
+  .cover {
+    margin: 2rem 0;
+    max-height: 26rem;
+    width: auto;
+    border: 1px solid var(--hg-line);
+  }
+  .prose :global(img) {
+    margin: 1.5rem 0;
+    border: 1px solid var(--hg-line);
+  }
+  .prose :global(pre) {
+    background: var(--hg-ink);
+    border: 1px solid var(--hg-line);
+    padding: 1rem;
+    overflow-x: auto;
+    font-family: var(--hg-font-mono);
+    font-size: 0.9rem;
+  }
+  .prose :global(code) {
+    font-family: var(--hg-font-mono);
+  }
+  .prose :global(table) {
+    border-collapse: collapse;
+    display: block;
+    overflow-x: auto;
+  }
+  .prose :global(th),
+  .prose :global(td) {
+    border: 1px solid var(--hg-line);
+    padding: 0.4rem 0.6rem;
+  }
+  .back {
+    margin-top: 3rem;
+  }
+</style>

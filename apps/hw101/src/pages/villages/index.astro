@@ -1,0 +1,66 @@
+---
+import PageHead from '../../components/PageHead.astro';
+import Base from '../../layouts/Base.astro';
+import { villageDates, villages } from '../../lib/content';
+
+const all = await villages();
+---
+<Base title="Villages" description="Every HW101 hardware hacking village, newest first: the conference, the dates, what we ran and who was there." path="/villages">
+  <PageHead label="Villages" title="Every village we've run" lede="Benches, badges, games and talks, set up for a few days inside someone else's conference." />
+  <section class="wrap">
+    <ol class="list">
+      {all.map((v) => (
+        <li>
+          <a class="row" href={`/villages/${v.id}`}>
+            <span class="when label">{villageDates(v.data)}</span>
+            <span class="what">
+              <span class="name display">{v.data.conference} {v.data.year}</span>
+              <span class="muted">{v.data.summary}</span>
+            </span>
+            {v.data.badge && <img src={v.data.badge.src} alt="" width="96" height="96" loading="lazy" />}
+          </a>
+        </li>
+      ))}
+    </ol>
+  </section>
+</Base>
+<style>
+  .list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    border-top: 1px solid var(--hg-line);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 12rem 1fr auto;
+    gap: 1.5rem;
+    align-items: center;
+    padding: 1.75rem 0;
+    border-bottom: 1px solid var(--hg-line);
+    text-decoration: none;
+  }
+  .row:hover .name {
+    color: var(--hg-signal);
+  }
+  .what {
+    display: grid;
+    gap: 0.4rem;
+  }
+  .name {
+    font-size: clamp(2rem, 4vw, 3rem);
+  }
+  img {
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+  }
+  @media (max-width: 40rem) {
+    .row {
+      grid-template-columns: 1fr;
+    }
+    img {
+      display: none;
+    }
+  }
+</style>
