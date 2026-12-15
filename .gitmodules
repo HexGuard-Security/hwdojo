@@ -1,3 +1,8 @@
 [submodule "content/labs"]
 	path = content/labs
 	url = https://github.com/HexGuard-Security/hwdojo-labs.git
+[submodule "apps/hw101"]
+	path = apps/hw101
+	url = https://github.com/HexGuard-Security/hw101.git
+	branch = main
+	shallow = true

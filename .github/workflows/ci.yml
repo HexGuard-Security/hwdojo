@@ -46,6 +46,16 @@ jobs:
           ssh-key: ${{ secrets.LABS_DEPLOY_KEY }}
           token: ${{ secrets.LABS_TOKEN || github.token }}
           fetch-depth: 0
+      # hw101.me's site is the public submodule apps/hw101 (HexGuard-Security/hw101), fetched at the
+      # commit this one pins.
+      - id: hw101
+        run: echo "sha=$(git rev-parse HEAD:apps/hw101)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        with:
+          repository: HexGuard-Security/hw101
+          ref: ${{ steps.hw101.outputs.sha }}
+          path: apps/hw101
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
