@@ -68,6 +68,29 @@ export const sessions = pgTable(
 );
 
 /**
+ * A Member of HW101 (hw101.me, plan 2): an Account that joined the community by choosing a handle
+ * and accepting HW101's Code of Conduct. Joining never touches HWDOJO's Terms or marketing consent.
+ * Leaving HW101 deletes the row and keeps the Account; deleting the Account deletes it too.
+ */
+export const communityMembers = pgTable('community_members', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  /** Lowercase, 3–24 of a-z 0-9 _ - (community/handle.ts). */
+  handle: text('handle').notNull().unique(),
+  displayName: text('display_name').notNull(),
+  bio: text('bio').notNull().default(''),
+  /** Up to 4 https links. */
+  links: jsonb('links').$type<string[]>().notNull().default([]),
+  /** The Code of Conduct accepted on joining (its date), and when. */
+  cocVersion: text('coc_version').notNull(),
+  cocAcceptedAt: timestamp('coc_accepted_at', { withTimezone: true }).notNull(),
+  /** When the Member confirmed they are 18 or over. */
+  adultConfirmedAt: timestamp('adult_confirmed_at', { withTimezone: true }).notNull(),
+  joinedAt: timestamp('joined_at', { withTimezone: true }).notNull(),
+});
+
+/**
  * Two-step sign-in (an authenticator app, TOTP): one row per Account that has started setting it up.
  * Secrets are encrypted with a key derived from the auth secret; backup codes are stored hashed.
  */
