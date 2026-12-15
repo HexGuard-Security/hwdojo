@@ -1458,6 +1458,10 @@ export const en = {
   'signIn.twoStepCancel': 'Sign Out and Start Again',
   'signIn.error.twoStep': 'That code didn’t work. Check the time on your phone and try the newest code, or use a backup code.',
   'signIn.error.locked': 'Too many wrong codes. Wait 15 minutes, then try again.',
+  'signIn.termsStep': 'You made your Account on hw101.me. Before you use hwdojo, read and accept our {terms} and {privacy}, and confirm you are 18 or over.',
+  'signIn.termsAccept': 'Accept and Continue',
+  'signIn.termsCancel': 'Sign Out',
+  'signIn.error.termsChanged': 'Our Terms changed a moment ago. Reload the page to read the new ones.',
 
   'callout.note': 'Note',
   'callout.warning': 'Warning',

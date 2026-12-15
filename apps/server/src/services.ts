@@ -8,7 +8,7 @@ import { sendCodeGuard } from './auth/guard.ts';
 import { Mfa } from './auth/mfa.ts';
 import { parseRoles } from './admin/roles.ts';
 import { isStaff } from '@hwdojo/shared/admin-access';
-import { mfaGate, type RawSession } from './auth/mfa-gate.ts';
+import { mfaGate, type RawSession, termsGate } from './auth/mfa-gate.ts';
 import { every } from 'hono/combine';
 import { cloudflareTurnstile, skipTurnstile, type TurnstileVerifier } from './auth/turnstile.ts';
 import type { Config } from './config.ts';
@@ -26,6 +26,7 @@ import { MetricsReport } from './metrics/report.ts';
 import { ingestOrigin, sentryReporter } from './monitoring.ts';
 import { accountRoutes } from './account/routes.ts';
 import { AccountService } from './account/service.ts';
+import { acceptTerms, hasTerms } from './account/terms.ts';
 import { noticeActive } from '@hwdojo/content';
 import { adminRoutes } from './admin/routes.ts';
 import { MarketingConsent } from './marketing/consent.ts';
@@ -101,12 +102,14 @@ export async function createServices(
   // A new Account accepts the Terms in effect in this build (content/legal/terms/<date>.md).
   const auth = createAuth({ db: database.db, config: { ...config, termsVersion: manifest.termsVersion ?? config.termsVersion }, mailer, clock });
 
-  // A session waiting for its authenticator code (two-step sign-in) isn't signed in anywhere.
+  // A session waiting for its authenticator code (two-step sign-in) isn't signed in anywhere. Nor, on
+  // hwdojo.com, is an Account made on hw101.me until it accepts HWDOJO's Terms (plan 2).
   const rawSessionOf = async (request: Request) => (await auth.api.getSession({ headers: request.headers })) as RawSession | null;
   const sessionOf = async (request: Request) => {
     const session = await rawSessionOf(request);
-    return session && !session.session.mfaPending ? session : null;
+    return session && !session.session.mfaPending && hasTerms(session.user as { termsVersion?: string | null }) ? session : null;
   };
+  const termsVersion = manifest.termsVersion ?? config.termsVersion;
   const mfa = new Mfa(database.db, config.authSecret, clock);
   const accountOf = async (request: Request) => {
     const session = await sessionOf(request);
@@ -154,7 +157,11 @@ export async function createServices(
     ...(config.appEnv === 'production' ? { canonicalHost: new URL(config.baseUrl).hostname } : {}),
     auth: {
       handler: (req) => auth.handler(req),
-      guard: every(mfaGate(rawSessionOf), sendCodeGuard({ db: database.db, turnstile, clock, skipTurnstileForTestAddresses: config.appEnv !== 'production' })),
+      guard: every(
+        mfaGate(rawSessionOf),
+        termsGate(rawSessionOf, (user) => hasTerms(user as { termsVersion?: string | null })),
+        sendCodeGuard({ db: database.db, turnstile, clock, skipTurnstileForTestAddresses: config.appEnv !== 'production' }),
+      ),
     },
     learning: learningRoutes(new Learning(database.db, manifest, clock), { userIdOf, origin: config.baseUrl }),
     labs: labRoutes(manifest, {
@@ -252,6 +259,7 @@ export async function createServices(
       origin: config.baseUrl,
       mfa,
       rawSessionOf,
+      terms: { version: termsVersion, accept: (userId, version) => acceptTerms(database.db, userId, version, clock.now()) },
       async meOf(request) {
         const session = await sessionOf(request);
         return session ? { id: session.user.id, sessionCreatedAt: new Date(session.session.createdAt) } : null;
