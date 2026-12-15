@@ -26,3 +26,16 @@ export const policyHeader = (policy: ContentSecurityPolicy) =>
   Object.entries(policy)
     .map(([k, v]) => `${k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)} ${v.join(' ')}`)
     .join('; ');
+
+/**
+ * The response headers every site on this server sends (hwdojo.com and hw101.me): the policy above,
+ * strict-origin-when-cross-origin (the browser default: other sites get only our origin, never full
+ * URLs; with no-referrer, same-origin form posts would arrive with "Origin: null" and fail the Origin
+ * check), and no device features for any page (or anything injected into one). Payment stays
+ * allowed for a provider's checkout.
+ */
+export const secureHeaderOptions = (errorReportingOrigin?: string) => ({
+  contentSecurityPolicy: sitePolicy(errorReportingOrigin),
+  referrerPolicy: 'strict-origin-when-cross-origin',
+  permissionsPolicy: { camera: [], microphone: [], geolocation: [], usb: [], serial: [], bluetooth: [], hid: [], midi: [], browsingTopics: [] },
+});
