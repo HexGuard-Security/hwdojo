@@ -1,9 +1,9 @@
 /**
  * Who may use which part of the admin (spec #139, ticket #141). The server enforces it on every
  * admin endpoint; the admin sidebar shows only the sections a viewer may use. Everyone is a
- * Learner; these roles are on top of that.
+ * Learner; these roles are on top of that. A Moderator looks after the HW101 forum on hw101.me (plan 3a).
  */
-export const ROLES = ['admin', 'editor', 'reviewer'] as const;
+export const ROLES = ['admin', 'editor', 'reviewer', 'moderator'] as const;
 export type Role = (typeof ROLES)[number];
 
 export function parseRoles(stored: string | null | undefined): Role[] {
