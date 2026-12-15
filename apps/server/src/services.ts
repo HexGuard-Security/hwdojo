@@ -17,6 +17,7 @@ import { contactRoutes } from './contact/routes.ts';
 import { inviteRoutes } from './hw101/invite.ts';
 import { communityRoutes } from './community/routes.ts';
 import { Community, loadCommunityInfo } from './community/service.ts';
+import { Forum } from './community/forum.ts';
 import type { Hono } from 'hono';
 import { Contact } from './contact/service.ts';
 import { resendWebhookRoutes, suppressUndeliverable } from './email/deliverability.ts';
@@ -306,6 +307,7 @@ export async function createServices(
       community,
       turnstile,
       now: () => clock.now().getTime(),
+      forum: new Forum(database.db, clock),
     }),
   };
   return { ...deps, hw101 };
