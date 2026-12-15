@@ -1,0 +1,117 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE } from '../data/site';
+
+const pillars = [
+  { n: '01', title: 'Villages', text: 'A corner of a conference turned into a hardware lab: benches, irons, logic analysers and people who will show you how.' },
+  { n: '02', title: 'Badges', text: 'Every village has its own badge. You build it, solder it, flash it, and then you find out what else it can do.' },
+  { n: '03', title: 'Games', text: 'Hardware CTFs, puzzles hidden in boards, and the odd GeoGuessr tournament. Prizes are mostly glory.' },
+  { n: '04', title: 'Talks', text: 'Teardowns, firmware, fault injection and radio, from people who did the work and are happy to share it.' },
+];
+---
+<Base
+  title="The hardware hacking community"
+  description="HW101 is a community of hardware hackers. Villages, badges and games at conferences, and the conversation between them. Started at Seasides."
+  path="/"
+>
+  <section class="hero">
+    <div class="wrap">
+      <p class="label">HW101 · Started at Seasides</p>
+      <h1 class="display">The hardware hacking community</h1>
+      <p class="lede">Villages, badges and games at conferences. The conversation between them happens here.</p>
+      <div class="actions">
+        <a class="button primary" href="/villages">See the villages</a>
+        <a class="button" href={SITE.discord}>Join the Discord</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap pillars" aria-labelledby="what">
+    <h2 id="what" class="label">What we do</h2>
+    <ol>
+      {pillars.map((p) => (
+        <li class="panel">
+          <span class="num">{p.n}</span>
+          <h3 class="display">{p.title}</h3>
+          <p class="muted">{p.text}</p>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <slot name="latest" />
+
+  <section class="wrap invite">
+    <div class="panel invite-panel">
+      <div>
+        <p class="label">Running a conference?</p>
+        <h2 class="display">Bring HW101 to your event</h2>
+        <p class="muted">We bring the benches, the badges and the crew. You bring a room and some power strips.</p>
+      </div>
+      <a class="button primary" href="/invite">Invite us</a>
+    </div>
+  </section>
+</Base>
+<style>
+  .hero {
+    padding-block: clamp(4rem, 12vw, 9rem) clamp(3rem, 8vw, 6rem);
+    border-bottom: 1px solid var(--hg-line);
+    background-image: radial-gradient(circle at 1px 1px, var(--hg-line) 1px, transparent 0);
+    background-size: 24px 24px;
+  }
+  h1 {
+    font-size: clamp(3.25rem, 10vw, 8rem);
+    max-width: 12ch;
+    margin: 1rem 0 1.5rem;
+  }
+  .lede {
+    font-size: clamp(1.15rem, 2.2vw, 1.4rem);
+    max-width: 34rem;
+    margin: 0 0 2rem;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .pillars {
+    margin-top: 4rem;
+  }
+  .pillars ol {
+    list-style: none;
+    padding: 0;
+    margin: 1rem 0 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 1px;
+    background: var(--hg-line);
+    border: 1px solid var(--hg-line);
+  }
+  .pillars li {
+    border: 0;
+  }
+  .num {
+    font-family: var(--hg-font-mono);
+    color: var(--hg-signal);
+    font-size: 0.875rem;
+  }
+  h3 {
+    font-size: 2rem;
+    margin: 0.5rem 0 0.75rem;
+  }
+  .invite {
+    margin-top: 4rem;
+  }
+  .invite-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    border-left: 4px solid var(--hg-signal);
+  }
+  .invite h2 {
+    font-size: clamp(2rem, 4vw, 3rem);
+    margin: 0.5rem 0;
+  }
+</style>
