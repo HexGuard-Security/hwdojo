@@ -1,5 +1,6 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import type { Clock } from '@hwdojo/shared';
+import { removeWritings } from '../community/forum.ts';
 import { and, asc, count, eq, gte, ilike, like, ne, or, sql } from 'drizzle-orm';
 import { parseRoles } from '../admin/roles.ts';
 import { EMAIL_LIMITS } from '../auth/guard.ts';
@@ -215,6 +216,8 @@ export class AccountService {
         const admins = await tx.select({ role: users.role }).from(users).where(ilike(users.role, '%admin%'));
         if (admins.filter((a) => parseRoles(a.role).includes('admin')).length <= 1) return 'LAST_ADMIN' as const;
       }
+      // The HW101 forum: their posts lose their text and author, and threads stay readable (plan 3a).
+      await removeWritings(tx, userId);
       await tx.delete(users).where(eq(users.id, userId));
       await tx.delete(emailCodeRequests).where(eq(emailCodeRequests.email, u.email));
       await tx.delete(verifications).where(or(like(verifications.identifier, `%${u.email.replace(/[%_\\]/g, (c) => `\\${c}`)}`), eq(verifications.identifier, changeId(userId))));

@@ -1,6 +1,9 @@
 import type { Clock } from '@hwdojo/shared';
 import { and, count, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
 import type { Db } from '../db.ts';
+
+/** A database or a transaction on it. */
+type Tx = Pick<Db, 'update'>;
 import { communityMembers, communitySuspensions, forumPosts, forumReports, forumThreads } from '../schema.ts';
 import { categoryBySlug } from './categories.ts';
 import { renderMarkdown } from './markdown.ts';
@@ -207,3 +210,13 @@ export class Forum {
   }
 }
 
+
+/**
+ * A Member leaves HW101, or deletes their Account (plan 3a): every post they wrote keeps its place
+ * in its thread with its text and author removed ("deleted member"), and their threads keep their
+ * titles and others' replies. Run inside the leaving or deleting transaction.
+ */
+export async function removeWritings(tx: Tx, userId: string): Promise<void> {
+  await tx.update(forumPosts).set({ body: '', bodyHtml: '', linkCount: 0, authorId: null }).where(eq(forumPosts.authorId, userId));
+  await tx.update(forumThreads).set({ authorId: null }).where(eq(forumThreads.authorId, userId));
+}
