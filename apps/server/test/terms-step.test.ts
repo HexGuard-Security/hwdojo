@@ -60,6 +60,16 @@ describe('HWDOJO\'s Terms for an Account made on hw101.me', () => {
     expect(await (await learner.fetch('/api/account/terms')).json()).toEqual({ version: '2026-12-01', accepted: true });
   });
 
+  it('can download its data, and delete the Account, without accepting', async () => {
+    const { learner, email } = await madeOnHw101();
+    const exported = await learner.fetch('/api/account/export');
+    expect(exported.status).toBe(200);
+    expect(await exported.json()).toMatchObject({ account: { email, termsVersion: null } });
+    const deleted = await learner.fetch('/api/account/delete', { method: 'POST', json: { confirm: 'DELETE' } });
+    expect(deleted.status).toBe(200);
+    expect(await database.current.db.select().from(users).where(eq(users.email, email))).toEqual([]);
+  });
+
   it('can still sign out', async () => {
     const { learner } = await madeOnHw101();
     expect((await learner.fetch('/api/auth/sign-out', { method: 'POST', json: {} })).status).toBe(200);

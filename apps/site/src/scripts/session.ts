@@ -24,9 +24,12 @@ export async function lookupSession(fetcher: typeof fetch = fetch): Promise<Sess
   }
 }
 
+/** Pages an Account without HWDOJO's Terms may open: sign-in itself, the policies it is asked to accept, and help. */
+const OPEN_WITHOUT_TERMS = /^\/(sign-in|legal|contact|account-deleted)(\/|\?|$)/;
+
 /** Where an Account without HWDOJO's Terms is sent from this page (path and query), or null to stay. */
 export function termsStep(state: SessionState, here: string): string | null {
-  if (state.kind !== 'terms' || here === '/sign-in' || here.startsWith('/sign-in?')) return null;
+  if (state.kind !== 'terms' || OPEN_WITHOUT_TERMS.test(here)) return null;
   return `/sign-in?step=terms&next=${encodeURIComponent(here)}`;
 }
 

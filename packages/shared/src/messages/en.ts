@@ -1462,6 +1462,8 @@ export const en = {
   'signIn.termsAccept': 'Accept and Continue',
   'signIn.termsCancel': 'Sign Out',
   'signIn.error.termsChanged': 'Our Terms changed a moment ago. Reload the page to read the new ones.',
+  'signIn.termsRather': 'Rather not? You can {export} or delete your Account without accepting.',
+  'signIn.termsExport': 'download your data',
 
   'callout.note': 'Note',
   'callout.warning': 'Warning',

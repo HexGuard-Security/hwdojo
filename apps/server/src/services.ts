@@ -265,6 +265,10 @@ export async function createServices(
         const session = await sessionOf(request);
         return session ? { id: session.user.id, sessionCreatedAt: new Date(session.session.createdAt) } : null;
       },
+      async signedInOf(request) {
+        const session = await rawSessionOf(request);
+        return session && !session.session.mfaPending ? { id: session.user.id, sessionCreatedAt: new Date(session.session.createdAt) } : null;
+      },
     }),
     contact: contactRoutes({ contact: new Contact(database.db, mailer, clock), turnstile, origin: config.baseUrl, now: () => clock.now().getTime(), accountOf }),
     ...(config.mail.resendWebhookSecret ? { resendWebhook: resendWebhookRoutes({ db: database.db, secret: config.mail.resendWebhookSecret }) } : {}),

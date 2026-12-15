@@ -36,6 +36,8 @@ export function accountRoutes(
     clock: Clock;
     origin: string;
     meOf(request: Request): Promise<Me | null>;
+    /** As meOf, but also an Account that hasn't accepted HWDOJO's Terms yet (plan 2): for export and delete. */
+    signedInOf?(request: Request): Promise<Me | null>;
     consent?: MarketingConsent;
     mfa?: Mfa;
     rawSessionOf?: (request: Request) => Promise<RawSession | null>;
@@ -44,11 +46,14 @@ export function accountRoutes(
   },
 ) {
   const app = new Hono<Env>();
+  // Downloading your data and deleting the Account never wait for HWDOJO's Terms (an Account made on
+  // hw101.me may want to leave instead of accepting them): those two take any finished sign-in.
+  const withoutTerms = new Set(['/export', '/delete']);
   for (const path of ['/settings', '/email', '/email/confirm', '/export', '/delete', '/marketing', '/mfa', '/mfa/setup', '/mfa/enable', '/mfa/backup-codes', '/mfa/disable']) {
     app.use(path, async (c, next) => {
       c.header('Cache-Control', 'no-store');
       if (c.req.method === 'POST' && c.req.header('origin') !== opts.origin) return c.json({ code: 'BAD_ORIGIN' }, 403);
-      const me = await opts.meOf(c.req.raw);
+      const me = withoutTerms.has(path) && opts.signedInOf ? await opts.signedInOf(c.req.raw) : await opts.meOf(c.req.raw);
       if (!me) return c.json({ code: 'SIGN_IN_REQUIRED' }, 401);
       c.set('me', me);
       await next();

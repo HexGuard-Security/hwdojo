@@ -33,4 +33,8 @@ describe('an Account without HWDOJO\'s Terms', () => {
     expect(termsStep({ kind: 'terms' }, '/sign-in?step=terms&next=%2F')).toBeNull();
     expect(termsStep({ kind: 'signed-out' }, '/paths')).toBeNull();
   });
+  it('can read the Terms and Privacy Policy, and ask for help, before accepting', () => {
+    for (const here of ['/legal/terms', '/legal/privacy', '/legal/terms/2026-12-01', '/contact', '/account-deleted']) expect(termsStep({ kind: 'terms' }, here), here).toBeNull();
+    expect(termsStep({ kind: 'terms' }, '/legalese')).not.toBeNull();
+  });
 });

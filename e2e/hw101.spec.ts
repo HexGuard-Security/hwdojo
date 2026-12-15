@@ -126,4 +126,37 @@ test.describe('accounts on hw101.me', () => {
     await expect(page).toHaveURL(/\/paths$/);
     expect((await page.request.get('/api/account/settings')).status()).toBe(200);
   });
+
+  test('an account made on hw101.me can read HWDOJO\'s Terms, and delete itself instead of accepting', async ({ page }) => {
+    const n = `${Date.now() % 1_000_000}${Math.floor(Math.random() * 100)}`;
+    const email = `e2e-hw101-del-${n}@test.hwdojo.com`;
+    await page.setExtraHTTPHeaders({ 'cf-connecting-ip': `198.51.100.${(Number(n) % 250) + 1}` });
+    await page.goto(hw101('/sign-in'));
+    await page.getByLabel('Email').fill(email);
+    await page.getByRole('button', { name: 'Email me a code' }).click();
+    await page.getByLabel('Sign-in code').fill(await codeFor(page, email, 'hw101-sign-in-code'));
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/join/);
+
+    await page.goto('/sign-in');
+    await page.getByLabel('Email address').fill(email);
+    await page.getByRole('button', { name: 'Email Me a Code' }).click();
+    await page.getByLabel('Sign-in code').fill(await codeFor(page, email));
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await expect(page.getByText(/You made your Account on hw101.me/)).toBeVisible();
+
+    // The Terms open, and stay open.
+    await page.goto('/legal/terms');
+    await page.waitForLoadState('networkidle');
+    await expect(page).toHaveURL(/\/legal\/terms$/);
+    // Any other page sends it back to the Terms step.
+    await page.goto('/paths');
+    await expect(page).toHaveURL(/\/sign-in\?step=terms&next=%2Fpaths/);
+    await expect(page.getByText(/You made your Account on hw101.me/)).toBeVisible();
+
+    await page.getByLabel('Type DELETE to confirm').fill('DELETE');
+    await page.getByRole('button', { name: 'Delete My Account' }).click();
+    await expect(page).toHaveURL(/\/account-deleted$/);
+  });
 });
+

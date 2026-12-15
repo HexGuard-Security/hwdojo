@@ -12,7 +12,10 @@ type MessageKey =
   | 'signIn.error.oauth'
   | 'signIn.error.twoStep'
   | 'signIn.error.locked'
-  | 'signIn.error.termsChanged';
+  | 'signIn.error.termsChanged'
+  | 'account.deleteError'
+  | 'account.deleteFresh'
+  | 'account.deleteLastAdmin';
 const strings = messages<MessageKey>('sign-in-messages');
 const t = (key: MessageKey, values: Record<string, string> = {}) => fill(strings[key] ?? '', values);
 
@@ -33,6 +36,7 @@ const widget = document.querySelector('.cf-turnstile') ?? undefined;
 const twoStepForm = document.querySelector<HTMLFormElement>('form[data-step="two-step"]');
 const twoStepInput = document.querySelector<HTMLInputElement>('#two-step-code');
 const termsForm = document.querySelector<HTMLFormElement>('form[data-step="terms"]');
+const termsDeleteForm = document.querySelector<HTMLFormElement>('form[data-step="terms-delete"]');
 let email = '';
 
 const say = (key: MessageKey | null, values?: Record<string, string>) => {
@@ -74,8 +78,27 @@ async function needsTerms(): Promise<boolean> {
 function showTerms() {
   for (const el of document.querySelectorAll<HTMLElement>('form[data-step], .providers, .divider, .legal')) el.hidden = true;
   if (termsForm) termsForm.hidden = false;
+  if (termsDeleteForm) termsDeleteForm.hidden = false;
   termsForm?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
 }
+// Not accepting: the Account can still be deleted from here (its data downloaded first, if wanted).
+termsDeleteForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const typed = termsDeleteForm.querySelector<HTMLInputElement>('[name="confirm"]')?.value.trim() ?? '';
+  if (typed !== 'DELETE') {
+    termsDeleteForm.querySelector<HTMLInputElement>('[name="confirm"]')?.focus();
+    return;
+  }
+  busy(termsDeleteForm, true);
+  const res = await fetch('/api/account/delete', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm: 'DELETE' }) }).catch(() => null);
+  busy(termsDeleteForm, false);
+  if (res?.ok) {
+    location.assign('/account-deleted');
+    return;
+  }
+  const code = res ? ((await res.json().catch(() => ({}))) as { code?: string }).code : undefined;
+  say(code === 'RECENT_SIGN_IN_REQUIRED' ? 'account.deleteFresh' : code === 'LAST_ADMIN' ? 'account.deleteLastAdmin' : 'account.deleteError');
+});
 /** Where to go once signed in: the Terms step first when the Account needs it. */
 async function finish() {
   if (await needsTerms()) {
