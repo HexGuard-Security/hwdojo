@@ -11,6 +11,8 @@ const { v } = Astro.props;
 const { Content } = await render(v);
 const photos = new Map((await crew()).filter((c) => c.data.photo).map((c) => [c.data.name, c.data.photo!]));
 const d = v.data;
+// Faces only when the whole crew has one: a list with one photo in twenty reads as a mistake.
+const showPhotos = d.crew.length > 0 && d.crew.every((name) => photos.has(name));
 ---
 <Base title={`${d.conference} ${d.year}`} description={d.summary} path={`/villages/${v.id}`}>
   <PageHead label={`Village · ${villageDates(d)}${d.city ? ` · ${d.city}` : ''}`} title={`${d.conference} ${d.year}`} lede={d.summary} />
@@ -39,8 +41,8 @@ const d = v.data;
     </section>
   )}
 
-  <section class="wrap block prose">
-    <Content />
+  <section class="wrap block">
+    <div class="prose"><Content /></div>
   </section>
 
   {d.crew.length > 0 && (
@@ -49,7 +51,7 @@ const d = v.data;
       <ul class="crew">
         {d.crew.map((name) => (
           <li>
-            {photos.get(name) && <img src={photos.get(name)} alt={`Photo of ${name}`} width="48" height="48" loading="lazy" />}
+            {showPhotos && <img src={photos.get(name)} alt={`Photo of ${name}`} width="48" height="48" loading="lazy" />}
             <span>{name}</span>
           </li>
         ))}
