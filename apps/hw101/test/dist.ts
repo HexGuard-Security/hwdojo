@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 export const DIST = fileURLToPath(new URL('../dist', import.meta.url));
 
 /** Every page the site must build, by URL. */
-export const ROUTES: string[] = ['/', '/villages', '/villages/seasides-2026', '/villages/seasides-2025', '/news', '/talks', '/crew'];
+export const ROUTES: string[] = ['/', '/villages', '/villages/seasides-2026', '/villages/seasides-2025', '/news', '/talks', '/crew', '/invite', '/code-of-conduct', '/privacy'];
 
 /** The built HTML for a URL: dist/<path>/index.html, or dist/<name>.html for 404 and 500. */
 export function page(path: string): string {

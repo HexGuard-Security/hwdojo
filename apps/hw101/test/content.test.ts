@@ -93,9 +93,35 @@ describe('the build', () => {
       const html = readFileSync(join(DIST, f), 'utf8');
       for (const [, href] of html.matchAll(/href="(\/[^"#?]*)"/g)) {
         if (/\.(css|svg|woff2|webp|pdf|png|ico)$/.test(href!) || href!.startsWith('/_astro/')) continue;
-        if (['/invite', '/code-of-conduct', '/privacy'].includes(href!)) continue; // Task 5
         expect(() => page(href!), `${f} → ${href}`).not.toThrow();
       }
     }
+  });
+});
+
+describe('invite, code of conduct and privacy', () => {
+  it('invite explains what a village needs and what HW101 brings, and has a labelled form with Turnstile', () => {
+    const html = mainOf(page('/invite'));
+    const text = visibleText(html);
+    for (const s of ['What a village needs', 'What HW101 brings', 'power', 'tables', 'badges']) expect(text).toContain(s);
+    expect(html).toContain('data-invite');
+    for (const name of ['name', 'email', 'event', 'when', 'where', 'message']) {
+      const id = html.match(new RegExp(`<(input|textarea)[^>]*name="${name}"[^>]*id="([^"]+)"|<(input|textarea)[^>]*id="([^"]+)"[^>]*name="${name}"`));
+      expect(id, name).not.toBeNull();
+      const fieldId = id![2] ?? id![4];
+      expect(html, name).toContain(`for="${fieldId}"`);
+    }
+    expect(html).toContain('class="cf-turnstile"');
+    expect(page('/invite')).toMatch(/<script[^>]*src="\/_astro\/[^"]+\.js"/);
+  });
+
+  it('the code of conduct covers villages, Discord and the forum, and says where to report', () => {
+    const text = visibleText(mainOf(page('/code-of-conduct')));
+    for (const s of ['villages', 'Discord', 'forum', 'hello@hw101.me']) expect(text).toContain(s);
+  });
+
+  it('privacy names HexGuard Security as controller and hello@hw101.me, and how long invites are kept', () => {
+    const text = visibleText(mainOf(page('/privacy')));
+    for (const s of ['HexGuard Security', 'hello@hw101.me', '12 months']) expect(text).toContain(s);
   });
 });

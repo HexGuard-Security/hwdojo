@@ -14,6 +14,8 @@ import { cloudflareTurnstile, skipTurnstile, type TurnstileVerifier } from './au
 import type { Config } from './config.ts';
 import type { Database } from './db.ts';
 import { contactRoutes } from './contact/routes.ts';
+import { inviteRoutes } from './hw101/invite.ts';
+import type { Hono } from 'hono';
 import { Contact } from './contact/service.ts';
 import { resendWebhookRoutes, suppressUndeliverable } from './email/deliverability.ts';
 import { recordEmails } from './email/record.ts';
@@ -88,7 +90,7 @@ export async function createServices(
   config: Config,
   database: Database,
   overrides: { mailer?: Mailer; turnstile?: TurnstileVerifier; clock?: Clock; manifest?: ServerManifest } = {},
-): Promise<Omit<AppDeps, 'staticDir'>> {
+): Promise<Omit<AppDeps, 'staticDir'> & { hw101: { invite: Hono } }> {
   const clock = overrides.clock ?? systemClock;
   // Every email goes through the undeliverable-address check, whatever the transport.
   // Every email is recorded (#166) whatever happens to it: suppressed, dropped, failed or sent.
@@ -269,5 +271,7 @@ export async function createServices(
     const { latestEmail } = await import('./email/sink.ts');
     deps.testSink = { token: config.testSinkToken, latest: (to, kind) => latestEmail(database.db, to, kind) };
   }
-  return deps;
+  // hw101.me (ADR 0009): "Invite HW101 to your event", checked against hw101.me's own origin.
+  const hw101 = { invite: inviteRoutes({ contact: new Contact(database.db, mailer, clock), turnstile, origin: config.hw101.baseUrl, now: () => clock.now().getTime() }) };
+  return { ...deps, hw101 };
 }

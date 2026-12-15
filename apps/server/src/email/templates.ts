@@ -116,6 +116,27 @@ export async function contactForwardEmail(p: { from: string; topic: string; mess
   return { subject, text: [...meta, '', p.message, '', 'Reply to this email to answer the sender.'].join('\n'), html };
 }
 
+const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+
+/**
+ * An "Invite HW101 to your event" message, forwarded to hello@hw101.me. HW101's own plain frame,
+ * not HWDOJO's: this inbox belongs to the community. The organiser's text is shown as-is.
+ */
+export async function inviteForwardEmail(p: { from: string; name: string; event: string; when: string; where: string; message: string; id: number }): Promise<RenderedEmail> {
+  const subject = `HW101 invite: ${p.event}`;
+  const meta = [`From: ${p.name} <${p.from}>`, `Event: ${p.event}`, `When: ${p.when || 'not given'}`, `Where: ${p.where || 'not given'}`, `Message #${p.id}`];
+  const footer = 'Reply to this email to answer the organiser.';
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#000;color:#ede9e1;font-family:Archivo,Arial,sans-serif">
+<div style="max-width:520px;margin:0 auto;background:#121212;border:1px solid #34312c;padding:24px">
+<p style="margin:0 0 16px;font-weight:800;letter-spacing:.04em">HW<span style="color:#ff5a1f">101</span></p>
+<h1 style="font-size:20px;margin:0 0 12px">Invite to ${esc(p.event)}</h1>
+${meta.map((m) => `<p style="margin:0 0 4px;color:#a39c90;font-size:14px">${esc(m)}</p>`).join('')}
+<p style="margin:16px 0;white-space:pre-wrap;font-size:16px;line-height:1.5">${esc(p.message)}</p>
+<p style="margin:0;color:#a39c90;font-size:14px">${footer}</p>
+</div></body></html>`;
+  return { subject, text: [...meta, '', p.message, '', footer].join('\n'), html };
+}
+
 /** Simple one-message email: heading, lines, a muted footer. */
 async function notice(p: { subject: string; heading: string; preview: string; lines: string[]; footer: string }): Promise<RenderedEmail> {
   const html = await frame({ preview: p.preview, heading: p.heading, children: [...p.lines.map(line), muted(p.footer)] });

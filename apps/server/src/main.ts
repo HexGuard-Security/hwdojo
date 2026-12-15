@@ -11,7 +11,7 @@ import { createServices } from './services.ts';
 
 const config = loadConfig();
 const database = createDatabase(config.databaseUrl);
-const services = await createServices(config, database);
+const { hw101: hw101Services, ...services } = await createServices(config, database);
 const hwdojo = createApp({ ...services, staticDir: config.staticDir });
 
 // hw101.me (ADR 0009) is served when its build is there. Without it, hwdojo.com still serves
@@ -25,6 +25,7 @@ const app = hw101Built
       hw101: createHw101App({
         staticDir: config.hw101.staticDir,
         redirects: HW101_REDIRECTS,
+        invite: hw101Services.invite,
         ...(services.canonicalHost ? { canonicalHost: config.hw101.host } : {}),
         indexable: services.indexable ?? true,
         ...(services.errorReportingOrigin ? { errorReportingOrigin: services.errorReportingOrigin } : {}),

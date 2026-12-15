@@ -20,7 +20,7 @@ export const STATES = ['new', 'replied', 'closed'] as const;
 export type State = (typeof STATES)[number];
 export type SupportError = 'NOT_FOUND' | 'EMPTY' | 'TOO_LONG' | 'SEND_FAILED';
 
-const TOPICS: Record<string, string> = { account: 'Account and sign-in', passes: 'Passes and payments', labs: 'Labs and Lessons', privacy: 'Privacy', other: 'Something else' };
+const TOPICS: Record<string, string> = { account: 'Account and sign-in', passes: 'Passes and payments', labs: 'Labs and Lessons', privacy: 'Privacy', other: 'Something else', invite: 'HW101: invite to an event' };
 
 export class Support {
   private readonly db: Db;

@@ -7,6 +7,7 @@ export default function setup(): void {
   execFileSync(process.execPath, [fileURLToPath(new URL('../node_modules/astro/bin/astro.mjs', import.meta.url)), 'build'], {
     cwd,
     stdio: 'inherit',
-    env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
+    // Cloudflare's published always-pass test site key, so the invite page renders its Turnstile box.
+    env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1', PUBLIC_TURNSTILE_SITE_KEY: '1x00000000000000000000AA' },
   });
 }

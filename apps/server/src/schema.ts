@@ -367,6 +367,8 @@ export const contactMessages = pgTable(
     state: text('state').notNull().default('new'),
     /** The last message or reply in the conversation: it's deleted 12 months after this. */
     lastActivityAt: timestamp('last_activity_at', { withTimezone: true }),
+    /** Which site it came through: 'hwdojo' (the contact form) or 'hw101' (Invite HW101, ADR 0009). */
+    site: text('site').notNull().default('hwdojo'),
   },
   (t) => [index('contact_messages_email_created_idx').on(t.email, t.createdAt), index('contact_messages_created_idx').on(t.createdAt)],
 );
