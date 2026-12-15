@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { policyHeader, sitePolicy } from '../src/csp.ts';
 import { hostRouter } from '../src/hosts.ts';
 import { createHw101App } from '../src/hw101/app.ts';
+import { HW101_REDIRECTS } from '../src/hw101/redirects.ts';
 import { makeHw101StaticDir } from './static-fixture.ts';
 
 const staticDir = makeHw101StaticDir();
@@ -83,6 +84,41 @@ describe('the hw101 site', () => {
     const res = await get(sites(), '/villages/');
     expect(res.status).toBe(301);
     expect(res.headers.get('location')).toBe('/villages');
+  });
+});
+
+describe('old URLs from the GitHub Pages site', () => {
+  it.each([
+    ['/2025', '/villages/seasides-2025'],
+    ['/2025/', '/villages/seasides-2025'],
+    ['/2025/index.html', '/villages/seasides-2025'],
+    ['/2025/team.html', '/crew'],
+    ['/2025/schedule.html', '/villages/seasides-2025'],
+    ['/2025/swag.html', '/villages/seasides-2025'],
+    ['/2025/blog.html', '/news'],
+    ['/2025/static/media/mugshots/seedon.png', '/villages/seasides-2025'],
+    ['/2025/tools/hw/serial_terminal.html', '/villages/seasides-2025'],
+    ['/index.html', '/'],
+  ])('redirects %s to %s', async (from, to) => {
+    const res = await get(sites({ redirects: HW101_REDIRECTS }), from);
+    expect(res.status).toBe(301);
+    expect(res.headers.get('location')).toBe(to);
+  });
+
+  it('serves the Discord domain verification file unchanged', async () => {
+    const dir = makeHw101StaticDir();
+    const { mkdirSync, writeFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    mkdirSync(join(dir, '.well-known'));
+    writeFileSync(join(dir, '.well-known', 'discord'), 'dh=ff962fdbc5f9b9c98008573441564630968b662d');
+    const res = await get(sites({ staticDir: dir }), '/.well-known/discord');
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('dh=ff962fdbc5f9b9c98008573441564630968b662d');
+  });
+
+  it('the real hw101 build carries the Discord file', async () => {
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync(new URL('../../hw101/public/.well-known/discord', import.meta.url), 'utf8')).toBe('dh=ff962fdbc5f9b9c98008573441564630968b662d');
   });
 });
 

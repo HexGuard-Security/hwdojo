@@ -4,6 +4,7 @@ import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
 import { hostRouter } from './hosts.ts';
 import { createHw101App } from './hw101/app.ts';
+import { HW101_REDIRECTS } from './hw101/redirects.ts';
 import { loadConfig } from './config.ts';
 import { createDatabase } from './db.ts';
 import { createServices } from './services.ts';
@@ -23,6 +24,7 @@ const app = hw101Built
       hwdojo,
       hw101: createHw101App({
         staticDir: config.hw101.staticDir,
+        redirects: HW101_REDIRECTS,
         ...(services.canonicalHost ? { canonicalHost: config.hw101.host } : {}),
         indexable: services.indexable ?? true,
         ...(services.errorReportingOrigin ? { errorReportingOrigin: services.errorReportingOrigin } : {}),

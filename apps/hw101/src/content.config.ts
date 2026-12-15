@@ -1,5 +1,6 @@
 import { file, glob } from 'astro/loaders';
-import { defineCollection, z } from 'astro:content';
+import { defineCollection } from 'astro:content';
+import { z } from 'astro/zod';
 
 const image = z.object({ src: z.string().startsWith('/images/'), alt: z.string().min(3) });
 const link = z.object({ label: z.string(), href: z.string() });
