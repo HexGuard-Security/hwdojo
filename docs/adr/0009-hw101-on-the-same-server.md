@@ -4,6 +4,8 @@ hw101.me, the HW101 community site, runs in the hwdojo server process (ADR 0006)
 
 The community's forum and accounts are coming (design: `docs/design/2026-12-15-hw101-community.md`). They need what this server already has: Better Auth with email codes and two-step sign-in, the mailer, the admin, Postgres with backups, CI and deploys. Running hw101 here reuses all of it, and one person keeps one box.
 
+The site's source moved on 2026-12-15 to its own public repository, HexGuard-Security/hw101, which this repo pins as the submodule `apps/hw101` (as it pins the Labs). Development happens there; this repo keeps the server side and still builds and deploys both sites per release.
+
 ## Considered options
 
 - **Discourse at forum.hw101.me, with a static main site.** Rejected by the owner: a second stack to run and patch, and separate accounts.

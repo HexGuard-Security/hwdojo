@@ -15,6 +15,16 @@ aren't there) and so do the tests that need a Lab. With access:
 git submodule update --init content/labs
 ```
 
+## hw101.me
+
+`apps/hw101` is a git submodule of [HexGuard-Security/hw101](https://github.com/HexGuard-Security/hw101), the site of
+hw101.me, which this server also serves (ADR 0009). Its development happens in that repository; a merge there opens a
+pull request here that moves the pin, and merging that deploys it. To build it here:
+
+```sh
+git submodule update --init apps/hw101
+```
+
 ## Running it locally
 
 Needs Node 26 and pnpm (the version is pinned in `package.json`).
