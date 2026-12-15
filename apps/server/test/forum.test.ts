@@ -226,7 +226,8 @@ describe('editing and deleting', () => {
     ctx.later(GAP);
     await post(b.browser, `/threads/${made.threadId}/posts`, { body: 'hello' });
     const mine = (await (await a.browser.fetch(`/api/community/forum/mine?thread=${made.threadId}`)).json()) as { posts: { id: number; editable: boolean }[] };
-    expect(mine.posts).toEqual([{ id: made.postId, editable: true }]);
+    // Their own Markdown comes with it, for the edit box (the page only has the HTML).
+    expect(mine.posts).toEqual([{ id: made.postId, editable: true, isOpener: true, body: 'Three pads near the SoC. Which is TX?', title: 'How do I find UART on this board?' }]);
   });
 });
 

@@ -198,15 +198,19 @@ export class Forum {
     return { reportId: r!.id };
   }
 
-  /** The Member's own posts in a thread, and whether each can still be edited. */
-  async mine(userId: string, threadId: number): Promise<{ id: number; editable: boolean }[]> {
+  /**
+   * The Member's own posts in a thread: whether each can still be edited, and (for the edit box,
+   * since pages carry only HTML) its Markdown, plus the thread's title on the opening post.
+   */
+  async mine(userId: string, threadId: number): Promise<{ id: number; editable: boolean; isOpener: boolean; body: string; title?: string }[]> {
     const since = new Date(this.clock.now().getTime() - EDIT_WINDOW_MS);
     const rows = await this.db
-      .select({ id: forumPosts.id, createdAt: forumPosts.createdAt, hiddenAt: forumPosts.hiddenAt })
+      .select({ id: forumPosts.id, createdAt: forumPosts.createdAt, hiddenAt: forumPosts.hiddenAt, isOpener: forumPosts.isOpener, body: forumPosts.body, title: forumThreads.title })
       .from(forumPosts)
+      .innerJoin(forumThreads, eq(forumThreads.id, forumPosts.threadId))
       .where(and(eq(forumPosts.threadId, threadId), eq(forumPosts.authorId, userId), isNull(forumPosts.deletedAt)))
       .orderBy(forumPosts.id);
-    return rows.map((r) => ({ id: r.id, editable: !r.hiddenAt && r.createdAt > since }));
+    return rows.map((r) => ({ id: r.id, editable: !r.hiddenAt && r.createdAt > since, isOpener: r.isOpener, body: r.body, ...(r.isOpener ? { title: r.title } : {}) }));
   }
 }
 
