@@ -23,7 +23,7 @@ export interface OgCard {
 }
 
 // The brand's colours (tokens.css): Bone and its dots, the Ink panel, Bone text, Stone, Signal, the scope.
-const C = { mat: '#ede9e1', dot: '#dcd6ca', card: '#121212', fg: '#ede9e1', muted: '#a39c90', signal: '#ff5a1f', scope: '#090e13', grid: '#1c2733', ch1: '#f5c518' };
+const C = { mat: '#ede9e1', dot: '#dcd6ca', card: '#121212', fg: '#ede9e1', muted: '#a39c90', signal: '#ff5a1f', scope: '#000000', grid: '#2b2825', ch1: '#ff5a1f' };
 export const OG = { width: 1200, height: 630, margin: 44, padding: { y: 48, x: 56 }, ending: { lab: 84, rule: 8 } } as const;
 
 /**

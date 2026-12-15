@@ -2,7 +2,7 @@
 /**
  * The landing hero (spec #95): a real UART capture of "hw" (0x68, 0x77) at 115 200 baud, 8N1,
  * drawn at build time like a scope screen: graticule, channel-1 trace, decoded frames, readouts.
- * Static SVG and text: no JavaScript. Keeps its instrument colours in both appearances.
+ * Static SVG and text: no JavaScript. Drawn in the instrument tokens: an Ink screen, Signal trace.
  */
 import { t } from '@hwdojo/shared';
 import { capture } from '../lib/uart.ts';
@@ -95,7 +95,7 @@ const decoded = frames.map((f) => ({
   }
   dd {
     margin: 0;
-    color: var(--scope-ch1);
+    color: var(--scope-fg);
   }
   @media (forced-colors: active) {
     .trace {

@@ -2,8 +2,8 @@
  * Design tokens: the HWDOJO brand (github.com/HexGuard-Security/hwdojo-brand, tokens/colors.css).
  * The site is dark only: the page is Void (#000000), surfaces are raised to Ink (#121212), and text
  * is Bone. Signal orange is the one accent: primary actions, links, the current place. Green is kept only for "met" and
- * success (--ok). The scope colours belong to instruments (the landing capture, the Bench console)
- * and keep their own colours. `prefers-contrast: more` swaps in a higher-contrast set.
+ * success (--ok). The scope tokens belong to instruments (the landing capture, the Bench console)
+ * and are drawn from the same palette. `prefers-contrast: more` swaps in a higher-contrast set.
  *
  * Type: Archivo for text, Archivo ExtraBold condensed in capitals for headlines (--font-display),
  * IBM Plex Mono for labels and code.
@@ -78,21 +78,22 @@
   --tint: #2a1a12;
   --brand: #ff5a1f;
 
-  /* Instruments: scope and console colours. */
-  --scope-bg: #090e13;
-  --scope-grid: #1c2733;
-  --scope-ch1: #f5c518;
-  --scope-ch2: #3fc8e4;
-  --scope-fg: #e4ebf1;
-  --scope-muted: #97a6b4;
-  /* The Bench console is a scope screen: device output on channel 1, what you type on channel 2. */
-  --console-bg: #090e13;
-  --console-fg: #f5c518;
-  --console-input: #3fc8e4;
-  --console-field: #0d141b;
-  --console-line: #1c2733;
-  --console-edge: #2a3846;
-  --console-muted: #97a6b4;
+  /* Instruments: scope screens are raised Ink panels with a warm Stone graticule; channel 1 (the
+     signal you are reading) is Signal orange, channel 2 and decoded data are Bone. */
+  --scope-bg: #121212;
+  --scope-grid: #2b2825;
+  --scope-ch1: #ff5a1f;
+  --scope-ch2: #ede9e1;
+  --scope-fg: #ede9e1;
+  --scope-muted: #a39c90;
+  /* The Bench console is a scope screen: device output in Bone, what you type in Signal. */
+  --console-bg: #121212;
+  --console-fg: #ede9e1;
+  --console-input: #ff5a1f;
+  --console-field: #0a0a0a;
+  --console-line: #2b2825;
+  --console-edge: #4d4840;
+  --console-muted: #a39c90;
   /* Jumper leads: yellow with a dark edge, so they read on black. */
   --wire: #e7c64a;
   --wire-edge: #3d3000;
