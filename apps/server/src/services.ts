@@ -16,6 +16,7 @@ import type { Database } from './db.ts';
 import { contactRoutes } from './contact/routes.ts';
 import { inviteRoutes } from './hw101/invite.ts';
 import { communityRoutes } from './community/routes.ts';
+import { Community, loadCommunityInfo } from './community/service.ts';
 import type { Hono } from 'hono';
 import { Contact } from './contact/service.ts';
 import { resendWebhookRoutes, suppressUndeliverable } from './email/deliverability.ts';
@@ -295,6 +296,9 @@ export async function createServices(
       providers: [...(config.hw101.google && config.google ? (['google'] as const) : []), ...(config.hw101.github ? (['github'] as const) : [])],
       mfa,
       rawSessionOf: hw101RawSessionOf,
+      community: new Community(database.db, clock, loadCommunityInfo(config.hw101.staticDir)?.cocVersion ?? null),
+      turnstile,
+      now: () => clock.now().getTime(),
     }),
   };
   return { ...deps, hw101 };

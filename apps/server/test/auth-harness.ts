@@ -48,11 +48,13 @@ export async function hw101App(
   database: Database,
   opts: { turnstile?: TurnstileVerifier; env?: Record<string, string>; mailer?: Mailer; staticDir?: string } = {},
 ) {
+  const staticDir = opts.staticDir ?? makeHw101StaticDir();
   const config = loadConfig({
     APP_ENV: 'test',
     DATABASE_URL: 'postgres://unused',
     BASE_URL,
     HW101_BASE_URL: HW101_URL,
+    HW101_STATIC_DIR: staticDir,
     MAIL_TRANSPORT: 'sink',
     TERMS_VERSION: '2026-12-01',
     ...opts.env,
@@ -64,7 +66,7 @@ export async function hw101App(
     ...(opts.turnstile ? { turnstile: opts.turnstile } : {}),
     ...(opts.mailer ? { mailer: opts.mailer } : {}),
   });
-  const app = createHw101App({ staticDir: opts.staticDir ?? makeHw101StaticDir(), ...hw101 });
+  const app = createHw101App({ staticDir, ...hw101 });
   const hwdojo = createApp({ ...services, staticDir: makeStaticDir() });
   return { app, hwdojo, config, clock };
 }
