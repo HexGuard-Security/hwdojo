@@ -9,6 +9,10 @@ import type { AuthRoutes } from '../app.ts';
 import { secureHeaderOptions } from '../csp.ts';
 import type { ReportError } from '../monitoring.ts';
 import { cacheControlFor } from '../static.ts';
+import { checkHandle } from '../community/handle.ts';
+import { profilePage } from '../community/profile-page.ts';
+import type { Member } from '../community/service.ts';
+import { loadShell, renderPage } from './shell.ts';
 
 export interface Hw101Deps {
   /** Directory holding the hw101 static build (apps/hw101/dist). */
@@ -27,6 +31,10 @@ export interface Hw101Deps {
   /** /api/community: sign-in options, two-step sign-in, joining and profiles (plan 2). */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   community?: Hono<any, BlankSchema, '/'>;
+  /** Member profiles at /u/<handle> (plan 2, ADR 0010), rendered into the build's shell. */
+  profiles?: { byHandle(handle: string): Promise<Member | null> };
+  /** hw101.me's public origin, for canonical links on rendered pages. */
+  publicOrigin?: string;
   /** Where browsers send their error reports, allowed in the Content Security Policy's connect-src. */
   errorReportingOrigin?: string;
   reportError?: ReportError;
@@ -37,11 +45,13 @@ export interface Hw101Deps {
  * own app. It answers only its own pages and API: its own sign-in on the same Accounts (plan 2), and
  * nothing of HWDOJO's (account, admin, learning, health) on this host.
  */
-export function createHw101App({ staticDir, canonicalHost, indexable = true, redirects = [], invite, auth, community, errorReportingOrigin, reportError }: Hw101Deps) {
+export function createHw101App({ staticDir, canonicalHost, indexable = true, redirects = [], invite, auth, community, profiles, publicOrigin = '', errorReportingOrigin, reportError }: Hw101Deps) {
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const errorPage = readFileSync(join(staticDir, '500.html'), 'utf8');
   const exact = new Map(redirects.filter((r) => !r.from.endsWith('/*')).map((r) => [r.from, r.to]));
   const trees = redirects.filter((r) => r.from.endsWith('/*')).map((r) => ({ prefix: r.from.slice(0, -1), to: r.to }));
+  // Pages rendered per request (ADR 0010) need the build's shell; without it they're simply not there.
+  const shell = loadShell(staticDir);
   const app = new Hono();
 
   app.use(secureHeaders(secureHeaderOptions(errorReportingOrigin)));
@@ -80,6 +90,24 @@ export function createHw101App({ staticDir, canonicalHost, indexable = true, red
     app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
   }
   if (community) app.route('/api/community', community);
+
+  // The shell and the build's facts are the server's, not pages.
+  for (const path of ['/_shell', '/_shell.html', '/community.json']) app.get(path, (c) => c.notFound());
+
+  if (profiles && shell) {
+    app.get('/u/:handle', async (c) => {
+      const raw = c.req.param('handle');
+      const checked = checkHandle(raw);
+      if (!checked.ok) return c.notFound();
+      if (checked.handle !== raw) return c.redirect(`/u/${checked.handle}`, 301);
+      const member = await profiles.byHandle(checked.handle);
+      if (!member) return c.notFound();
+      const page = profilePage(member);
+      // The same HTML for everyone; who's signed in is added on the client.
+      c.header('Cache-Control', 'public, max-age=0, s-maxage=60');
+      return c.html(renderPage(shell, { ...page, canonical: `${publicOrigin}/u/${member.handle}` }));
+    });
+  }
 
   const staticFiles = serveStatic({ root: staticDir });
   app.use('*', async (c, next) => {

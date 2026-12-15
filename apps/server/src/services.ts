@@ -93,7 +93,7 @@ export async function createServices(
   config: Config,
   database: Database,
   overrides: { mailer?: Mailer; turnstile?: TurnstileVerifier; clock?: Clock; manifest?: ServerManifest } = {},
-): Promise<Omit<AppDeps, 'staticDir'> & { hw101: { invite: Hono; auth: NonNullable<AppDeps['auth']>; community: Hono } }> {
+): Promise<Omit<AppDeps, 'staticDir'> & { hw101: { invite: Hono; auth: NonNullable<AppDeps['auth']>; community: Hono; profiles: Community; publicOrigin: string } }> {
   const clock = overrides.clock ?? systemClock;
   // Every email goes through the undeliverable-address check, whatever the transport.
   // Every email is recorded (#166) whatever happens to it: suppressed, dropped, failed or sent.
@@ -285,7 +285,10 @@ export async function createServices(
   // own sign-in on the same Accounts with the same two-step sign-in, Turnstile and limits (plan 2).
   const hw101Auth = createHw101Auth({ db: database.db, config, mailer, clock });
   const hw101RawSessionOf = async (request: Request) => (await hw101Auth.api.getSession({ headers: request.headers })) as RawSession | null;
+  const community = new Community(database.db, clock, loadCommunityInfo(config.hw101.staticDir)?.cocVersion ?? null);
   const hw101 = {
+    profiles: community,
+    publicOrigin: config.hw101.baseUrl,
     invite: inviteRoutes({ contact: new Contact(database.db, mailer, clock), turnstile, origin: config.hw101.baseUrl, now: () => clock.now().getTime() }),
     auth: {
       handler: (req: Request) => hw101Auth.handler(req),
@@ -296,7 +299,7 @@ export async function createServices(
       providers: [...(config.hw101.google && config.google ? (['google'] as const) : []), ...(config.hw101.github ? (['github'] as const) : [])],
       mfa,
       rawSessionOf: hw101RawSessionOf,
-      community: new Community(database.db, clock, loadCommunityInfo(config.hw101.staticDir)?.cocVersion ?? null),
+      community,
       turnstile,
       now: () => clock.now().getTime(),
     }),
