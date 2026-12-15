@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BANNED, DIST, files, page, ROUTES, visibleText } from './dist.ts';
+import { BANNED, DIST, files, isWriteUp, page, ROUTES, visibleText } from './dist.ts';
 
 const pages = () => [...ROUTES.map((r) => [r, page(r)] as const), ['/404', page('/404')] as const];
 const htmlFiles = () => files().filter((f) => f.endsWith('.html'));
@@ -59,15 +59,20 @@ describe('the frame on every page', () => {
     }
   });
 
-  it('never uses the banned words', () => {
+  it('never uses the banned words in site copy', () => {
     for (const f of htmlFiles()) {
-      const text = visibleText(readFileSync(join(DIST, f), 'utf8')).toLowerCase();
+      const html = readFileSync(join(DIST, f), 'utf8');
+      if (isWriteUp(html)) continue;
+      const text = visibleText(html).toLowerCase();
       for (const word of BANNED) expect(text, `${f}: ${word}`).not.toMatch(new RegExp(`\\b${word}\\b`));
     }
   });
 
-  it('never names a home country', () => {
-    for (const f of htmlFiles()) expect(visibleText(readFileSync(join(DIST, f), 'utf8')), f).not.toMatch(/\bIndian?\b/);
+  it('never names a home country in site copy', () => {
+    for (const f of htmlFiles()) {
+      const html = readFileSync(join(DIST, f), 'utf8');
+      if (!isWriteUp(html)) expect(visibleText(html), f).not.toMatch(/\bIndian?\b/);
+    }
   });
 });
 

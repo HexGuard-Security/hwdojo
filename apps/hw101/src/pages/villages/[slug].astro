@@ -1,0 +1,143 @@
+---
+import { render } from 'astro:content';
+import PageHead from '../../components/PageHead.astro';
+import Base from '../../layouts/Base.astro';
+import { crew, villageDates, villages } from '../../lib/content';
+
+export async function getStaticPaths() {
+  return (await villages()).map((v) => ({ params: { slug: v.id }, props: { v } }));
+}
+const { v } = Astro.props;
+const { Content } = await render(v);
+const photos = new Map((await crew()).filter((c) => c.data.photo).map((c) => [c.data.name, c.data.photo!]));
+const d = v.data;
+---
+<Base title={`${d.conference} ${d.year}`} description={d.summary} path={`/villages/${v.id}`}>
+  <PageHead label={`Village · ${villageDates(d)}${d.city ? ` · ${d.city}` : ''}`} title={`${d.conference} ${d.year}`} lede={d.summary} />
+
+  <section class="wrap block" aria-labelledby="what">
+    <h2 id="what" class="label">What we ran</h2>
+    <ul class="activities">
+      {d.activities.map((a) => (
+        <li class="panel">
+          <h3>{a.name}</h3>
+          {a.when && <p class="label">{a.when}</p>}
+          <p class="muted">{a.text}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  {d.gallery.length > 0 && (
+    <section class="wrap block" aria-labelledby="gallery">
+      <h2 id="gallery" class="label">Badges and pictures</h2>
+      <ul class="gallery">
+        {d.gallery.map((g) => (
+          <li><img src={g.src} alt={g.alt} loading="lazy" /></li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  <section class="wrap block prose">
+    <Content />
+  </section>
+
+  {d.crew.length > 0 && (
+    <section class="wrap block" aria-labelledby="crew">
+      <h2 id="crew" class="label">Crew that year</h2>
+      <ul class="crew">
+        {d.crew.map((name) => (
+          <li>
+            {photos.get(name) && <img src={photos.get(name)} alt={`Photo of ${name}`} width="48" height="48" loading="lazy" />}
+            <span>{name}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  {d.links.length > 0 && (
+    <section class="wrap block">
+      <ul class="links">
+        {d.links.map((l) => <li><a class="button" href={l.href}>{l.label}</a></li>)}
+      </ul>
+    </section>
+  )}
+
+  <section class="wrap block">
+    <p><a href="/villages">← All villages</a></p>
+  </section>
+</Base>
+<style>
+  .block {
+    margin-top: 3rem;
+  }
+  .activities {
+    list-style: none;
+    padding: 0;
+    margin: 1rem 0 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: 1rem;
+  }
+  .activities h3 {
+    font-size: 1.25rem;
+    margin: 0 0 0.25rem;
+  }
+  .activities .label {
+    margin: 0 0 0.75rem;
+    color: var(--hg-signal);
+  }
+  .gallery {
+    list-style: none;
+    padding: 0;
+    margin: 1rem 0 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: 1rem;
+  }
+  .gallery li {
+    background: var(--hg-ink);
+    border: 1px solid var(--hg-line);
+    padding: 0.75rem;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+  }
+  .gallery img {
+    max-height: 100%;
+    object-fit: contain;
+  }
+  .gallery li:first-child {
+    grid-column: span 2;
+    grid-row: span 2;
+  }
+  .crew {
+    list-style: none;
+    padding: 0;
+    margin: 1rem 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+  }
+  .crew li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .crew img {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+    filter: grayscale(1);
+  }
+  .links {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+</style>
