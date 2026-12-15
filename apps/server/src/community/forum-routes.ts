@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { RawSession } from '../auth/mfa-gate.ts';
 import { type Forum, type ForumError, REPORT_REASONS } from './forum.ts';
+import type { ForumPages } from './forum-pages.ts';
 
 const STATUS: Record<ForumError['code'], 400 | 403 | 404 | 409 | 429> = {
   NOT_MEMBER: 403,
@@ -31,8 +32,16 @@ const id = (v: string) => (/^\d{1,15}$/.test(v) ? Number(v) : null);
  * signed-in Member (past two-step sign-in, Account not disabled). The origin check is the
  * community app's, around this one.
  */
-export function forumRoutes({ forum, rawSessionOf }: { forum: Forum; rawSessionOf(request: Request): Promise<RawSession | null> }) {
+export function forumRoutes({ forum, pages, rawSessionOf }: { forum: Forum; pages?: ForumPages; rawSessionOf(request: Request): Promise<RawSession | null> }) {
   const app = new Hono<{ Variables: { userId: string } }>();
+  // Open to anyone, before the Member check: the static home page's "Latest on the forum".
+  if (pages) {
+    app.get('/recent', async (c) => {
+      const threads = await pages.recent();
+      c.header('Cache-Control', 'public, max-age=0, s-maxage=30');
+      return c.json({ threads });
+    });
+  }
   app.use('*', async (c, next) => {
     const raw = await rawSessionOf(c.req.raw);
     if (!raw || raw.session.mfaPending) return c.json({ code: 'SIGN_IN_REQUIRED' }, 401);

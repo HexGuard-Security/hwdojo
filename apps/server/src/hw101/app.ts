@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import type { BlankSchema } from 'hono/types';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
@@ -12,6 +12,7 @@ import { cacheControlFor } from '../static.ts';
 import { checkHandle } from '../community/handle.ts';
 import { profilePage } from '../community/profile-page.ts';
 import type { Member } from '../community/service.ts';
+import type { ForumPages, Page } from '../community/forum-pages.ts';
 import { loadShell, renderPage } from './shell.ts';
 
 export interface Hw101Deps {
@@ -33,6 +34,8 @@ export interface Hw101Deps {
   community?: Hono<any, BlankSchema, '/'>;
   /** Member profiles at /u/<handle> (plan 2, ADR 0010), rendered into the build's shell. */
   profiles?: { byHandle(handle: string): Promise<Member | null> };
+  /** The forum's pages (plan 3a, ADR 0010), rendered into the build's shell. */
+  forumPages?: ForumPages;
   /** hw101.me's public origin, for canonical links on rendered pages. */
   publicOrigin?: string;
   /** Where browsers send their error reports, allowed in the Content Security Policy's connect-src. */
@@ -45,7 +48,7 @@ export interface Hw101Deps {
  * own app. It answers only its own pages and API: its own sign-in on the same Accounts (plan 2), and
  * nothing of HWDOJO's (account, admin, learning, health) on this host.
  */
-export function createHw101App({ staticDir, canonicalHost, indexable = true, redirects = [], invite, auth, community, profiles, publicOrigin = '', errorReportingOrigin, reportError }: Hw101Deps) {
+export function createHw101App({ staticDir, canonicalHost, indexable = true, redirects = [], invite, auth, community, profiles, forumPages, publicOrigin = '', errorReportingOrigin, reportError }: Hw101Deps) {
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const errorPage = readFileSync(join(staticDir, '500.html'), 'utf8');
   const exact = new Map(redirects.filter((r) => !r.from.endsWith('/*')).map((r) => [r.from, r.to]));
@@ -103,9 +106,35 @@ export function createHw101App({ staticDir, canonicalHost, indexable = true, red
       const member = await profiles.byHandle(checked.handle);
       if (!member) return c.notFound();
       const page = profilePage(member);
+      const threads = forumPages ? forumPages.profileThreads(await forumPages.threadsBy(member.handle)) : '';
       // The same HTML for everyone; who's signed in is added on the client.
       c.header('Cache-Control', 'public, max-age=0, s-maxage=60');
-      return c.html(renderPage(shell, { ...page, canonical: `${publicOrigin}/u/${member.handle}` }));
+      return c.html(renderPage(shell, { ...page, main: page.main.replace(/<\/article>$/, `${threads}</article>`), canonical: `${publicOrigin}/u/${member.handle}` }));
+    });
+  }
+
+  if (forumPages && shell) {
+    // Pages of a list: ?page= is 1 or more; anything else isn't a page.
+    const pageOf = (raw: string | undefined) => (raw === undefined ? 1 : /^[1-9]\d{0,4}$/.test(raw) ? Number(raw) : null);
+    const send = (c: Context, page: Page | null) => {
+      if (!page) return c.notFound();
+      c.header('Cache-Control', 'public, max-age=0, s-maxage=30');
+      if (page.noindex) c.header('X-Robots-Tag', 'noindex, follow');
+      return c.html(renderPage(shell, { title: page.title, description: page.description, canonical: `${publicOrigin}${page.path}`, main: page.main }));
+    };
+    app.get('/forum', async (c) => send(c, await forumPages.index()));
+    app.get('/forum/search', async (c) => send(c, await forumPages.search(c.req.query('q') ?? '')));
+    app.get('/forum/t/:ref', async (c) => {
+      const page = pageOf(c.req.query('page'));
+      if (page === null) return c.notFound();
+      const result = await forumPages.thread(c.req.param('ref'), page, new URL(c.req.url).search);
+      return result && 'redirect' in result ? c.redirect(result.redirect, 301) : send(c, result);
+    });
+    app.get('/forum/:category', async (c, next) => {
+      // /forum/new is a static page of the build.
+      if (c.req.param('category') === 'new') return next();
+      const page = pageOf(c.req.query('page'));
+      return send(c, page === null ? null : await forumPages.category(c.req.param('category'), page));
     });
   }
 

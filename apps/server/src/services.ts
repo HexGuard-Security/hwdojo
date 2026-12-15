@@ -18,6 +18,7 @@ import { inviteRoutes } from './hw101/invite.ts';
 import { communityRoutes } from './community/routes.ts';
 import { Community, loadCommunityInfo } from './community/service.ts';
 import { Forum } from './community/forum.ts';
+import { ForumPages } from './community/forum-pages.ts';
 import type { Hono } from 'hono';
 import { Contact } from './contact/service.ts';
 import { resendWebhookRoutes, suppressUndeliverable } from './email/deliverability.ts';
@@ -94,7 +95,7 @@ export async function createServices(
   config: Config,
   database: Database,
   overrides: { mailer?: Mailer; turnstile?: TurnstileVerifier; clock?: Clock; manifest?: ServerManifest } = {},
-): Promise<Omit<AppDeps, 'staticDir'> & { hw101: { invite: Hono; auth: NonNullable<AppDeps['auth']>; community: Hono; profiles: Community; publicOrigin: string } }> {
+): Promise<Omit<AppDeps, 'staticDir'> & { hw101: { invite: Hono; auth: NonNullable<AppDeps['auth']>; community: Hono; profiles: Community; forumPages: ForumPages; publicOrigin: string } }> {
   const clock = overrides.clock ?? systemClock;
   // Every email goes through the undeliverable-address check, whatever the transport.
   // Every email is recorded (#166) whatever happens to it: suppressed, dropped, failed or sent.
@@ -291,8 +292,10 @@ export async function createServices(
   const hw101Auth = createHw101Auth({ db: database.db, config, mailer, clock });
   const hw101RawSessionOf = async (request: Request) => (await hw101Auth.api.getSession({ headers: request.headers })) as RawSession | null;
   const community = new Community(database.db, clock, loadCommunityInfo(config.hw101.staticDir)?.cocVersion ?? null);
+  const forumPages = new ForumPages(database.db);
   const hw101 = {
     profiles: community,
+    forumPages,
     publicOrigin: config.hw101.baseUrl,
     invite: inviteRoutes({ contact: new Contact(database.db, mailer, clock), turnstile, origin: config.hw101.baseUrl, now: () => clock.now().getTime() }),
     auth: {
@@ -308,6 +311,7 @@ export async function createServices(
       turnstile,
       now: () => clock.now().getTime(),
       forum: new Forum(database.db, clock),
+      forumPages,
     }),
   };
   return { ...deps, hw101 };
