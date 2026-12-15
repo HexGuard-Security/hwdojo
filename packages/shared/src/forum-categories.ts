@@ -1,4 +1,4 @@
-/** The HW101 forum's categories (design: "The forum (day one)"), fixed here and changed only by a code change. */
+/** The HW101 forum's categories (design: "The forum (day one)"), fixed here and changed only by a code change. Shared by the server and the admin. */
 export interface Category {
   slug: string;
   name: string;

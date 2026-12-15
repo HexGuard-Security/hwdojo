@@ -1,11 +1,16 @@
 import { formatDateTime } from '@hwdojo/shared/format';
-import { adminGate } from './admin-gate.ts';
+import { ADMIN_SECTIONS } from '@hwdojo/shared/admin-access';
+import { adminGate, adminViewer } from './admin-gate.ts';
 import { setBadge } from './admin-shell.ts';
 import { fill as fillIn, messages } from './session.ts';
 
 /** /admin: shows the Overview cards this viewer's sections allow. "Needs you" cards arrive with their sections. */
 const s = messages<string>('admin-messages');
-const viewer = await adminGate(s, '/admin', 'overview');
+// A role without the Overview (a Moderator) starts at its first section instead.
+const seen = await adminViewer();
+const first = 'viewer' in seen && !seen.viewer.sections.includes('overview') ? ADMIN_SECTIONS.find((x) => seen.viewer.sections.includes(x.id)) : undefined;
+if (first) location.replace(first.href);
+const viewer = first ? null : await adminGate(s, '/admin', 'overview');
 if (viewer) {
   document.querySelector<HTMLElement>('[data-admin]')!.hidden = false;
   for (const card of document.querySelectorAll<HTMLElement>('[data-overview-card]')) {

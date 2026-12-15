@@ -3,7 +3,7 @@ import { fill } from './session.ts';
 /** Who is looking at the admin, from /api/admin/me (spec #139, ticket #141). */
 export interface AdminViewer {
   id: string;
-  roles: ('admin' | 'editor' | 'reviewer')[];
+  roles: ('admin' | 'editor' | 'reviewer' | 'moderator')[];
   /** Sections this viewer may use, in sidebar order. */
   sections: string[];
   /** Public byline on Articles (#155), or null. */

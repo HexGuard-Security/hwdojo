@@ -15,7 +15,7 @@ interface AccountView {
   createdAt: string;
   lastSeenAt: string | null;
   signInMethods: string[];
-  roles: ('admin' | 'editor' | 'reviewer')[];
+  roles: ('admin' | 'editor' | 'reviewer' | 'moderator')[];
   disabled: boolean;
   emailUndeliverable: boolean;
   twoStep?: { on: boolean; since: string | null; backupCodesLeft: number };
@@ -170,7 +170,7 @@ if (!viewer) {
       ),
       // A Learner who lost their authenticator and backup codes: support turns it off (reason required).
       ...(a.twoStep?.on ? [button(t('admin.twoStepReset'), () => void act(a.id, t('admin.twoStepResetTitle'), '/two-step/reset', {}))] : []),
-      ...(['editor', 'reviewer', 'admin'] as const).map((role) => {
+      ...(['editor', 'reviewer', 'moderator', 'admin'] as const).map((role) => {
         const has = a.roles.includes(role);
         const label = t(has ? 'admin.removeRole' : 'admin.addRole', { role: t(`admin.role.${role}`) });
         return button(label, () => void act(a.id, label, '/roles', { role, grant: !has }));

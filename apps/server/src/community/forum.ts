@@ -5,7 +5,7 @@ import type { Db } from '../db.ts';
 /** A database or a transaction on it. */
 type Tx = Pick<Db, 'update'>;
 import { communityMembers, communitySuspensions, forumPosts, forumReports, forumThreads } from '../schema.ts';
-import { categoryBySlug } from './categories.ts';
+import { categoryBySlug } from '@hwdojo/shared/forum-categories';
 import { renderMarkdown } from './markdown.ts';
 
 /** Gap between one Account's posts. */

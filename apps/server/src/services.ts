@@ -19,6 +19,7 @@ import { communityRoutes } from './community/routes.ts';
 import { Community, loadCommunityInfo } from './community/service.ts';
 import { Forum } from './community/forum.ts';
 import { ForumPages } from './community/forum-pages.ts';
+import { Moderation } from './community/moderation.ts';
 import type { Hono } from 'hono';
 import { Contact } from './contact/service.ts';
 import { resendWebhookRoutes, suppressUndeliverable } from './email/deliverability.ts';
@@ -198,6 +199,7 @@ export async function createServices(
       // The Support inbox (#163).
       support: new Support(database.db, clock, mailer, adminService),
       campaigns,
+      moderation: new Moderation(database.db, clock, config.hw101.baseUrl),
       emailProblems: new EmailProblems(database.db, clock),
       payments: new PaymentsReport(database.db, clock),
       refunds: new Refunds(database.db, clock, providers),

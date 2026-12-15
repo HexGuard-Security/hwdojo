@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CATEGORIES, categoryBySlug } from './categories.ts';
+import { CATEGORIES, categoryBySlug } from './forum-categories.ts';
 
 describe('forum categories', () => {
   it('are the six in the design, in order, with unique slugs', () => {

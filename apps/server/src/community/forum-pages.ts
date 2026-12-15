@@ -4,7 +4,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../db.ts';
 import { escapeHtml } from '../hw101/shell.ts';
 import { communityMembers, forumPosts, forumThreads } from '../schema.ts';
-import { CATEGORIES, type Category, categoryBySlug } from './categories.ts';
+import { CATEGORIES, type Category, categoryBySlug } from '@hwdojo/shared/forum-categories';
 import { PAGE_SIZE, threadUrl } from './forum.ts';
 
 /** Threads per list page. */

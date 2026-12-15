@@ -31,6 +31,13 @@ describe('admin access', () => {
     expect(isStaff(['moderator'])).toBe(true);
   });
 
+  it('gives Moderators the Community section and nothing else; Admins have it too', () => {
+    expect(sectionsFor(['moderator'])).toEqual(['community']);
+    expect(canUse(['admin'], 'community')).toBe(true);
+    expect(canUse(['editor', 'reviewer'], 'community')).toBe(false);
+    for (const section of ['overview', 'content', 'accounts', 'support', 'payments']) expect(canUse(['moderator'], section), section).toBe(false);
+  });
+
   it('opens the admin to any role, and not to Learners', () => {
     expect(isStaff([])).toBe(false);
     expect(isStaff(['reviewer'])).toBe(true);
