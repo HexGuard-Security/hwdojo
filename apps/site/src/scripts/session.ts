@@ -5,27 +5,42 @@ export interface SessionUser {
   email: string;
 }
 
-export type SessionState = { kind: 'signed-in'; user: SessionUser } | { kind: 'signed-out' } | { kind: 'unknown' };
+/**
+ * 'terms': signed in with an Account made on hw101.me that hasn't accepted HWDOJO's Terms (plan 2).
+ * The server treats it as signed out until it accepts, so every page does too.
+ */
+export type SessionState = { kind: 'signed-in'; user: SessionUser } | { kind: 'terms' } | { kind: 'signed-out' } | { kind: 'unknown' };
 
 /** One lookup: signed in, signed out, or unknown (offline, server error). Never guesses. */
 export async function lookupSession(fetcher: typeof fetch = fetch): Promise<SessionState> {
   try {
     const res = await fetcher('/api/auth/get-session', { credentials: 'same-origin', headers: { accept: 'application/json' } });
     if (!res.ok) return { kind: 'unknown' };
-    const data = (await res.json()) as { user?: SessionUser } | null;
+    const data = (await res.json()) as { user?: SessionUser & { termsVersion?: string | null } } | null;
+    if (data?.user && data.user.termsVersion === null) return { kind: 'terms' };
     return data?.user ? { kind: 'signed-in', user: data.user } : { kind: 'signed-out' };
   } catch {
     return { kind: 'unknown' };
   }
 }
 
+/** Pages an Account without HWDOJO's Terms may open: sign-in itself, the policies it is asked to accept, and help. */
+const OPEN_WITHOUT_TERMS = /^\/(sign-in|legal|contact|account-deleted)(\/|\?|$)/;
+
+/** Where an Account without HWDOJO's Terms is sent from this page (path and query), or null to stay. */
+export function termsStep(state: SessionState, here: string): string | null {
+  if (state.kind !== 'terms' || OPEN_WITHOUT_TERMS.test(here)) return null;
+  return `/sign-in?step=terms&next=${encodeURIComponent(here)}`;
+}
+
 /** The page's session, looked up once and shared by every script; an unknown answer is retried once. */
 let shared: Promise<SessionState> | undefined;
 export function sessionState(retryAfterMs = 3000): Promise<SessionState> {
   shared ??= lookupSession().then(async (first) => {
-    if (first.kind !== 'unknown') return first;
-    await new Promise((r) => setTimeout(r, retryAfterMs));
-    return lookupSession();
+    const state = first.kind === 'unknown' ? await new Promise((r) => setTimeout(r, retryAfterMs)).then(() => lookupSession()) : first;
+    const to = termsStep(state, location.pathname + location.search);
+    if (to) location.replace(to);
+    return state;
   });
   return shared;
 }

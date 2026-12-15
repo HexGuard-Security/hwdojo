@@ -1,5 +1,5 @@
 import { authClient, safeNext } from './auth-client.ts';
-import { fill, messages } from './session.ts';
+import { fill, lookupSession, messages } from './session.ts';
 
 type MessageKey =
   | 'signIn.working'
@@ -11,7 +11,11 @@ type MessageKey =
   | 'signIn.error.disabled'
   | 'signIn.error.oauth'
   | 'signIn.error.twoStep'
-  | 'signIn.error.locked';
+  | 'signIn.error.locked'
+  | 'signIn.error.termsChanged'
+  | 'account.deleteError'
+  | 'account.deleteFresh'
+  | 'account.deleteLastAdmin';
 const strings = messages<MessageKey>('sign-in-messages');
 const t = (key: MessageKey, values: Record<string, string> = {}) => fill(strings[key] ?? '', values);
 
@@ -31,6 +35,8 @@ const codeInput = document.querySelector<HTMLInputElement>('#code');
 const widget = document.querySelector('.cf-turnstile') ?? undefined;
 const twoStepForm = document.querySelector<HTMLFormElement>('form[data-step="two-step"]');
 const twoStepInput = document.querySelector<HTMLInputElement>('#two-step-code');
+const termsForm = document.querySelector<HTMLFormElement>('form[data-step="terms"]');
+const termsDeleteForm = document.querySelector<HTMLFormElement>('form[data-step="terms-delete"]');
 let email = '';
 
 const say = (key: MessageKey | null, values?: Record<string, string>) => {
@@ -62,7 +68,72 @@ function showTwoStep() {
   if (twoStepForm) twoStepForm.hidden = false;
   twoStepInput?.focus();
 }
-void twoStepPending().then((pending) => pending && showTwoStep());
+/**
+ * HWDOJO's Terms (plan 2): an Account made on hw101.me hasn't accepted them. After signing in (or when
+ * a page sends it here with ?step=terms) it accepts them before going on; until then it is signed out.
+ */
+async function needsTerms(): Promise<boolean> {
+  return (await lookupSession()).kind === 'terms';
+}
+function showTerms() {
+  for (const el of document.querySelectorAll<HTMLElement>('form[data-step], .providers, .divider, .legal')) el.hidden = true;
+  if (termsForm) termsForm.hidden = false;
+  if (termsDeleteForm) termsDeleteForm.hidden = false;
+  termsForm?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+}
+// Not accepting: the Account can still be deleted from here (its data downloaded first, if wanted).
+termsDeleteForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const typed = termsDeleteForm.querySelector<HTMLInputElement>('[name="confirm"]')?.value.trim() ?? '';
+  if (typed !== 'DELETE') {
+    termsDeleteForm.querySelector<HTMLInputElement>('[name="confirm"]')?.focus();
+    return;
+  }
+  busy(termsDeleteForm, true);
+  const res = await fetch('/api/account/delete', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm: 'DELETE' }) }).catch(() => null);
+  busy(termsDeleteForm, false);
+  if (res?.ok) {
+    location.assign('/account-deleted');
+    return;
+  }
+  const code = res ? ((await res.json().catch(() => ({}))) as { code?: string }).code : undefined;
+  say(code === 'RECENT_SIGN_IN_REQUIRED' ? 'account.deleteFresh' : code === 'LAST_ADMIN' ? 'account.deleteLastAdmin' : 'account.deleteError');
+});
+/** Where to go once signed in: the Terms step first when the Account needs it. */
+async function finish() {
+  if (await needsTerms()) {
+    say(null);
+    showTerms();
+    return;
+  }
+  location.assign(next);
+}
+termsForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  busy(termsForm, true);
+  say('signIn.working');
+  const current = await fetch('/api/account/terms', { credentials: 'same-origin' })
+    .then((r) => (r.ok ? (r.json() as Promise<{ version: string }>) : null))
+    .catch(() => null);
+  const res = current
+    ? await fetch('/api/account/terms', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ version: current.version }) }).catch(() => null)
+    : null;
+  busy(termsForm, false);
+  if (res?.ok) {
+    location.assign(next);
+    return;
+  }
+  say(res?.status === 409 ? 'signIn.error.termsChanged' : 'signIn.error.generic');
+});
+termsForm?.querySelector('[data-terms-cancel]')?.addEventListener('click', async () => {
+  await authClient.signOut().catch(() => null);
+  location.assign('/');
+});
+
+void twoStepPending().then(async (pending) => {
+  if (pending) showTwoStep();
+  else if (params.get('step') === 'terms' && (await needsTerms())) showTerms();
+});
 
 twoStepForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -76,7 +147,7 @@ twoStepForm?.addEventListener('submit', async (event) => {
   const res = await fetch('/api/account/mfa/challenge', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) }).catch(() => null);
   busy(twoStepForm, false);
   if (res?.ok) {
-    location.assign(next);
+    await finish();
     return;
   }
   say(res?.status === 429 ? 'signIn.error.locked' : res && res.status < 500 ? 'signIn.error.twoStep' : 'signIn.error.generic');
@@ -157,7 +228,7 @@ codeForm?.addEventListener('submit', async (event) => {
     showTwoStep();
     return;
   }
-  location.assign(next);
+  await finish();
 });
 
 codeForm?.querySelector('[data-restart]')?.addEventListener('click', () => {

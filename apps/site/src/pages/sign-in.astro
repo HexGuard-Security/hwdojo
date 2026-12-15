@@ -20,10 +20,16 @@ const clientMessages = Object.fromEntries(
       'signIn.error.oauth',
       'signIn.error.twoStep',
       'signIn.error.locked',
+      'signIn.error.termsChanged',
+      'account.deleteError',
+      'account.deleteFresh',
+      'account.deleteLastAdmin',
     ] as const
   ).map((k) => [k, t(k, { email: '{email}' })]),
 );
 const [agreeBefore, agreeMiddle, agreeAfter] = t('signIn.agree', { terms: '\u0000', privacy: '\u0000' }).split('\u0000');
+const [termsBefore, termsMiddle, termsAfter] = t('signIn.termsStep', { terms: '\u0000', privacy: '\u0000' }).split('\u0000');
+const [ratherBefore, ratherAfter] = t('signIn.termsRather', { export: '\u0000' }).split('\u0000');
 ---
 
 <Base title={`${t('signIn.title')} · hwdojo`} noindex>
@@ -77,6 +83,17 @@ const [agreeBefore, agreeMiddle, agreeAfter] = t('signIn.agree', { terms: '\u000
         <button class="link-button" type="button" data-two-step-cancel>{t('signIn.twoStepCancel')}</button>
       </form>
 
+      <form data-step="terms" hidden novalidate>
+        <p>{termsBefore}<a href="/legal/terms">{t('signIn.terms')}</a>{termsMiddle}<a href="/legal/privacy">{t('signIn.privacy')}</a>{termsAfter}</p>
+        <button class="button primary" type="submit">{t('signIn.termsAccept')}</button>
+        <button class="link-button" type="button" data-terms-cancel>{t('signIn.termsCancel')}</button>
+      </form>
+      <form data-step="terms-delete" hidden novalidate>
+        <p class="muted">{ratherBefore}<a href="/api/account/export" download>{t('signIn.termsExport')}</a>{ratherAfter}</p>
+        <label for="terms-delete-confirm">{t('account.deleteType')}</label>
+        <input id="terms-delete-confirm" name="confirm" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+        <button class="button" type="submit">{t('account.deleteConfirm')}</button>
+      </form>
       <p class="legal muted">
         {agreeBefore}<a href="/legal/terms">{t('signIn.terms')}</a>{agreeMiddle}<a href="/legal/privacy">{t('signIn.privacy')}</a>{agreeAfter}
       </p>

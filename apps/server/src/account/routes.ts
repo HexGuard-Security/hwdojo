@@ -4,6 +4,7 @@ import type { Clock } from '@hwdojo/shared';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { CONSENT_TEXT, CONSENT_WORDING, type MarketingConsent } from '../marketing/consent.ts';
+import { hasTerms } from './terms.ts';
 import type { AccountError, AccountService } from './service.ts';
 
 /** Deleting needs a sign-in from the last 10 minutes, on top of the confirmation. */
@@ -23,20 +24,65 @@ const status: Record<AccountError, 400 | 401 | 404 | 409 | 429> = {
   LAST_ADMIN: 409,
 };
 
+/** How two-step sign-in's errors are answered (also on hw101.me, community/routes.ts). */
+export const mfaStatus: Record<MfaError, 400 | 404 | 409 | 429> = { NOT_SET_UP: 409, ALREADY_ON: 409, NOT_ON: 409, WRONG_CODE: 400, LOCKED: 429 };
+/** An authenticator or backup code in a request body. */
+export const codeOf = async (c: { req: { json(): Promise<unknown> } }) => z.object({ code: z.string().trim().min(6).max(20) }).safeParse(await c.req.json().catch(() => null));
+
 /** /api/account/{settings, email, email/confirm, export, delete, marketing}: the signed-in Learner's own Account. */
 export function accountRoutes(
   service: AccountService,
-  opts: { clock: Clock; origin: string; meOf(request: Request): Promise<Me | null>; consent?: MarketingConsent; mfa?: Mfa; rawSessionOf?: (request: Request) => Promise<RawSession | null> },
+  opts: {
+    clock: Clock;
+    origin: string;
+    meOf(request: Request): Promise<Me | null>;
+    /** As meOf, but also an Account that hasn't accepted HWDOJO's Terms yet (plan 2): for export and delete. */
+    signedInOf?(request: Request): Promise<Me | null>;
+    consent?: MarketingConsent;
+    mfa?: Mfa;
+    rawSessionOf?: (request: Request) => Promise<RawSession | null>;
+    /** HWDOJO's Terms for Accounts made on hw101.me (plan 2): the version in effect, and accepting it. */
+    terms?: { version: string; accept(userId: string, version: string): Promise<void> };
+  },
 ) {
   const app = new Hono<Env>();
+  // Downloading your data and deleting the Account never wait for HWDOJO's Terms (an Account made on
+  // hw101.me may want to leave instead of accepting them): those two take any finished sign-in.
+  const withoutTerms = new Set(['/export', '/delete']);
   for (const path of ['/settings', '/email', '/email/confirm', '/export', '/delete', '/marketing', '/mfa', '/mfa/setup', '/mfa/enable', '/mfa/backup-codes', '/mfa/disable']) {
     app.use(path, async (c, next) => {
       c.header('Cache-Control', 'no-store');
       if (c.req.method === 'POST' && c.req.header('origin') !== opts.origin) return c.json({ code: 'BAD_ORIGIN' }, 403);
-      const me = await opts.meOf(c.req.raw);
+      const me = withoutTerms.has(path) && opts.signedInOf ? await opts.signedInOf(c.req.raw) : await opts.meOf(c.req.raw);
       if (!me) return c.json({ code: 'SIGN_IN_REQUIRED' }, 401);
       c.set('me', me);
       await next();
+    });
+  }
+
+  // The Terms step (plan 2): signed in (two-step done) but without HWDOJO's Terms, so not "me" yet.
+  const terms = opts.terms;
+  if (terms && opts.rawSessionOf) {
+    const rawOf = opts.rawSessionOf;
+    app.use('/terms', async (c, next) => {
+      c.header('Cache-Control', 'no-store');
+      if (c.req.method === 'POST' && c.req.header('origin') !== opts.origin) return c.json({ code: 'BAD_ORIGIN' }, 403);
+      await next();
+    });
+    app.get('/terms', async (c) => {
+      const raw = await rawOf(c.req.raw);
+      const user = raw && !raw.session.mfaPending ? (raw.user as RawSession['user'] & { termsVersion?: string | null }) : null;
+      return c.json({ version: terms.version, accepted: user ? hasTerms(user) : false });
+    });
+    app.post('/terms', async (c) => {
+      const raw = await rawOf(c.req.raw);
+      if (!raw || raw.session.mfaPending) return c.json({ code: 'SIGN_IN_REQUIRED' }, 401);
+      const parsed = z.object({ version: z.string().max(40) }).strict().safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) return c.json({ code: 'BAD_REQUEST' }, 400);
+      if (hasTerms(raw.user as { termsVersion?: string | null })) return c.json({ ok: true });
+      if (parsed.data.version !== terms.version) return c.json({ code: 'TERMS_CHANGED' }, 409);
+      await terms.accept(raw.user.id, terms.version);
+      return c.json({ ok: true });
     });
   }
 
@@ -73,8 +119,6 @@ export function accountRoutes(
   const mfa = opts.mfa;
   const rawSessionOf = opts.rawSessionOf;
   if (mfa && rawSessionOf) {
-    const mfaStatus: Record<MfaError, 400 | 404 | 409 | 429> = { NOT_SET_UP: 409, ALREADY_ON: 409, NOT_ON: 409, WRONG_CODE: 400, LOCKED: 429 };
-    const codeOf = async (c: { req: { json(): Promise<unknown> } }) => z.object({ code: z.string().trim().min(6).max(20) }).safeParse(await c.req.json().catch(() => null));
     app.get('/mfa', async (c) => c.json(await mfa.status(c.get('me').id)));
     app.post('/mfa/setup', async (c) => {
       const result = await mfa.setup(c.get('me').id);

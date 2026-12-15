@@ -26,6 +26,19 @@ _Avoid_: Audit entry, moderation
 **Reviewer**:
 A role on an Account that can preview Draft content on staging. Previewing is not approving: publishing is the author's act.
 
+## HW101 (hw101.me)
+
+**Member**:
+An Account that joined HW101, the community at hw101.me, by choosing a Handle and accepting HW101's Code of Conduct. Joining doesn't accept HWDOJO's Terms; leaving HW101 keeps the Account.
+_Avoid_: User, Learner (on hw101.me)
+
+**Handle**:
+A Member's public name in `/u/<handle>`: 3–24 of a–z, 0–9, `_` and `-`, lowercase, never an email. Set on joining and not changed.
+_Avoid_: Username
+
+**Profile**:
+A Member's public page on hw101.me: display name, Handle, bio and links. Never the email. (An Account itself has no profile.)
+
 ## Learning
 
 **Certification**:

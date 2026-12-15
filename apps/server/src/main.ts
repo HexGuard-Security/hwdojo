@@ -25,7 +25,7 @@ const app = hw101Built
       hw101: createHw101App({
         staticDir: config.hw101.staticDir,
         redirects: HW101_REDIRECTS,
-        invite: hw101Services.invite,
+        ...hw101Services,
         ...(services.canonicalHost ? { canonicalHost: config.hw101.host } : {}),
         indexable: services.indexable ?? true,
         ...(services.errorReportingOrigin ? { errorReportingOrigin: services.errorReportingOrigin } : {}),

@@ -7,6 +7,7 @@ import {
   adminActions,
   benchOpens,
   checkpointAnswers,
+  communityMembers,
   contactMessages,
   emailCodeRequests,
   flagAttempts,
@@ -140,6 +141,18 @@ describe('export', () => {
     expect(data.adminActions).toEqual([expect.objectContaining({ action: 'grant', reason: 'Prize' })]);
     expect(JSON.stringify(data)).not.toContain(other.id);
     expect(JSON.stringify(data)).not.toContain(other.email);
+  });
+});
+
+describe('export of an HW101 Member (plan 2)', () => {
+  it('includes the community profile, and null for an Account that never joined', async () => {
+    const { me, person } = await setup();
+    const other = await person();
+    await database.current.db.insert(communityMembers).values({ userId: me.id, handle: `exp${n}`, displayName: 'Ada', bio: 'Bio', links: ['https://example.org'], cocVersion: '2026-12-15', cocAcceptedAt: NOW, adultConfirmedAt: NOW, joinedAt: NOW });
+    const data = (await (await me.browser.fetch('/api/account/export')).json()) as { community: unknown };
+    expect(data.community).toEqual({ handle: `exp${n}`, displayName: 'Ada', bio: 'Bio', links: ['https://example.org'], joinedAt: NOW.toISOString(), cocVersion: '2026-12-15', cocAcceptedAt: NOW.toISOString(), adultConfirmedAt: NOW.toISOString() });
+    const none = (await (await other.browser.fetch('/api/account/export')).json()) as { community: unknown };
+    expect(none.community).toBeNull();
   });
 });
 

@@ -14,7 +14,7 @@ Everything here is scripted in `ops/` and idempotent. Decisions: ADR 0006, ADR 0
 | Runtime settings and secrets | `/etc/hwdojo/<env>.env` (root:hwdojo-<env>, 0640) |
 | Deploy-time secrets (migration URL, Access service token) | `/etc/hwdojo/<env>.deploy.env` (root:hwdojo-deploy, 0640) |
 | Services | `hwdojo-staging` (:4174), `hwdojo-prod` (127.0.0.1:4175 until launch day, then :4173; see [launch.md](launch.md)) |
-| hw101.me (ADR 0009) | Served by `hwdojo-prod` too, routed by host; see [hw101.md](hw101.md) |
+| hw101.me (ADR 0009, 0010) | Served by `hwdojo-prod` too, routed by host, with its own sign-in on the same Accounts; see [hw101.md](hw101.md) |
 | Nightly test-Account cleanup | `hwdojo-staging-cleanup.timer` (03:30 UTC) |
 | Daily retention (contact messages > 12 months) | `hwdojo-<env>-retention.timer` (03:45 UTC; skipped until the environment has a release) |
 | Pass-expiry reminders | `hwdojo-<env>-reminders.timer` (04:00 UTC = 09:30 IST); pings Healthchecks.io |

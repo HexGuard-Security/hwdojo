@@ -1,0 +1,122 @@
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { codeOf, mfaStatus } from '../account/routes.ts';
+import type { TurnstileVerifier } from '../auth/turnstile.ts';
+import type { Community } from './service.ts';
+import type { Mfa } from '../auth/mfa.ts';
+import type { RawSession } from '../auth/mfa-gate.ts';
+
+export interface CommunityRouteDeps {
+  /** hw101.me's origin: every write must come from it. */
+  origin: string;
+  /** Which sign-in providers hw101.me offers (its own GitHub app; Google once its callback is added). */
+  providers: ('google' | 'github')[];
+  mfa: Mfa;
+  /** hw101.me's session as Better Auth returns it, pending two-step sign-in included. */
+  rawSessionOf(request: Request): Promise<RawSession | null>;
+  community: Community;
+  turnstile: TurnstileVerifier;
+  /** Milliseconds now, for the per-Account write limit. */
+  now(): number;
+}
+
+/** Writes (join, edit, leave) per Account per hour. */
+export const WRITES_PER_HOUR = 20;
+
+/** Text a person types: trimmed, with Windows line ends made plain, and no control characters but line breaks. */
+const text = (max: number, min = 0) =>
+  z
+    .string()
+    .transform((s) => s.replace(/\r\n?/g, '\n').trim())
+    // No control characters but the line break.
+    .pipe(z.string().min(min).max(max).refine((v) => ![...v].some((ch) => ch !== '\n' && (ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f))));
+/** A profile link: https only, no user or password in it, at most 200 characters. */
+const link = z
+  .string()
+  .trim()
+  .max(200)
+  .refine((v) => {
+    try {
+      const u = new URL(v);
+      return u.protocol === 'https:' && !u.username && !u.password && u.hostname.includes('.');
+    } catch {
+      return false;
+    }
+  });
+/** A display name: one line. */
+const name = () => text(50, 1).pipe(z.string().regex(/^[^\n]*$/));
+const joinBody = z.object({ handle: z.string().max(64), displayName: name().optional(), cocVersion: z.string().max(20), adult: z.boolean() }).strict();
+const editBody = z.object({ displayName: name().optional(), bio: text(280).optional(), links: z.array(link).max(4).optional() }).strict();
+const fieldsOf = (error: z.ZodError) => [...new Set(error.issues.map((i) => String(i.path[0])))];
+
+/** /api/community on hw101.me (plan 2): sign-in options, the second step of signing in, and Members. */
+export function communityRoutes({ origin, providers, mfa, rawSessionOf, community, turnstile, now }: CommunityRouteDeps) {
+  const app = new Hono();
+  app.use('*', async (c, next) => {
+    c.header('Cache-Control', 'no-store');
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && c.req.header('origin') !== origin) return c.json({ code: 'BAD_ORIGIN' }, 403);
+    await next();
+  });
+
+  app.get('/sign-in-options', (c) => c.json({ providers }));
+
+  // The second step of signing in: the session exists but is pending until the authenticator code.
+  app.get('/two-step', async (c) => {
+    const raw = await rawSessionOf(c.req.raw);
+    return c.json({ pending: Boolean(raw?.session.mfaPending) });
+  });
+  app.post('/two-step', async (c) => {
+    const raw = await rawSessionOf(c.req.raw);
+    if (!raw?.session.mfaPending) return c.json({ code: 'NOT_PENDING' }, 409);
+    const parsed = await codeOf(c);
+    if (!parsed.success) return c.json({ code: 'WRONG_CODE' }, 400);
+    const result = await mfa.completeSignIn(raw.user.id, raw.session.id, parsed.data.code);
+    return result === 'ok' ? c.json({ ok: true }) : c.json({ code: result }, mfaStatus[result]);
+  });
+  // Everything below is the signed-in Member's own: a session past two-step sign-in, on an Account that isn't disabled.
+  const writes = new Map<string, number[]>();
+  const members = new Hono<{ Variables: { userId: string } }>();
+  members.use('*', async (c, next) => {
+    const raw = await rawSessionOf(c.req.raw);
+    if (!raw || raw.session.mfaPending) return c.json({ code: 'SIGN_IN_REQUIRED' }, 401);
+    if ((raw.user as { banned?: boolean | null }).banned) return c.json({ code: 'DISABLED' }, 403);
+    if (c.req.method !== 'GET') {
+      const since = now() - 60 * 60 * 1000;
+      const recent = (writes.get(raw.user.id) ?? []).filter((t) => t > since);
+      if (recent.length >= WRITES_PER_HOUR) return c.json({ code: 'TOO_MANY' }, 429);
+      writes.set(raw.user.id, [...recent, now()]);
+    }
+    c.set('userId', raw.user.id);
+    await next();
+  });
+
+  members.get('/me', async (c) => c.json({ member: await community.me(c.get('userId')) }));
+
+  members.post('/join', async (c) => {
+    if (!(await turnstile(c.req.header('x-turnstile-token'), c.req.header('cf-connecting-ip')))) return c.json({ code: 'TURNSTILE_FAILED' }, 403);
+    const parsed = joinBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ code: 'INVALID', fields: fieldsOf(parsed.error) }, 400);
+    const result = await community.join(c.get('userId'), parsed.data);
+    if ('handle' in result) return c.json(result, 201);
+    const status = result.code === 'HANDLE_INVALID' || result.code === 'NOT_ADULT' ? 400 : result.code === 'NOT_READY' ? 503 : 409;
+    return c.json(result, status);
+  });
+
+  members.patch('/me', async (c) => {
+    const parsed = editBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ code: 'INVALID', fields: fieldsOf(parsed.error) }, 400);
+    const member = await community.update(c.get('userId'), parsed.data);
+    return member ? c.json(member) : c.json({ code: 'NOT_MEMBER' }, 404);
+  });
+
+  members.post('/leave', async (c) => {
+    const parsed = z.object({ handle: z.string().max(64) }).strict().safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ code: 'INVALID' }, 400);
+    const result = await community.leave(c.get('userId'), parsed.data.handle);
+    if (result === 'OK') return c.json({ ok: true });
+    return c.json({ code: result }, result === 'NOT_MEMBER' ? 404 : 400);
+  });
+
+  app.route('/', members);
+  return app;
+}

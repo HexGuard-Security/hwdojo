@@ -3,18 +3,20 @@ import { basename, join, resolve } from 'node:path';
 import type { ServerManifest } from '@hwdojo/content';
 import { type Clock, systemClock } from '@hwdojo/shared';
 import type { AppDeps } from './app.ts';
-import { createAuth } from './auth/auth.ts';
+import { createAuth, createHw101Auth } from './auth/auth.ts';
 import { sendCodeGuard } from './auth/guard.ts';
 import { Mfa } from './auth/mfa.ts';
 import { parseRoles } from './admin/roles.ts';
 import { isStaff } from '@hwdojo/shared/admin-access';
-import { mfaGate, type RawSession } from './auth/mfa-gate.ts';
+import { mfaGate, type RawSession, termsGate } from './auth/mfa-gate.ts';
 import { every } from 'hono/combine';
 import { cloudflareTurnstile, skipTurnstile, type TurnstileVerifier } from './auth/turnstile.ts';
 import type { Config } from './config.ts';
 import type { Database } from './db.ts';
 import { contactRoutes } from './contact/routes.ts';
 import { inviteRoutes } from './hw101/invite.ts';
+import { communityRoutes } from './community/routes.ts';
+import { Community, loadCommunityInfo } from './community/service.ts';
 import type { Hono } from 'hono';
 import { Contact } from './contact/service.ts';
 import { resendWebhookRoutes, suppressUndeliverable } from './email/deliverability.ts';
@@ -25,6 +27,7 @@ import { MetricsReport } from './metrics/report.ts';
 import { ingestOrigin, sentryReporter } from './monitoring.ts';
 import { accountRoutes } from './account/routes.ts';
 import { AccountService } from './account/service.ts';
+import { acceptTerms, hasTerms } from './account/terms.ts';
 import { noticeActive } from '@hwdojo/content';
 import { adminRoutes } from './admin/routes.ts';
 import { MarketingConsent } from './marketing/consent.ts';
@@ -90,7 +93,7 @@ export async function createServices(
   config: Config,
   database: Database,
   overrides: { mailer?: Mailer; turnstile?: TurnstileVerifier; clock?: Clock; manifest?: ServerManifest } = {},
-): Promise<Omit<AppDeps, 'staticDir'> & { hw101: { invite: Hono } }> {
+): Promise<Omit<AppDeps, 'staticDir'> & { hw101: { invite: Hono; auth: NonNullable<AppDeps['auth']>; community: Hono; profiles: Community; publicOrigin: string } }> {
   const clock = overrides.clock ?? systemClock;
   // Every email goes through the undeliverable-address check, whatever the transport.
   // Every email is recorded (#166) whatever happens to it: suppressed, dropped, failed or sent.
@@ -100,12 +103,14 @@ export async function createServices(
   // A new Account accepts the Terms in effect in this build (content/legal/terms/<date>.md).
   const auth = createAuth({ db: database.db, config: { ...config, termsVersion: manifest.termsVersion ?? config.termsVersion }, mailer, clock });
 
-  // A session waiting for its authenticator code (two-step sign-in) isn't signed in anywhere.
+  // A session waiting for its authenticator code (two-step sign-in) isn't signed in anywhere. Nor, on
+  // hwdojo.com, is an Account made on hw101.me until it accepts HWDOJO's Terms (plan 2).
   const rawSessionOf = async (request: Request) => (await auth.api.getSession({ headers: request.headers })) as RawSession | null;
   const sessionOf = async (request: Request) => {
     const session = await rawSessionOf(request);
-    return session && !session.session.mfaPending ? session : null;
+    return session && !session.session.mfaPending && hasTerms(session.user as { termsVersion?: string | null }) ? session : null;
   };
+  const termsVersion = manifest.termsVersion ?? config.termsVersion;
   const mfa = new Mfa(database.db, config.authSecret, clock);
   const accountOf = async (request: Request) => {
     const session = await sessionOf(request);
@@ -153,7 +158,11 @@ export async function createServices(
     ...(config.appEnv === 'production' ? { canonicalHost: new URL(config.baseUrl).hostname } : {}),
     auth: {
       handler: (req) => auth.handler(req),
-      guard: every(mfaGate(rawSessionOf), sendCodeGuard({ db: database.db, turnstile, clock, skipTurnstileForTestAddresses: config.appEnv !== 'production' })),
+      guard: every(
+        mfaGate(rawSessionOf),
+        termsGate(rawSessionOf, (user) => hasTerms(user as { termsVersion?: string | null })),
+        sendCodeGuard({ db: database.db, turnstile, clock, skipTurnstileForTestAddresses: config.appEnv !== 'production' }),
+      ),
     },
     learning: learningRoutes(new Learning(database.db, manifest, clock), { userIdOf, origin: config.baseUrl }),
     labs: labRoutes(manifest, {
@@ -251,9 +260,14 @@ export async function createServices(
       origin: config.baseUrl,
       mfa,
       rawSessionOf,
+      terms: { version: termsVersion, accept: (userId, version) => acceptTerms(database.db, userId, version, clock.now()) },
       async meOf(request) {
         const session = await sessionOf(request);
         return session ? { id: session.user.id, sessionCreatedAt: new Date(session.session.createdAt) } : null;
+      },
+      async signedInOf(request) {
+        const session = await rawSessionOf(request);
+        return session && !session.session.mfaPending ? { id: session.user.id, sessionCreatedAt: new Date(session.session.createdAt) } : null;
       },
     }),
     contact: contactRoutes({ contact: new Contact(database.db, mailer, clock), turnstile, origin: config.baseUrl, now: () => clock.now().getTime(), accountOf }),
@@ -271,7 +285,28 @@ export async function createServices(
     const { latestEmail } = await import('./email/sink.ts');
     deps.testSink = { token: config.testSinkToken, latest: (to, kind) => latestEmail(database.db, to, kind) };
   }
-  // hw101.me (ADR 0009): "Invite HW101 to your event", checked against hw101.me's own origin.
-  const hw101 = { invite: inviteRoutes({ contact: new Contact(database.db, mailer, clock), turnstile, origin: config.hw101.baseUrl, now: () => clock.now().getTime() }) };
+  // hw101.me (ADR 0009): "Invite HW101 to your event", checked against hw101.me's own origin, and its
+  // own sign-in on the same Accounts with the same two-step sign-in, Turnstile and limits (plan 2).
+  const hw101Auth = createHw101Auth({ db: database.db, config, mailer, clock });
+  const hw101RawSessionOf = async (request: Request) => (await hw101Auth.api.getSession({ headers: request.headers })) as RawSession | null;
+  const community = new Community(database.db, clock, loadCommunityInfo(config.hw101.staticDir)?.cocVersion ?? null);
+  const hw101 = {
+    profiles: community,
+    publicOrigin: config.hw101.baseUrl,
+    invite: inviteRoutes({ contact: new Contact(database.db, mailer, clock), turnstile, origin: config.hw101.baseUrl, now: () => clock.now().getTime() }),
+    auth: {
+      handler: (req: Request) => hw101Auth.handler(req),
+      guard: every(mfaGate(hw101RawSessionOf), sendCodeGuard({ db: database.db, turnstile, clock, skipTurnstileForTestAddresses: config.appEnv !== 'production' })),
+    },
+    community: communityRoutes({
+      origin: config.hw101.baseUrl,
+      providers: [...(config.hw101.google && config.google ? (['google'] as const) : []), ...(config.hw101.github ? (['github'] as const) : [])],
+      mfa,
+      rawSessionOf: hw101RawSessionOf,
+      community,
+      turnstile,
+      now: () => clock.now().getTime(),
+    }),
+  };
   return { ...deps, hw101 };
 }
