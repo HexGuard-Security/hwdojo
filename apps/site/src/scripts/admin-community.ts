@@ -1,5 +1,6 @@
 import { formatDateTime } from '@hwdojo/shared/format';
 import { adminGate } from './admin-gate.ts';
+import { threadIdOf } from './forum-ref.ts';
 import { fill, messages } from './session.ts';
 
 /**
@@ -198,7 +199,7 @@ if (viewer) {
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-thread-act]')) {
     b.addEventListener('click', () => {
       const ref = $<HTMLInputElement>('#thread-ref').value.trim();
-      const id = /(?:\/forum\/t\/)?(\d{1,15})/.exec(ref)?.[1];
+      const id = threadIdOf(ref);
       if (!id) return void $<HTMLInputElement>('#thread-ref').focus();
       const kind = b.dataset.threadAct as 'lock' | 'unlock' | 'move';
       void act(b.textContent ?? kind, `/threads/${id}/${kind}`, kind === 'move' ? 'category' : null);
