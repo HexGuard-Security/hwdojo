@@ -225,9 +225,12 @@ describe('search', () => {
     const { html } = await renderMarkdown(`about ${word} here`);
     const made = await db().insert(forumThreads).values(Array.from({ length: 25 }, (_, i) => ({ category: 'help', title: `Search thread number ${i}`, slug: `search-thread-number-${i}`, authorId: a.id, createdAt: now, lastPostAt: now }))).returning({ id: forumThreads.id });
     await db().insert(forumPosts).values(made.flatMap(({ id }) => [true, false].map((isOpener) => ({ threadId: id, authorId: a.id, isOpener, body: `about ${word} here`, bodyHtml: html, createdAt: now }))));
+    // The oldest thread says it most: best beats newest.
+    await db().update(forumPosts).set({ body: `${word} ${word} ${word} ${word}` }).where(eq(forumPosts.threadId, made[0]!.id));
     const page = await c.html(`/forum/search?q=${word}`);
+    expect(/\/forum\/t\/(\d+)/.exec(page.slice(page.indexOf('class="results"')))?.[1]).toBe(String(made[0]!.id));
     expect(page.match(/<li class="result">/g)).toHaveLength(20);
-    expect(page.match(new RegExp(`<mark>${word}</mark>`, 'g'))).toHaveLength(20);
+    for (const result of page.split('<li class="result">').slice(1)) expect(result).toContain(`<mark>${word}</mark>`);
     expect(new Set(page.match(/\/forum\/t\/\d+/g)).size).toBe(20);
   });
 });

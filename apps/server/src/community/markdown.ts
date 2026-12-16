@@ -44,12 +44,29 @@ const markLinks = () => (tree: Root) => {
 
 /**
  * GitHub's Markdown without footnotes: their links point at ids the allow-list removes, and two posts
- * on a page would share them. "[^1]" stays as typed.
+ * on a page would share them. "[^1]" stays as typed (see footnotesAsTyped for "[^1]: https://…").
  */
 function noFootnotes(this: Processor) {
   const data = this.data();
   (data.micromarkExtensions ??= []).push({ disable: { null: ['gfmFootnoteDefinition', 'gfmFootnoteCall', 'gfmPotentialFootnoteCall'] } });
 }
+
+const parser = unified().use(remarkParse);
+type MdastRoot = ReturnType<typeof parser.parse>;
+type PhrasingContent = Extract<MdastRoot['children'][number], { type: 'paragraph' }>['children'][number];
+
+/**
+ * Without footnotes, "[^1]: https://…" would be a link's definition, and vanish. It goes back to the
+ * line that was typed, its address a link; "[^1]" then has no definition, so it stays text too.
+ */
+const footnotesAsTyped = () => (tree: MdastRoot) => {
+  visit(tree, 'definition', (node, index, parent) => {
+    if (!parent || index === undefined || !node.identifier.startsWith('^')) return;
+    const children: PhrasingContent[] = [{ type: 'text', value: `[${node.label ?? node.identifier}]: ` }, { type: 'link', url: node.url, children: [{ type: 'text', value: node.url }] }];
+    if (node.title) children.push({ type: 'text', value: ` "${node.title}"` });
+    parent.children[index] = { type: 'paragraph', children };
+  });
+};
 
 /** A link that leads off this page: another site (written "//host" too) or an email address. */
 function leadsAway(href: unknown): boolean {
@@ -61,7 +78,7 @@ function leadsAway(href: unknown): boolean {
   }
 }
 
-const processor = unified().use(remarkParse).use(remarkGfm).use(noFootnotes).use(remarkRehype).use(shiftHeadings).use(rehypeSanitize, SCHEMA).use(markLinks);
+const processor = parser().use(remarkGfm).use(noFootnotes).use(footnotesAsTyped).use(remarkRehype).use(shiftHeadings).use(rehypeSanitize, SCHEMA).use(markLinks);
 const stringify = unified().use(rehypeStringify);
 
 /** A post's Markdown as safe HTML, with its link count (new-member limits) and its plain text (descriptions). */

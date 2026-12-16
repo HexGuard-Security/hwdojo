@@ -31,13 +31,17 @@ export const WRITES_PER_HOUR = 20;
 
 /**
  * Characters nobody sees (zero-width, direction overrides): they make look-alike names and text that
- * reads backwards. The joiners that emoji, and Indic and Arabic-script words, are written with are fine.
+ * reads backwards. What emoji and some scripts are written with is fine: a joiner inside an emoji or
+ * after a letter of a script that uses them (Hindi, Bengali, Malayalam, Persian…), and a whole flag's tags.
  */
+const JOINING = ['Arabic', 'Syriac', 'Devanagari', 'Bengali', 'Gurmukhi', 'Gujarati', 'Oriya', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Sinhala', 'Khmer', 'Myanmar', 'Mongolian'];
+const SCRIPT_JOINER = new RegExp(`(?<=[${JOINING.map((s) => `\\p{Script_Extensions=${s}}`).join('')}])[\\u200C\\u200D]`, 'gu');
 const invisible = (v: string) =>
   /\p{Cf}/u.test(
     v
       .replace(/(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D(?=\p{Extended_Pictographic})/gu, '')
-      .replace(/(?<=[\p{M}\p{Script=Arabic}])[\u200C\u200D](?=(?!\p{Script=Latin})\p{L})/gu, ''),
+      .replace(/\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{3,6}\u{E007F}/gu, '')
+      .replace(SCRIPT_JOINER, ''),
   );
 
 /** Text a person types: trimmed, with Windows line ends made plain, and no control characters but line breaks. */
@@ -47,11 +51,19 @@ const text = (max: number, min = 0) =>
     .transform((s) => s.replace(/\r\n?/g, '\n').trim())
     // No control characters but the line break.
     .pipe(z.string().min(min).max(max).refine((v) => ![...v].some((ch) => ch !== '\n' && (ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f)) && !invisible(v)));
+/** As a person reads it: a letter outside a-z is one character, not its six or nine written-out ones. */
+const readable = (href: string) => {
+  try {
+    return decodeURI(href);
+  } catch {
+    return href;
+  }
+};
 /** A profile link: https only, no user or password in it, at most 200 characters, stored as a browser reads it. */
 const link = z
   .string()
   .trim()
-  .max(200)
+  .max(2000)
   .refine((v) => {
     try {
       const u = new URL(v);
@@ -61,7 +73,7 @@ const link = z
     }
   })
   .transform((v) => new URL(v).href)
-  .pipe(z.string().max(200));
+  .refine((href) => readable(href).length <= 200);
 /** A display name: one line. */
 const name = () => text(50, 1).pipe(z.string().regex(/^[^\n]*$/));
 const joinBody = z.object({ handle: z.string().max(64), displayName: name().optional(), cocVersion: z.string().max(20), adult: z.boolean() }).strict();

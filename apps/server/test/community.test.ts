@@ -144,12 +144,6 @@ describe('editing a profile', () => {
       { displayName: 'Ada\u0007' },
       { displayName: 'two\nlines' },
       { bio: 'zero\u0000width' },
-      // Invisible characters: look-alike names, and text that reads backwards.
-      { displayName: 'Ada\u200B Lovelace' },
-      { displayName: 'Ada\u200D Lovelace' },
-      { displayName: 'Ada\u00ADL' },
-      { bio: 'safe \u202Eexe.gpj' },
-      { bio: 'he\uFEFFllo' },
       { handle: 'newname' },
     ]) {
       const res = await patch(body);
@@ -159,11 +153,26 @@ describe('editing a profile', () => {
     expect((await patch({ bio: 'x'.repeat(280) })).status).toBe(200);
   });
 
+  it('refuses invisible characters: look-alike names, and text that reads backwards', async () => {
+    const { me, join } = await signedIn();
+    await join();
+    for (const body of [
+      { displayName: 'Ada\u200B Lovelace' },
+      { displayName: 'Ada\u200D Lovelace' },
+      { displayName: 'Ada\u00ADL' },
+      { bio: 'safe \u202Eexe.gpj' },
+      { bio: 'he\uFEFFllo' },
+      // Tag characters can carry hidden text: only a whole flag may have them.
+      { bio: 'hi\u{E0068}\u{E0069}' },
+      { bio: '\u{1F3F4}\u{E0067}\u{E0062} no end' },
+    ]) expect((await me.fetch('/api/community/me', { method: 'PATCH', json: body })).status, JSON.stringify(body)).toBe(400);
+  });
+
   it('keeps the joiners that emoji and some scripts are written with', async () => {
     const { me, join } = await signedIn();
     await join();
-    // A technologist, a rainbow flag, Hindi with a joiner, Persian with a non-joiner.
-    for (const bio of ['\u{1F469}\u{1F3FD}\u200D\u{1F4BB} at work', '\u{1F3F3}\uFE0F\u200D\u{1F308}', '\u0915\u094D\u200D\u0937', '\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645']) {
+    // A technologist, rainbow and Scottish flags, Hindi, Persian (also before a digit, and at the end), Bengali, Kannada and Malayalam.
+    for (const bio of ['\u{1F469}\u{1F3FD}\u200D\u{1F4BB} at work', '\u{1F3F3}\uFE0F\u200D\u{1F308}', '\u0915\u094D\u200D\u0937', '\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645', '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}', '\u0633\u0627\u0644\u200C7', '\u0645\u06CC\u200C', '\u09B0\u200D\u09CD\u09AF\u09BE\u09AE', '\u0CB0\u200D\u0CCD\u0C95', '\u0D05\u0D35\u0D28\u0D4D\u200D']) {
       const res = await me.fetch('/api/community/me', { method: 'PATCH', json: { bio } });
       expect(res.status, bio).toBe(200);
       expect(await res.json()).toMatchObject({ bio });
@@ -175,6 +184,17 @@ describe('editing a profile', () => {
     await join();
     const res = await me.fetch('/api/community/me', { method: 'PATCH', json: { links: ['HTTPS://Example.ORG', 'https://example.org/a b'] } });
     expect(await res.json()).toMatchObject({ links: ['https://example.org/', 'https://example.org/a%20b'] });
+  });
+
+  it('takes a link of up to 200 typed characters, however long it gets written out, and can save it again', async () => {
+    const { me, join } = await signedIn();
+    await join();
+    const save = (link: string) => me.fetch('/api/community/me', { method: 'PATCH', json: { links: [link] } });
+    const res = await save(`https://example.org/${'\u0436'.repeat(60)}`);
+    expect(res.status).toBe(200);
+    const [stored] = ((await res.json()) as { links: string[] }).links;
+    expect(stored!.length).toBeGreaterThan(200);
+    expect((await save(stored!)).status).toBe(200);
   });
 
   it('needs membership', async () => {
