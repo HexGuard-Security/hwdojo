@@ -104,7 +104,7 @@ describe('a thread', () => {
     const replyId = Number(r.url.split('#post-')[1]);
     await b.browser.fetch(`/api/community/forum/posts/${replyId}`, { method: 'DELETE' });
     await db().update(forumPosts).set({ hiddenAt: c.clock.now() }).where(eq(forumPosts.id, t.postId));
-    const html = await c.html(t.url);
+    const html = await c.html(`/forum/t/${t.threadId}`);
     expect(html).not.toContain('secret-spam-words');
     expect(html).not.toContain('Hidden opener thread title');
     expect(html).toContain('A hidden thread');
@@ -113,6 +113,23 @@ describe('a thread', () => {
     // A hidden opener keeps the thread out of the lists.
     expect(await c.html('/forum')).not.toContain('Hidden opener thread title');
     expect(await c.html('/forum/help')).not.toContain('Hidden opener thread title');
+  });
+
+  it('never shows a hidden thread\'s title, not even in its address', async () => {
+    const c = await setup();
+    const a = await c.person();
+    const t = (await (await post(a.browser, '/threads', thread('Buy cheap pills at spam dot com', 'spam'))).json()) as { threadId: number; postId: number; url: string };
+    await db().update(forumPosts).set({ hiddenAt: c.clock.now() }).where(eq(forumPosts.id, t.postId));
+    for (const path of [t.url, `/forum/t/${t.threadId}-anything`]) {
+      const res = await c.get(path);
+      expect(res.status, path).toBe(301);
+      expect(res.headers.get('location')).toBe(`/forum/t/${t.threadId}`);
+    }
+    const res = await c.get(`/forum/t/${t.threadId}`);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).not.toMatch(/buy-cheap-pills|Buy cheap pills/i);
+    expect(html).toContain(`<link rel="canonical" href="${HW101_URL}/forum/t/${t.threadId}">`);
   });
 
   it('says when it is locked', async () => {

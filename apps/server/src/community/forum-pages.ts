@@ -184,7 +184,11 @@ ${this.pager(`/forum/${category.slug}`, page, pages)}
     if (!m) return null;
     const [t] = await this.db.select().from(forumThreads).where(eq(forumThreads.id, Number(m[1])));
     if (!t) return null;
-    if (m[2] !== t.slug) return { redirect: `${threadUrl(t)}${search}` };
+    // A thread whose opening post a Moderator hid has no title anywhere, its address included.
+    const [first] = await this.db.select().from(forumPosts).where(and(eq(forumPosts.threadId, t.id), eq(forumPosts.isOpener, true)));
+    const hidden = Boolean(first?.hiddenAt);
+    const url = hidden ? `/forum/t/${t.id}` : threadUrl(t);
+    if ((hidden ? m[2] !== undefined : m[2] !== t.slug)) return { redirect: `${url}${search}` };
     const [total] = await this.db.select({ n: count() }).from(forumPosts).where(eq(forumPosts.threadId, t.id));
     const pages = Math.max(1, Math.ceil((total?.n ?? 0) / PAGE_SIZE));
     if (page > pages) return null;
@@ -207,12 +211,9 @@ ${this.pager(`/forum/${category.slug}`, page, pages)}
       .orderBy(asc(forumPosts.createdAt), asc(forumPosts.id))
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE);
-    const [first] = await this.db.select().from(forumPosts).where(and(eq(forumPosts.threadId, t.id), eq(forumPosts.isOpener, true)));
-    const hidden = Boolean(first?.hiddenAt);
     const category = categoryBySlug(t.category);
     const title = hidden ? 'A hidden thread' : t.title;
     const openerText = first && !first.hiddenAt && !first.deletedAt ? plainText(first.bodyHtml).slice(0, 160) : '';
-    const url = threadUrl(t);
     return {
       title: `${title} · HW101`,
       description: openerText || (category ? category.blurb : 'A thread on the HW101 forum.'),
