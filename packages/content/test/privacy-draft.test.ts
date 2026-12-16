@@ -39,4 +39,13 @@ describe('the Privacy Policy draft', () => {
     expect(html).toContain('consent (marketing email only)');
     expect(html).toMatch(/no tracking pixels/);
   });
+
+  it('keeps what the version in effect says about hw101.me and its forum (2026-12-16)', () => {
+    const inEffect = readFileSync(resolve(repo, 'content/legal/privacy/2026-12-16.md'), 'utf8');
+    // Every line about HW101, except the contact-messages row, which the draft splits differently.
+    const lines = inEffect.split('\n').filter((l) => /hw101|HW101|Forum posts|Forum reports/.test(l) && !l.startsWith('| Contact messages'));
+    expect(lines.length).toBeGreaterThan(5);
+    for (const line of lines) expect(draft, line.slice(0, 60)).toContain(line.replace(/\. For anything else.*$/, '.'));
+    expect(draft).toContain('Invitations sent through hw101.me');
+  });
 });

@@ -26,6 +26,7 @@ This policy explains how **{{seller.legalName}}, trading as hwdojo** ("we") hand
 - **Learning data:** Progress on Lessons and Labs, Checkpoint answers, Lab Steps you met, when you opened a Lab's Bench, and your Flag submissions (when, which Lab, and whether they were correct; never the text you typed).
 - **Passes and payments:** what you bought, when, the amount and currency, and refunds. Card and bank details go straight to Razorpay or Paddle; we never see or store them.
 - **Messages:** what you send through the contact form, with your email address, and our replies to you.
+- **HW101 (hw101.me):** we also run HW101, the hardware hacking community at hw101.me. Signing in there uses the same Account. If you join HW101 we keep your handle, display name, bio and links (all public on your profile), which version of the HW101 Code of Conduct you accepted and when, and when you confirmed you are 18 or over. What you post on its forum (threads, replies, and when you posted, edited or deleted them) is public under your handle. We also keep reports you make about posts, any suspension from the forum, and a record of every moderator action, with who took it, when and why. Invitations to bring HW101 to an event are kept like contact messages.
 - **Email record:** for each email we send you: which kind it was, its subject (with any sign-in code removed), when, and whether it was delivered, bounced or reported as spam. Never its content.
 - **Consent records:** each time you say yes or no to product news: what you chose, when, how (the question after sign-in, your Account settings, or an Unsubscribe link), and which wording you saw.
 - **Server logs:** IP address, time and page requested, used for security and rate limiting.
@@ -35,6 +36,7 @@ We count page views on the server as daily totals per page, referring site, camp
 ## Why we use it
 
 - To run your Account, the Bench and your Progress (to perform our contract with you).
+- To run HW101 and its forum for those who join it, and to keep the forum safe through reports, moderation and limits on new members (contract; legitimate interests).
 - To take payments and keep tax and accounting records (legal obligation).
 - To keep hwdojo secure, prevent abuse and enforce the Terms (legitimate interests).
 - To send email you need: sign-in codes, receipts, Pass notices, legal notices and replies to your messages. Pass reminders are optional; you can turn them off on your Account page.
@@ -59,6 +61,7 @@ We use only strictly necessary cookies, so there is no consent banner:
 | Name | Set by | Purpose | Lasts |
 | --- | --- | --- | --- |
 | `__Secure-hwdojo.session_token` | hwdojo | Keeps you signed in | About 30 days |
+| `__Secure-hw101.session_token` | hw101.me | Keeps you signed in on hw101.me, if you sign in there | About 30 days |
 | `__cf_bm`, `cf_clearance` | Cloudflare | Bot protection and the sign-in check (Turnstile) | Up to 30 minutes / up to a year |
 
 Your browser also remembers your chosen currency (`hwdojo.currency`) in local storage. It never leaves your device.
@@ -88,6 +91,10 @@ Transfers outside India, the EU or the UK rely on the processor's standard contr
 | Flag submissions and Sharing events | Deleted with your Account |
 | Payment records and receipts | 8 years, with your name and email removed when you delete your Account |
 | Support conversations (your messages and our replies) | 12 months from the last message or reply |
+| Invitations sent through hw101.me | 12 months |
+| HW101 profile (handle, display name, bio, links, Code of Conduct acceptance) | Until you leave HW101 or delete your Account |
+| Forum posts | Until you delete them. When you leave HW101 or delete your Account, their text and your name are removed; the titles of threads you started stay, so others' replies still make sense |
+| Forum reports and moderator records | For the life of the forum; your name is removed from them when you delete your Account |
 | Email record | 90 days |
 | Consent records (product news) | Until you delete your Account |
 | Server logs with IP addresses | 30 days |
@@ -98,13 +105,13 @@ Transfers outside India, the EU or the UK rely on the processor's standard contr
 
 ## Your rights
 
-You can see, download, correct and delete your data yourself: the [Account page](/account) has your settings, a full data export, and immediate deletion. For anything else (for example objecting to processing, restricting it, or asking what we hold) email **privacy@hwdojo.com**; we answer within 30 days. If you are in the EU or UK you may complain to your data protection authority.
+You can see, download, correct and delete your data yourself: the [Account page](/account) has your settings, a full data export (your HW101 profile and forum posts included), and immediate deletion. On hw101.me you can edit your profile, delete your posts, or leave HW101 and keep your Account. For anything else (for example objecting to processing, restricting it, or asking what we hold) email **privacy@hwdojo.com**; we answer within 30 days. If you are in the EU or UK you may complain to your data protection authority.
 
 **India (DPDP Act):** our Grievance Officer is {{seller.grievanceOfficer}}, reachable at **privacy@hwdojo.com**. You may also nominate someone to exercise your rights.
 
 ## Age
 
-Accounts are for people aged 18 or older. If we learn an Account belongs to a minor, we delete it.
+Accounts are for people aged 18 or older, on hwdojo.com and on hw101.me. If we learn an Account belongs to a minor, we delete it.
 
 ## Changes
 
