@@ -23,6 +23,8 @@ import { consentHistory,
   users,
   verifications,
   communityMembers,
+  forumPosts,
+  forumThreads,
 } from '../schema.ts';
 
 export const CHANGE_CODE_MINUTES = 10;
@@ -149,6 +151,12 @@ export class AccountService {
     const admin = await this.db.select().from(adminActions).where(eq(adminActions.targetId, userId)).orderBy(asc(adminActions.createdAt));
     const consent = await this.db.select().from(consentHistory).where(eq(consentHistory.userId, userId)).orderBy(asc(consentHistory.createdAt), asc(consentHistory.id));
     const [member] = await this.db.select().from(communityMembers).where(eq(communityMembers.userId, userId));
+    const posts = await this.db
+      .select({ post: forumPosts, title: forumThreads.title })
+      .from(forumPosts)
+      .innerJoin(forumThreads, eq(forumThreads.id, forumPosts.threadId))
+      .where(eq(forumPosts.authorId, userId))
+      .orderBy(asc(forumPosts.createdAt), asc(forumPosts.id));
     return {
       format: 'hwdojo-account-export',
       version: 1,
@@ -196,6 +204,17 @@ export class AccountService {
             adultConfirmedAt: iso(member.adultConfirmedAt),
           }
         : null,
+      // What the Member wrote on the HW101 forum (plan 3a), deleted and hidden posts included.
+      forumPosts: posts.map(({ post, title }) => ({
+        thread: title,
+        threadId: post.threadId,
+        startedThread: post.isOpener,
+        body: post.body,
+        postedAt: iso(post.createdAt),
+        editedAt: iso(post.editedAt),
+        deletedAt: iso(post.deletedAt),
+        hiddenAt: iso(post.hiddenAt),
+      })),
       // Admin actions on this Account, without naming the Admin.
       adminActions: admin.map((a) => ({ action: a.action, details: a.details, reason: a.reason, at: iso(a.createdAt) })),
     };
