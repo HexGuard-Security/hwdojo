@@ -90,6 +90,118 @@ export const communityMembers = pgTable('community_members', {
   joinedAt: timestamp('joined_at', { withTimezone: true }).notNull(),
 });
 
+/** Postgres full-text search vectors (the HW101 forum's search). */
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
+
+/**
+ * HW101 forum threads (plan 3a). The category is one of community/categories.ts. The author is set to
+ * null when they leave HW101 or delete their Account: the thread stays, as "deleted member".
+ */
+export const forumThreads = pgTable(
+  'forum_threads',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    category: text('category').notNull(),
+    title: text('title').notNull(),
+    slug: text('slug').notNull(),
+    authorId: text('author_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    lastPostAt: timestamp('last_post_at', { withTimezone: true }).notNull(),
+    /** Replies, not counting the opening post. */
+    replyCount: bigint('reply_count', { mode: 'number' }).notNull().default(0),
+    lockedAt: timestamp('locked_at', { withTimezone: true }),
+    lockedBy: text('locked_by').references(() => users.id, { onDelete: 'set null' }),
+    search: tsvector('search').generatedAlwaysAs(sql`to_tsvector('english', title)`),
+  },
+  (t) => [
+    index('forum_threads_category_idx').on(t.category, t.lastPostAt),
+    index('forum_threads_last_post_idx').on(t.lastPostAt),
+    index('forum_threads_author_idx').on(t.authorId),
+    index('forum_threads_search_idx').using('gin', t.search),
+  ],
+);
+
+/**
+ * HW101 forum posts: the Markdown as written and the HTML rendered from it through the allow-list
+ * (community/markdown.ts). Deleted by the author, hidden by a Moderator, or emptied when the author
+ * leaves: the row stays, so the thread reads in order.
+ */
+export const forumPosts = pgTable(
+  'forum_posts',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    threadId: bigint('thread_id', { mode: 'number' })
+      .notNull()
+      .references(() => forumThreads.id, { onDelete: 'cascade' }),
+    authorId: text('author_id').references(() => users.id, { onDelete: 'set null' }),
+    isOpener: boolean('is_opener').notNull().default(false),
+    body: text('body').notNull(),
+    bodyHtml: text('body_html').notNull(),
+    linkCount: bigint('link_count', { mode: 'number' }).notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    editedAt: timestamp('edited_at', { withTimezone: true }),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    hiddenAt: timestamp('hidden_at', { withTimezone: true }),
+    hiddenBy: text('hidden_by').references(() => users.id, { onDelete: 'set null' }),
+    search: tsvector('search').generatedAlwaysAs(sql`to_tsvector('english', body)`),
+  },
+  (t) => [
+    index('forum_posts_thread_idx').on(t.threadId, t.createdAt),
+    index('forum_posts_author_idx').on(t.authorId, t.createdAt),
+    index('forum_posts_search_idx').using('gin', t.search),
+  ],
+);
+
+/** A Member's report of a post, for the Moderators' queue. */
+export const forumReports = pgTable(
+  'forum_reports',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    postId: bigint('post_id', { mode: 'number' })
+      .notNull()
+      .references(() => forumPosts.id, { onDelete: 'cascade' }),
+    reporterId: text('reporter_id').references(() => users.id, { onDelete: 'set null' }),
+    /** spam, abuse, off-topic, unsafe or other. */
+    reason: text('reason').notNull(),
+    note: text('note').notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    resolvedBy: text('resolved_by').references(() => users.id, { onDelete: 'set null' }),
+    /** hidden or dismissed. */
+    outcome: text('outcome'),
+  },
+  (t) => [index('forum_reports_open_idx').on(t.resolvedAt, t.createdAt), index('forum_reports_post_idx').on(t.postId)],
+);
+
+/** Every Moderator action on the forum: who, when, why and what. Never edited (the same rule as Admin actions). */
+export const communityActions = pgTable(
+  'community_actions',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    actorId: text('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    targetUserId: text('target_user_id').references(() => users.id, { onDelete: 'set null' }),
+    postId: bigint('post_id', { mode: 'number' }),
+    threadId: bigint('thread_id', { mode: 'number' }),
+    /** hide, unhide, lock, unlock, move, suspend, unsuspend or dismiss-report. */
+    action: text('action').notNull(),
+    reason: text('reason').notNull(),
+    details: jsonb('details').$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('community_actions_created_idx').on(t.createdAt), index('community_actions_target_idx').on(t.targetUserId)],
+);
+
+/** A Member suspended from the forum: no posting or reporting until `until` (null: until lifted). HWDOJO is unaffected. */
+export const communitySuspensions = pgTable('community_suspensions', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  until: timestamp('until', { withTimezone: true }),
+  reason: text('reason').notNull(),
+  actorId: text('actor_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
 /**
  * Two-step sign-in (an authenticator app, TOTP): one row per Account that has started setting it up.
  * Secrets are encrypted with a key derived from the auth secret; backup codes are stored hashed.

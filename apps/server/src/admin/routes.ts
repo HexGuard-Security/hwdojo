@@ -28,6 +28,7 @@ import { type ContentReviews, MAX_COMMENT } from '../content/reviews.ts';
 import { SITE_PAGES } from '@hwdojo/content/model';
 import type { Context, MiddlewareHandler } from 'hono';
 import { ROLES, parseRoles } from './roles.ts';
+import { type Moderation, type ModerationError, SUSPENSION_DAYS } from '../community/moderation.ts';
 import { type Admin, type AdminError, DIRECTORY_FILTERS, DIRECTORY_SORTS, type DirectoryFilter, type DirectorySort } from './service.ts';
 
 export const RECENT_SIGN_IN_MS = 12 * 60 * 60 * 1000;
@@ -89,6 +90,8 @@ export function adminRoutes(
     reviews?: ContentReviews;
     /** Campaigns (#171): Admin-only. */
     campaigns?: Campaigns;
+    /** The HW101 forum's moderation (plan 3a): Admins and Moderators. */
+    moderation?: Moderation;
   },
 ) {
   const app = new Hono<Env>();
@@ -104,6 +107,10 @@ export function adminRoutes(
       return c.json({ code: 'RECENT_SIGN_IN_REQUIRED' }, 401);
     }
     c.set('viewer', viewer);
+    // A Moderator with no other role uses the Community section and nothing else, whatever a route forgets.
+    const roles = parseRoles(viewer.role);
+    const path = c.req.path.replace(/^\/api\/admin/, '');
+    if (roles.every((r) => r === 'moderator') && !/^\/(me|community)(\/|$)/.test(path)) return c.json({ code: 'ADMIN_REQUIRED' }, 403);
     await next();
   });
 
@@ -133,6 +140,62 @@ export function adminRoutes(
   app.use('/settings', section('settings'));
   app.use('/settings/*', section('settings'));
   app.use('/releases/*', section('releases'));
+  app.use('/community', section('community'));
+  app.use('/community/*', section('community'));
+
+  // The HW101 forum (plan 3a): the report queue, hiding posts, locking and moving threads, suspensions.
+  const moderation = opts.moderation;
+  if (moderation) {
+    const modStatus: Record<ModerationError, 400 | 404 | 409> = { NOT_FOUND: 404, NO_CHANGE: 409, NO_CATEGORY: 400, SELF: 409 };
+    const done = (c: Context<Env>, error: ModerationError | null) => (error ? c.json({ code: error }, modStatus[error]) : c.json({ ok: true }));
+    const idOf = (raw: string) => (/^\d{1,15}$/.test(raw) ? Number(raw) : null);
+    const withReason = <T extends z.ZodRawShape>(shape: T) => z.object({ reason, ...shape }).strict();
+    const bodyOf = async <S extends z.ZodTypeAny>(c: Context<Env>, schema: S) => schema.safeParse(await c.req.json().catch(() => null));
+    const actor = (c: Context<Env>) => c.get('viewer').id;
+
+    app.get('/community/reports', async (c) => c.json(await moderation.queue()));
+    app.get('/community/actions', async (c) => c.json(await moderation.actions()));
+    app.get('/community/members/:handle', async (c) => {
+      const found = await moderation.member(c.req.param('handle'));
+      return found ? c.json(found) : c.json({ code: 'NOT_FOUND' }, 404);
+    });
+    app.get('/community/invites', async (c) => {
+      if (!parseRoles(c.get('viewer').role).includes('admin')) return c.json({ code: 'ADMIN_REQUIRED' }, 403);
+      return c.json(await moderation.invites());
+    });
+    for (const [path, run] of [
+      ['/community/posts/:id/hide', (a: string, id: number, r: string) => moderation.hide(a, id, r)],
+      ['/community/posts/:id/unhide', (a: string, id: number, r: string) => moderation.unhide(a, id, r)],
+      ['/community/posts/:id/dismiss', (a: string, id: number, r: string) => moderation.dismiss(a, id, r)],
+      ['/community/threads/:id/lock', (a: string, id: number, r: string) => moderation.lock(a, id, r, true)],
+      ['/community/threads/:id/unlock', (a: string, id: number, r: string) => moderation.lock(a, id, r, false)],
+    ] as const) {
+      app.post(path, async (c) => {
+        const id = idOf(c.req.param('id') ?? '');
+        const parsed = await bodyOf(c, withReason({}));
+        if (id === null) return c.json({ code: 'NOT_FOUND' }, 404);
+        if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+        return done(c, await run(actor(c), id, parsed.data.reason));
+      });
+    }
+    app.post('/community/threads/:id/move', async (c) => {
+      const id = idOf(c.req.param('id'));
+      const parsed = await bodyOf(c, withReason({ category: z.string().max(60) }));
+      if (id === null) return c.json({ code: 'NOT_FOUND' }, 404);
+      if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+      return done(c, await moderation.move(actor(c), id, parsed.data.category, parsed.data.reason));
+    });
+    app.post('/community/members/:handle/suspend', async (c) => {
+      const parsed = await bodyOf(c, withReason({ days: z.union([z.literal(SUSPENSION_DAYS[0]), z.literal(SUSPENSION_DAYS[1]), z.literal(SUSPENSION_DAYS[2]), z.null()]) }));
+      if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+      return done(c, await moderation.suspend(actor(c), c.req.param('handle'), parsed.data.days, parsed.data.reason));
+    });
+    app.post('/community/members/:handle/unsuspend', async (c) => {
+      const parsed = await bodyOf(c, withReason({}));
+      if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+      return done(c, await moderation.unsuspend(actor(c), c.req.param('handle'), parsed.data.reason));
+    });
+  }
 
   app.get('/me', async (c) => {
     const roles = parseRoles(c.get('viewer').role);

@@ -1,0 +1,144 @@
+---
+/** Community (plan 3a): moderating the HW101 forum on hw101.me. Admins and Moderators. */
+import { t } from '@hwdojo/shared';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { CATEGORIES } from '@hwdojo/shared/forum-categories';
+---
+
+<AdminLayout title={t('admin.section.community')} crumbs={[{ label: t('admin.title'), href: '/admin' }, { label: t('admin.section.community') }]} section="community">
+  <h1 class="large-title">{t('admin.section.community')}</h1>
+  <p class="card gate" role="status" data-gate hidden></p>
+  <p class="hint" data-admin hidden>{t('admin.community.lede')}</p>
+  <p class="status" role="status" aria-live="polite" data-community-status data-admin hidden></p>
+
+  <section class="card" data-admin hidden aria-labelledby="queue-h">
+    <h2 id="queue-h">{t('admin.community.queue')}</h2>
+    <ol class="queue" data-queue aria-busy="true"></ol>
+  </section>
+
+  <section class="card" data-admin hidden aria-labelledby="member-h">
+    <h2 id="member-h">{t('admin.community.member')}</h2>
+    <form class="lookup" data-member-form>
+      <label for="member-handle">{t('admin.community.memberLookup')}</label>
+      <input id="member-handle" name="handle" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24" required />
+      <button class="button" type="submit">{t('admin.community.find')}</button>
+    </form>
+    <div data-member></div>
+  </section>
+
+  <section class="card" data-admin hidden aria-labelledby="thread-h">
+    <h2 id="thread-h">{t('admin.community.thread')}</h2>
+    <form class="lookup" data-thread-form>
+      <label for="thread-ref">{t('admin.community.threadLookup')}</label>
+      <input id="thread-ref" name="ref" autocomplete="off" spellcheck="false" maxlength="300" required />
+      <button class="button" type="button" data-thread-act="lock">{t('admin.community.lock')}</button>
+      <button class="button" type="button" data-thread-act="unlock">{t('admin.community.unlock')}</button>
+      <button class="button" type="button" data-thread-act="move">{t('admin.community.move')}</button>
+    </form>
+  </section>
+
+  <section class="card" data-admin hidden aria-labelledby="record-h">
+    <h2 id="record-h">{t('admin.community.record')}</h2>
+    <div class="scroll" tabindex="0" role="region" aria-labelledby="record-h">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">{t('admin.community.col.when')}</th>
+            <th scope="col">{t('admin.community.col.who')}</th>
+            <th scope="col">{t('admin.community.col.action')}</th>
+            <th scope="col">{t('admin.community.col.on')}</th>
+            <th scope="col">{t('admin.community.col.reason')}</th>
+          </tr>
+        </thead>
+        <tbody data-record aria-busy="true"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" data-admin-only hidden aria-labelledby="invites-h">
+    <h2 id="invites-h">{t('admin.community.invites')}</h2>
+    <p class="hint">{t('admin.community.invitesLede')}</p>
+    <div class="scroll" tabindex="0" role="region" aria-labelledby="invites-h">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">{t('admin.community.col.when')}</th>
+            <th scope="col">{t('admin.community.col.from')}</th>
+            <th scope="col">{t('admin.community.col.message')}</th>
+          </tr>
+        </thead>
+        <tbody data-invites aria-busy="true"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <dialog class="card" data-reason-dialog aria-labelledby="reason-h">
+    <form method="dialog" class="dialog-form" data-reason-form>
+      <h2 id="reason-h" data-reason-title></h2>
+      <div data-days-field hidden>
+        <label for="reason-days">{t('admin.community.days')}</label>
+        <select id="reason-days" name="days">
+          {(['1', '7', '30', 'null'] as const).map((d) => <option value={d}>{t(`admin.community.days.${d}`)}</option>)}
+        </select>
+      </div>
+      <div data-category-field hidden>
+        <label for="reason-category">{t('admin.community.category')}</label>
+        <select id="reason-category" name="category">
+          {CATEGORIES.map((c) => <option value={c.slug}>{c.name}</option>)}
+        </select>
+      </div>
+      <label for="reason-text">{t('admin.community.reason')}</label>
+      <input id="reason-text" name="reason" required minlength="3" maxlength="500" aria-describedby="reason-hint" />
+      <p class="hint" id="reason-hint">{t('admin.community.reasonHint')}</p>
+      <div class="dialog-actions">
+        <button class="button" value="cancel" formnovalidate>{t('admin.community.cancel')}</button>
+        <button class="button primary" value="ok">{t('admin.community.confirm')}</button>
+      </div>
+    </form>
+  </dialog>
+</AdminLayout>
+<script>
+  import '../../scripts/admin-community.ts';
+</script>
+<style>
+  .queue {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 1rem;
+  }
+  .queue > li {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    padding: 1rem;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .post-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-block-size: 16rem;
+    overflow: auto;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .lookup {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: end;
+  }
+  .lookup label {
+    inline-size: 100%;
+  }
+  .tag {
+    font-size: 0.8125rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-s, 4px);
+    padding: 0 0.4rem;
+    margin-inline-start: 0.5rem;
+  }
+</style>

@@ -9,6 +9,8 @@ import {
   checkpointAnswers,
   communityMembers,
   contactMessages,
+  forumPosts,
+  forumThreads,
   emailCodeRequests,
   flagAttempts,
   itemProgress,
@@ -153,6 +155,19 @@ describe('export of an HW101 Member (plan 2)', () => {
     expect(data.community).toEqual({ handle: `exp${n}`, displayName: 'Ada', bio: 'Bio', links: ['https://example.org'], joinedAt: NOW.toISOString(), cocVersion: '2026-12-15', cocAcceptedAt: NOW.toISOString(), adultConfirmedAt: NOW.toISOString() });
     const none = (await (await other.browser.fetch('/api/account/export')).json()) as { community: unknown };
     expect(none.community).toBeNull();
+  });
+
+  it('includes what the Member wrote on the forum, and nobody else\'s', async () => {
+    const { me, person } = await setup();
+    const other = await person();
+    const [t] = await database.current.db.insert(forumThreads).values({ category: 'help', title: 'My UART question', slug: 'my-uart-question', authorId: me.id, createdAt: NOW, lastPostAt: NOW }).returning({ id: forumThreads.id });
+    await database.current.db.insert(forumPosts).values([
+      { threadId: t!.id, authorId: me.id, isOpener: true, body: 'Which pad is TX?', bodyHtml: '<p>Which pad is TX?</p>', createdAt: NOW },
+      { threadId: t!.id, authorId: other.id, body: 'Someone else answered', bodyHtml: '<p>x</p>', createdAt: NOW },
+    ]);
+    const data = (await (await me.browser.fetch('/api/account/export')).json()) as { forumPosts: unknown[] };
+    expect(data.forumPosts).toEqual([{ thread: 'My UART question', threadId: t!.id, startedThread: true, body: 'Which pad is TX?', postedAt: NOW.toISOString(), editedAt: null, deletedAt: null, hiddenAt: null }]);
+    expect(JSON.stringify(data)).not.toContain('Someone else answered');
   });
 });
 

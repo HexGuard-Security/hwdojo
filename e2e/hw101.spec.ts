@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
-import { codeFor, needsDatabase } from './helpers.ts';
+import { codeFor, giveRole, makeAdmin, needsDatabase, signIn } from './helpers.ts';
 
 // hw101.me (ADR 0009) on the same server: the e2e server answers for hw101.localhost too
 // (HW101_BASE_URL in playwright.config.ts). Chromium resolves *.localhost to this machine.
@@ -157,6 +157,115 @@ test.describe('accounts on hw101.me', () => {
     await page.getByLabel('Type DELETE to confirm').fill('DELETE');
     await page.getByRole('button', { name: 'Delete My Account' }).click();
     await expect(page).toHaveURL(/\/account-deleted$/);
+  });
+});
+
+// The forum (plan 3a): post, reply, edit, report, moderate, suspend, search.
+test.describe('the HW101 forum', () => {
+  test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
+
+  /** A new HW101 Member in their own browser, signed in on hw101.me and joined. */
+  async function member(browser: import('@playwright/test').Browser, tag: string, ip: number) {
+    const context = await browser.newContext({ extraHTTPHeaders: { 'cf-connecting-ip': `198.51.100.${ip}` } });
+    const page = await context.newPage();
+    const n = `${Date.now() % 1_000_000}${Math.floor(Math.random() * 100)}`;
+    const email = `e2e-forum-${tag}-${n}@test.hwdojo.com`;
+    const handle = `f${tag}${n}`.slice(0, 24);
+    await page.goto(hw101('/sign-in'));
+    await page.getByLabel('Email').fill(email);
+    await page.getByRole('button', { name: 'Email me a code' }).click();
+    await page.getByLabel('Sign-in code').fill(await codeFor(page, email, 'hw101-sign-in-code'));
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/join/);
+    await page.getByLabel('Handle').fill(handle);
+    await page.getByLabel("I'm 18 or over.").check();
+    await page.getByLabel('I accept the Code of Conduct.').check();
+    await page.getByRole('button', { name: 'Join HW101' }).click();
+    await expect(page.locator('[data-account]').getByRole('link', { name: `@${handle}` })).toBeVisible();
+    return { page, email, handle };
+  }
+
+  test('Members post, reply, edit and report; a Moderator hides and suspends; search finds it', async ({ browser, page: adminPage }) => {
+    const word = `zx${Date.now() % 100000}probe`;
+    const a = await member(browser, 'a', 61);
+    const b = await member(browser, 'b', 62);
+    const c = await member(browser, 'c', 63);
+
+    // A starts a thread in Help.
+    await a.page.goto(hw101('/forum/new?category=help'));
+    await expect(a.page.getByLabel('Category')).toHaveValue('help');
+    await axe(a.page);
+    await a.page.getByLabel('Title').fill(`Finding UART on the ${word} board`);
+    await a.page.getByLabel('Post').fill('Three pads near the **SoC**. Which one is TX?');
+    await a.page.getByRole('button', { name: 'Start the thread' }).click();
+    await expect(a.page).toHaveURL(/\/forum\/t\/\d+-finding-uart-on-the-/);
+    const threadUrl = a.page.url();
+    await expect(a.page.getByRole('heading', { level: 1 })).toHaveText(`Finding UART on the ${word} board`);
+    await expect(a.page.locator('.post-body strong')).toHaveText('SoC');
+
+    // B replies.
+    await b.page.goto(threadUrl);
+    await b.page.getByLabel('Your reply').fill('Probe with a scope while it boots: TX is the one that wiggles.');
+    await b.page.getByRole('button', { name: 'Post reply' }).click();
+    await expect(b.page.getByText('TX is the one that wiggles.')).toBeVisible();
+
+    // A edits the opener within the window.
+    await a.page.reload();
+    await a.page.locator('.post').first().getByRole('button', { name: 'Edit' }).click();
+    await a.page.getByLabel('Edit your post').fill('Three pads near the SoC. Which one is TX? (3.3 V)');
+    await a.page.getByRole('button', { name: 'Save' }).click();
+    await expect(a.page.getByText('Which one is TX? (3.3 V)')).toBeVisible();
+
+    // C reports B's reply.
+    await c.page.goto(threadUrl);
+    await axe(c.page);
+    await c.page.locator('.post').nth(1).getByRole('button', { name: 'Report' }).click();
+    await c.page.getByLabel('Why').selectOption('spam');
+    await c.page.getByRole('button', { name: 'Send report' }).click();
+    await expect(c.page.getByText('Thanks. The moderators will look at it.')).toBeVisible();
+
+    // An Admin makes a Moderator, who hides the reply and suspends B from the forum.
+    const adminEmail = await signIn(adminPage, '/');
+    makeAdmin(adminEmail);
+    const modContext = await browser.newContext({ extraHTTPHeaders: { 'cf-connecting-ip': '198.51.100.64' } });
+    const mod = await modContext.newPage();
+    const modEmail = await signIn(mod, '/');
+    await adminPage.goto('/admin');
+    await giveRole(adminPage, modEmail, 'moderator');
+    await mod.goto('/admin');
+    await expect(mod).toHaveURL(/\/admin\/community$/);
+    await expect(mod.getByText(`Post by @${b.handle}`)).toBeVisible();
+    await axe(mod);
+    await mod.getByRole('button', { name: 'Hide Post' }).first().click();
+    await mod.getByLabel('Reason').fill('Spam per report');
+    await mod.getByRole('button', { name: 'Confirm' }).click();
+    await expect(mod.getByText('Done.')).toBeVisible();
+    await mod.getByLabel('Handle').fill(b.handle);
+    await mod.getByRole('button', { name: 'Find' }).click();
+    await mod.locator('[data-member]').getByRole('button', { name: 'Suspend…' }).click();
+    await mod.getByLabel('For').selectOption('1');
+    await mod.getByLabel('Reason').fill('Spam');
+    await mod.getByRole('button', { name: 'Confirm' }).click();
+    await expect(mod.locator('[data-member]').getByText(/^Suspended until/)).toBeVisible();
+    await expect(mod.locator('[data-record]')).toContainText('Spam per report');
+
+    // Everyone sees the reply hidden; B can't post while suspended.
+    await b.page.goto(threadUrl);
+    await expect(b.page.getByText('Hidden by a moderator.')).toBeVisible();
+    await expect(b.page.getByText('TX is the one that wiggles.')).toHaveCount(0);
+    await b.page.getByLabel('Your reply').fill('Hello again');
+    await b.page.getByRole('button', { name: 'Post reply' }).click();
+    await expect(b.page.getByRole('status').filter({ hasText: 'suspended from the forum' })).toBeVisible();
+
+    // Search finds the thread; the forum pages pass axe.
+    await a.page.goto(hw101(`/forum/search?q=${word}`));
+    await expect(a.page.getByRole('link', { name: `Finding UART on the ${word} board` })).toBeVisible();
+    await axe(a.page);
+    await a.page.goto(hw101('/forum'));
+    await expect(a.page.getByRole('link', { name: `Finding UART on the ${word} board` })).toBeVisible();
+    await axe(a.page);
+    await a.page.goto(hw101('/'));
+    await expect(a.page.locator('[data-forum-recent]').getByRole('link', { name: `Finding UART on the ${word} board` })).toBeVisible();
   });
 });
 

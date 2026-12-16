@@ -1,0 +1,58 @@
+import type { Element, Root, Text } from 'hast';
+import rehypeSanitize, { type Options as SanitizeSchema } from 'rehype-sanitize';
+import rehypeStringify from 'rehype-stringify';
+import remarkGfm from 'remark-gfm';
+import remarkParse from 'remark-parse';
+import remarkRehype from 'remark-rehype';
+import { unified } from 'unified';
+import { visit } from 'unist-util-visit';
+
+/**
+ * The HW101 forum's allow-list (design: "Rendered on the server with a fixed allow-list of elements.
+ * No raw HTML."). Raw HTML in a post is dropped before this runs (remark-rehype without
+ * allowDangerousHtml); this is the second wall. Images come in plan 3b.
+ */
+const SCHEMA: SanitizeSchema = {
+  tagNames: ['p', 'br', 'strong', 'em', 'del', 'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'a', 'hr', 'h3', 'h4', 'table', 'thead', 'tbody', 'tr', 'th', 'td'],
+  attributes: {
+    a: ['href'],
+    code: [['className', /^language-[a-z0-9+#-]{1,30}$/]],
+    ol: [['start', /^\d{1,6}$/]],
+    th: [['align', 'left', 'center', 'right']],
+    td: [['align', 'left', 'center', 'right']],
+  },
+  protocols: { href: ['http', 'https', 'mailto'] },
+  strip: ['script', 'style'],
+  clobberPrefix: '',
+  required: {},
+};
+
+/** Headings stay below the page's own: # and ## become h3, the rest h4. */
+const shiftHeadings = () => (tree: Root) => {
+  visit(tree, 'element', (node: Element) => {
+    if (/^h[12]$/.test(node.tagName)) node.tagName = 'h3';
+    else if (/^h[3-6]$/.test(node.tagName)) node.tagName = 'h4';
+  });
+};
+
+/** Links Members write are theirs: nofollow, user-generated, no opener. */
+const markLinks = () => (tree: Root) => {
+  visit(tree, 'element', (node: Element) => {
+    if (node.tagName === 'a') node.properties = { ...node.properties, rel: ['nofollow', 'ugc', 'noopener'] };
+  });
+};
+
+const processor = unified().use(remarkParse).use(remarkGfm).use(remarkRehype).use(shiftHeadings).use(rehypeSanitize, SCHEMA).use(markLinks);
+const stringify = unified().use(rehypeStringify);
+
+/** A post's Markdown as safe HTML, with its link count (new-member limits) and its plain text (descriptions). */
+export async function renderMarkdown(source: string): Promise<{ html: string; links: number; text: string }> {
+  const tree = (await processor.run(processor.parse(source))) as Root;
+  let links = 0;
+  const words: string[] = [];
+  visit(tree, (node) => {
+    if (node.type === 'element' && (node as Element).tagName === 'a') links += 1;
+    if (node.type === 'text') words.push((node as Text).value);
+  });
+  return { html: stringify.stringify(tree), links, text: words.join(' ').replace(/\s+/g, ' ').trim() };
+}

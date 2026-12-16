@@ -25,6 +25,19 @@ describe('admin access', () => {
     expect(canUse(['admin'], 'no-such-section')).toBe(false);
   });
 
+  it('knows the Moderator role (hw101.me forum, plan 3a)', () => {
+    expect(parseRoles('moderator,editor')).toEqual(['moderator', 'editor']);
+    expect(storeRoles(['moderator', 'admin'])).toBe('admin,moderator');
+    expect(isStaff(['moderator'])).toBe(true);
+  });
+
+  it('gives Moderators the Community section and nothing else; Admins have it too', () => {
+    expect(sectionsFor(['moderator'])).toEqual(['community']);
+    expect(canUse(['admin'], 'community')).toBe(true);
+    expect(canUse(['editor', 'reviewer'], 'community')).toBe(false);
+    for (const section of ['overview', 'content', 'accounts', 'support', 'payments']) expect(canUse(['moderator'], section), section).toBe(false);
+  });
+
   it('opens the admin to any role, and not to Learners', () => {
     expect(isStaff([])).toBe(false);
     expect(isStaff(['reviewer'])).toBe(true);

@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { codeOf, mfaStatus } from '../account/routes.ts';
 import type { TurnstileVerifier } from '../auth/turnstile.ts';
 import type { Community } from './service.ts';
+import type { Forum } from './forum.ts';
+import type { ForumPages } from './forum-pages.ts';
+import { forumRoutes } from './forum-routes.ts';
 import type { Mfa } from '../auth/mfa.ts';
 import type { RawSession } from '../auth/mfa-gate.ts';
 
@@ -18,6 +21,9 @@ export interface CommunityRouteDeps {
   turnstile: TurnstileVerifier;
   /** Milliseconds now, for the per-Account write limit. */
   now(): number;
+  /** The forum (plan 3a), at /api/community/forum. */
+  forum?: Forum;
+  forumPages?: ForumPages;
 }
 
 /** Writes (join, edit, leave) per Account per hour. */
@@ -50,7 +56,7 @@ const editBody = z.object({ displayName: name().optional(), bio: text(280).optio
 const fieldsOf = (error: z.ZodError) => [...new Set(error.issues.map((i) => String(i.path[0])))];
 
 /** /api/community on hw101.me (plan 2): sign-in options, the second step of signing in, and Members. */
-export function communityRoutes({ origin, providers, mfa, rawSessionOf, community, turnstile, now }: CommunityRouteDeps) {
+export function communityRoutes({ origin, providers, mfa, rawSessionOf, community, turnstile, now, forum, forumPages }: CommunityRouteDeps) {
   const app = new Hono();
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
@@ -73,6 +79,9 @@ export function communityRoutes({ origin, providers, mfa, rawSessionOf, communit
     const result = await mfa.completeSignIn(raw.user.id, raw.session.id, parsed.data.code);
     return result === 'ok' ? c.json({ ok: true }) : c.json({ code: result }, mfaStatus[result]);
   });
+  // The forum has its own limits (community/forum.ts), not the profile's writes per hour.
+  if (forum) app.route('/forum', forumRoutes({ forum, rawSessionOf, ...(forumPages ? { pages: forumPages } : {}) }));
+
   // Everything below is the signed-in Member's own: a session past two-step sign-in, on an Account that isn't disabled.
   const writes = new Map<string, number[]>();
   const members = new Hono<{ Variables: { userId: string } }>();

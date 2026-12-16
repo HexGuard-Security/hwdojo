@@ -4,6 +4,7 @@ import type { Clock } from '@hwdojo/shared';
 import { and, eq, isNull, or } from 'drizzle-orm';
 import type { Db } from '../db.ts';
 import { communityMembers, users } from '../schema.ts';
+import { removeWritings } from './forum.ts';
 import { checkHandle } from './handle.ts';
 
 /** A Member as they see themselves, and as everyone sees their profile. Never the email. */
@@ -42,8 +43,8 @@ const toMember = (row: typeof communityMembers.$inferSelect): Member => ({
 
 /**
  * HW101's Members (hw101.me, plan 2). Joining needs a handle, the Code of Conduct in force and the
- * 18+ confirmation, and touches nothing of HWDOJO's (Terms, marketing). Leaving deletes the Member
- * and keeps the Account.
+ * 18+ confirmation, and touches nothing of HWDOJO's (Terms, marketing). Leaving deletes the Member,
+ * removes what they wrote on the forum, and keeps the Account.
  */
 export class Community {
   private readonly db: Db;
@@ -95,7 +96,10 @@ export class Community {
     const member = await this.me(userId);
     if (!member) return 'NOT_MEMBER';
     if (handle.trim().toLowerCase() !== member.handle) return 'WRONG_HANDLE';
-    await this.db.delete(communityMembers).where(eq(communityMembers.userId, userId));
+    await this.db.transaction(async (tx) => {
+      await removeWritings(tx, userId);
+      await tx.delete(communityMembers).where(eq(communityMembers.userId, userId));
+    });
     return 'OK';
   }
 

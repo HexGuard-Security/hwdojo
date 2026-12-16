@@ -1,5 +1,6 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import type { Clock } from '@hwdojo/shared';
+import { removeWritings } from '../community/forum.ts';
 import { and, asc, count, eq, gte, ilike, like, ne, or, sql } from 'drizzle-orm';
 import { parseRoles } from '../admin/roles.ts';
 import { EMAIL_LIMITS } from '../auth/guard.ts';
@@ -22,6 +23,8 @@ import { consentHistory,
   users,
   verifications,
   communityMembers,
+  forumPosts,
+  forumThreads,
 } from '../schema.ts';
 
 export const CHANGE_CODE_MINUTES = 10;
@@ -148,6 +151,12 @@ export class AccountService {
     const admin = await this.db.select().from(adminActions).where(eq(adminActions.targetId, userId)).orderBy(asc(adminActions.createdAt));
     const consent = await this.db.select().from(consentHistory).where(eq(consentHistory.userId, userId)).orderBy(asc(consentHistory.createdAt), asc(consentHistory.id));
     const [member] = await this.db.select().from(communityMembers).where(eq(communityMembers.userId, userId));
+    const posts = await this.db
+      .select({ post: forumPosts, title: forumThreads.title })
+      .from(forumPosts)
+      .innerJoin(forumThreads, eq(forumThreads.id, forumPosts.threadId))
+      .where(eq(forumPosts.authorId, userId))
+      .orderBy(asc(forumPosts.createdAt), asc(forumPosts.id));
     return {
       format: 'hwdojo-account-export',
       version: 1,
@@ -195,6 +204,17 @@ export class AccountService {
             adultConfirmedAt: iso(member.adultConfirmedAt),
           }
         : null,
+      // What the Member wrote on the HW101 forum (plan 3a), deleted and hidden posts included.
+      forumPosts: posts.map(({ post, title }) => ({
+        thread: title,
+        threadId: post.threadId,
+        startedThread: post.isOpener,
+        body: post.body,
+        postedAt: iso(post.createdAt),
+        editedAt: iso(post.editedAt),
+        deletedAt: iso(post.deletedAt),
+        hiddenAt: iso(post.hiddenAt),
+      })),
       // Admin actions on this Account, without naming the Admin.
       adminActions: admin.map((a) => ({ action: a.action, details: a.details, reason: a.reason, at: iso(a.createdAt) })),
     };
@@ -215,6 +235,8 @@ export class AccountService {
         const admins = await tx.select({ role: users.role }).from(users).where(ilike(users.role, '%admin%'));
         if (admins.filter((a) => parseRoles(a.role).includes('admin')).length <= 1) return 'LAST_ADMIN' as const;
       }
+      // The HW101 forum: their posts lose their text and author, and threads stay readable (plan 3a).
+      await removeWritings(tx, userId);
       await tx.delete(users).where(eq(users.id, userId));
       await tx.delete(emailCodeRequests).where(eq(emailCodeRequests.email, u.email));
       await tx.delete(verifications).where(or(like(verifications.identifier, `%${u.email.replace(/[%_\\]/g, (c) => `\\${c}`)}`), eq(verifications.identifier, changeId(userId))));
