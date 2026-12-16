@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { forumPosts, forumThreads } from '../src/schema.ts';
 import { HW101_URL } from './auth-harness.ts';
+import { renderMarkdown } from '../src/community/markdown.ts';
 import { forumSetup, GAP, post, thread } from './forum-helpers.ts';
 import { useTestDatabase } from './test-database.ts';
 
@@ -55,6 +56,25 @@ describe('a category', () => {
     expect((await c.get('/forum/no-such-category')).status).toBe(404);
     expect((await c.get('/forum/start-here?page=9')).status).toBe(404);
   });
+
+  it('has one address: uppercase is moved to lowercase, keeping the page', async () => {
+    const c = await setup();
+    const res = await c.get('/forum/Start-Here?page=1');
+    expect(res.status).toBe(301);
+    expect(res.headers.get('location')).toBe('/forum/start-here?page=1');
+    expect((await c.get('/forum/No-Such')).status).toBe(404);
+  });
+
+  it('counts only threads people can see', async () => {
+    const c = await setup();
+    const a = await c.person();
+    const count = async () => Number(/href="\/forum\/talks-and-write-ups">[\s\S]*?<p class="meta">(\d+) threads?<\/p>/.exec(await c.html('/forum'))?.[1]);
+    const before = await count();
+    const t = (await (await post(a.browser, '/threads', thread('A talk about fault injection', 'Slides soon', 'talks-and-write-ups'))).json()) as { postId: number };
+    expect(await count()).toBe(before + 1);
+    await db().update(forumPosts).set({ hiddenAt: c.clock.now() }).where(eq(forumPosts.id, t.postId));
+    expect(await count()).toBe(before);
+  });
 });
 
 describe('a thread', () => {
@@ -85,7 +105,9 @@ describe('a thread', () => {
     const t = (await (await post(a.browser, '/threads', thread('Address test thread title'))).json()) as { threadId: number; url: string };
     for (const path of [`/forum/t/${t.threadId}`, `/forum/t/${t.threadId}-wrong`]) {
       const res = await c.get(path);
-      expect(res.status, path).toBe(301);
+      // Not for good: the title, and so the address, can change back.
+      expect(res.status, path).toBe(302);
+      expect(res.headers.get('cache-control')).toBe('no-cache');
       expect(res.headers.get('location')).toBe(t.url);
     }
     expect((await c.get(`/forum/t/${t.threadId}-wrong?page=1`)).headers.get('location')).toBe(`${t.url}?page=1`);
@@ -110,6 +132,8 @@ describe('a thread', () => {
     expect(html).toContain('A hidden thread');
     expect(html).toContain('Hidden by a moderator.');
     expect(html).toContain('This post was deleted.');
+    // Nobody can reply to it.
+    expect(html).not.toContain('data-reply-slot');
     // A hidden opener keeps the thread out of the lists.
     expect(await c.html('/forum')).not.toContain('Hidden opener thread title');
     expect(await c.html('/forum/help')).not.toContain('Hidden opener thread title');
@@ -122,7 +146,7 @@ describe('a thread', () => {
     await db().update(forumPosts).set({ hiddenAt: c.clock.now() }).where(eq(forumPosts.id, t.postId));
     for (const path of [t.url, `/forum/t/${t.threadId}-anything`]) {
       const res = await c.get(path);
-      expect(res.status, path).toBe(301);
+      expect(res.status, path).toBe(302);
       expect(res.headers.get('location')).toBe(`/forum/t/${t.threadId}`);
     }
     const res = await c.get(`/forum/t/${t.threadId}`);
@@ -191,6 +215,20 @@ describe('search', () => {
     const nothing = await c.html('/forum/search?q=%22%3Cscript%3E');
     expect(nothing).toContain('No posts match');
     expect(nothing).not.toContain('<script>');
+  });
+
+  it('shows the 20 best threads, each once, with its snippet', async () => {
+    const c = await setup();
+    const a = await c.person();
+    const word = `zqx${Date.now()}`;
+    const now = c.clock.now();
+    const { html } = await renderMarkdown(`about ${word} here`);
+    const made = await db().insert(forumThreads).values(Array.from({ length: 25 }, (_, i) => ({ category: 'help', title: `Search thread number ${i}`, slug: `search-thread-number-${i}`, authorId: a.id, createdAt: now, lastPostAt: now }))).returning({ id: forumThreads.id });
+    await db().insert(forumPosts).values(made.flatMap(({ id }) => [true, false].map((isOpener) => ({ threadId: id, authorId: a.id, isOpener, body: `about ${word} here`, bodyHtml: html, createdAt: now }))));
+    const page = await c.html(`/forum/search?q=${word}`);
+    expect(page.match(/<li class="result">/g)).toHaveLength(20);
+    expect(page.match(new RegExp(`<mark>${word}</mark>`, 'g'))).toHaveLength(20);
+    expect(new Set(page.match(/\/forum\/t\/\d+/g)).size).toBe(20);
   });
 });
 

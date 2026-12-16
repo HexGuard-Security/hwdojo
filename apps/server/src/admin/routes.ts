@@ -146,7 +146,7 @@ export function adminRoutes(
   // The HW101 forum (plan 3a): the report queue, hiding posts, locking and moving threads, suspensions.
   const moderation = opts.moderation;
   if (moderation) {
-    const modStatus: Record<ModerationError, 400 | 404 | 409> = { NOT_FOUND: 404, NO_CHANGE: 409, NO_CATEGORY: 400, SELF: 409 };
+    const modStatus: Record<ModerationError, 400 | 403 | 404 | 409> = { NOT_FOUND: 404, NO_CHANGE: 409, NO_CATEGORY: 400, SELF: 409, STAFF: 403 };
     const done = (c: Context<Env>, error: ModerationError | null) => (error ? c.json({ code: error }, modStatus[error]) : c.json({ ok: true }));
     const idOf = (raw: string) => (/^\d{1,15}$/.test(raw) ? Number(raw) : null);
     const withReason = <T extends z.ZodRawShape>(shape: T) => z.object({ reason, ...shape }).strict();

@@ -136,7 +136,12 @@ export class ForumPages {
   }
 
   async index(): Promise<Page> {
-    const counts = await this.db.select({ category: forumThreads.category, n: count() }).from(forumThreads).groupBy(forumThreads.category);
+    const counts = await this.db
+      .select({ category: forumThreads.category, n: count() })
+      .from(forumThreads)
+      .innerJoin(opener, and(eq(opener.threadId, forumThreads.id), eq(opener.isOpener, true)))
+      .where(isNull(opener.hiddenAt))
+      .groupBy(forumThreads.category);
     const n = (slug: string) => counts.find((c) => c.category === slug)?.n ?? 0;
     const latest = await this.threads(undefined, 20);
     const categories = `<ul class="categories">${CATEGORIES.map(
@@ -224,8 +229,7 @@ ${this.pager(`/forum/${category.slug}`, page, pages)}
 ${t.lockedAt ? '<p class="notice">This thread is locked: no new replies.</p>' : ''}
 <ol class="posts">${posts.map((p) => this.post(p)).join('')}</ol>
 ${this.pager(url, page, pages)}
-<div class="reply-slot" data-reply-slot></div>
-</article>`,
+${hidden ? '' : '<div class="reply-slot" data-reply-slot></div>\n'}</article>`,
     };
   }
 
@@ -248,10 +252,12 @@ ${this.pager(url, page, pages)}
     if (q) {
       const start = `\u0001${this.mark}`;
       const stop = `\u0002${this.mark}`;
-      const rows = await this.db.execute<{ id: number; slug: string; title: string; category: string; post_id: number; snippet: string }>(sql`
-        select * from (
-          select distinct on (t.id) t.id, t.slug, t.title, t.category, p.id as post_id,
-            ts_headline('english', p.body, query, ${`StartSel=${start}, StopSel=${stop}, MaxFragments=1, MaxWords=30, MinWords=12`}) as snippet,
+      // The 20 best threads first, then a snippet for each of those only: snippets read the whole post.
+      const rows = await this.db.execute<{ id: number; slug: string; title: string; post_id: number; snippet: string }>(sql`
+        select best.id, best.slug, best.title, best.post_id,
+          ts_headline('english', best.body, websearch_to_tsquery('english', ${q}), ${`StartSel=${start}, StopSel=${stop}, MaxFragments=1, MaxWords=30, MinWords=12`}) as snippet
+        from (select * from (
+          select distinct on (t.id) t.id, t.slug, t.title, p.id as post_id, p.body,
             ts_rank(p.search, query) + case when p.is_opener then ts_rank(t.search, query) else 0 end as rank
           from forum_posts p
           join forum_threads t on t.id = p.thread_id
@@ -260,7 +266,7 @@ ${this.pager(url, page, pages)}
           where (p.search @@ query or (p.is_opener and t.search @@ query))
             and p.hidden_at is null and p.deleted_at is null and p.body <> '' and o.hidden_at is null
           order by t.id, rank desc
-        ) best order by rank desc limit 20`);
+        ) matches order by rank desc, id desc limit 20) best order by best.rank desc, best.id desc`);
       const items = rows.rows.map((r) => {
         const snippet = escapeHtml(r.snippet).split(start).join('<mark>').split(stop).join('</mark>');
         return `<li class="result"><a class="thread-title" href="${threadUrl({ id: Number(r.id), slug: r.slug })}#post-${r.post_id}">${escapeHtml(r.title)}</a><p class="snippet">${snippet}</p></li>`;

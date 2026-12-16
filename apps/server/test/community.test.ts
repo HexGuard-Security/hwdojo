@@ -144,6 +144,12 @@ describe('editing a profile', () => {
       { displayName: 'Ada\u0007' },
       { displayName: 'two\nlines' },
       { bio: 'zero\u0000width' },
+      // Invisible characters: look-alike names, and text that reads backwards.
+      { displayName: 'Ada\u200B Lovelace' },
+      { displayName: 'Ada\u200D Lovelace' },
+      { displayName: 'Ada\u00ADL' },
+      { bio: 'safe \u202Eexe.gpj' },
+      { bio: 'he\uFEFFllo' },
       { handle: 'newname' },
     ]) {
       const res = await patch(body);
@@ -151,6 +157,24 @@ describe('editing a profile', () => {
       expect(await res.json()).toMatchObject({ code: 'INVALID' });
     }
     expect((await patch({ bio: 'x'.repeat(280) })).status).toBe(200);
+  });
+
+  it('keeps the joiners that emoji and some scripts are written with', async () => {
+    const { me, join } = await signedIn();
+    await join();
+    // A technologist, a rainbow flag, Hindi with a joiner, Persian with a non-joiner.
+    for (const bio of ['\u{1F469}\u{1F3FD}\u200D\u{1F4BB} at work', '\u{1F3F3}\uFE0F\u200D\u{1F308}', '\u0915\u094D\u200D\u0937', '\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645']) {
+      const res = await me.fetch('/api/community/me', { method: 'PATCH', json: { bio } });
+      expect(res.status, bio).toBe(200);
+      expect(await res.json()).toMatchObject({ bio });
+    }
+  });
+
+  it('stores links as a browser would read them', async () => {
+    const { me, join } = await signedIn();
+    await join();
+    const res = await me.fetch('/api/community/me', { method: 'PATCH', json: { links: ['HTTPS://Example.ORG', 'https://example.org/a b'] } });
+    expect(await res.json()).toMatchObject({ links: ['https://example.org/', 'https://example.org/a%20b'] });
   });
 
   it('needs membership', async () => {

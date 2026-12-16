@@ -4,7 +4,7 @@ import rehypeStringify from 'rehype-stringify';
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
-import { unified } from 'unified';
+import { type Processor, unified } from 'unified';
 import { visit } from 'unist-util-visit';
 
 /**
@@ -42,7 +42,26 @@ const markLinks = () => (tree: Root) => {
   });
 };
 
-const processor = unified().use(remarkParse).use(remarkGfm).use(remarkRehype).use(shiftHeadings).use(rehypeSanitize, SCHEMA).use(markLinks);
+/**
+ * GitHub's Markdown without footnotes: their links point at ids the allow-list removes, and two posts
+ * on a page would share them. "[^1]" stays as typed.
+ */
+function noFootnotes(this: Processor) {
+  const data = this.data();
+  (data.micromarkExtensions ??= []).push({ disable: { null: ['gfmFootnoteDefinition', 'gfmFootnoteCall', 'gfmPotentialFootnoteCall'] } });
+}
+
+/** A link that leads off this page: another site (written "//host" too) or an email address. */
+function leadsAway(href: unknown): boolean {
+  try {
+    const url = new URL(String(href ?? ''), 'https://here.invalid');
+    return url.protocol === 'mailto:' || (/^https?:$/.test(url.protocol) && url.host !== 'here.invalid');
+  } catch {
+    return false;
+  }
+}
+
+const processor = unified().use(remarkParse).use(remarkGfm).use(noFootnotes).use(remarkRehype).use(shiftHeadings).use(rehypeSanitize, SCHEMA).use(markLinks);
 const stringify = unified().use(rehypeStringify);
 
 /** A post's Markdown as safe HTML, with its link count (new-member limits) and its plain text (descriptions). */
@@ -51,7 +70,7 @@ export async function renderMarkdown(source: string): Promise<{ html: string; li
   let links = 0;
   const words: string[] = [];
   visit(tree, (node) => {
-    if (node.type === 'element' && (node as Element).tagName === 'a') links += 1;
+    if (node.type === 'element' && (node as Element).tagName === 'a' && leadsAway((node as Element).properties.href)) links += 1;
     if (node.type === 'text') words.push((node as Text).value);
   });
   return { html: stringify.stringify(tree), links, text: words.join(' ').replace(/\s+/g, ' ').trim() };

@@ -3,10 +3,11 @@ import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../db.ts';
 import { communityActions, communityMembers, communitySuspensions, contactMessages, forumPosts, forumReports, forumThreads, users } from '../schema.ts';
+import { parseRoles } from '@hwdojo/shared/admin-access';
 import { categoryBySlug } from '@hwdojo/shared/forum-categories';
 import { threadUrl } from './forum.ts';
 
-export type ModerationError = 'NOT_FOUND' | 'NO_CHANGE' | 'NO_CATEGORY' | 'SELF';
+export type ModerationError = 'NOT_FOUND' | 'NO_CHANGE' | 'NO_CATEGORY' | 'SELF' | 'STAFF';
 export const SUSPENSION_DAYS = [1, 7, 30] as const;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -154,11 +155,19 @@ export class Moderation {
     return m?.userId ?? null;
   }
 
+  /** Admins and Moderators answer to Admins: a Moderator can't suspend them, or lift their suspension. */
+  private async refusedForStaff(actorId: string, userId: string): Promise<boolean> {
+    const rows = await this.db.select({ id: users.id, role: users.role }).from(users).where(inArray(users.id, [actorId, userId]));
+    const rolesOf = (id: string) => parseRoles(rows.find((r) => r.id === id)?.role);
+    return rolesOf(userId).some((r) => r === 'admin' || r === 'moderator') && !rolesOf(actorId).includes('admin');
+  }
+
   /** Suspends a Member from the forum for 1, 7 or 30 days, or (null) until lifted. Replaces a running suspension. */
   async suspend(actorId: string, handle: string, days: (typeof SUSPENSION_DAYS)[number] | null, reason: string): Promise<ModerationError | null> {
     const userId = await this.memberId(handle);
     if (!userId) return 'NOT_FOUND';
     if (userId === actorId) return 'SELF';
+    if (await this.refusedForStaff(actorId, userId)) return 'STAFF';
     const now = this.clock.now();
     const until = days === null ? null : new Date(now.getTime() + days * DAY_MS);
     await this.db.transaction(async (tx) => {
@@ -174,6 +183,7 @@ export class Moderation {
   async unsuspend(actorId: string, handle: string, reason: string): Promise<ModerationError | null> {
     const userId = await this.memberId(handle);
     if (!userId) return 'NOT_FOUND';
+    if (await this.refusedForStaff(actorId, userId)) return 'STAFF';
     return this.db.transaction(async (tx) => {
       const gone = await tx.delete(communitySuspensions).where(eq(communitySuspensions.userId, userId)).returning({ userId: communitySuspensions.userId });
       if (gone.length === 0) return 'NO_CHANGE' as const;

@@ -29,14 +29,25 @@ export interface CommunityRouteDeps {
 /** Writes (join, edit, leave) per Account per hour. */
 export const WRITES_PER_HOUR = 20;
 
+/**
+ * Characters nobody sees (zero-width, direction overrides): they make look-alike names and text that
+ * reads backwards. The joiners that emoji, and Indic and Arabic-script words, are written with are fine.
+ */
+const invisible = (v: string) =>
+  /\p{Cf}/u.test(
+    v
+      .replace(/(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D(?=\p{Extended_Pictographic})/gu, '')
+      .replace(/(?<=[\p{M}\p{Script=Arabic}])[\u200C\u200D](?=(?!\p{Script=Latin})\p{L})/gu, ''),
+  );
+
 /** Text a person types: trimmed, with Windows line ends made plain, and no control characters but line breaks. */
 const text = (max: number, min = 0) =>
   z
     .string()
     .transform((s) => s.replace(/\r\n?/g, '\n').trim())
     // No control characters but the line break.
-    .pipe(z.string().min(min).max(max).refine((v) => ![...v].some((ch) => ch !== '\n' && (ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f))));
-/** A profile link: https only, no user or password in it, at most 200 characters. */
+    .pipe(z.string().min(min).max(max).refine((v) => ![...v].some((ch) => ch !== '\n' && (ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f)) && !invisible(v)));
+/** A profile link: https only, no user or password in it, at most 200 characters, stored as a browser reads it. */
 const link = z
   .string()
   .trim()
@@ -48,7 +59,9 @@ const link = z
     } catch {
       return false;
     }
-  });
+  })
+  .transform((v) => new URL(v).href)
+  .pipe(z.string().max(200));
 /** A display name: one line. */
 const name = () => text(50, 1).pipe(z.string().regex(/^[^\n]*$/));
 const joinBody = z.object({ handle: z.string().max(64), displayName: name().optional(), cocVersion: z.string().max(20), adult: z.boolean() }).strict();

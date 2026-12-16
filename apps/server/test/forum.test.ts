@@ -139,6 +139,17 @@ describe('starting a thread and replying', () => {
     ctx.later(GAP);
     expect((await post(m.browser, '/threads/999999/posts', { body: 'hi' })).status).toBe(404);
   });
+
+  it('refuses replies to a thread whose opening post a Moderator hid', async () => {
+    const ctx = await forumSetup(database.current);
+    const a = await ctx.person();
+    const b = await ctx.person();
+    const t = (await (await post(a.browser, '/threads', thread())).json()) as { threadId: number; postId: number };
+    await db().update(forumPosts).set({ hiddenAt: ctx.clock.now() }).where(eq(forumPosts.id, t.postId));
+    const res = await post(b.browser, `/threads/${t.threadId}/posts`, { body: 'hi' });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ code: 'HIDDEN' });
+  });
 });
 
 describe('new-member limits', () => {
@@ -184,7 +195,10 @@ describe('new-member limits', () => {
     }
     await db().update(forumPosts).set({ hiddenAt: ctx.clock.now() }).where(eq(forumPosts.authorId, m.id));
     ctx.later(DAY);
-    const res = await post(m.browser, `/threads/${t.threadId}/posts`, { body: 'https://a.example https://b.example https://c.example' });
+    // (Someone else's thread: their own has a hidden opening post now, so it takes no replies.)
+    const other = await ctx.person();
+    const open = (await (await post(other.browser, '/threads', thread())).json()) as { threadId: number };
+    const res = await post(m.browser, `/threads/${open.threadId}/posts`, { body: 'https://a.example https://b.example https://c.example' });
     expect(await res.json()).toEqual({ code: 'TOO_MANY_LINKS' });
   });
 });

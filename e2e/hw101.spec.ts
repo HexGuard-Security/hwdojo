@@ -216,6 +216,10 @@ test.describe('the HW101 forum', () => {
     await a.page.getByRole('button', { name: 'Save' }).click();
     await expect(a.page.getByText('Which one is TX? (3.3 V)')).toBeVisible();
 
+    // The page came back with a one-off query past any cache; the address is the plain one again.
+    expect(new URL(a.page.url()).search).toBe('');
+    await expect(a.page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Forum' })).toHaveAttribute('aria-current', 'page');
+
     // C reports B's reply.
     await c.page.goto(threadUrl);
     await axe(c.page);

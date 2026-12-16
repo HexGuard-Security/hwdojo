@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { users } from '../src/schema.ts';
+import { communityMembers, users } from '../src/schema.ts';
 import { HW101_URL, hw101App, hw101Browser } from './auth-harness.ts';
 import { makeHw101StaticDir } from './static-fixture.ts';
 import { useTestDatabase } from './test-database.ts';
@@ -63,6 +63,17 @@ describe('a Member\'s profile', () => {
     const res = await get(`/u/${handle.toUpperCase()}`);
     expect(res.status).toBe(301);
     expect(res.headers.get('location')).toBe(`/u/${handle}`);
+  });
+});
+
+describe('a handle reserved after someone took it', () => {
+  it('still has its profile', async () => {
+    const { get, handle } = await member({ displayName: 'Early Bird' });
+    await database.current.db.update(communityMembers).set({ handle: 'official' }).where(eq(communityMembers.handle, handle));
+    const res = await get('/u/official');
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('Early Bird');
+    expect((await get('/u/OFFICIAL')).headers.get('location')).toBe('/u/official');
   });
 });
 
