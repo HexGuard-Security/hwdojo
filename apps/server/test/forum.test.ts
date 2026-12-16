@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { communitySuspensions, forumPosts, forumReports, forumThreads, sessions, users } from '../src/schema.ts';
+import { Forum } from '../src/community/forum.ts';
 import { DAY, del, forumSetup, GAP, patch, post, thread } from './forum-helpers.ts';
 import { useTestDatabase } from './test-database.ts';
 
@@ -116,6 +117,16 @@ describe('starting a thread and replying', () => {
     expect(await fast.json()).toEqual({ code: 'TOO_FAST' });
     ctx.later(GAP);
     expect((await post(m.browser, `/threads/${t.threadId}/posts`, { body: 'again' })).status).toBe(201);
+  });
+
+  it('holds the limits for posts sent at the same moment', async () => {
+    const ctx = await forumSetup(database.current);
+    const m = await ctx.person();
+    // Straight at the service, so nothing in front staggers them.
+    const forum = new Forum(db(), ctx.clock);
+    const results = await Promise.all(Array.from({ length: 20 }, (_, i) => forum.startThread(m.id, thread(`Parallel thread number ${i}`))));
+    expect(results.filter((r) => 'threadId' in r)).toHaveLength(1);
+    expect(await db().select().from(forumThreads).where(eq(forumThreads.authorId, m.id))).toHaveLength(1);
   });
 
   it('refuses replies to a locked or unknown thread', async () => {

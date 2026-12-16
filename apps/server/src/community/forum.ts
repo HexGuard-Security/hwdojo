@@ -4,6 +4,10 @@ import type { Db } from '../db.ts';
 
 /** A database or a transaction on it. */
 type Tx = Pick<Db, 'update'>;
+type Reader = Pick<Db, 'select'>;
+
+/** One Account's posts go in one at a time, so the gap and the daily limits can't be raced. */
+const lockPoster = (tx: Pick<Db, 'execute'>, userId: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`forum-post:${userId}`}))`);
 import { communityMembers, communitySuspensions, forumPosts, forumReports, forumThreads } from '../schema.ts';
 import { categoryBySlug } from '@hwdojo/shared/forum-categories';
 import { renderMarkdown } from './markdown.ts';
@@ -68,9 +72,9 @@ export class Forum {
   }
 
   /** Still under the new-member limits? */
-  private async isNew(userId: string, joinedAt: Date): Promise<boolean> {
+  private async isNew(userId: string, joinedAt: Date, q: Reader = this.db): Promise<boolean> {
     if (this.clock.now().getTime() - joinedAt.getTime() < NEW_MEMBER.ageMs) return true;
-    const [row] = await this.db
+    const [row] = await q
       .select({ n: count() })
       .from(forumPosts)
       .where(and(eq(forumPosts.authorId, userId), isNull(forumPosts.hiddenAt), isNull(forumPosts.deletedAt)));
@@ -78,14 +82,14 @@ export class Forum {
   }
 
   /** The checks every new post goes through: the gap, and a new Member's daily and link limits. */
-  private async canPost(userId: string, joinedAt: Date, kind: 'thread' | 'reply', links: number): Promise<ForumError | null> {
+  private async canPost(q: Reader, userId: string, joinedAt: Date, kind: 'thread' | 'reply', links: number): Promise<ForumError | null> {
     const now = this.clock.now();
-    const [last] = await this.db.select({ at: forumPosts.createdAt }).from(forumPosts).where(eq(forumPosts.authorId, userId)).orderBy(desc(forumPosts.createdAt)).limit(1);
+    const [last] = await q.select({ at: forumPosts.createdAt }).from(forumPosts).where(eq(forumPosts.authorId, userId)).orderBy(desc(forumPosts.createdAt)).limit(1);
     if (last && now.getTime() - last.at.getTime() < POST_GAP_MS) return { code: 'TOO_FAST' };
-    if (!(await this.isNew(userId, joinedAt))) return null;
+    if (!(await this.isNew(userId, joinedAt, q))) return null;
     if (links > NEW_MEMBER.linksPerPost) return { code: 'TOO_MANY_LINKS' };
     const since = new Date(now.getTime() - DAY_MS);
-    const [row] = await this.db
+    const [row] = await q
       .select({ n: count() })
       .from(forumPosts)
       .where(and(eq(forumPosts.authorId, userId), eq(forumPosts.isOpener, kind === 'thread'), gte(forumPosts.createdAt, since)));
@@ -100,11 +104,12 @@ export class Forum {
     if (!titleOk(title) || !bodyOk(input.body)) return { code: 'INVALID' };
     if (!categoryBySlug(input.category)) return { code: 'NO_CATEGORY' };
     const rendered = await renderMarkdown(input.body);
-    const refused = await this.canPost(userId, writer.joinedAt, 'thread', rendered.links);
-    if (refused) return refused;
     const now = this.clock.now();
     const slug = slugify(title);
     return this.db.transaction(async (tx) => {
+      await lockPoster(tx, userId);
+      const refused = await this.canPost(tx, userId, writer.joinedAt, 'thread', rendered.links);
+      if (refused) return refused;
       const [t] = await tx.insert(forumThreads).values({ category: input.category, title, slug, authorId: userId, createdAt: now, lastPostAt: now }).returning({ id: forumThreads.id });
       const [p] = await tx
         .insert(forumPosts)
@@ -122,10 +127,11 @@ export class Forum {
     if (!t) return { code: 'NOT_FOUND' };
     if (t.lockedAt) return { code: 'LOCKED' };
     const rendered = await renderMarkdown(input.body);
-    const refused = await this.canPost(userId, writer.joinedAt, 'reply', rendered.links);
-    if (refused) return refused;
     const now = this.clock.now();
     const postId = await this.db.transaction(async (tx) => {
+      await lockPoster(tx, userId);
+      const refused = await this.canPost(tx, userId, writer.joinedAt, 'reply', rendered.links);
+      if (refused) return refused;
       const [p] = await tx
         .insert(forumPosts)
         .values({ threadId, authorId: userId, body: input.body, bodyHtml: rendered.html, linkCount: rendered.links, createdAt: now })
@@ -133,6 +139,7 @@ export class Forum {
       await tx.update(forumThreads).set({ replyCount: sql`${forumThreads.replyCount} + 1`, lastPostAt: now }).where(eq(forumThreads.id, threadId));
       return p!.id;
     });
+    if (typeof postId !== 'number') return postId;
     return { postId, url: await this.postUrl(postId) };
   }
 
