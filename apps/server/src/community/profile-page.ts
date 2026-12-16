@@ -1,5 +1,6 @@
 import { escapeHtml } from '../hw101/shell.ts';
-import type { Member } from './service.ts';
+import { profileBadges } from './badges.ts';
+import type { ProfileMember } from './service.ts';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -10,7 +11,7 @@ const shown = (href: string) => {
 };
 
 /** The profile page's title, description and main content (ADR 0010). Everything a Member typed is escaped. */
-export function profilePage(member: Member): { title: string; description: string; main: string } {
+export function profilePage(member: ProfileMember): { title: string; description: string; main: string } {
   const since = new Date(member.joinedAt);
   const bio = member.bio ? `<p class="bio">${member.bio.split('\n').map(escapeHtml).join('<br>')}</p>` : '';
   const links = member.links.length
@@ -22,7 +23,7 @@ export function profilePage(member: Member): { title: string; description: strin
     main: `<article class="wrap profile" data-profile="${escapeHtml(member.handle)}">
 <h1>${escapeHtml(member.displayName)}</h1>
 <p class="handle">@${escapeHtml(member.handle)}</p>
-${bio}${links}<p class="since">Member since ${MONTHS[since.getUTCMonth()]} ${since.getUTCFullYear()}</p>
+${profileBadges(member.badges)}${bio}${links}<p class="since">Member since ${MONTHS[since.getUTCMonth()]} ${since.getUTCFullYear()}</p>
 </article>`,
   };
 }

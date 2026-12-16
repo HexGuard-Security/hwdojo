@@ -125,6 +125,9 @@ export async function createServices(
   };
   const userIdOf = async (request: Request) => (await accountOf(request))?.id ?? null;
 
+  // What the hw101 build says: the Code of Conduct in force, and the villages badges are for.
+  const communityInfo = loadCommunityInfo(config.hw101.staticDir);
+  const villages = communityInfo?.villages ?? [];
   const passes = new Passes(database.db, clock);
   const counting = new Counting(database.db, clock, config.baseUrl);
   const fakeSecret = config.payments.fakeSecret;
@@ -203,7 +206,7 @@ export async function createServices(
       // The Support inbox (#163).
       support: new Support(database.db, clock, mailer, adminService),
       campaigns,
-      moderation: new Moderation(database.db, clock, config.hw101.baseUrl),
+      moderation: new Moderation(database.db, clock, config.hw101.baseUrl, villages),
       emailProblems: new EmailProblems(database.db, clock),
       payments: new PaymentsReport(database.db, clock),
       refunds: new Refunds(database.db, clock, providers),
@@ -297,8 +300,8 @@ export async function createServices(
   // own sign-in on the same Accounts with the same two-step sign-in, Turnstile and limits (plan 2).
   const hw101Auth = createHw101Auth({ db: database.db, config, mailer, clock });
   const hw101RawSessionOf = async (request: Request) => (await hw101Auth.api.getSession({ headers: request.headers })) as RawSession | null;
-  const community = new Community(database.db, clock, loadCommunityInfo(config.hw101.staticDir)?.cocVersion ?? null);
-  const forumPages = new ForumPages(database.db);
+  const community = new Community(database.db, clock, communityInfo?.cocVersion ?? null, villages);
+  const forumPages = new ForumPages(database.db, villages);
   const forumImages = new ForumImages(database.db, clock);
   // Emails to Members (plan 3b). The sink has no rate limit to keep to.
   const emailLinks = new EmailLinks(config.authSecret, config.hw101.baseUrl);

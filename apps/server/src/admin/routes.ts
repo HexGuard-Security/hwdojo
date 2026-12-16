@@ -28,6 +28,7 @@ import { type ContentReviews, MAX_COMMENT } from '../content/reviews.ts';
 import { SITE_PAGES } from '@hwdojo/content/model';
 import type { Context, MiddlewareHandler } from 'hono';
 import { ROLES, parseRoles } from './roles.ts';
+import { BADGE_KINDS } from '../community/badges.ts';
 import { type Moderation, type ModerationError, SUSPENSION_DAYS } from '../community/moderation.ts';
 import { type Admin, type AdminError, DIRECTORY_FILTERS, DIRECTORY_SORTS, type DirectoryFilter, type DirectorySort } from './service.ts';
 
@@ -146,7 +147,7 @@ export function adminRoutes(
   // The HW101 forum (plan 3a): the report queue, hiding posts, locking and moving threads, suspensions.
   const moderation = opts.moderation;
   if (moderation) {
-    const modStatus: Record<ModerationError, 400 | 403 | 404 | 409> = { NOT_FOUND: 404, NO_CHANGE: 409, NO_CATEGORY: 400, SELF: 409, STAFF: 403 };
+    const modStatus: Record<ModerationError, 400 | 403 | 404 | 409> = { NOT_FOUND: 404, NO_CHANGE: 409, NO_CATEGORY: 400, SELF: 409, STAFF: 403, NO_VILLAGE: 400 };
     const done = (c: Context<Env>, error: ModerationError | null) => (error ? c.json({ code: error }, modStatus[error]) : c.json({ ok: true }));
     const idOf = (raw: string) => (/^\d{1,15}$/.test(raw) ? Number(raw) : null);
     const withReason = <T extends z.ZodRawShape>(shape: T) => z.object({ reason, ...shape }).strict();
@@ -195,6 +196,17 @@ export function adminRoutes(
       if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
       return done(c, await moderation.suspend(actor(c), c.req.param('handle'), parsed.data.days, parsed.data.reason));
     });
+    app.get('/community/villages', (c) => c.json({ villages: moderation.villages }));
+    for (const [path, run] of [
+      ['/community/members/:handle/badges', moderation.awardBadge.bind(moderation)],
+      ['/community/members/:handle/badges/remove', moderation.removeBadge.bind(moderation)],
+    ] as const) {
+      app.post(path, async (c) => {
+        const parsed = await bodyOf(c, withReason({ village: z.string().max(100), kind: z.enum(BADGE_KINDS) }));
+        if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
+        return done(c, await run(actor(c), c.req.param('handle') ?? '', parsed.data.village, parsed.data.kind, parsed.data.reason));
+      });
+    }
     app.post('/community/members/:handle/unsuspend', async (c) => {
       const parsed = await bodyOf(c, withReason({}));
       if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);

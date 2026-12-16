@@ -23,6 +23,7 @@ import { consentHistory,
   stepProgress,
   users,
   verifications,
+  communityBadges,
   communityMembers,
   forumImages,
   forumPosts,
@@ -153,6 +154,7 @@ export class AccountService {
     const admin = await this.db.select().from(adminActions).where(eq(adminActions.targetId, userId)).orderBy(asc(adminActions.createdAt));
     const consent = await this.db.select().from(consentHistory).where(eq(consentHistory.userId, userId)).orderBy(asc(consentHistory.createdAt), asc(consentHistory.id));
     const [member] = await this.db.select().from(communityMembers).where(eq(communityMembers.userId, userId));
+    const badges = await this.db.select().from(communityBadges).where(eq(communityBadges.userId, userId)).orderBy(asc(communityBadges.awardedAt));
     const posts = await this.db
       .select({ post: forumPosts, title: forumThreads.title })
       .from(forumPosts)
@@ -211,6 +213,7 @@ export class AccountService {
             adultConfirmedAt: iso(member.adultConfirmedAt),
             emailAboutReplies: member.notifyReplies,
             weeklyDigest: member.digest,
+            badges: badges.map((b) => ({ village: b.village, kind: b.kind, awardedAt: iso(b.awardedAt) })),
           }
         : null,
       // What the Member wrote on the HW101 forum (plan 3a), deleted and hidden posts included.

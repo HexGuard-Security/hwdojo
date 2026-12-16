@@ -87,6 +87,14 @@ import { CATEGORIES } from '@hwdojo/shared/forum-categories';
           {CATEGORIES.map((c) => <option value={c.slug}>{c.name}</option>)}
         </select>
       </div>
+      <div data-badge-field hidden>
+        <label for="reason-village">{t('admin.community.badgeVillage')}</label>
+        <select id="reason-village" name="village"></select>
+        <label for="reason-kind">{t('admin.community.badgeKind')}</label>
+        <select id="reason-kind" name="kind">
+          {(['attended', 'crew', 'winner'] as const).map((k) => <option value={k}>{t(`admin.community.badge.${k}`)}</option>)}
+        </select>
+      </div>
       <label for="reason-text">{t('admin.community.reason')}</label>
       <input id="reason-text" name="reason" required minlength="3" maxlength="500" aria-describedby="reason-hint" />
       <p class="hint" id="reason-hint">{t('admin.community.reasonHint')}</p>
@@ -133,6 +141,16 @@ import { CATEGORIES } from '@hwdojo/shared/forum-categories';
   }
   .lookup label {
     inline-size: 100%;
+  }
+  .queue :global(.post-images) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .queue :global(.post-images img) {
+    max-inline-size: 14rem;
+    max-block-size: 14rem;
+    border: 1px solid var(--line);
   }
   .tag {
     font-size: 0.8125rem;

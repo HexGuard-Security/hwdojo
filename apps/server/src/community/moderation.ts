@@ -2,12 +2,13 @@ import type { Clock } from '@hwdojo/shared';
 import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../db.ts';
-import { communityActions, communityMembers, communitySuspensions, contactMessages, forumImages, forumPosts, forumReports, forumThreads, users } from '../schema.ts';
+import { communityActions, communityBadges, communityMembers, communitySuspensions, contactMessages, forumImages, forumPosts, forumReports, forumThreads, users } from '../schema.ts';
 import { parseRoles } from '@hwdojo/shared/admin-access';
 import { categoryBySlug } from '@hwdojo/shared/forum-categories';
+import { type BadgeKind, badgesOf, type Village } from './badges.ts';
 import { threadUrl } from './forum.ts';
 
-export type ModerationError = 'NOT_FOUND' | 'NO_CHANGE' | 'NO_CATEGORY' | 'SELF' | 'STAFF';
+export type ModerationError = 'NOT_FOUND' | 'NO_CHANGE' | 'NO_CATEGORY' | 'SELF' | 'STAFF' | 'NO_VILLAGE';
 export const SUSPENSION_DAYS = [1, 7, 30] as const;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -23,10 +24,13 @@ export class Moderation {
   private readonly clock: Clock;
   /** hw101.me's origin: the admin lives on hwdojo.com, so links to posts are absolute. */
   private readonly forumOrigin: string;
-  constructor(db: Db, clock: Clock, forumOrigin = '') {
+  /** The villages badges can be for, from the hw101 build. */
+  readonly villages: Village[];
+  constructor(db: Db, clock: Clock, forumOrigin = '', villages: Village[] = []) {
     this.db = db;
     this.clock = clock;
     this.forumOrigin = forumOrigin;
+    this.villages = villages;
   }
 
   /** Posts with open reports, oldest report first, each with its thread and its reports. */
@@ -199,7 +203,34 @@ export class Moderation {
     });
   }
 
-  /** A Member as a Moderator sees them: profile, suspension, and the actions taken on them. Never the email. */
+  /** Awards a village badge (plan 3b), shown on the Member's profile and by their posts. */
+  async awardBadge(actorId: string, handle: string, village: string, kind: BadgeKind, reason: string): Promise<ModerationError | null> {
+    if (!this.villages.some((v) => v.slug === village)) return 'NO_VILLAGE';
+    const userId = await this.memberId(handle);
+    if (!userId) return 'NOT_FOUND';
+    return this.db.transaction(async (tx) => {
+      const made = await tx.insert(communityBadges).values({ userId, village, kind, awardedBy: actorId, awardedAt: this.clock.now() }).onConflictDoNothing().returning({ kind: communityBadges.kind });
+      if (made.length === 0) return 'NO_CHANGE' as const;
+      await this.record(tx, { actorId, action: 'award-badge', reason, targetUserId: userId, details: { village, kind } });
+      return null;
+    });
+  }
+
+  async removeBadge(actorId: string, handle: string, village: string, kind: BadgeKind, reason: string): Promise<ModerationError | null> {
+    const userId = await this.memberId(handle);
+    if (!userId) return 'NOT_FOUND';
+    return this.db.transaction(async (tx) => {
+      const gone = await tx
+        .delete(communityBadges)
+        .where(and(eq(communityBadges.userId, userId), eq(communityBadges.village, village), eq(communityBadges.kind, kind)))
+        .returning({ kind: communityBadges.kind });
+      if (gone.length === 0) return 'NO_CHANGE' as const;
+      await this.record(tx, { actorId, action: 'remove-badge', reason, targetUserId: userId, details: { village, kind } });
+      return null;
+    });
+  }
+
+  /** A Member as a Moderator sees them: profile, suspension, badges, and the actions taken on them. Never the email. */
   async member(handle: string) {
     const [m] = await this.db.select().from(communityMembers).where(eq(communityMembers.handle, handle.toLowerCase()));
     if (!m) return null;
@@ -208,6 +239,7 @@ export class Moderation {
     return {
       member: { handle: m.handle, displayName: m.displayName, joinedAt: m.joinedAt.toISOString() },
       suspension: active ? { until: active.until?.toISOString() ?? null, reason: active.reason } : null,
+      badges: ((await badgesOf(this.db, this.villages, [m.userId])).get(m.userId) ?? []).map(({ village, name, kind }) => ({ village, name, kind })),
       actions: (await this.actions({ targetUserId: m.userId, limit: 50 })).actions,
     };
   }

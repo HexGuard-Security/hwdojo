@@ -13,7 +13,7 @@ import { categoryBySlug } from '@hwdojo/shared/forum-categories';
 import { type ForumImages, imageIdOf } from '../community/images.ts';
 import { isHandle } from '../community/handle.ts';
 import { profilePage } from '../community/profile-page.ts';
-import type { Member } from '../community/service.ts';
+import type { ProfileMember } from '../community/service.ts';
 import type { ForumPages, Page } from '../community/forum-pages.ts';
 import { loadShell, renderPage } from './shell.ts';
 
@@ -35,7 +35,7 @@ export interface Hw101Deps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   community?: Hono<any, BlankSchema, '/'>;
   /** Member profiles at /u/<handle> (plan 2, ADR 0010), rendered into the build's shell. */
-  profiles?: { byHandle(handle: string): Promise<Member | null> };
+  profiles?: { byHandle(handle: string): Promise<ProfileMember | null> };
   /** The forum's pages (plan 3a, ADR 0010), rendered into the build's shell. */
   forumPages?: ForumPages;
   /** hw101.me's public origin, for canonical links on rendered pages. */
