@@ -6,8 +6,8 @@ import { users } from '../schema.ts';
 import type { Email, Mailer } from './mailer.ts';
 import { recordDelivery } from './record.ts';
 
-/** Always attempted, even to an undeliverable address: it is how a Learner proves the address works again. */
-const ALWAYS_SENT = new Set(['sign-in-code']);
+/** Always attempted, even to an undeliverable address: it is how a Learner proves the address works again, on either site. */
+const ALWAYS_SENT = new Set(['sign-in-code', 'hw101-sign-in-code']);
 
 /**
  * Wraps the real mailer: an Account whose email bounced hard or complained gets
