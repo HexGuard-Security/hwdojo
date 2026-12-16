@@ -115,20 +115,21 @@ import { CATEGORIES } from '@hwdojo/shared/forum-categories';
     display: grid;
     gap: 1rem;
   }
-  .queue > li {
+  .queue > :global(li) {
     border: 1px solid var(--line);
     border-radius: var(--radius-m);
     padding: 1rem;
     display: grid;
     gap: 0.5rem;
   }
-  .post-text {
+  :global(.post-text) {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     max-block-size: 16rem;
     overflow: auto;
   }
-  .actions {
+  .queue :global(.actions),
+  [data-member] :global(.actions) {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
@@ -152,7 +153,7 @@ import { CATEGORIES } from '@hwdojo/shared/forum-categories';
     max-block-size: 14rem;
     border: 1px solid var(--line);
   }
-  .tag {
+  .queue :global(.tag) {
     font-size: 0.8125rem;
     border: 1px solid var(--line);
     border-radius: var(--radius-s, 4px);

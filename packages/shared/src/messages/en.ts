@@ -464,7 +464,7 @@ export const en = {
   'admin.community.image': 'Image {n} in the post',
   'admin.community.badgeAward': 'Award Badge…',
   'admin.community.badgeVillage': 'Village',
-  'admin.community.badgeKind': 'For',
+  'admin.community.badgeKind': 'Badge',
   'admin.community.badge.attended': 'Attended',
   'admin.community.badge.crew': 'Crew',
   'admin.community.badge.winner': 'Winner',

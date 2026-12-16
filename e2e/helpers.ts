@@ -210,3 +210,10 @@ export async function contentRow(page: Page, title: string): Promise<Locator> {
   }).toPass({ timeout: 20_000 });
   return row;
 }
+
+/** Takes an HW101 Member past the forum's new-member limits (images need that), as time and posts would. */
+export function makeForumRegular(handle: string) {
+  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
+  url.pathname = `/${process.env.E2E_DB ?? 'hwdojo_e2e'}`;
+  execFileSync('node', ['apps/server/test/e2e-forum-regular.ts', handle], { env: { ...process.env, DATABASE_URL: url.toString() }, stdio: 'pipe' });
+}
