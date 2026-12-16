@@ -62,7 +62,7 @@ describe('joining', () => {
     const res = await join({ ...JOIN, handle: ` Join_${n} ` });
     expect(res.status).toBe(201);
     const member = await res.json();
-    expect(member).toEqual({ handle: `join_${n}`, displayName: 'Ada L', bio: '', links: [], joinedAt: NOW.toISOString() });
+    expect(member).toEqual({ handle: `join_${n}`, displayName: 'Ada L', bio: '', links: [], joinedAt: NOW.toISOString(), notifyReplies: true, digest: false });
     expect(await (await me.fetch('/api/community/me')).json()).toEqual({ member });
     const [row] = await database.current.db.select().from(communityMembers).where(eq(communityMembers.userId, id));
     expect(row).toMatchObject({ cocVersion: '2026-12-15', cocAcceptedAt: NOW, adultConfirmedAt: NOW, joinedAt: NOW });

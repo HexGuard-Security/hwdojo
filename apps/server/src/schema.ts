@@ -88,6 +88,10 @@ export const communityMembers = pgTable('community_members', {
   /** When the Member confirmed they are 18 or over. */
   adultConfirmedAt: timestamp('adult_confirmed_at', { withTimezone: true }).notNull(),
   joinedAt: timestamp('joined_at', { withTimezone: true }).notNull(),
+  /** Emails about replies in threads they posted in: on until turned off (plan 3b). */
+  notifyReplies: boolean('notify_replies').notNull().default(true),
+  /** The weekly forum digest: off until turned on (plan 3b). */
+  digest: boolean('digest').notNull().default(false),
 });
 
 /** Postgres full-text search vectors (the HW101 forum's search). */
@@ -963,3 +967,70 @@ export const contentLocks = pgTable('content_locks', {
   seenAt: timestamp('seen_at', { withTimezone: true }).notNull(),
   activeAt: timestamp('active_at', { withTimezone: true }).notNull(),
 });
+
+/** The last email each Member got about each forum thread (plan 3b): at most one an hour. */
+export const forumNotices = pgTable(
+  'forum_notices',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => communityMembers.userId, { onDelete: 'cascade' }),
+    threadId: bigint('thread_id', { mode: 'number' })
+      .notNull()
+      .references(() => forumThreads.id, { onDelete: 'cascade' }),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.threadId] }), index('forum_notices_thread_idx').on(t.threadId)],
+);
+
+/** Weekly forum digests sent (plan 3b): one per Member per week, the week named by its Monday. */
+export const forumDigests = pgTable(
+  'forum_digests',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => communityMembers.userId, { onDelete: 'cascade' }),
+    week: date('week').notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.week] })],
+);
+
+/**
+ * Images in forum posts (plan 3b): re-encoded, without metadata. In Postgres, not the media folder,
+ * whose backups are never deleted: these go with their post or Account, and from backups in 30 days.
+ * Without a post yet, only their uploader can use them, and they're deleted after a day.
+ */
+export const forumImages = pgTable(
+  'forum_images',
+  {
+    /** 32 random hex digits: the address can't be guessed. */
+    id: text('id').primaryKey(),
+    uploaderId: text('uploader_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    postId: bigint('post_id', { mode: 'number' }).references(() => forumPosts.id, { onDelete: 'cascade' }),
+    /** WebP. */
+    bytes: bytea('bytes').notNull(),
+    width: bigint('width', { mode: 'number' }).notNull(),
+    height: bigint('height', { mode: 'number' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('forum_images_post_idx').on(t.postId), index('forum_images_uploader_idx').on(t.uploaderId, t.createdAt)],
+);
+
+/** Village badges (plan 3b): awarded by a Moderator, shown on the profile and by the Member's posts. */
+export const communityBadges = pgTable(
+  'community_badges',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => communityMembers.userId, { onDelete: 'cascade' }),
+    /** The village's address on hw101.me (/villages/<village>). */
+    village: text('village').notNull(),
+    kind: text('kind').$type<'attended' | 'crew' | 'winner'>().notNull(),
+    awardedBy: text('awarded_by').references(() => users.id, { onDelete: 'set null' }),
+    awardedAt: timestamp('awarded_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.village, t.kind] })],
+);

@@ -202,6 +202,8 @@ export class AccountService {
             cocVersion: member.cocVersion,
             cocAcceptedAt: iso(member.cocAcceptedAt),
             adultConfirmedAt: iso(member.adultConfirmedAt),
+            emailAboutReplies: member.notifyReplies,
+            weeklyDigest: member.digest,
           }
         : null,
       // What the Member wrote on the HW101 forum (plan 3a), deleted and hidden posts included.

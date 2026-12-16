@@ -136,6 +136,17 @@ export async function hw101SignInCodeEmail(code: string, minutes: number): Promi
   return { subject, text: ['Sign in to HW101', '', `Your sign-in code: ${code}`, '', expiry].join('\n'), html };
 }
 
+/** Someone replied in a thread the Member posted in (plan 3b). Never the reply's text: a Moderator may hide it a minute later. */
+export async function forumReplyEmail(p: { handle: string; title: string; url: string; offUrl: string; settingsUrl: string }): Promise<RenderedEmail> {
+  const subject = `@${p.handle} replied in “${p.title}”`;
+  const why = 'You get this because you posted in this thread: at most one email an hour about each thread.';
+  const html = hw101Frame(`<h1 style="font-size:20px;margin:0 0 12px">New reply</h1>
+<p style="margin:0 0 16px;font-size:16px;line-height:1.5"><strong>@${esc(p.handle)}</strong> replied in “${esc(p.title)}”.</p>
+<p style="margin:0 0 20px"><a href="${esc(p.url)}" style="color:#ff5a1f;font-size:16px;font-weight:700">Read the reply</a></p>
+<p style="margin:0;color:#a39c90;font-size:14px;line-height:1.5">${why} <a href="${esc(p.offUrl)}" style="color:#a39c90">Turn off emails about replies</a> or see <a href="${esc(p.settingsUrl)}" style="color:#a39c90">your settings</a>.</p>`);
+  return { subject, text: [`@${p.handle} replied in “${p.title}”.`, '', `Read the reply: ${p.url}`, '', why, `Turn off emails about replies: ${p.offUrl}`].join('\n'), html };
+}
+
 /**
  * An "Invite HW101 to your event" message, forwarded to hello@hw101.me. HW101's own plain frame,
  * not HWDOJO's: this inbox belongs to the community. The organiser's text is shown as-is.

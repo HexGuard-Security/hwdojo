@@ -16,6 +16,12 @@ export interface Member {
   joinedAt: string;
 }
 
+/** What the Member alone sees and sets: which emails they get (plan 3b). */
+export interface OwnMember extends Member {
+  notifyReplies: boolean;
+  digest: boolean;
+}
+
 export type JoinError = { code: 'HANDLE_INVALID'; reason: 'LENGTH' | 'CHARS' | 'RESERVED' } | { code: 'HANDLE_TAKEN' | 'COC_CHANGED' | 'NOT_ADULT' | 'ALREADY_MEMBER' | 'NOT_READY' };
 
 /**
@@ -41,6 +47,8 @@ const toMember = (row: typeof communityMembers.$inferSelect): Member => ({
   joinedAt: row.joinedAt.toISOString(),
 });
 
+const toOwn = (row: typeof communityMembers.$inferSelect): OwnMember => ({ ...toMember(row), notifyReplies: row.notifyReplies, digest: row.digest });
+
 /**
  * HW101's Members (hw101.me, plan 2). Joining needs a handle, the Code of Conduct in force and the
  * 18+ confirmation, and touches nothing of HWDOJO's (Terms, marketing). Leaving deletes the Member,
@@ -56,12 +64,12 @@ export class Community {
     this.cocVersion = cocVersion;
   }
 
-  async me(userId: string): Promise<Member | null> {
+  async me(userId: string): Promise<OwnMember | null> {
     const [row] = await this.db.select().from(communityMembers).where(eq(communityMembers.userId, userId));
-    return row ? toMember(row) : null;
+    return row ? toOwn(row) : null;
   }
 
-  async join(userId: string, input: { handle: string; displayName?: string | undefined; cocVersion: string; adult: boolean }): Promise<Member | JoinError> {
+  async join(userId: string, input: { handle: string; displayName?: string | undefined; cocVersion: string; adult: boolean }): Promise<OwnMember | JoinError> {
     if (!this.cocVersion) return { code: 'NOT_READY' };
     const checked = checkHandle(input.handle);
     if (!checked.ok) return { code: 'HANDLE_INVALID', reason: checked.reason };
@@ -74,7 +82,7 @@ export class Community {
         .insert(communityMembers)
         .values({ userId, handle: checked.handle, displayName: input.displayName || checked.handle, cocVersion: this.cocVersion, cocAcceptedAt: now, adultConfirmedAt: now, joinedAt: now })
         .returning();
-      return toMember(row!);
+      return toOwn(row!);
     } catch (error) {
       // The handle (or this Account, joining twice at once) is already there.
       if ((error as { cause?: { code?: string }; code?: string }).cause?.code === '23505' || (error as { code?: string }).code === '23505') {
@@ -84,11 +92,11 @@ export class Community {
     }
   }
 
-  async update(userId: string, changes: { displayName?: string | undefined; bio?: string | undefined; links?: string[] | undefined }): Promise<Member | null> {
+  async update(userId: string, changes: { displayName?: string | undefined; bio?: string | undefined; links?: string[] | undefined; notifyReplies?: boolean | undefined; digest?: boolean | undefined }): Promise<OwnMember | null> {
     const set = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined));
     if (Object.keys(set).length === 0) return this.me(userId);
     const [row] = await this.db.update(communityMembers).set(set).where(eq(communityMembers.userId, userId)).returning();
-    return row ? toMember(row) : null;
+    return row ? toOwn(row) : null;
   }
 
   /** Leaves HW101: the handle must be typed to confirm. */

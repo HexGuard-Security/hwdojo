@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { RawSession } from '../auth/mfa-gate.ts';
 import { type Forum, type ForumError, REPORT_REASONS } from './forum.ts';
 import type { ForumPages } from './forum-pages.ts';
+import type { Notifications } from './notifications.ts';
 
 const STATUS: Record<ForumError['code'], 400 | 403 | 404 | 409 | 429> = {
   NOT_MEMBER: 403,
@@ -32,7 +33,7 @@ const id = (v: string) => (/^\d{1,15}$/.test(v) ? Number(v) : null);
  * signed-in Member (past two-step sign-in, Account not disabled). The origin check is the
  * community app's, around this one.
  */
-export function forumRoutes({ forum, pages, rawSessionOf }: { forum: Forum; pages?: ForumPages; rawSessionOf(request: Request): Promise<RawSession | null> }) {
+export function forumRoutes({ forum, pages, notifications, rawSessionOf }: { forum: Forum; pages?: ForumPages; notifications?: Notifications; rawSessionOf(request: Request): Promise<RawSession | null> }) {
   const app = new Hono<{ Variables: { userId: string } }>();
   // Open to anyone, before the Member check: the static home page's "Latest on the forum".
   if (pages) {
@@ -62,7 +63,10 @@ export function forumRoutes({ forum, pages, rawSessionOf }: { forum: Forum; page
     const parsed = replyBody.safeParse(await c.req.json().catch(() => null));
     if (threadId === null) return c.json({ code: 'NOT_FOUND' }, 404);
     if (!parsed.success) return c.json({ code: 'INVALID' }, 400);
-    return answer(c, await forum.reply(c.get('userId'), threadId, parsed.data), 201);
+    const result = await forum.reply(c.get('userId'), threadId, parsed.data);
+    // The emails follow on their own: the person replying doesn't wait for them.
+    if ('postId' in result) notifications?.replied(result.postId, result.url);
+    return answer(c, result, 201);
   });
   app.patch('/posts/:id', async (c) => {
     const postId = id(c.req.param('id'));
