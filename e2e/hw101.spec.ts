@@ -1,6 +1,10 @@
+import { createRequire } from 'node:module';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
-import { codeFor, giveRole, makeAdmin, needsDatabase, signIn } from './helpers.ts';
+import { codeFor, giveRole, makeAdmin, makeForumRegular, needsDatabase, signIn, sinkEmail } from './helpers.ts';
+
+/** The server's image library: the repository's root doesn't have its own. */
+const sharp = createRequire(new URL('../apps/server/package.json', import.meta.url))('sharp') as (o: object) => { png(): { toBuffer(): Promise<Buffer> } };
 
 // hw101.me (ADR 0009) on the same server: the e2e server answers for hw101.localhost too
 // (HW101_BASE_URL in playwright.config.ts). Chromium resolves *.localhost to this machine.
@@ -100,8 +104,8 @@ test.describe('accounts on hw101.me', () => {
     await axe(page);
     await page.getByLabel(/About you/).fill('Glitching things for fun.');
     await page.getByLabel(/Links/).fill('https://example.org/e2e');
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('status')).toHaveText(/Saved/);
+    await page.getByRole('button', { name: 'Save profile' }).click();
+    await expect(page.locator('[data-status]')).toHaveText(/Saved/);
     await page.goto(hw101(`/u/${handle}`));
     await expect(page.getByText('Glitching things for fun.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'example.org/e2e' })).toHaveAttribute('rel', 'nofollow ugc noopener');
@@ -242,7 +246,7 @@ test.describe('the HW101 forum', () => {
     await expect(mod).toHaveURL(/\/admin\/community$/);
     await expect(mod.getByText(`Post by @${b.handle}`)).toBeVisible();
     await axe(mod);
-    await mod.getByRole('button', { name: 'Hide Post' }).first().click();
+    await mod.locator('[data-queue] > li').filter({ hasText: `Post by @${b.handle}` }).getByRole('button', { name: 'Hide Post' }).click();
     await mod.getByLabel('Reason').fill('Spam per report');
     await mod.getByRole('button', { name: 'Confirm' }).click();
     await expect(mod.getByText('Done.')).toBeVisible();
@@ -273,5 +277,96 @@ test.describe('the HW101 forum', () => {
     await a.page.goto(hw101('/'));
     await expect(a.page.locator('[data-forum-recent]').getByRole('link', { name: `Finding UART on the ${word} board` })).toBeVisible();
   });
-});
 
+  // Plan 3b: images, emails about replies, and village badges.
+  test('a post holds an image, its author hears about a reply and can stop that, and a Moderator awards a badge', async ({ browser, page: adminPage }) => {
+    const word = `qv${Date.now() % 100000}board`;
+    const a = await member(browser, 'i', 71);
+    const b = await member(browser, 'j', 72);
+
+    // A new Member can't add images yet, and is told so.
+    const photo = { name: 'pads.png', mimeType: 'image/png', buffer: await sharp({ create: { width: 2400, height: 1200, channels: 3, background: '#ff5a1f' } }).png().toBuffer() };
+    const addImage = async () => {
+      await a.page.locator('.add-image input[type="file"]').setInputFiles(photo);
+      await a.page.getByLabel('What does the image show?').fill('Three [bare] pads');
+      await a.page.getByRole('button', { name: 'Add to post' }).click();
+    };
+    await a.page.goto(hw101('/forum/new?category=teardowns-and-projects'));
+    await expect(a.page.getByRole('button', { name: 'Start the thread' })).toBeEnabled();
+    await addImage();
+    await expect(a.page.getByText('New members can’t add images yet.')).toBeVisible();
+    await a.page.getByRole('button', { name: 'Cancel' }).click();
+
+    makeForumRegular(a.handle);
+    await a.page.getByLabel('Title').fill(`What is on this ${word}`);
+    await a.page.getByLabel('Post', { exact: true }).fill('Found these:');
+    await addImage();
+    await expect(a.page.getByText('Image added to your post.')).toBeVisible();
+    await expect(a.page.getByLabel('Post', { exact: true })).toHaveValue(/^Found these:\n\n!\[Three bare pads\]\(\/forum\/images\/[0-9a-f]{32}\.webp\)\n\n$/);
+    await axe(a.page);
+    await a.page.getByRole('button', { name: 'Start the thread' }).click();
+    const image = a.page.getByRole('img', { name: 'Three bare pads' });
+    await expect(image).toBeVisible();
+    expect(await image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1600);
+    const imageUrl = (await image.getAttribute('src')) ?? '';
+    const threadUrl = a.page.url();
+
+    // B replies; A hears about it, and turns that off from the email, signed out.
+    await b.page.goto(threadUrl);
+    await b.page.getByLabel('Your reply').fill('That middle one is ground.');
+    await b.page.getByRole('button', { name: 'Post reply' }).click();
+    await expect(b.page.getByText('That middle one is ground.')).toBeVisible();
+    const email = await sinkEmail(b.page, a.email, 'forum-reply');
+    expect(email.subject).toBe(`@${b.handle} replied in “What is on this ${word}”`);
+    const link = /https?:\/\/\S+\/email-preferences\?\S+/.exec(email.text)?.[0] ?? '';
+    const outside = await (await browser.newContext()).newPage();
+    await outside.goto(link);
+    await axe(outside);
+    await outside.getByRole('button', { name: 'Turn off emails about replies' }).click();
+    await expect(outside.getByText('Emails about replies are off.')).toBeVisible();
+    await a.page.goto(hw101('/settings'));
+    await expect(a.page.getByRole('button', { name: 'Save emails' })).toBeEnabled();
+    const replies = a.page.getByLabel('Someone replies in a thread I posted in');
+    await expect(replies).not.toBeChecked();
+    await a.page.getByLabel('The weekly digest: new threads, every Monday').check();
+    await a.page.getByRole('button', { name: 'Save emails' }).click();
+    await expect(a.page.getByText('Saved.', { exact: true })).toBeVisible();
+    await a.page.reload();
+    await expect(a.page.getByLabel('The weekly digest: new threads, every Monday')).toBeChecked();
+    await axe(a.page);
+
+    // A Moderator awards A a badge, then hides the post: its image goes with it.
+    await b.page.locator('.post').first().getByRole('button', { name: 'Report' }).click();
+    await b.page.getByLabel('Why').selectOption('unsafe');
+    await b.page.getByRole('button', { name: 'Send report' }).click();
+    await expect(b.page.getByText('Thanks. The moderators will look at it.')).toBeVisible();
+    makeAdmin(await signIn(adminPage, '/'));
+    await adminPage.goto('/admin/community');
+    const reported = adminPage.locator('[data-queue] > li').filter({ hasText: word });
+    const shown = reported.getByRole('img', { name: 'Image 1 in the post' });
+    await expect(shown).toBeVisible();
+    expect(await shown.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1600);
+    await adminPage.getByLabel('Handle').fill(a.handle);
+    await adminPage.getByRole('button', { name: 'Find' }).click();
+    await adminPage.getByRole('button', { name: 'Award Badge…' }).click();
+    await adminPage.getByLabel('Village').selectOption({ label: 'Seasides 2026' });
+    await adminPage.getByLabel('Badge', { exact: true }).selectOption('winner');
+    await adminPage.getByLabel('Reason').fill('Won the badge challenge');
+    await adminPage.getByRole('button', { name: 'Confirm' }).click();
+    await expect(adminPage.locator('[data-member]').getByText('Winner · Seasides 2026')).toBeVisible();
+    await axe(adminPage);
+    await a.page.goto(hw101(`/u/${a.handle}`));
+    await expect(a.page.getByRole('link', { name: 'Winner · Seasides 2026' })).toHaveAttribute('href', '/villages/seasides-2026');
+    await axe(a.page);
+    await a.page.goto(threadUrl);
+    await expect(a.page.locator('.post').first().getByText('Winner · Seasides 2026')).toBeVisible();
+    await axe(a.page);
+    expect((await a.page.request.get(hw101(imageUrl))).status()).toBe(200);
+    await reported.getByRole('button', { name: 'Hide Post' }).click();
+    await adminPage.getByLabel('Reason').fill('Test of hiding');
+    await adminPage.getByRole('button', { name: 'Confirm' }).click();
+    await expect.poll(async () => (await a.page.request.get(hw101(imageUrl))).status()).toBe(404);
+    await a.page.goto(threadUrl);
+    await expect(a.page.getByRole('heading', { level: 1 })).toHaveText('A hidden thread');
+  });
+});

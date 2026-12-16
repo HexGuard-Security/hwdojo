@@ -22,10 +22,10 @@ export function makeStaticDir(): string {
 export const HW101_SHELL =
   '<!doctype html><html lang="en"><head><title><!--hw101:title--></title><meta name="description" content="<!--hw101:description-->"><link rel="canonical" href="<!--hw101:canonical-->"></head><body><header>HW101 header</header><main id="main"><!--hw101:main--></main><footer>HW101 footer</footer></body></html>';
 
-export function makeHw101StaticDir(opts: { shell?: boolean; community?: boolean } = {}): string {
+export function makeHw101StaticDir(opts: { shell?: boolean; community?: boolean; villages?: boolean } = {}): string {
   const dir = mkdtempSync(join(tmpdir(), 'hw101-static-'));
   if (opts.shell !== false) writeFileSync(join(dir, '_shell.html'), HW101_SHELL);
-  if (opts.community !== false) writeFileSync(join(dir, 'community.json'), JSON.stringify({ cocVersion: '2026-12-15' }));
+  if (opts.community !== false) writeFileSync(join(dir, 'community.json'), JSON.stringify({ cocVersion: '2026-12-15', ...(opts.villages === false ? {} : { villages: [{ slug: 'seasides-2026', name: 'Seasides 2026' }, { slug: 'seasides-2025', name: 'Seasides 2025' }] }) }));
   writeFileSync(join(dir, 'index.html'), '<!doctype html><title>HW101</title><h1>HW101 home</h1>');
   writeFileSync(join(dir, '404.html'), '<!doctype html><title>Not found · HW101</title><h1>HW101 not found</h1>');
   writeFileSync(join(dir, '500.html'), '<!doctype html><title>Something went wrong · HW101</title><h1>HW101 error</h1>');

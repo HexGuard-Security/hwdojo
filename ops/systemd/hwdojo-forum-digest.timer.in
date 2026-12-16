@@ -1,0 +1,9 @@
+[Unit]
+Description=Weekly HW101 forum digest (@ENV@), Mondays
+
+[Timer]
+OnCalendar=Mon *-*-* 07:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

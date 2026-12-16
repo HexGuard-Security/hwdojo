@@ -68,7 +68,9 @@ export async function hw101App(
   });
   const app = createHw101App({ staticDir, ...hw101 });
   const hwdojo = createApp({ ...services, staticDir: makeStaticDir() });
-  return { app, hwdojo, config, clock };
+  /** Waits for the emails a reply set off: the response doesn't. */
+  const settled = () => hw101.notifications.idle();
+  return { app, hwdojo, config, clock, settled };
 }
 
 /** A browser on hw101.me: its origin, and its own code email. */

@@ -5,6 +5,7 @@ import type { Db } from '../db.ts';
 import { escapeHtml } from '../hw101/shell.ts';
 import { communityMembers, forumPosts, forumThreads } from '../schema.ts';
 import { CATEGORIES, type Category, categoryBySlug } from '@hwdojo/shared/forum-categories';
+import { badgesOf, postBadges, type ShownBadge, type Village } from './badges.ts';
 import { PAGE_SIZE, threadUrl } from './forum.ts';
 
 /** Threads per list page. */
@@ -63,8 +64,10 @@ export class ForumPages {
   private readonly db: Db;
   /** Snippet markers nobody can type: a random nonce per process. */
   private readonly mark = randomBytes(8).toString('hex');
-  constructor(db: Db) {
+  private readonly villages: Village[];
+  constructor(db: Db, villages: Village[] = []) {
     this.db = db;
+    this.villages = villages;
   }
 
   private threads(where: ReturnType<typeof and>, limit: number, offset = 0): Promise<ThreadItem[]> {
@@ -216,6 +219,7 @@ ${this.pager(`/forum/${category.slug}`, page, pages)}
       .orderBy(asc(forumPosts.createdAt), asc(forumPosts.id))
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE);
+    const badges = await badgesOf(this.db, this.villages, [...new Set(posts.flatMap((p) => p.authorId ?? []))]);
     const category = categoryBySlug(t.category);
     const title = hidden ? 'A hidden thread' : t.title;
     const openerText = first && !first.hiddenAt && !first.deletedAt ? plainText(first.bodyHtml).slice(0, 160) : '';
@@ -227,20 +231,20 @@ ${this.pager(`/forum/${category.slug}`, page, pages)}
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/forum">Forum</a>${category ? ` › <a href="/forum/${category.slug}">${escapeHtml(category.name)}</a>` : ''}</nav>
 <h1 class="display">${escapeHtml(title)}</h1>
 ${t.lockedAt ? '<p class="notice">This thread is locked: no new replies.</p>' : ''}
-<ol class="posts">${posts.map((p) => this.post(p)).join('')}</ol>
+<ol class="posts">${posts.map((p) => this.post(p, badges.get(p.authorId ?? '') ?? [])).join('')}</ol>
 ${this.pager(url, page, pages)}
 ${hidden ? '' : '<div class="reply-slot" data-reply-slot></div>\n'}</article>`,
     };
   }
 
-  private post(p: PostRow): string {
+  private post(p: PostRow, badges: ShownBadge[]): string {
     let body: string;
     if (p.deletedAt) body = '<p class="post-gone">This post was deleted.</p>';
     else if (p.hiddenAt) body = '<p class="post-gone">Hidden by a moderator.</p>';
     else if (!p.authorId) body = '<p class="post-gone">Removed when its author left HW101.</p>';
     else body = p.bodyHtml;
     const author = p.handle
-      ? `<a class="author" href="/u/${escapeHtml(p.handle)}">${escapeHtml(p.displayName ?? p.handle)}</a> <span class="handle">@${escapeHtml(p.handle)}</span>`
+      ? `<a class="author" href="/u/${escapeHtml(p.handle)}">${escapeHtml(p.displayName ?? p.handle)}</a> <span class="handle">@${escapeHtml(p.handle)}</span>${postBadges(badges)}`
       : '<span class="author">deleted member</span>';
     const edited = p.editedAt && !p.deletedAt && !p.hiddenAt ? ` · <span class="edited">edited ${time(p.editedAt)}</span>` : '';
     return `<li class="post" id="post-${p.id}" data-post="${p.id}"><header class="post-meta">${author} · <a href="#post-${p.id}">${time(p.createdAt)}</a>${edited}</header><div class="post-body">${body}</div></li>`;

@@ -2,24 +2,12 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { communitySuspensions, forumPosts, forumReports, forumThreads, sessions, users } from '../src/schema.ts';
 import { Forum } from '../src/community/forum.ts';
-import { DAY, del, forumSetup, GAP, patch, post, thread } from './forum-helpers.ts';
+import { DAY, del, forumSetup, GAP, patch, post, regular, thread } from './forum-helpers.ts';
 import { useTestDatabase } from './test-database.ts';
 
 // Posting on the HW101 forum (plan 3a, task 3): every permission rule against real Postgres.
 const database = useTestDatabase();
 const db = () => database.current.db;
-
-/** A Member past the new-member limits: 3 visible posts and a day in. */
-async function regular(ctx: Awaited<ReturnType<typeof forumSetup>>) {
-  const m = await ctx.person();
-  const t = (await (await post(m.browser, '/threads', thread())).json()) as { threadId: number };
-  for (let i = 0; i < 2; i += 1) {
-    ctx.later(GAP);
-    await post(m.browser, `/threads/${t.threadId}/posts`, { body: `Reply ${i}` });
-  }
-  ctx.later(DAY);
-  return { ...m, threadId: t.threadId };
-}
 
 describe('who can post', () => {
   it('needs a signed-in HW101 Member', async () => {

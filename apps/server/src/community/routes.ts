@@ -6,6 +6,8 @@ import type { Community } from './service.ts';
 import type { Forum } from './forum.ts';
 import type { ForumPages } from './forum-pages.ts';
 import { forumRoutes } from './forum-routes.ts';
+import type { ForumImages } from './images.ts';
+import type { Notifications } from './notifications.ts';
 import type { Mfa } from '../auth/mfa.ts';
 import type { RawSession } from '../auth/mfa-gate.ts';
 
@@ -24,6 +26,11 @@ export interface CommunityRouteDeps {
   /** The forum (plan 3a), at /api/community/forum. */
   forum?: Forum;
   forumPages?: ForumPages;
+  /** Emails about replies (plan 3b), and turning emails off from a link in one, at /api/community/email. */
+  notifications?: Notifications;
+  /** Images in posts (plan 3b). */
+  forumImages?: ForumImages;
+  email?: Hono;
 }
 
 /** Writes (join, edit, leave) per Account per hour. */
@@ -77,12 +84,14 @@ const link = z
 /** A display name: one line. */
 const name = () => text(50, 1).pipe(z.string().regex(/^[^\n]*$/));
 const joinBody = z.object({ handle: z.string().max(64), displayName: name().optional(), cocVersion: z.string().max(20), adult: z.boolean() }).strict();
-const editBody = z.object({ displayName: name().optional(), bio: text(280).optional(), links: z.array(link).max(4).optional() }).strict();
+const editBody = z.object({ displayName: name().optional(), bio: text(280).optional(), links: z.array(link).max(4).optional(), notifyReplies: z.boolean().optional(), digest: z.boolean().optional() }).strict();
 const fieldsOf = (error: z.ZodError) => [...new Set(error.issues.map((i) => String(i.path[0])))];
 
 /** /api/community on hw101.me (plan 2): sign-in options, the second step of signing in, and Members. */
-export function communityRoutes({ origin, providers, mfa, rawSessionOf, community, turnstile, now, forum, forumPages }: CommunityRouteDeps) {
+export function communityRoutes({ origin, providers, mfa, rawSessionOf, community, turnstile, now, forum, forumPages, forumImages, notifications, email }: CommunityRouteDeps) {
   const app = new Hono();
+  // Before the Origin check: a mail client's one-click unsubscribe has none (email-routes.ts).
+  if (email) app.route('/email', email);
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && c.req.header('origin') !== origin) return c.json({ code: 'BAD_ORIGIN' }, 403);
@@ -105,7 +114,7 @@ export function communityRoutes({ origin, providers, mfa, rawSessionOf, communit
     return result === 'ok' ? c.json({ ok: true }) : c.json({ code: result }, mfaStatus[result]);
   });
   // The forum has its own limits (community/forum.ts), not the profile's writes per hour.
-  if (forum) app.route('/forum', forumRoutes({ forum, rawSessionOf, ...(forumPages ? { pages: forumPages } : {}) }));
+  if (forum) app.route('/forum', forumRoutes({ forum, rawSessionOf, ...(forumPages ? { pages: forumPages } : {}), ...(notifications ? { notifications } : {}), ...(forumImages ? { images: forumImages } : {}) }));
 
   // Everything below is the signed-in Member's own: a session past two-step sign-in, on an Account that isn't disabled.
   const writes = new Map<string, number[]>();

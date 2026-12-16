@@ -353,6 +353,8 @@ All metrics are aggregates kept in each environment's own database. There is no 
 - Set the check's schedule to daily with a grace of a few hours.
 - Without the setting, the job logs that it isn't pinging.
 
+The weekly HW101 forum digest works the same way, on Mondays: [hw101.md](hw101.md#emails-images-and-badges-on-hw101me-plan-3b).
+
 **Run it by hand:** `sudo systemctl start hwdojo-staging-reminders.service`, then `journalctl --namespace=hwdojo -u hwdojo-staging-reminders -n 5`.
 
 

@@ -10,9 +10,10 @@ import { secureHeaderOptions } from '../csp.ts';
 import type { ReportError } from '../monitoring.ts';
 import { cacheControlFor } from '../static.ts';
 import { categoryBySlug } from '@hwdojo/shared/forum-categories';
+import { type ForumImages, imageIdOf } from '../community/images.ts';
 import { isHandle } from '../community/handle.ts';
 import { profilePage } from '../community/profile-page.ts';
-import type { Member } from '../community/service.ts';
+import type { ProfileMember } from '../community/service.ts';
 import type { ForumPages, Page } from '../community/forum-pages.ts';
 import { loadShell, renderPage } from './shell.ts';
 
@@ -34,10 +35,12 @@ export interface Hw101Deps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   community?: Hono<any, BlankSchema, '/'>;
   /** Member profiles at /u/<handle> (plan 2, ADR 0010), rendered into the build's shell. */
-  profiles?: { byHandle(handle: string): Promise<Member | null> };
+  profiles?: { byHandle(handle: string): Promise<ProfileMember | null> };
   /** The forum's pages (plan 3a, ADR 0010), rendered into the build's shell. */
   forumPages?: ForumPages;
   /** hw101.me's public origin, for canonical links on rendered pages. */
+  /** Images in forum posts (plan 3b), at /forum/images/<id>.webp while their post is visible. */
+  forumImages?: ForumImages;
   publicOrigin?: string;
   /** Where browsers send their error reports, allowed in the Content Security Policy's connect-src. */
   errorReportingOrigin?: string;
@@ -49,7 +52,7 @@ export interface Hw101Deps {
  * own app. It answers only its own pages and API: its own sign-in on the same Accounts (plan 2), and
  * nothing of HWDOJO's (account, admin, learning, health) on this host.
  */
-export function createHw101App({ staticDir, canonicalHost, indexable = true, redirects = [], invite, auth, community, profiles, forumPages, publicOrigin = '', errorReportingOrigin, reportError }: Hw101Deps) {
+export function createHw101App({ staticDir, canonicalHost, indexable = true, redirects = [], invite, auth, community, profiles, forumPages, forumImages, publicOrigin = '', errorReportingOrigin, reportError }: Hw101Deps) {
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const errorPage = readFileSync(join(staticDir, '500.html'), 'utf8');
   const exact = new Map(redirects.filter((r) => !r.from.endsWith('/*')).map((r) => [r.from, r.to]));
@@ -124,6 +127,15 @@ export function createHw101App({ staticDir, canonicalHost, indexable = true, red
       if (page.noindex) c.header('X-Robots-Tag', 'noindex, follow');
       return c.html(renderPage(shell, { title: page.title, description: page.description, canonical: `${publicOrigin}${page.path}`, main: page.main }));
     };
+    if (forumImages) {
+      app.get('/forum/images/:file', async (c) => {
+        const id = imageIdOf(c.req.path);
+        const bytes = id ? await forumImages.shown(id) : null;
+        if (!bytes) return c.notFound();
+        // Five minutes: how long a copy may outlive the post's being hidden or deleted.
+        return c.body(new Uint8Array(bytes), 200, { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' });
+      });
+    }
     app.get('/forum', async (c) => send(c, await forumPages.index()));
     app.get('/forum/search', async (c) => send(c, await forumPages.search(c.req.query('q') ?? '')));
     app.get('/forum/t/:ref', async (c) => {

@@ -3,13 +3,14 @@ import { and, count, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
 import type { Db } from '../db.ts';
 
 /** A database or a transaction on it. */
-type Tx = Pick<Db, 'update'>;
+type Tx = Pick<Db, 'update' | 'delete'>;
 type Reader = Pick<Db, 'select'>;
 
 /** One Account's posts go in one at a time, so the gap and the daily limits can't be raced. */
 const lockPoster = (tx: Pick<Db, 'execute'>, userId: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`forum-post:${userId}`}))`);
-import { communityMembers, communitySuspensions, forumPosts, forumReports, forumThreads } from '../schema.ts';
+import { communityMembers, communitySuspensions, forumPosts, forumImages, forumReports, forumThreads } from '../schema.ts';
 import { categoryBySlug } from '@hwdojo/shared/forum-categories';
+import { IMAGES_PER_POST, setPostImages, usableImages } from './images.ts';
 import { renderMarkdown } from './markdown.ts';
 
 /** Gap between one Account's posts. */
@@ -28,7 +29,7 @@ export type ReportReason = (typeof REPORT_REASONS)[number];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type ForumError =
-  | { code: 'NOT_MEMBER' | 'INVALID' | 'NO_CATEGORY' | 'TOO_MANY' | 'TOO_FAST' | 'TOO_MANY_LINKS' | 'LOCKED' | 'NOT_FOUND' | 'NOT_YOURS' | 'EDIT_WINDOW_CLOSED' | 'HIDDEN' | 'ALREADY_REPORTED' | 'OWN_POST' }
+  | { code: 'NOT_MEMBER' | 'INVALID' | 'NO_CATEGORY' | 'TOO_MANY' | 'TOO_FAST' | 'TOO_MANY_LINKS' | 'LOCKED' | 'NOT_FOUND' | 'NOT_YOURS' | 'EDIT_WINDOW_CLOSED' | 'HIDDEN' | 'ALREADY_REPORTED' | 'OWN_POST' | 'TOO_MANY_IMAGES' | 'NEW_MEMBER' }
   | { code: 'SUSPENDED'; until: string | null };
 
 /** A thread title's address part: lowercase words joined by "-", at most 60 characters. */
@@ -71,6 +72,18 @@ export class Forum {
     return member;
   }
 
+  /** Whether this Account may upload images now: a Member past the new-member limits, not suspended. */
+  async mayUpload(userId: string): Promise<ForumError | null> {
+    const writer = await this.writer(userId);
+    if ('code' in writer) return writer;
+    return (await this.isNew(userId, writer.joinedAt)) ? { code: 'NEW_MEMBER' } : null;
+  }
+
+  /** A post as it will be stored, with the images its author may put in it (postId null: a new post). */
+  private render(userId: string, postId: number | null, body: string) {
+    return renderMarkdown(body, (ids) => usableImages(this.db, userId, postId, ids));
+  }
+
   /** Still under the new-member limits? */
   private async isNew(userId: string, joinedAt: Date, q: Reader = this.db): Promise<boolean> {
     if (this.clock.now().getTime() - joinedAt.getTime() < NEW_MEMBER.ageMs) return true;
@@ -103,7 +116,8 @@ export class Forum {
     const title = input.title.trim();
     if (!titleOk(title) || !bodyOk(input.body)) return { code: 'INVALID' };
     if (!categoryBySlug(input.category)) return { code: 'NO_CATEGORY' };
-    const rendered = await renderMarkdown(input.body);
+    const rendered = await this.render(userId, null, input.body);
+    if (rendered.imageCount > IMAGES_PER_POST) return { code: 'TOO_MANY_IMAGES' };
     const now = this.clock.now();
     const slug = slugify(title);
     return this.db.transaction(async (tx) => {
@@ -115,6 +129,7 @@ export class Forum {
         .insert(forumPosts)
         .values({ threadId: t!.id, authorId: userId, isOpener: true, body: input.body, bodyHtml: rendered.html, linkCount: rendered.links, createdAt: now })
         .returning({ id: forumPosts.id });
+      await setPostImages(tx, userId, p!.id, rendered.images);
       return { threadId: t!.id, slug, postId: p!.id, url: threadUrl({ id: t!.id, slug }) };
     });
   }
@@ -128,7 +143,8 @@ export class Forum {
     if (t.lockedAt) return { code: 'LOCKED' };
     const [opener] = await this.db.select({ hiddenAt: forumPosts.hiddenAt }).from(forumPosts).where(and(eq(forumPosts.threadId, threadId), eq(forumPosts.isOpener, true)));
     if (opener?.hiddenAt) return { code: 'HIDDEN' };
-    const rendered = await renderMarkdown(input.body);
+    const rendered = await this.render(userId, null, input.body);
+    if (rendered.imageCount > IMAGES_PER_POST) return { code: 'TOO_MANY_IMAGES' };
     const now = this.clock.now();
     const postId = await this.db.transaction(async (tx) => {
       await lockPoster(tx, userId);
@@ -138,6 +154,7 @@ export class Forum {
         .insert(forumPosts)
         .values({ threadId, authorId: userId, body: input.body, bodyHtml: rendered.html, linkCount: rendered.links, createdAt: now })
         .returning({ id: forumPosts.id });
+      await setPostImages(tx, userId, p!.id, rendered.images);
       await tx.update(forumThreads).set({ replyCount: sql`${forumThreads.replyCount} + 1`, lastPostAt: now }).where(eq(forumThreads.id, threadId));
       return p!.id;
     });
@@ -167,17 +184,23 @@ export class Forum {
     if (!bodyOk(input.body)) return { code: 'INVALID' };
     const title = input.title?.trim();
     if (title !== undefined && (!p.isOpener || !titleOk(title))) return { code: 'INVALID' };
-    const rendered = await renderMarkdown(input.body);
+    const rendered = await this.render(userId, postId, input.body);
+    if (rendered.imageCount > IMAGES_PER_POST) return { code: 'TOO_MANY_IMAGES' };
     if (rendered.links > NEW_MEMBER.linksPerPost && (await this.isNew(userId, writer.joinedAt))) return { code: 'TOO_MANY_LINKS' };
     const marked = now.getTime() - p.createdAt.getTime() > QUIET_EDIT_MS;
-    await this.db.transaction(async (tx) => {
-      await tx
+    return this.db.transaction(async (tx) => {
+      // Only if it's still there: it may have been deleted or hidden, or its author may have left, since it
+      // was read above. Otherwise an edit would bring back what they deleted.
+      const kept = await tx
         .update(forumPosts)
         .set({ body: input.body, bodyHtml: rendered.html, linkCount: rendered.links, ...(marked ? { editedAt: now } : {}) })
-        .where(eq(forumPosts.id, postId));
+        .where(and(eq(forumPosts.id, postId), eq(forumPosts.authorId, userId), isNull(forumPosts.deletedAt), isNull(forumPosts.hiddenAt)))
+        .returning({ id: forumPosts.id });
+      if (kept.length === 0) return { code: 'NOT_FOUND' as const };
+      await setPostImages(tx, userId, postId, rendered.images);
       if (title !== undefined) await tx.update(forumThreads).set({ title, slug: slugify(title) }).where(eq(forumThreads.id, p.threadId));
+      return { postId };
     });
-    return { postId };
   }
 
   /** The author deletes their own post: it stays in its place, empty, shown as "deleted". */
@@ -185,7 +208,10 @@ export class Forum {
     const [p] = await this.db.select().from(forumPosts).where(eq(forumPosts.id, postId));
     if (!p || p.deletedAt) return { code: 'NOT_FOUND' };
     if (p.authorId !== userId) return { code: 'NOT_YOURS' };
-    await this.db.update(forumPosts).set({ body: '', bodyHtml: '', linkCount: 0, deletedAt: this.clock.now() }).where(eq(forumPosts.id, postId));
+    await this.db.transaction(async (tx) => {
+      await tx.update(forumPosts).set({ body: '', bodyHtml: '', linkCount: 0, deletedAt: this.clock.now() }).where(eq(forumPosts.id, postId));
+      await setPostImages(tx, userId, postId, []);
+    });
     return { postId };
   }
 
@@ -226,10 +252,11 @@ export class Forum {
 
 /**
  * A Member leaves HW101, or deletes their Account (plan 3a): every post they wrote keeps its place
- * in its thread with its text and author removed ("deleted member"), and their threads keep their
+ * in its thread with its text, images and author removed ("deleted member"), and their threads keep their
  * titles and others' replies. Run inside the leaving or deleting transaction.
  */
 export async function removeWritings(tx: Tx, userId: string): Promise<void> {
   await tx.update(forumPosts).set({ body: '', bodyHtml: '', linkCount: 0, authorId: null }).where(eq(forumPosts.authorId, userId));
+  await tx.delete(forumImages).where(eq(forumImages.uploaderId, userId));
   await tx.update(forumThreads).set({ authorId: null }).where(eq(forumThreads.authorId, userId));
 }

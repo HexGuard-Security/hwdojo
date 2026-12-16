@@ -19,6 +19,10 @@ import { communityRoutes } from './community/routes.ts';
 import { Community, loadCommunityInfo } from './community/service.ts';
 import { Forum } from './community/forum.ts';
 import { ForumPages } from './community/forum-pages.ts';
+import { EmailLinks } from './community/email-links.ts';
+import { emailRoutes } from './community/email-routes.ts';
+import { ForumImages } from './community/images.ts';
+import { Notifications } from './community/notifications.ts';
 import { Moderation } from './community/moderation.ts';
 import type { Hono } from 'hono';
 import { Contact } from './contact/service.ts';
@@ -96,7 +100,7 @@ export async function createServices(
   config: Config,
   database: Database,
   overrides: { mailer?: Mailer; turnstile?: TurnstileVerifier; clock?: Clock; manifest?: ServerManifest } = {},
-): Promise<Omit<AppDeps, 'staticDir'> & { hw101: { invite: Hono; auth: NonNullable<AppDeps['auth']>; community: Hono; profiles: Community; forumPages: ForumPages; publicOrigin: string } }> {
+): Promise<Omit<AppDeps, 'staticDir'> & { hw101: { invite: Hono; auth: NonNullable<AppDeps['auth']>; community: Hono; profiles: Community; forumPages: ForumPages; forumImages: ForumImages; notifications: Notifications; publicOrigin: string } }> {
   const clock = overrides.clock ?? systemClock;
   // Every email goes through the undeliverable-address check, whatever the transport.
   // Every email is recorded (#166) whatever happens to it: suppressed, dropped, failed or sent.
@@ -121,6 +125,9 @@ export async function createServices(
   };
   const userIdOf = async (request: Request) => (await accountOf(request))?.id ?? null;
 
+  // What the hw101 build says: the Code of Conduct in force, and the villages badges are for.
+  const communityInfo = loadCommunityInfo(config.hw101.staticDir);
+  const villages = communityInfo?.villages ?? [];
   const passes = new Passes(database.db, clock);
   const counting = new Counting(database.db, clock, config.baseUrl);
   const fakeSecret = config.payments.fakeSecret;
@@ -199,7 +206,7 @@ export async function createServices(
       // The Support inbox (#163).
       support: new Support(database.db, clock, mailer, adminService),
       campaigns,
-      moderation: new Moderation(database.db, clock, config.hw101.baseUrl),
+      moderation: new Moderation(database.db, clock, config.hw101.baseUrl, villages),
       emailProblems: new EmailProblems(database.db, clock),
       payments: new PaymentsReport(database.db, clock),
       refunds: new Refunds(database.db, clock, providers),
@@ -293,12 +300,18 @@ export async function createServices(
   // own sign-in on the same Accounts with the same two-step sign-in, Turnstile and limits (plan 2).
   const hw101Auth = createHw101Auth({ db: database.db, config, mailer, clock });
   const hw101RawSessionOf = async (request: Request) => (await hw101Auth.api.getSession({ headers: request.headers })) as RawSession | null;
-  const community = new Community(database.db, clock, loadCommunityInfo(config.hw101.staticDir)?.cocVersion ?? null);
-  const forumPages = new ForumPages(database.db);
+  const community = new Community(database.db, clock, communityInfo?.cocVersion ?? null, villages);
+  const forumPages = new ForumPages(database.db, villages);
+  const forumImages = new ForumImages(database.db, clock);
+  // Emails to Members (plan 3b). The sink has no rate limit to keep to.
+  const emailLinks = new EmailLinks(config.authSecret, config.hw101.baseUrl);
+  const notifications = new Notifications({ db: database.db, mailer, clock, origin: config.hw101.baseUrl, links: emailLinks, ...(config.mail.transport === 'sink' ? { pauseMs: 0 } : {}) });
   const hw101 = {
     profiles: community,
     forumPages,
+    forumImages,
     publicOrigin: config.hw101.baseUrl,
+    notifications,
     invite: inviteRoutes({ contact: new Contact(database.db, mailer, clock), turnstile, origin: config.hw101.baseUrl, now: () => clock.now().getTime() }),
     auth: {
       handler: (req: Request) => hw101Auth.handler(req),
@@ -314,6 +327,9 @@ export async function createServices(
       now: () => clock.now().getTime(),
       forum: new Forum(database.db, clock),
       forumPages,
+      forumImages,
+      notifications,
+      email: emailRoutes({ links: emailLinks, community }),
     }),
   };
   return { ...deps, hw101 };

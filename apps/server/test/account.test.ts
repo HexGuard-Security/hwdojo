@@ -152,7 +152,7 @@ describe('export of an HW101 Member (plan 2)', () => {
     const other = await person();
     await database.current.db.insert(communityMembers).values({ userId: me.id, handle: `exp${n}`, displayName: 'Ada', bio: 'Bio', links: ['https://example.org'], cocVersion: '2026-12-15', cocAcceptedAt: NOW, adultConfirmedAt: NOW, joinedAt: NOW });
     const data = (await (await me.browser.fetch('/api/account/export')).json()) as { community: unknown };
-    expect(data.community).toEqual({ handle: `exp${n}`, displayName: 'Ada', bio: 'Bio', links: ['https://example.org'], joinedAt: NOW.toISOString(), cocVersion: '2026-12-15', cocAcceptedAt: NOW.toISOString(), adultConfirmedAt: NOW.toISOString() });
+    expect(data.community).toEqual({ handle: `exp${n}`, displayName: 'Ada', bio: 'Bio', links: ['https://example.org'], joinedAt: NOW.toISOString(), cocVersion: '2026-12-15', cocAcceptedAt: NOW.toISOString(), adultConfirmedAt: NOW.toISOString(), emailAboutReplies: true, weeklyDigest: false, badges: [] });
     const none = (await (await other.browser.fetch('/api/account/export')).json()) as { community: unknown };
     expect(none.community).toBeNull();
   });

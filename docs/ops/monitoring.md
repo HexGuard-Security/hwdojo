@@ -8,6 +8,7 @@ The owner hears about problems before Learners do (#56).
 | Errors (server and browser) | Sentry, one project, `environment` = `production` or `staging` | Sentry's email alerts on new issues |
 | Daily backup, monthly restore drill | Healthchecks.io ([backups.md](backups.md)) | Email and the Healthchecks app |
 | Pass-expiry reminders | Healthchecks.io (`HEALTHCHECKS_PASS_REMINDERS_URL_*`) | Same |
+| Weekly HW101 forum digest | Healthchecks.io, if `HEALTHCHECKS_FORUM_DIGEST_URL` is set | Same |
 | A security update needs a reboot | `hwdojo-reboot-check.timer` (06:00 UTC) fails a Healthchecks check, listing the packages | Same; reboot at a quiet time with `sudo reboot` |
 | Dependencies age | Renovate: one grouped PR a week (majors separately), only versions at least 14 days old | GitHub |
 

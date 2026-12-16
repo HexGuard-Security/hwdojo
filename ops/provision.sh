@@ -241,6 +241,8 @@ for env in "${ENVS[@]}"; do
   sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-retention.timer.in" >"/etc/systemd/system/hwdojo-$env-retention.timer"
   sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-reminders.service.in" >"/etc/systemd/system/hwdojo-$env-reminders.service"
   sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-reminders.timer.in" >"/etc/systemd/system/hwdojo-$env-reminders.timer"
+  sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-forum-digest.service.in" >"/etc/systemd/system/hwdojo-$env-forum-digest.service"
+  sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-forum-digest.timer.in" >"/etc/systemd/system/hwdojo-$env-forum-digest.timer"
   sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-link-check.service.in" >"/etc/systemd/system/hwdojo-$env-link-check.service"
   sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-link-check.timer.in" >"/etc/systemd/system/hwdojo-$env-link-check.timer"
   sed "s/@ENV@/$env/g" "$HERE/systemd/hwdojo-search-console.service.in" >"/etc/systemd/system/hwdojo-$env-search-console.service"
@@ -254,7 +256,7 @@ systemctl daemon-reload
 systemctl enable hwdojo-staging.service >/dev/null  # started by the first deploy
 systemctl enable --now hwdojo-staging-cleanup.timer >/dev/null
 # Retention runs in every environment (a no-op until that environment has a release).
-for env in "${ENVS[@]}"; do systemctl enable --now "hwdojo-$env-retention.timer" "hwdojo-$env-reminders.timer" "hwdojo-$env-link-check.timer" "hwdojo-$env-search-console.timer" "hwdojo-$env-content-release.timer" "hwdojo-$env-campaigns.timer" >/dev/null; done
+for env in "${ENVS[@]}"; do systemctl enable --now "hwdojo-$env-retention.timer" "hwdojo-$env-reminders.timer" "hwdojo-$env-forum-digest.timer" "hwdojo-$env-link-check.timer" "hwdojo-$env-search-console.timer" "hwdojo-$env-content-release.timer" "hwdojo-$env-campaigns.timer" >/dev/null; done
 systemctl enable --now hwdojo-reboot-check.timer >/dev/null
 # The tunnel unit may have changed: restart it only if it is running (a fresh box starts it once the token is in place).
 systemctl enable --now cloudflared-update.timer >/dev/null
