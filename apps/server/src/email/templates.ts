@@ -147,6 +147,24 @@ export async function forumReplyEmail(p: { handle: string; title: string; url: s
   return { subject, text: [`@${p.handle} replied in “${p.title}”.`, '', `Read the reply: ${p.url}`, '', why, `Turn off emails about replies: ${p.offUrl}`].join('\n'), html };
 }
 
+/** The week's new forum threads, for Members who turned the digest on (plan 3b): titles and links only. */
+export async function forumDigestEmail(p: { threads: { title: string; url: string; category: string; replies: number }[]; forumUrl: string; offUrl: string; settingsUrl: string }): Promise<RenderedEmail> {
+  const replies = (n: number) => (n === 1 ? '1 reply' : `${n} replies`);
+  const n = p.threads.length;
+  const subject = `New on the HW101 forum: ${n === 1 ? '1 thread' : `${n} threads`} this week`;
+  const why = 'You get this every Monday because you turned it on.';
+  const html = hw101Frame(`<h1 style="font-size:20px;margin:0 0 16px">New on the forum this week</h1>
+${p.threads
+  .map(
+    (t) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.4"><a href="${esc(t.url)}" style="color:#ede9e1;font-weight:700">${esc(t.title)}</a><br><span style="color:#a39c90;font-size:14px">${esc(t.category)} · ${replies(t.replies)}</span></p>`,
+  )
+  .join('\n')}
+<p style="margin:20px 0"><a href="${esc(p.forumUrl)}" style="color:#ff5a1f;font-size:16px;font-weight:700">Open the forum</a></p>
+<p style="margin:0;color:#a39c90;font-size:14px;line-height:1.5">${why} <a href="${esc(p.offUrl)}" style="color:#a39c90">Turn it off</a> or see <a href="${esc(p.settingsUrl)}" style="color:#a39c90">your settings</a>.</p>`);
+  const text = ['New on the forum this week', '', ...p.threads.flatMap((t) => [t.title, `${t.category} · ${replies(t.replies)}`, t.url, '']), `The forum: ${p.forumUrl}`, '', why, `Turn it off: ${p.offUrl}`].join('\n');
+  return { subject, text, html };
+}
+
 /**
  * An "Invite HW101 to your event" message, forwarded to hello@hw101.me. HW101's own plain frame,
  * not HWDOJO's: this inbox belongs to the community. The organiser's text is shown as-is.
