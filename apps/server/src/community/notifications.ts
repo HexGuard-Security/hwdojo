@@ -67,7 +67,7 @@ export class Notifications {
       if (!(await this.claim(person.id, reply.threadId))) continue;
       try {
         const email = await forumReplyEmail({ handle: reply.handle, title: reply.title, url: `${this.origin}${url}`, offUrl: this.links.page(person.id, 'replies'), settingsUrl: `${this.origin}/settings` });
-        await this.mailer.send({ to: person.email, kind: 'forum-reply', from: INVITE_FROM, replyTo: INVITE_ADDRESS, headers: this.links.headers(person.id, 'replies'), ...email });
+        await this.mailer.send({ to: person.email, kind: 'forum-reply', from: INVITE_FROM, replyTo: INVITE_ADDRESS, headers: this.links.headers(person.id, 'replies'), idempotencyKey: `forum-reply-${postId}-${person.id}`, ...email });
       } catch (error) {
         // The next reply tries again.
         await this.db.delete(forumNotices).where(and(eq(forumNotices.userId, person.id), eq(forumNotices.threadId, reply.threadId)));

@@ -7,13 +7,15 @@ import type { Email, Mailer, SendResult } from './mailer.ts';
 /**
  * The email record (spec #139, ticket #166). Every transactional email is recorded as it's sent:
  * the recipient Account (if the address belongs to one), kind, subject and result. Never the body,
- * and codes are blanked out of subjects. Resend's webhook then moves it to delivered, bounced or
+ * and codes and other people's names are kept out of subjects. Resend's webhook then moves it to delivered, bounced or
  * complained. Records go after 90 days.
  */
 export const RECORD_DAYS = 90;
 /** Kinds whose subject carries a one-time code. */
 const CODE_KINDS = new Set(['sign-in-code', 'hw101-sign-in-code', 'email-change-code']);
-export const recordedSubject = (kind: string, subject: string) => (CODE_KINDS.has(kind) ? subject.replace(/\d{4,}/g, '••••••') : subject);
+/** A reply email's subject names another Member and what they were talking about: the record doesn't need to. */
+const PLAIN_SUBJECTS: Record<string, string> = { 'forum-reply': 'New reply in a thread' };
+export const recordedSubject = (kind: string, subject: string) => PLAIN_SUBJECTS[kind] ?? (CODE_KINDS.has(kind) ? subject.replace(/\d{4,}/g, '••••••') : subject);
 
 export function recordEmails(inner: Mailer, db: Db, clock: Clock): Mailer {
   const record = async (email: Email, status: string, providerId: string | null) => {

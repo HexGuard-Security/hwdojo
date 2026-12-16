@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AccountService } from '../src/account/service.ts';
 import type { Email } from '../src/email/mailer.ts';
 import { sinkMailer } from '../src/email/sink.ts';
-import { communityMembers, emailOutbox, forumNotices, forumPosts, users } from '../src/schema.ts';
+import { communityMembers, emailLog, emailOutbox, forumNotices, forumPosts, users } from '../src/schema.ts';
 import { HW101_URL } from './auth-harness.ts';
 import { forumSetup, GAP, post, thread } from './forum-helpers.ts';
 import { useTestDatabase } from './test-database.ts';
@@ -93,7 +93,7 @@ describe('who gets an email about a reply', () => {
     expect(c.got()).toEqual([c.a.email]);
   });
 
-  it('not someone whose posts there were all deleted or hidden, and nobody about a hidden thread', async () => {
+  it('not someone whose posts there were all deleted or hidden', async () => {
     const c = await setup();
     const [deleted, hidden] = [await c.person(), await c.person()];
     const r1 = await c.reply(deleted);
@@ -114,6 +114,10 @@ describe('the email', () => {
     const email = c.sent[0]!;
     expect(email).toMatchObject({ to: c.a.email, kind: 'forum-reply', from: 'HW101 <no-reply@hw101.me>', replyTo: 'hello@hw101.me' });
     expect(email.subject).toBe(`@${c.b.handle} replied in “Which <script> probe do I need?”`);
+    expect(email.idempotencyKey).toBe(`forum-reply-${r.postId}-${c.a.id}`);
+    // The 90-day email record doesn't keep who replied, or where.
+    const [logged] = await db().select().from(emailLog).where(and(eq(emailLog.userId, c.a.id), eq(emailLog.kind, 'forum-reply')));
+    expect(logged?.subject).toBe('New reply in a thread');
     for (const part of [email.text, email.html]) {
       expect(part).toContain(`@${c.b.handle}`);
       expect(part).toContain(`${HW101_URL}${r.url}`);

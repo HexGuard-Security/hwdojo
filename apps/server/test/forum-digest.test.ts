@@ -65,6 +65,8 @@ describe('the weekly digest', () => {
     expect(c.sent).toHaveLength(1);
     const email = c.sent[0]!;
     expect(email).toMatchObject({ to: me.email, kind: 'forum-digest', from: 'HW101 <no-reply@hw101.me>', replyTo: 'hello@hw101.me', headers: { 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
+    // If the provider took it but its answer got lost, a second run sends nothing new.
+    expect(email.idempotencyKey).toBe(`forum-digest-${weekOf(c.clock.now())}-${me.id}`);
     for (const part of [email.text, email.html]) {
       expect(part.indexOf(`${HW101_URL}${busy.url}`)).toBeGreaterThan(-1);
       expect(part.indexOf(`${HW101_URL}${quiet.url}`)).toBeGreaterThan(part.indexOf(`${HW101_URL}${busy.url}`));

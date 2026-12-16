@@ -68,7 +68,7 @@ export class Digest {
       }
       try {
         const email = await forumDigestEmail({ threads, forumUrl: `${this.origin}/forum`, offUrl: this.links.page(person.id, 'digest'), settingsUrl: `${this.origin}/settings` });
-        await this.mailer.send({ to: person.email, kind: 'forum-digest', from: INVITE_FROM, replyTo: INVITE_ADDRESS, headers: this.links.headers(person.id, 'digest'), ...email });
+        await this.mailer.send({ to: person.email, kind: 'forum-digest', from: INVITE_FROM, replyTo: INVITE_ADDRESS, headers: this.links.headers(person.id, 'digest'), idempotencyKey: `forum-digest-${week}-${person.id}`, ...email });
         result.sent += 1;
       } catch (error) {
         await this.db.delete(forumDigests).where(and(eq(forumDigests.userId, person.id), eq(forumDigests.week, week)));

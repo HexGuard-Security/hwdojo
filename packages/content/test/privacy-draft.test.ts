@@ -44,7 +44,7 @@ describe('the Privacy Policy draft', () => {
   const newest = readFileSync(resolve(repo, 'content/legal/privacy', versions.at(-1)!), 'utf8');
 
   it('follows a version in effect that covers HW101\'s images, emails and badges', () => {
-    for (const words of ['Images you add to HW101 forum posts', 'without the details a camera records', 'village badges', 'weekly HW101 digest', 'without signing in']) expect(newest, words).toContain(words);
+    for (const words of ['Images you add to HW101 forum posts', 'without the details a camera records', 'village badges', 'weekly HW101 digest', 'without signing in', '**Email record:**', '| Email record | 90 days |']) expect(newest, words).toContain(words);
     // Pass reminders stopped being the only optional email.
     expect(newest).not.toContain('The only optional email');
   });

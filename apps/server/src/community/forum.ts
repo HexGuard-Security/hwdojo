@@ -188,15 +188,19 @@ export class Forum {
     if (rendered.imageCount > IMAGES_PER_POST) return { code: 'TOO_MANY_IMAGES' };
     if (rendered.links > NEW_MEMBER.linksPerPost && (await this.isNew(userId, writer.joinedAt))) return { code: 'TOO_MANY_LINKS' };
     const marked = now.getTime() - p.createdAt.getTime() > QUIET_EDIT_MS;
-    await this.db.transaction(async (tx) => {
-      await tx
+    return this.db.transaction(async (tx) => {
+      // Only if it's still there: it may have been deleted or hidden, or its author may have left, since it
+      // was read above. Otherwise an edit would bring back what they deleted.
+      const kept = await tx
         .update(forumPosts)
         .set({ body: input.body, bodyHtml: rendered.html, linkCount: rendered.links, ...(marked ? { editedAt: now } : {}) })
-        .where(eq(forumPosts.id, postId));
+        .where(and(eq(forumPosts.id, postId), eq(forumPosts.authorId, userId), isNull(forumPosts.deletedAt), isNull(forumPosts.hiddenAt)))
+        .returning({ id: forumPosts.id });
+      if (kept.length === 0) return { code: 'NOT_FOUND' as const };
       await setPostImages(tx, userId, postId, rendered.images);
       if (title !== undefined) await tx.update(forumThreads).set({ title, slug: slugify(title) }).where(eq(forumThreads.id, p.threadId));
+      return { postId };
     });
-    return { postId };
   }
 
   /** The author deletes their own post: it stays in its place, empty, shown as "deleted". */

@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { AccountService } from '../src/account/service.ts';
+import { Forum } from '../src/community/forum.ts';
 import { ForumImages, MAX_IMAGE_BYTES } from '../src/community/images.ts';
 import { forumImages, forumPosts, users } from '../src/schema.ts';
 import { Browser } from './auth-harness.ts';
@@ -67,10 +68,9 @@ describe('uploading', () => {
   it('refuses anything that isn\'t a whole PNG, JPEG or WebP, and keeps answering', async () => {
     const c = await setup();
     const jpeg = await sharp(Buffer.from(Array.from({ length: 300 * 300 * 3 }, (_, i) => (i * 7919) % 256)), { raw: { width: 300, height: 300, channels: 3 } }).jpeg().toBuffer();
-    // A PNG header that claims 60,000 × 60,000 pixels.
-    const bomb = Buffer.from(await png());
-    bomb.writeUInt32BE(60_000, 16);
-    bomb.writeUInt32BE(60_000, 20);
+    // A perfectly good PNG of a few kilobytes that would take up over 40 million pixels.
+    const bomb = await solid(6400, 6400).png().toBuffer();
+    expect(bomb.length).toBeLessThan(MAX_IMAGE_BYTES);
     for (const [name, bytes] of [
       ['svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><rect width="9" height="9"/></svg>')],
       ['html', Buffer.from('<!doctype html><script>alert(1)</script>')],
@@ -215,6 +215,24 @@ describe('when an image stops being public', () => {
     expect((await patch(c.a.browser, `/posts/${second.t.postId}`, { body: `![new](${added.url})` })).status).toBe(200);
     expect(await c.row(second.image.id)).toBeUndefined();
     expect((await c.get(added.url)).status).toBe(200);
+  });
+
+  it('for good even when an edit is saved at the moment the post is deleted, or its author leaves', async () => {
+    const c = await setup();
+    for (const gone of [{ deletedAt: c.clock.now() }, { authorId: null }]) {
+      const { t } = await c.withImage();
+      const { body: added } = await c.upload(c.a);
+      let editing: Promise<unknown> = Promise.resolve();
+      // The post goes in a transaction that commits only once the edit has passed its first checks.
+      await db().transaction(async (tx) => {
+        await tx.update(forumPosts).set({ body: '', bodyHtml: '', ...gone }).where(eq(forumPosts.id, t.postId));
+        editing = new Forum(db(), c.clock).edit(c.a.id, t.postId, { body: `back again ![x](${added.url})` });
+        await new Promise((done) => setTimeout(done, 300));
+      });
+      expect(await editing).toEqual({ code: 'NOT_FOUND' });
+      expect((await db().select().from(forumPosts).where(eq(forumPosts.id, t.postId)))[0]).toMatchObject({ body: '', bodyHtml: '' });
+      expect((await c.row(added.id))?.postId).toBeNull();
+    }
   });
 
   it('for good when its author leaves HW101, or deletes their Account', async () => {
