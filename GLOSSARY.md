@@ -46,7 +46,7 @@ One of the HW101 forum's six fixed sections (Start here, Badges & villages, Tear
 A conversation in a Category: a title and an opening Post, then replies in time order.
 
 **Post**:
-A Member's Markdown in a Thread. Its author can edit it for 24 hours and delete it; a Moderator can hide it. When its author leaves HW101 it stays in place with its text removed.
+A Member's Markdown in a Thread, with up to 4 images. Its author can edit it for 24 hours and delete it; a Moderator can hide it. When its author leaves HW101 it stays in place with its text and images removed.
 _Avoid_: Comment, message
 
 **Report**:
@@ -54,6 +54,14 @@ A Member telling the Moderators a Post breaks the Code of Conduct: a reason (spa
 
 **Moderator**:
 A role on an Account that looks after the HW101 forum from the admin's Community section: hides Posts, locks and moves Threads, suspends Members. Sees nothing else in the admin.
+
+**Village badge**:
+A Moderator's mark that a Member attended, crewed or won at a village HW101 ran. On their Profile and by their name on Posts.
+_Avoid_: Award, achievement
+
+**Forum digest**:
+The weekly email of new Threads, for Members who turned it on.
+_Avoid_: Newsletter, Campaign (that is hwdojo's product news)
 
 **Suspension**:
 A Member barred from posting and reporting on the forum for 1, 7 or 30 days, or until lifted. Their Account, and everything on hwdojo, is unaffected.

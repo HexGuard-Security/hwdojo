@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { build, tree, validTree } from './tree.ts';
@@ -36,14 +36,23 @@ describe('the Privacy Policy draft', () => {
     expect(html).toMatch(/<td>Email record<\/td>\s*<td>90 days<\/td>/);
     expect(html).toMatch(/<td>Support conversations \(your messages and our replies\)<\/td>\s*<td>12 months from the last message or reply<\/td>/);
     expect(html).toContain('Marketing email');
-    expect(html).toContain('consent (marketing email only)');
+    expect(html).toContain('consent (marketing email and the weekly HW101 digest only)');
     expect(html).toMatch(/no tracking pixels/);
   });
 
-  it('keeps what the version in effect says about hw101.me and its forum (2026-12-16)', () => {
-    const inEffect = readFileSync(resolve(repo, 'content/legal/privacy/2026-12-16.md'), 'utf8');
-    // Every line about HW101, except the contact-messages row, which the draft splits differently.
-    const lines = inEffect.split('\n').filter((l) => /hw101|HW101|Forum posts|Forum reports/.test(l) && !l.startsWith('| Contact messages'));
+  const versions = readdirSync(resolve(repo, 'content/legal/privacy')).filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)).sort();
+  const newest = readFileSync(resolve(repo, 'content/legal/privacy', versions.at(-1)!), 'utf8');
+
+  it('follows a version in effect that covers HW101\'s images, emails and badges', () => {
+    for (const words of ['Images you add to HW101 forum posts', 'without the details a camera records', 'village badges', 'weekly HW101 digest', 'without signing in']) expect(newest, words).toContain(words);
+    // Pass reminders stopped being the only optional email.
+    expect(newest).not.toContain('The only optional email');
+  });
+
+  it('keeps what the newest version says about hw101.me and its forum', () => {
+    const inEffect = newest;
+    // Every line about HW101, except the contact-messages row and the legal bases, which the draft words differently.
+    const lines = inEffect.split('\n').filter((l) => /hw101|HW101|Forum posts|Forum reports/.test(l) && !/^(\| Contact messages|\*\*EU and UK)/.test(l));
     expect(lines.length).toBeGreaterThan(5);
     for (const line of lines) expect(draft, line.slice(0, 60)).toContain(line.replace(/\. For anything else.*$/, '.'));
     expect(draft).toContain('Invitations sent through hw101.me');
