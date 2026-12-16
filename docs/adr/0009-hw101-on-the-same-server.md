@@ -19,4 +19,5 @@ The site's source moved on 2026-12-15 to its own public repository, HexGuard-Sec
 - `contact_messages` gains `site` ('hwdojo' or 'hw101'). Invites go to hello@hw101.me from HW101's own sender, never to support@hwdojo.com, and share the 12-month retention.
 - Profile and forum pages are rendered per request, which departs from ADR 0005: ADR 0010.
 - An Account made on hw101.me has no HWDOJO Terms; hwdojo.com treats it as signed out until it accepts them (plan 2).
+- An emailed sign-in code works on either site until it is used or expires: both keep codes in the same table, by address. Each email names the site that sent it, and whoever can read the inbox can sign in to both anyway.
 - Operations for hw101.me: [docs/ops/hw101.md](../ops/hw101.md).

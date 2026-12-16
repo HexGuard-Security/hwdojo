@@ -213,8 +213,14 @@ test.describe('the HW101 forum', () => {
     await a.page.reload();
     await a.page.locator('.post').first().getByRole('button', { name: 'Edit' }).click();
     await a.page.getByLabel('Edit your post').fill('Three pads near the SoC. Which one is TX? (3.3 V)');
+    const asked = a.page.waitForRequest((r) => r.isNavigationRequest() && /[?&]fresh=\d+/.test(r.url()));
     await a.page.getByRole('button', { name: 'Save' }).click();
+    await asked;
     await expect(a.page.getByText('Which one is TX? (3.3 V)')).toBeVisible();
+
+    // The page came back with a one-off query past any cache; the address is the plain one again.
+    expect(new URL(a.page.url()).search).toBe('');
+    await expect(a.page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Forum' })).toHaveAttribute('aria-current', 'page');
 
     // C reports B's reply.
     await c.page.goto(threadUrl);

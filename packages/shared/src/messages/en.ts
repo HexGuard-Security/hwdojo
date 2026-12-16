@@ -465,6 +465,7 @@ export const en = {
   'admin.community.confirm': 'Confirm',
   'admin.community.cancel': 'Cancel',
   'admin.community.done': 'Done.',
+  'admin.community.staff': 'Only an Admin can suspend an Admin or a Moderator, or lift their suspension.',
   'admin.community.failed': 'That didn’t work: {code}.',
   'admin.community.col.when': 'When',
   'admin.community.col.who': 'Who',

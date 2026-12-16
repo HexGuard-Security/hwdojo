@@ -126,6 +126,8 @@ export class Forum {
     const [t] = await this.db.select().from(forumThreads).where(eq(forumThreads.id, threadId));
     if (!t) return { code: 'NOT_FOUND' };
     if (t.lockedAt) return { code: 'LOCKED' };
+    const [opener] = await this.db.select({ hiddenAt: forumPosts.hiddenAt }).from(forumPosts).where(and(eq(forumPosts.threadId, threadId), eq(forumPosts.isOpener, true)));
+    if (opener?.hiddenAt) return { code: 'HIDDEN' };
     const rendered = await renderMarkdown(input.body);
     const now = this.clock.now();
     const postId = await this.db.transaction(async (tx) => {

@@ -7,7 +7,7 @@ import { loadConfig } from '../src/config.ts';
 import { recordEmails } from '../src/email/record.ts';
 import { latestEmail, sinkMailer } from '../src/email/sink.ts';
 import { emailLog, userMfa, users } from '../src/schema.ts';
-import { BASE_URL, Browser, NOW } from './auth-harness.ts';
+import { BASE_URL, Browser, hw101App, hw101Browser as memberBrowser, NOW } from './auth-harness.ts';
 import { useTestDatabase } from './test-database.ts';
 
 // hw101.me's own sign-in on the same Accounts (plan 2, task 2).
@@ -116,6 +116,21 @@ describe('the two sites\' sessions stay apart', () => {
 });
 
 describe('the same protections as hwdojo.com', () => {
+  it('sends the code even to an address marked undeliverable, and signing in with it clears the mark', async () => {
+    const { app } = await hw101App(database.current);
+    const { email, ip } = unique();
+    const browser = memberBrowser(app, ip);
+    await browser.signInWithCode(database.current, email);
+    await database.current.db.update(users).set({ emailUndeliverable: true }).where(eq(users.email, email));
+    const codes = () => database.current.db.select({ status: emailLog.status }).from(emailLog).where(eq(emailLog.kind, 'hw101-sign-in-code'));
+    const before = (await codes()).length;
+    const res = await browser.signInWithCode(database.current, email);
+    expect((await codes()).slice(before).map((r) => r.status)).not.toContain('suppressed');
+    expect(res.status).toBe(200);
+    const [row] = await database.current.db.select().from(users).where(eq(users.email, email));
+    expect(row?.emailUndeliverable).toBe(false);
+  });
+
   it('holds the session for the authenticator code when the Account has two-step sign-in', async () => {
     const { hwdojo, hw101 } = setup();
     const { email, ip } = unique();

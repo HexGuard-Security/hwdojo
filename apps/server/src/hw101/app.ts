@@ -9,7 +9,8 @@ import type { AuthRoutes } from '../app.ts';
 import { secureHeaderOptions } from '../csp.ts';
 import type { ReportError } from '../monitoring.ts';
 import { cacheControlFor } from '../static.ts';
-import { checkHandle } from '../community/handle.ts';
+import { categoryBySlug } from '@hwdojo/shared/forum-categories';
+import { isHandle } from '../community/handle.ts';
 import { profilePage } from '../community/profile-page.ts';
 import type { Member } from '../community/service.ts';
 import type { ForumPages, Page } from '../community/forum-pages.ts';
@@ -100,10 +101,11 @@ export function createHw101App({ staticDir, canonicalHost, indexable = true, red
   if (profiles && shell) {
     app.get('/u/:handle', async (c) => {
       const raw = c.req.param('handle');
-      const checked = checkHandle(raw);
-      if (!checked.ok) return c.notFound();
-      if (checked.handle !== raw) return c.redirect(`/u/${checked.handle}`, 301);
-      const member = await profiles.byHandle(checked.handle);
+      const handle = raw.toLowerCase();
+      // Only its form counts here: a handle reserved later keeps the profile of whoever has it.
+      if (!isHandle(handle)) return c.notFound();
+      if (handle !== raw) return c.redirect(`/u/${handle}`, 301);
+      const member = await profiles.byHandle(handle);
       if (!member) return c.notFound();
       const page = profilePage(member);
       const threads = forumPages ? forumPages.profileThreads(await forumPages.threadsBy(member.handle)) : '';
@@ -128,13 +130,19 @@ export function createHw101App({ staticDir, canonicalHost, indexable = true, red
       const page = pageOf(c.req.query('page'));
       if (page === null) return c.notFound();
       const result = await forumPages.thread(c.req.param('ref'), page, new URL(c.req.url).search);
-      return result && 'redirect' in result ? c.redirect(result.redirect, 301) : send(c, result);
+      if (!result || !('redirect' in result)) return send(c, result);
+      // Not a 301: a title can change back, and a browser that kept both would go round in circles.
+      c.header('Cache-Control', 'no-cache');
+      return c.redirect(result.redirect, 302);
     });
     app.get('/forum/:category', async (c, next) => {
       // /forum/new is a static page of the build.
-      if (c.req.param('category') === 'new') return next();
+      const raw = c.req.param('category');
+      if (raw === 'new') return next();
+      const slug = raw.toLowerCase();
+      if (slug !== raw && categoryBySlug(slug)) return c.redirect(`/forum/${slug}${new URL(c.req.url).search}`, 301);
       const page = pageOf(c.req.query('page'));
-      return send(c, page === null ? null : await forumPages.category(c.req.param('category'), page));
+      return send(c, page === null ? null : await forumPages.category(raw, page));
     });
   }
 

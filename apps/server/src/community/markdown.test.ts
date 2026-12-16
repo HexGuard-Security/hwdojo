@@ -29,6 +29,31 @@ describe('forum Markdown', () => {
     expect(links).toBe(3);
   });
 
+  it('counts only links that lead off the page they are on, however they are written', async () => {
+    expect((await renderMarkdown('[x](javascript:alert(1)) [y](/forum/help) [z](#post-1) [w](tel:123)')).links).toBe(0);
+    expect((await renderMarkdown('[a](//evil.example) [b](https://evil.example) [c](mailto:a@b.co)')).links).toBe(3);
+  });
+
+  it('leaves footnotes as typed', async () => {
+    const { html, links } = await renderMarkdown('A claim[^1] here.\n\n[^1]: The source\n\n~~still GFM~~');
+    expect(html).toContain('A claim[^1] here.');
+    expect(html).toContain('[^1]: The source');
+    expect(html).toContain('<del>still GFM</del>');
+    expect(html).not.toContain('<a');
+    expect(links).toBe(0);
+  });
+
+  it('leaves footnotes as typed when their source is an address, which stays a link', async () => {
+    const { html, links } = await renderMarkdown('A claim[^1].\n\n[^1]: https://example.org/ds.pdf "Datasheet"\n\n[real][r]\n\n[r]: https://example.com');
+    expect(html).toContain('<p>A claim[^1].</p>');
+    expect(html).toContain('<p>[^1]: <a href="https://example.org/ds.pdf" rel="nofollow ugc noopener">https://example.org/ds.pdf</a> "Datasheet"</p>');
+    expect(html).toContain('<a href="https://example.com" rel="nofollow ugc noopener">real</a>');
+    expect(links).toBe(2);
+    const bad = await renderMarkdown('x[^1]\n\n[^1]: javascript:alert(1)');
+    expect(bad.html).not.toMatch(/href="javascript/i);
+    expect(bad.links).toBe(0);
+  });
+
   it('renders tables', async () => {
     const { html } = await renderMarkdown('| pin | use |\n| --- | --- |\n| TX | out |');
     expect(html).toContain('<table>');

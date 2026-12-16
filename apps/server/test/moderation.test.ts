@@ -151,6 +151,23 @@ describe('actions, each recorded once with its reason', () => {
     expect((await db().select().from(users).where(eq(users.id, c.a.id)))[0]?.banned).not.toBe(true);
   });
 
+  it('leaves Admins and Moderators to Admins', async () => {
+    const c = await setup();
+    const mod = await c.staff('moderator');
+    const admin = await c.staff('admin');
+    for (const role of ['moderator', 'admin', 'editor,moderator']) {
+      await db().update(users).set({ role }).where(eq(users.id, c.a.id));
+      const res = await c.api(mod.browser, 'POST', `/members/${c.a.handle}/suspend`, { days: 1, reason: 'Disagreement' });
+      expect(res.status, role).toBe(403);
+      expect(await res.json()).toEqual({ code: 'STAFF' });
+    }
+    expect(await db().select().from(communitySuspensions).where(eq(communitySuspensions.userId, c.a.id))).toEqual([]);
+    expect((await c.api(admin.browser, 'POST', `/members/${c.a.handle}/suspend`, { days: 7, reason: 'Cooling off' })).status).toBe(200);
+    // Nor can a Moderator lift what an Admin decided about staff.
+    expect((await c.api(mod.browser, 'POST', `/members/${c.a.handle}/unsuspend`, { reason: 'My friend' })).status).toBe(403);
+    expect((await c.api(admin.browser, 'POST', `/members/${c.a.handle}/unsuspend`, { reason: 'Done' })).status).toBe(200);
+  });
+
   it('keeps the record, newest first, with no way to change it', async () => {
     const c = await setup();
     const mod = await c.staff('moderator');

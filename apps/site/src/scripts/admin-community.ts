@@ -76,7 +76,7 @@ async function act(title: string, path: string, extra: 'days' | 'category' | nul
   const answer = await ask(title, extra);
   if (!answer) return;
   const res = await api(path, { method: 'POST', body: JSON.stringify(answer) });
-  status().textContent = res.ok ? t('admin.community.done') : t('admin.community.failed', { code: res.body.code ?? 'ERROR' });
+  status().textContent = res.ok ? t('admin.community.done') : res.body.code === 'STAFF' ? t('admin.community.staff') : t('admin.community.failed', { code: res.body.code ?? 'ERROR' });
   await Promise.all([loadQueue(), loadRecord()]);
 }
 
