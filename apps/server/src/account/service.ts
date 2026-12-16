@@ -1,6 +1,7 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import type { Clock } from '@hwdojo/shared';
 import { removeWritings } from '../community/forum.ts';
+import { imageUrl } from '../community/images.ts';
 import { and, asc, count, eq, gte, ilike, like, ne, or, sql } from 'drizzle-orm';
 import { parseRoles } from '../admin/roles.ts';
 import { EMAIL_LIMITS } from '../auth/guard.ts';
@@ -23,6 +24,7 @@ import { consentHistory,
   users,
   verifications,
   communityMembers,
+  forumImages,
   forumPosts,
   forumThreads,
 } from '../schema.ts';
@@ -157,6 +159,11 @@ export class AccountService {
       .innerJoin(forumThreads, eq(forumThreads.id, forumPosts.threadId))
       .where(eq(forumPosts.authorId, userId))
       .orderBy(asc(forumPosts.createdAt), asc(forumPosts.id));
+    const images = await this.db
+      .select({ id: forumImages.id, postId: forumImages.postId, width: forumImages.width, height: forumImages.height, createdAt: forumImages.createdAt })
+      .from(forumImages)
+      .where(eq(forumImages.uploaderId, userId))
+      .orderBy(asc(forumImages.createdAt), asc(forumImages.id));
     return {
       format: 'hwdojo-account-export',
       version: 1,
@@ -217,6 +224,8 @@ export class AccountService {
         deletedAt: iso(post.deletedAt),
         hiddenAt: iso(post.hiddenAt),
       })),
+      // Images they put in posts (plan 3b): where each is on hw101.me while its post is visible.
+      forumImages: images.map((i) => ({ address: imageUrl(i.id), postId: i.postId, width: i.width, height: i.height, uploadedAt: iso(i.createdAt) })),
       // Admin actions on this Account, without naming the Admin.
       adminActions: admin.map((a) => ({ action: a.action, details: a.details, reason: a.reason, at: iso(a.createdAt) })),
     };

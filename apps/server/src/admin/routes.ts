@@ -155,6 +155,11 @@ export function adminRoutes(
 
     app.get('/community/reports', async (c) => c.json(await moderation.queue()));
     app.get('/community/actions', async (c) => c.json(await moderation.actions()));
+    app.get('/community/images/:id', async (c) => {
+      const bytes = await moderation.image(c.req.param('id'));
+      if (!bytes) return c.json({ code: 'NOT_FOUND' }, 404);
+      return c.body(new Uint8Array(bytes), 200, { 'Content-Type': 'image/webp', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    });
     app.get('/community/members/:handle', async (c) => {
       const found = await moderation.member(c.req.param('handle'));
       return found ? c.json(found) : c.json({ code: 'NOT_FOUND' }, 404);

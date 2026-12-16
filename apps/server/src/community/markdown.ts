@@ -5,16 +5,19 @@ import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { type Processor, unified } from 'unified';
-import { visit } from 'unist-util-visit';
+import { SKIP, visit } from 'unist-util-visit';
+import { imageIdOf } from './images.ts';
 
 /**
  * The HW101 forum's allow-list (design: "Rendered on the server with a fixed allow-list of elements.
  * No raw HTML."). Raw HTML in a post is dropped before this runs (remark-rehype without
- * allowDangerousHtml); this is the second wall. Images come in plan 3b.
+ * allowDangerousHtml); this is the second wall. An image
+ * can only be one uploaded to this site (community/images.ts).
  */
 const SCHEMA: SanitizeSchema = {
-  tagNames: ['p', 'br', 'strong', 'em', 'del', 'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'a', 'hr', 'h3', 'h4', 'table', 'thead', 'tbody', 'tr', 'th', 'td'],
+  tagNames: ['p', 'br', 'strong', 'em', 'del', 'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'a', 'hr', 'h3', 'h4', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'img'],
   attributes: {
+    img: [['src', /^\/forum\/images\/[0-9a-f]{32}\.webp$/], 'alt'],
     a: ['href'],
     code: [['className', /^language-[a-z0-9+#-]{1,30}$/]],
     ol: [['start', /^\d{1,6}$/]],
@@ -81,14 +84,39 @@ function leadsAway(href: unknown): boolean {
 const processor = parser().use(remarkGfm).use(noFootnotes).use(footnotesAsTyped).use(remarkRehype).use(shiftHeadings).use(rehypeSanitize, SCHEMA).use(markLinks);
 const stringify = unified().use(rehypeStringify);
 
-/** A post's Markdown as safe HTML, with its link count (new-member limits) and its plain text (descriptions). */
-export async function renderMarkdown(source: string): Promise<{ html: string; links: number; text: string }> {
+/** Finds which of these uploaded images the post may show, and their sizes. */
+export type FindImages = (ids: string[]) => Promise<Map<string, { width: number; height: number }>>;
+const noImages: FindImages = async () => new Map();
+
+/**
+ * A post's Markdown as safe HTML, with its link count (new-member limits), its plain text (descriptions)
+ * and the images it shows. An image it may not show is left out.
+ */
+export async function renderMarkdown(source: string, findImages = noImages): Promise<{ html: string; links: number; text: string; images: string[]; imageCount: number }> {
   const tree = (await processor.run(processor.parse(source))) as Root;
+  const idOf = (node: Element) => imageIdOf(String(node.properties.src ?? ''));
+  const asked: string[] = [];
+  visit(tree, 'element', (node) => {
+    const id = node.tagName === 'img' ? idOf(node) : null;
+    if (id) asked.push(id);
+  });
+  const found = asked.length ? await findImages([...new Set(asked)]) : new Map<string, never>();
+  visit(tree, 'element', (node, index, parent) => {
+    if (node.tagName !== 'img' || !parent || index === undefined) return;
+    const id = idOf(node);
+    const size = id ? found.get(id) : undefined;
+    if (!size) {
+      parent.children.splice(index, 1);
+      return [SKIP, index];
+    }
+    const alt = String(node.properties.alt ?? '').trim() || 'Image without a description';
+    node.properties = { src: node.properties.src, alt, width: size.width, height: size.height, loading: 'lazy' };
+  });
   let links = 0;
   const words: string[] = [];
   visit(tree, (node) => {
     if (node.type === 'element' && (node as Element).tagName === 'a' && leadsAway((node as Element).properties.href)) links += 1;
     if (node.type === 'text') words.push((node as Text).value);
   });
-  return { html: stringify.stringify(tree), links, text: words.join(' ').replace(/\s+/g, ' ').trim() };
+  return { html: stringify.stringify(tree), links, text: words.join(' ').replace(/\s+/g, ' ').trim(), images: [...found.keys()], imageCount: asked.length };
 }

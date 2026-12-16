@@ -1,8 +1,8 @@
 import type { Clock } from '@hwdojo/shared';
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../db.ts';
-import { communityActions, communityMembers, communitySuspensions, contactMessages, forumPosts, forumReports, forumThreads, users } from '../schema.ts';
+import { communityActions, communityMembers, communitySuspensions, contactMessages, forumImages, forumPosts, forumReports, forumThreads, users } from '../schema.ts';
 import { parseRoles } from '@hwdojo/shared/admin-access';
 import { categoryBySlug } from '@hwdojo/shared/forum-categories';
 import { threadUrl } from './forum.ts';
@@ -40,14 +40,21 @@ export class Moderation {
     const postIds = [...new Set(reports.map((r) => r.postId))];
     if (postIds.length === 0) return { items: [] };
     const posts = await this.postDetails(postIds);
+    const images = await this.db.select({ id: forumImages.id, postId: forumImages.postId }).from(forumImages).where(inArray(forumImages.postId, postIds)).orderBy(asc(forumImages.createdAt), asc(forumImages.id));
     return {
       items: postIds.flatMap((id) => {
         const p = posts.get(id);
         return p
-          ? [{ ...p, reports: reports.filter((r) => r.postId === id).map((r) => ({ id: r.id, reason: r.reason, note: r.note, reporter: r.reporter, createdAt: r.createdAt.toISOString() })) }]
+          ? [{ ...p, images: images.filter((i) => i.postId === id).map((i) => i.id), reports: reports.filter((r) => r.postId === id).map((r) => ({ id: r.id, reason: r.reason, note: r.note, reporter: r.reporter, createdAt: r.createdAt.toISOString() })) }]
           : [];
       }),
     };
+  }
+
+  /** An image in a post, hidden or not, for a Moderator to judge. One nobody has posted is its uploader's alone. */
+  async image(id: string): Promise<Buffer | null> {
+    const [row] = await this.db.select({ bytes: forumImages.bytes }).from(forumImages).where(and(eq(forumImages.id, id), isNotNull(forumImages.postId)));
+    return row?.bytes ?? null;
   }
 
   private async postDetails(ids: number[]) {

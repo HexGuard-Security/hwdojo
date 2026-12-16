@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { RawSession } from '../auth/mfa-gate.ts';
 import { type Forum, type ForumError, REPORT_REASONS } from './forum.ts';
+import { type ForumImages, type ImageError, MAX_IMAGE_BYTES } from './images.ts';
 import type { ForumPages } from './forum-pages.ts';
 import type { Notifications } from './notifications.ts';
 
@@ -20,7 +21,31 @@ const STATUS: Record<ForumError['code'], 400 | 403 | 404 | 409 | 429> = {
   HIDDEN: 409,
   ALREADY_REPORTED: 409,
   OWN_POST: 400,
+  TOO_MANY_IMAGES: 400,
+  NEW_MEMBER: 403,
 };
+const IMAGE_STATUS: Record<ImageError['code'], 400 | 429> = { BAD_IMAGE: 400, TOO_MANY_UPLOADS: 429 };
+/** Images one Account may be sending at the same moment: each is held in memory while it's read. */
+const UPLOADS_AT_ONCE = 4;
+
+/** A request's body, or null once it passes the limit: its Content-Length is only what the sender says. */
+async function readUpTo(request: Request, max: number): Promise<Uint8Array | null> {
+  if (Number(request.headers.get('content-length') ?? 0) > max) return null;
+  const reader = request.body?.getReader();
+  if (!reader) return new Uint8Array();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return Buffer.concat(parts);
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    parts.push(value);
+  }
+}
 
 const threadBody = z.object({ category: z.string().max(60), title: z.string().max(400), body: z.string().max(40_000) }).strict();
 const replyBody = z.object({ body: z.string().max(40_000) }).strict();
@@ -33,7 +58,7 @@ const id = (v: string) => (/^\d{1,15}$/.test(v) ? Number(v) : null);
  * signed-in Member (past two-step sign-in, Account not disabled). The origin check is the
  * community app's, around this one.
  */
-export function forumRoutes({ forum, pages, notifications, rawSessionOf }: { forum: Forum; pages?: ForumPages; notifications?: Notifications; rawSessionOf(request: Request): Promise<RawSession | null> }) {
+export function forumRoutes({ forum, pages, images, notifications, rawSessionOf }: { forum: Forum; pages?: ForumPages; images?: ForumImages; notifications?: Notifications; rawSessionOf(request: Request): Promise<RawSession | null> }) {
   const app = new Hono<{ Variables: { userId: string } }>();
   // Open to anyone, before the Member check: the static home page's "Latest on the forum".
   if (pages) {
@@ -87,6 +112,28 @@ export function forumRoutes({ forum, pages, notifications, rawSessionOf }: { for
     if (!parsed.success) return c.json({ code: 'INVALID' }, 400);
     return answer(c, await forum.report(c.get('userId'), postId, parsed.data), 201);
   });
+  // An image to put in a post: the raw bytes. Nobody but its uploader can use it until then.
+  const sending = new Map<string, number>();
+  if (images) {
+    app.post('/images', async (c) => {
+      const userId = c.get('userId');
+      const refused = await forum.mayUpload(userId);
+      if (refused) return answer(c, refused);
+      const now = sending.get(userId) ?? 0;
+      if (now >= UPLOADS_AT_ONCE) return c.json({ code: 'TOO_FAST' }, 429);
+      sending.set(userId, now + 1);
+      try {
+        const bytes = await readUpTo(c.req.raw, MAX_IMAGE_BYTES);
+        if (!bytes) return c.json({ code: 'TOO_LARGE' }, 413);
+        const result = await images.upload(userId, bytes);
+        return 'code' in result ? c.json(result, IMAGE_STATUS[result.code]) : c.json(result, 201);
+      } finally {
+        const left = (sending.get(userId) ?? 1) - 1;
+        if (left > 0) sending.set(userId, left);
+        else sending.delete(userId);
+      }
+    });
+  }
   app.get('/mine', async (c) => {
     const threadId = id(c.req.query('thread') ?? '');
     return c.json({ posts: threadId === null ? [] : await forum.mine(c.get('userId'), threadId) });
