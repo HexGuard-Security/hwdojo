@@ -30,6 +30,13 @@ test('a Visitor signs in with an email code and signs out everywhere', async ({ 
   await expect(page.getByRole('link', { name: 'Sign In' })).toBeVisible();
 });
 
+test('sign-in offers GitHub and an email code, not Google', async ({ page }) => {
+  await page.goto('/sign-in');
+  await expect(page.getByRole('button', { name: 'Continue with GitHub' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Email Me a Code' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue with Google' })).toHaveCount(0);
+});
+
 test('a wrong code is refused with a message', async ({ page }) => {
   const email = `e2e-wrong-${Date.now()}@test.hwdojo.com`;
   await page.goto('/sign-in');

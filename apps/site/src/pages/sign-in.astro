@@ -6,7 +6,8 @@ import TopBar from '../components/TopBar.astro';
 import Base from '../layouts/Base.astro';
 
 const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
-const providers = (import.meta.env.PUBLIC_OAUTH_PROVIDERS ?? 'google,github').split(',').filter(Boolean);
+// Each one listed here needs its client ID and secret in the server's settings (docs/ops/launch.md).
+const providers = (import.meta.env.PUBLIC_OAUTH_PROVIDERS ?? 'github').split(',').filter(Boolean);
 const clientMessages = Object.fromEntries(
   (
     [
