@@ -7,7 +7,7 @@ Until launch, `hwdojo.com` is served by the placeholder (`hwdojo-placeholder`, a
 - [ ] **Production on its local port.** `sudo ops/provision.sh` (moves `PORT` in `/etc/hwdojo/prod.env` to 4175 until `/etc/hwdojo/prod.launched` exists).
 - [ ] **A first Release.** Tag a commit that passed staging (`git tag v2026.12.15 <sha> && git push origin v2026.12.15`). The *Release production* workflow deploys it to `127.0.0.1:4175` and runs the production smoke there. Repeat for every Release until launch.
 - [ ] **Production settings** in `/etc/hwdojo/prod.env` (then `sudo systemctl restart hwdojo-prod`):
-  - [ ] `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`, with `https://hwdojo.com` callbacks. Without them, sign-in offers the email code only.
+  - [ ] `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`, from a GitHub OAuth app with the callback `https://hwdojo.com/api/auth/callback/github`. The sign-in page always shows the GitHub button, so it fails until these are set. Google is off for now: to offer it, set `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and add `google` to the providers in `apps/site/src/pages/sign-in.astro`.
   - [ ] `RESEND_WEBHOOK_SECRET`: a Resend webhook for `https://hwdojo.com/api/webhooks/resend` (`email.bounced`, `email.complained`).
   - [ ] `HEALTHCHECKS_PASS_REMINDERS_URL` (with #56).
   - [ ] `MARKETING_RESEND_API_KEY` and `MARKETING_RESEND_WEBHOOK_SECRET`, from the marketing Resend account (runbook, "Owner checklist: the marketing Resend account"). Without them, no Campaign is sent.
