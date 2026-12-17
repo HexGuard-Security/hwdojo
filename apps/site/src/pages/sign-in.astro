@@ -116,7 +116,9 @@ const [ratherBefore, ratherAfter] = t('signIn.termsRather', { export: '\u0000' }
     flex-direction: column;
     min-block-size: 100dvh;
   }
+  /* Fills the height under the top bar, so the card sits in the middle of the screen. */
   .page {
+    flex: 1 0 auto;
     display: grid;
     justify-items: center;
     gap: 1.5rem;
