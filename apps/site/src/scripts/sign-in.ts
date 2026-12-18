@@ -1,5 +1,6 @@
 import { authClient, safeNext } from './auth-client.ts';
 import { fill, lookupSession, messages } from './session.ts';
+import { signInError } from './sign-in-error.ts';
 
 type MessageKey =
   | 'signIn.working'
@@ -158,7 +159,8 @@ twoStepForm?.querySelector('[data-two-step-cancel]')?.addEventListener('click', 
   location.assign(`/sign-in?next=${encodeURIComponent(next)}`);
 });
 
-if (params.get('error')) say(params.get('error') === 'banned' ? 'signIn.error.disabled' : 'signIn.error.oauth');
+const failed = signInError(location.search);
+if (failed) say(failed);
 
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-provider]')) {
   button.addEventListener('click', async () => {

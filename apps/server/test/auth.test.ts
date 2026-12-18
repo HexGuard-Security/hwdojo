@@ -16,6 +16,27 @@ const unique = () => {
 
 afterEach(() => vi.restoreAllMocks());
 
+/** GitHub, mocked at the provider boundary: it signs in someone new to it whose verified email is `email`. */
+let githubIds = 424242;
+function mockGitHub(email: string) {
+  githubIds += 1;
+  const githubId = githubIds;
+  const realFetch = globalThis.fetch;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (url.startsWith('https://github.com/login/oauth/access_token')) {
+      return Response.json({ access_token: 'gh-token', token_type: 'bearer', scope: 'read:user,user:email' });
+    }
+    if (url === 'https://api.github.com/user') {
+      return Response.json({ id: githubId, login: 'ada', name: 'Ada', email: null, avatar_url: '' });
+    }
+    if (url === 'https://api.github.com/user/emails') {
+      return Response.json([{ email, primary: true, verified: true, visibility: 'private' }]);
+    }
+    return realFetch(input, init);
+  });
+}
+
 describe('signing in with an email code', () => {
   it('sends a code by email and signs in with it, creating an Account', async () => {
     const { app } = await authApp(database.current);
@@ -164,6 +185,29 @@ describe('disabled Accounts', () => {
     expect(body.code).toBe('BANNED_USER');
     expect(body.message).toContain('This Account is disabled');
   });
+
+  it('signing in with GitHub, are sent back to the sign-in page with BANNED_USER', async () => {
+    const { app } = await authApp(database.current);
+    const { email, ip } = unique();
+    await new Browser(app, ip).signInWithCode(database.current, email);
+    await database.current.db.update(users).set({ banned: true }).where(eq(users.email, email));
+    mockGitHub(email);
+
+    const browser = new Browser(app, ip);
+    const start = await browser.fetch('/api/auth/sign-in/social', {
+      method: 'POST',
+      json: { provider: 'github', callbackURL: '/paths', errorCallbackURL: '/sign-in?next=%2Fpaths' },
+    });
+    const state = new URL(((await start.json()) as { url: string }).url).searchParams.get('state');
+    const callback = await browser.fetch(`/api/auth/callback/github?code=gh-code&state=${state}`);
+
+    expect(callback.status).toBe(302);
+    const back = new URL(callback.headers.get('location') ?? '', 'https://hwdojo.com');
+    expect(back.pathname).toBe('/sign-in');
+    expect(back.searchParams.get('next')).toBe('/paths');
+    expect(back.searchParams.get('error')).toBe('BANNED_USER');
+    expect(await browser.session()).toBeNull();
+  });
 });
 
 describe('linking sign-in methods by verified email', () => {
@@ -173,21 +217,7 @@ describe('linking sign-in methods by verified email', () => {
     await new Browser(app, ip).signInWithCode(database.current, email);
     const [existing] = await database.current.db.select().from(users).where(eq(users.email, email));
 
-    // Mock GitHub at the provider boundary.
-    const realFetch = globalThis.fetch;
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (url.startsWith('https://github.com/login/oauth/access_token')) {
-        return Response.json({ access_token: 'gh-token', token_type: 'bearer', scope: 'read:user,user:email' });
-      }
-      if (url === 'https://api.github.com/user') {
-        return Response.json({ id: 424242, login: 'ada', name: 'Ada', email: null, avatar_url: '' });
-      }
-      if (url === 'https://api.github.com/user/emails') {
-        return Response.json([{ email, primary: true, verified: true, visibility: 'private' }]);
-      }
-      return realFetch(input, init);
-    });
+    mockGitHub(email);
 
     const browser = new Browser(app, ip);
     const start = await browser.fetch('/api/auth/sign-in/social', { method: 'POST', json: { provider: 'github', callbackURL: '/' } });
