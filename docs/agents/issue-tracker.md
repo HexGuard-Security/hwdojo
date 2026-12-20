@@ -12,7 +12,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: `gh issue close <number> --comment "..."`
 
-Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone. This repo (HexGuard-Security/hwdojo) is public: security weaknesses, server details, credentials and paid Lab solutions go on the private tracker instead, with `-R seedon198/hwdojo-v2`.
+Inside a clone, `gh` infers the repository from the Git remote. HexGuard-Security/hwdojo is public. Use `-R HexGuard-Security/hwdojo-internal` for private issues about security weaknesses, server details or paid Lab solutions. Never include credentials in an issue.
 
 ## Pull requests as a triage surface
 
