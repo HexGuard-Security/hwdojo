@@ -1,10 +1,13 @@
-# Content lives in git, and Drafts exist only on staging
+# Content revisions and publication
 
-All content (Paths, Modules, Lessons, Checkpoints, Lab prose, media) is written as files in the git repo, which is its source of truth. Publishing is an ordinary release: a merge deploys to staging, and promoting that release to production publishes it. Production builds contain only Published content; Drafts exist only on staging, where Reviewers and Admins preview them. We chose this over an in-platform CMS (a large build before launch, and agents can't author through it as easily) and over v1's model of pushing Drafts into the production database behind a Reviewer check (one wrong access check leaks unreleased material, and it needed its own content-sync script beside the deploy).
+The original workflow used Git for all edits and a separate staging environment for previews. The current importer creates new items from source. Editors manage later revisions in the application. See the [contributor runbook](../ops/runbook.md#content) for the current process.
+
+## Decision
+
+Editors need to preview changes without exposing work in progress to Learners. A public site build includes Published revisions. The build must reject structurally invalid content and exclude Drafts and Fixtures from public output.
 
 ## Consequences
 
-- There's no content editor in the admin tooling. Admins can see content state but not edit content.
-- Every content change, even a typo fix, is a release, so releases have to be cheap and quick to promote.
-- Review is a preview, not an approval step in the platform. Approval is the git merge.
-- The build has to separate server-only fields (Checkpoint answers, anything Flag-related) from client output and fail if one leaks. It also has to fail on structurally broken content.
+- A Draft label controls publication in the application. It cannot hide files in a public Git repository.
+- Keep material awaiting private review in the appropriate private workspace. Use synthetic examples when reporting problems.
+- Separate server-only grading fields from the content sent to browsers. [ADR 0005](0005-public-pages-static-per-release.md) describes the boundary.

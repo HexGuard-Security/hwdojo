@@ -12,7 +12,13 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: `gh issue close <number> --comment "..."`
 
-Inside a clone, `gh` infers the repository from the Git remote. HexGuard-Security/hwdojo is public. Use `-R HexGuard-Security/hwdojo-internal` for private issues about security weaknesses, server details or paid Lab solutions. Never include credentials in an issue.
+## Public and private reports
+
+Inside a clone, `gh` infers the repository from the Git remote. Confirm the destination before posting. This repository and its issue tracker are public.
+
+- For a public bug report, include a minimal example, the expected result and what happened. Use synthetic test data.
+- For security concerns, use the [security contact](https://hwdojo.com/.well-known/security.txt). Keep server details, private account data and paid Lab solutions out of public issues and pull requests.
+- Maintainers with access to the private tracker can select it explicitly with `gh issue create -R <owner>/<private-repository>`. Never include credentials in an issue.
 
 ## Pull requests as a triage surface
 

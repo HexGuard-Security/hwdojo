@@ -24,7 +24,7 @@ A change an Admin makes to an Account: a Grant or its revoke, disabling or enabl
 _Avoid_: Audit entry, moderation
 
 **Reviewer**:
-A role on an Account that can preview Draft content on staging. Previewing is not approving: publishing is the author's act.
+A role on an Account that can preview Draft content. The author controls publication.
 
 ## HW101 (hw101.me)
 
@@ -130,7 +130,7 @@ _Avoid_: Cheat, violation, strike
 ## Content lifecycle
 
 **Draft**:
-Content (a Path, Lesson or Lab) being written. Visible only on staging, to Reviewers and Admins; never present in production.
+Content under review. Public site builds omit Drafts. A Draft label cannot restrict access to source files committed to a public repository.
 _Avoid_: Unpublished, WIP, soon
 
 **Published**:
@@ -138,7 +138,7 @@ Content that is live in production for Visitors and Learners.
 _Avoid_: Live, released
 
 **Fixture content**:
-Content made only to exercise the platform on staging and in tests (for example a Lab used in two Paths, or a Retired Lab with Progress). Never Published, and not a Draft: it is never meant to reach production.
+Content made for tests, such as a Lab used in two Paths or a Retired Lab with Progress. Fixtures are excluded from public builds.
 _Avoid_: Test data, sample content, demo
 
 **Retired**:
@@ -146,7 +146,7 @@ Formerly Published content taken out of navigation. Its address and any Progress
 _Avoid_: Deleted, archived, removed
 
 **Release**:
-A tagged version of hwdojo, already proven on staging, promoted to production. Content becomes Published only through a Release; a Release can be rolled back to the previous one.
+A version of HWDOJO or its content made available to Learners. A code Release can roll back independently of database migrations.
 _Avoid_: Deploy, version, build
 
 ## Progress

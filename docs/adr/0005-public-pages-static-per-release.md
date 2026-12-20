@@ -1,16 +1,14 @@
-# Public pages are static HTML built per release; personal state is layered on the client
+# Static learning pages and personal state
 
-Every indexable page (landing, Paths, Lessons, Lab descriptions, pricing, legal) is rendered to complete HTML from the git content at release time and reads correctly without JavaScript. That HTML never contains anything specific to one Learner: Progress, Pass status and "signed in as" are added on the client, on the same URL. Content only changes with a release (ADR 0002), so rendering per request would buy nothing, and keeping personal state out of the HTML means a page that renders differently on the server and the client is a bug to fix, never something to work around (v1 needed hydration workarounds and a build-hanging prerender hack).
+Render public learning pages as complete HTML so visitors can read them without JavaScript. The build uses published revisions of database-backed learning content. Member profiles and forum pages follow the separate rendering model in [ADR 0010](0010-community-pages-rendered-per-request.md).
 
-## Considered options
+## Decision
 
-- **Server-side rendering per request.** Rejected: it adds a render server to keep up on this box for no fresher content, and invites per-Learner HTML that can't be cached.
-- **Client-only SPA.** Rejected: public pages must be indexable and fast on phones.
+Serve one public version of a page at its canonical URL. Load account-specific details such as Progress and Pass status separately. This keeps personal state out of the shared page and gives search engines the same reading material as visitors.
 
 ## Consequences
 
-- URLs: `/paths/<path>`, `/paths/<path>/<lesson>`, `/labs/<lab>` (canonical whatever Path led there), `/labs/<lab>/bench` (noindex). Modules are anchors on the Path page. Published slugs never change silently: a rename needs a redirect entry in content, and the build fails if a Published URL disappears without one.
-- A Lab's public page shows its description and Step titles; Step bodies, hints and Checks appear only on the Bench. The build fails if Checkpoint answers or Flag data appear in public HTML.
-- Sitemap, Open Graph images, canonical tags (`https://hwdojo.com`) and structured data are generated at build time. Staging is never indexed.
-- Core Web Vitals budgets on public pages are checked in CI against staging and block a release; the Bench loads only when opened.
-- The framework is chosen in the stack decision, but it must support this model.
+- Keep Published URLs stable. A renamed page needs a redirect. The release checks reject accidental removals.
+- A public Lab page can describe the Lab and list Step titles. Step bodies, hints and Checks belong on the Bench.
+- Public output must exclude Checkpoint grading data and Learner-specific Flags. The [content build](../../packages/content/src/build.ts) separates server and browser content.
+- Generate a sitemap, canonical links and share metadata as part of the site build.

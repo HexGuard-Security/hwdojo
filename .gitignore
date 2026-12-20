@@ -21,3 +21,6 @@ web-vitals/
 
 # Firmware build intermediates are ignored in the Labs repository (content/labs).
 dist-server/
+
+# Lesson grading data belongs in the private content submodule.
+/content/paths/*/lessons/*/checkpoint.yaml

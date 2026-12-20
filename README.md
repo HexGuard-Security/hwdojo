@@ -1,15 +1,18 @@
 # hwdojo
 
-Source code for [hwdojo.com](https://hwdojo.com), the Hardware Hacker's Workbench. Decisions live in `GLOSSARY.md` and `docs/adr/`.
+Source code for [hwdojo.com](https://hwdojo.com), the Hardware Hacker's Workbench. See the [glossary](GLOSSARY.md), [architecture decisions](docs/adr/) and [contributor runbook](docs/ops/runbook.md).
 
 Brand assets and design tokens live in [hwdojo-brand](https://github.com/HexGuard-Security/hwdojo-brand).
 
-## The Labs are private
+## Reporting problems
 
-`content/labs` is a git submodule of a private repository: the Lab packages (firmware, steps,
-checks, solutions) and the tests that replay them, kept private because most Labs are paid.
-Without it the code is all here to read, but the content build stops (Paths name Labs that
-aren't there) and so do the tests that need a Lab. With access:
+Use the [issue guide](docs/agents/issue-tracker.md) for public bugs and feature requests. Report security concerns through the [security contact](https://hwdojo.com/.well-known/security.txt). Keep private logs, account details and unpublished material out of public reports.
+
+## Private content
+
+The private `content/labs` submodule holds Lab packages, their tests and lesson grading files. Use synthetic examples in public tests. The [contributor runbook](docs/ops/runbook.md) explains how to register a lesson with a Checkpoint.
+
+The complete content build and tests that use Labs require access to the submodule. To fetch the pinned revision, run the following command.
 
 ```sh
 git submodule update --init content/labs
@@ -27,7 +30,7 @@ git submodule update --init apps/hw101
 
 ## Running it locally
 
-Needs Node 26 and pnpm (the version is pinned in `package.json`).
+Use Node 26 and the pnpm version pinned in `package.json`. Initialize the submodules you can access before installing dependencies. The full site build requires the private Labs.
 
 ```sh
 pnpm install
@@ -49,12 +52,12 @@ pnpm dev                   # builds the site, then serves it with the Hono serve
 | `pnpm squawk` | Lints migration SQL |
 | `pnpm test:e2e` | Playwright against a locally built server on port 4190 |
 
-Every pull request from this repository runs all of these except `pnpm test:e2e` in CI (`.github/workflows/ci.yml`), on GitHub's hosted runners.
+[CI](.github/workflows/ci.yml) runs the checks above except `pnpm test:e2e` on same-repository pull requests. It also runs the content and HW101 suites, builds both sites and checks the public output. Forks lack access to the private Labs. Include the local checks you ran in your pull request.
 
 ## Layout
 
 - `apps/site`: Astro static site (complete HTML per Release, ADR 0005)
-- `apps/server`: Hono server: static files, `/healthz`, the API to come; Drizzle schema and migrations
+- `apps/server`: Hono server, API, Drizzle schema and migrations
 - `packages/shared`: contracts (Zod) and the `Clock` shared by server and site
-- `packages/content`, `packages/bench`: the content build and the Bench (empty for now)
+- `packages/content`, `packages/bench`: the content build and the Bench
 - `e2e`: Playwright tests

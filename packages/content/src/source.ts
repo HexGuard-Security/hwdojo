@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse } from 'yaml';
 import { splitFrontmatter } from './frontmatter.ts';
@@ -122,6 +122,28 @@ export function readPublishedUrls(contentDir: string): string[] {
     .filter((l) => l && !l.startsWith('#'));
 }
 
+const CHECKPOINT_INDEX = 'private-checkpoints.txt';
+
+/** Public lesson keys only. Never use an index line as a filesystem path. */
+function checkpointIndex(contentDir: string) {
+  const file = join(contentDir, CHECKPOINT_INDEX);
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (!stat) return null;
+  const keys = new Set<string>();
+  const errors: string[] = [];
+  if (!stat.isFile()) return { keys, errors: ['expected a regular file'] };
+  for (const [i, line] of readFileSync(file, 'utf8').split(/\r?\n/).entries()) {
+    if (!line) continue;
+    const parts = line.split('/');
+    if (parts.length !== 2 || !parts.every((part) => SLUG.test(part))) {
+      errors.push(`line ${i + 1} must be a path slug and lesson slug separated by /`);
+    } else if (keys.has(line)) {
+      errors.push(`duplicate lesson on line ${i + 1}`);
+    } else keys.add(line);
+  }
+  return { keys, errors };
+}
+
 /**
  * The content files in git: `content/`, plus `content/fixtures/` for the test set only (the suites'
  * own content; staging shows only real content, so its admin stays clean).
@@ -145,6 +167,25 @@ export function filesSource(contentDir: string, contentSet: ContentSet, opts: { 
   const rel = (file: string) => relative(contentDir, file);
   const text = (file: string): SourceText => ({ name: rel(file), text: readFileSync(file, 'utf8') });
   const optional = (file: string) => (existsSync(file) ? text(file) : null);
+  const index = checkpointIndex(contentDir);
+  const checkpoint = (root: string, pathSlug: string, lessonSlug: string, problems: Problems): SourceText | null => {
+    const local = join(root, 'paths', pathSlug, 'lessons', lessonSlug, 'checkpoint.yaml');
+    // Synthetic source trees and test Fixtures keep their own local documents.
+    if (!index || root !== contentDir) return optional(local);
+    if (lstatSync(local, { throwIfNoEntry: false })) {
+      problems.error(rel(local), 'real checkpoints belong in the private Labs submodule');
+    }
+    if (!index.keys.has(`${pathSlug}/${lessonSlug}`)) return null;
+
+    // Only keys validated as two slugs can match. Reject links out of the private tree.
+    const name = join('labs', '_checkpoints', pathSlug, lessonSlug, 'checkpoint.yaml');
+    const file = join(contentDir, name);
+    if (!lstatSync(file, { throwIfNoEntry: false })?.isFile() || realpathSync(file) !== join(realpathSync(contentDir), name)) {
+      problems.error(name, 'missing or invalid private checkpoint, check the pinned content/labs submodule');
+      return null;
+    }
+    return text(file);
+  };
   const mediaIn = (dir: string): SourceMedia => ({
     dir,
     files: readdirSync(dir)
@@ -190,6 +231,7 @@ export function filesSource(contentDir: string, contentSet: ContentSet, opts: { 
     },
 
     paths(problems) {
+      for (const error of index?.errors ?? []) problems.error(CHECKPOINT_INDEX, error);
       const out: SourcePath[] = [];
       for (const root of roots) {
         for (const pathSlug of listDirs(join(root, 'paths'))) {
@@ -221,7 +263,7 @@ export function filesSource(contentDir: string, contentSet: ContentSet, opts: { 
             lessons.push({
               slug: lessonSlug,
               doc: text(lfile),
-              checkpoint: optional(join(ldir, 'checkpoint.yaml')),
+              checkpoint: checkpoint(root, pathSlug, lessonSlug, problems),
               media: mediaIn(ldir),
               updatedAt: gitUpdated(ldir),
             });
