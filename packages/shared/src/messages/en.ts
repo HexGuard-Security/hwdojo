@@ -239,6 +239,7 @@ export const en = {
   'flag.wrong': 'That isn’t your Flag. Check it and try again.',
   'flag.limited': 'Too many attempts. Try again in {seconds} seconds.',
   'flag.complete': 'You’ve completed this Lab.',
+  'flag.explorePath': 'Explore the {path} lessons',
   'tools.segments': 'Tool panels',
   'tools.uart': 'UART',
   'tools.probe': 'Probe',

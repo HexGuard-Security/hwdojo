@@ -1,15 +1,20 @@
 ---
 import { t } from '@hwdojo/shared';
+import { firstLab, pathBySlug } from '../../content.ts';
 interface Props {
   id: string;
   lab: string;
 }
 const { id, lab } = Astro.props;
+const path = lab === firstLab?.slug ? pathBySlug('getting-started') : undefined;
 ---
 
 <form class="flag-form" data-flag-form data-lab={lab} hidden novalidate aria-labelledby={`${id}-title`}>
   <h3 id={`${id}-title`}>{t('flag.title')}</h3>
-  <p class="done" data-flag-complete hidden>✓ {t('flag.complete')}</p>
+  <div data-flag-complete hidden>
+    <p class="done">✓ {t('flag.complete')}</p>
+    {path?.status === 'published' && <a href={path.url}>{t('flag.explorePath', { path: path.title })}</a>}
+  </div>
   <label for={`${id}-input`}>{t('flag.label')}</label>
   <input id={`${id}-input`} name="flag" type="text" autocomplete="off" spellcheck="false" aria-describedby={`${id}-hint ${id}-result`} />
   <p class="muted hint" id={`${id}-hint`}>{t('flag.hint')}</p>
