@@ -1,0 +1,75 @@
+---
+import { t } from '@hwdojo/shared';
+
+const panels = [
+  ['steps', t('bench.steps'), 'M3 4h18v16H3zM9 4v16M5 8h2m-2 4h2'],
+  ['console', t('bench.console'), 'M3 4h18v16H3zM6 8l4 4-4 4m6 0h5'],
+  ['inspector', t('bench.inspector'), 'M3 4h18v16H3zM15 4v16m2-12h2m-2 4h2'],
+] as const;
+const view = [
+  ['zoom-out', t('bench.zoomOut'), 'M5 12h14'],
+  ['zoom-in', t('bench.zoomIn'), 'M5 12h14M12 5v14'],
+  ['fit', t('bench.fit'), 'M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4M8 9h8v6H8z'],
+  ['restore', t('bench.restore'), 'M3 10a9 9 0 1 1 2 8M3 4v6h6'],
+  ['focus', t('bench.focus'), 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6'],
+] as const;
+---
+
+<div class="desk-bar" role="group" aria-label={t('bench.desk')}>
+  <div class="buttons">
+    {panels.map(([id, label, path]) => (
+      <button type="button" data-desk-action={id} aria-pressed="true" aria-controls={`bench-${id}`} aria-label={label} title={label}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>
+        <span>{label}</span>
+      </button>
+    ))}
+  </div>
+  <div class="buttons">
+    {view.map(([id, label, path]) => (
+      <>
+        {id === 'zoom-in' && <span class="zoom" data-desk-zoom>100%</span>}
+        <button type="button" data-desk-action={id} aria-pressed={id === 'focus' ? 'false' : undefined} aria-label={label} title={label}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>
+        </button>
+      </>
+    ))}
+  </div>
+</div>
+
+<style>
+  .desk-bar {
+    container-type: inline-size;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 10px;
+    background: #161718;
+    border-bottom: 1px solid var(--line);
+  }
+  .buttons, button { display: flex; align-items: center; gap: 4px; }
+  button {
+    height: 34px;
+    min-width: 34px;
+    padding: 0 7px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    font: 500 13px var(--font-system);
+    cursor: pointer;
+  }
+  svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.65;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  button[aria-pressed='true'], button:hover { background: #2a2b2c; color: var(--fg); }
+  button:hover { border-color: var(--muted); }
+  button[aria-pressed='true'] svg { color: var(--accent); }
+  .zoom { text-align: center; min-width: 4ch; font: 500 13px var(--font-mono); }
+  @container (max-width: 36rem) { button span { display: none; } }
+</style>

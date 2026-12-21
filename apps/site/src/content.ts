@@ -14,3 +14,6 @@ export const listedArticles = (): ArticlePage[] => content.articles.filter((a) =
 /** Glossary terms a Visitor is offered (#156): Published only, A to Z. */
 export const listedTerms = (): TermPage[] => content.terms.filter((t) => t.status === 'published');
 export const labBySlug = (slug: string): LabPage | undefined => content.labs.find((l) => l.slug === slug);
+
+/** The homepage can offer this Lab before sign-in only while it's published and free. */
+export const firstLab = content.labs.find((lab) => lab.slug === 'blink-serial' && lab.status === 'published' && lab.access === 'free');

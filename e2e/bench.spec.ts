@@ -61,6 +61,8 @@ test.describe('signed in', () => {
     const flag = /flag: (hwdojo\{blink_[0-9a-f]{16}\})/.exec((await terminal.textContent()) ?? '')?.[1] ?? '';
 
     const inspector = page.getByRole('complementary', { name: 'Inspector' });
+    const lessons = page.getByRole('link', { name: 'Explore the Getting started lessons' });
+    await expect(lessons).toBeHidden();
     const field = inspector.getByRole('textbox', { name: 'Flag' });
     await tabTo(page, field);
     await page.keyboard.type('hwdojo{blink_0000000000000000}');
@@ -75,11 +77,16 @@ test.describe('signed in', () => {
     const stepsPane = page.getByRole('region', { name: 'Steps' });
     await expect(stepsPane.locator('[data-step="find-the-boot-banner"]')).toHaveAttribute('data-met', 'true');
 
-    // Lab Progress shows on its Path.
-    await page.goto('/labs/blink-serial');
+    await expect(lessons).toHaveAttribute('href', '/paths/getting-started');
     await page.reload();
-    await page.goto(BENCH);
     await expect(inspector.getByText('You’ve completed this Lab.')).toBeVisible();
+    await expect(lessons).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(lessons).toBeVisible();
+    await tabTo(page, lessons);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-item-state="lab:blink-serial"]')).toHaveAttribute('data-state', 'complete');
+    await expect(page.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/paths/getting-started/what-is-hardware-hacking');
   });
 
   test('Step bodies and hints appear on the Bench; a revealed hint takes focus', async ({ page }) => {

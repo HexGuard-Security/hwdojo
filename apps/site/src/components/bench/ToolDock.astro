@@ -1,7 +1,15 @@
 ---
 import { TOOLS } from '@hwdojo/bench';
 import { t } from '@hwdojo/shared';
-/** Lead handles under the board: drag one onto a pad to clip it on. (The inspector menus do the same by keyboard.) */
+import DeskGrip from './DeskGrip.astro';
+import Instrument from './Instrument.astro';
+
+const colours = ['#e84d4d', '#379cfa', '#edab24', '#28b889', '#a57bea', '#ef7f36', '#34bed0'];
+const leadColour = (id: string, lead: string, index: number) => {
+  if (/^(gnd|ground|com|black|negative|-)$/i.test(lead)) return '#273441';
+  if (id === 'multimeter' || /^(vcc|vdd|red|positive|\+)$/i.test(lead)) return '#e83e43';
+  return colours[index % colours.length] ?? '#379cfa';
+};
 interface Props {
   tools: string[];
 }
@@ -9,54 +17,74 @@ const { tools } = Astro.props;
 ---
 
 <div class="dock" data-dock aria-label={t('tools.dock')} role="group">
-  {
-    tools.map((id) => (
-      <div class="dock-tool">
-        <span class="dock-name">{TOOLS[id]?.name}</span>
-        {TOOLS[id]?.leads.map((lead) => (
-          <button class="lead" type="button" data-lead-handle={`${id}:${lead}`} aria-describedby="dock-help" tabindex="-1">
-            {lead}
+  {tools.map((id) => (
+    <div class="dock-tool" data-instrument={id} data-desk-item={id}>
+      <DeskGrip label={TOOLS[id]?.name ?? id} inspect={id} />
+      <Instrument id={id} leads={[...(TOOLS[id]?.leads ?? [])]} />
+      <div class="connectors">
+        {TOOLS[id]?.leads.map((lead, index) => (
+          <button class="lead" type="button" data-lead-handle={`${id}:${lead}`} data-colour={leadColour(id, lead, index)}
+            aria-label={`${TOOLS[id]?.name} ${lead}`} aria-pressed="false" aria-describedby="dock-help">
+            <svg viewBox="0 0 24 40" aria-hidden="true" focusable="false" data-tip>
+              <path d="M12 26v13" stroke="#b8cbd5" stroke-width="3" />
+              <path d="M11.5 28v11" stroke="white" />
+              <g fill={leadColour(id, lead, index)} stroke="#070e15" stroke-width=".9">
+                <rect x="9" y="0" width="6" height="10" rx="2" />
+                <path d="M6 7Q6 4 9 4H15Q18 4 18 7V20L15 29H9L6 20Z" />
+                <rect x="3" y="19" width="18" height="4" rx="1.5" />
+              </g>
+              <path d="M9 7V17M5 20H18" stroke="#fff" opacity=".45" stroke-width="1.7" />
+            </svg>
+            <span>{lead}</span>
           </button>
         ))}
       </div>
-    ))
-  }
+    </div>
+  ))}
   <p id="dock-help" class="visually-hidden">{t('tools.dockHelp')}</p>
 </div>
 
 <style>
-  .dock {
+  .dock { display: contents; }
+  .dock-tool { width: 276px; }
+  [data-instrument='multimeter'] { width: 210px; }
+  .connectors {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
     justify-content: center;
-  }
-  .dock-tool {
-    display: flex;
-    gap: 0.375rem;
-    align-items: center;
-    padding: 0.375rem 0.5rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-m);
-    background: var(--surface);
-    font-size: var(--text-s);
-  }
-  .dock-name {
-    font-weight: 600;
+    gap: 4px;
+    padding-top: 9px;
   }
   .lead {
-    min-block-size: 2rem;
-    padding: 0 0.5rem;
-    border: 1px solid var(--muted);
-    border-radius: var(--radius-l);
-    background: var(--bg);
-    color: var(--fg);
-    font: var(--text-xs) var(--font-mono);
+    display: grid;
+    justify-items: center;
+    align-items: center;
+    flex: 0 1 58px;
+    min-width: 0;
+    height: 66px;
+    padding: 1px 0 2px;
+    border: 1px solid #45545d;
+    border-radius: 7px;
+    background: linear-gradient(#192229, #0f1418);
+    color: #f2f6fa;
+    font: 600 14px/1 var(--font-mono);
     cursor: grab;
     touch-action: none;
   }
-  .lead[data-attached='true'] {
-    border-color: var(--accent);
-    color: var(--accent);
+  .lead svg {
+    width: 24px;
+    height: 40px;
+    filter: drop-shadow(0 1px 1px #bacbdd66);
   }
+  .lead[data-attached='true'] {
+    border-color: var(--ok);
+    color: var(--ok);
+    box-shadow: inset 0 -2px var(--ok);
+  }
+  .lead[data-attached='true'] svg { opacity: .28; }
+  .lead:hover, .lead[data-selected='true'] {
+    border-color: var(--accent);
+    background: #34302c;
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .lead:active { cursor: grabbing; }
 </style>

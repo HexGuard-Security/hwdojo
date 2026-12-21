@@ -28,13 +28,24 @@ test.describe('the scope capture hero', () => {
     const captureBox = await page.getByRole('img', { name: /serial capture/ }).boundingBox();
     const h1Box = await page.getByRole('heading', { level: 1 }).boundingBox();
     expect(captureBox!.y).toBeLessThan(h1Box!.y);
-    await expect(page.getByRole('link', { name: 'Try the First Lab' })).toHaveAttribute('href', '/labs');
+    await expect(page.getByRole('link', { name: 'Try the First Lab' })).toHaveAttribute('href', '/labs/blink-serial');
     await expect(page.getByText('UART Console · Bench')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 2, name: 'How it works' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 3, name: /Practise/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'The Paths' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'On the Bench' })).toBeVisible();
   });
+});
+
+test('the first Lab opens its free overview before asking for sign-in at the Bench', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Try the First Lab' }).click();
+  await expect(page).toHaveURL('/labs/blink-serial');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Blink and serial');
+  await expect(page.getByText('Free', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('15 min', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Open the Bench' }).first().click();
+  await expect(page).toHaveURL('/sign-in?next=%2Flabs%2Fblink-serial%2Fbench');
 });
 
 test('unknown URLs get the 404 page', async ({ page }) => {

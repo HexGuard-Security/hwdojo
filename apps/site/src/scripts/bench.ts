@@ -2,6 +2,7 @@ import type { BenchEvent, Firmware } from '@hwdojo/bench';
 import { BenchHost } from '@hwdojo/bench/host';
 import { BenchState, type Checks, newlyMet } from '@hwdojo/bench/view';
 import { type StepDto, StepsPane } from './bench-steps.ts';
+import { setUpDesk } from './bench-desk.ts';
 import { setUpDebug } from './bench-debug.ts';
 import { setUpTools } from './bench-tools.ts';
 import { setUpFlagForms } from './flag-form.ts';
@@ -76,6 +77,7 @@ void stepsLoaded.then((data) => {
 });
 
 if (root && wide) {
+  const desk = setUpDesk(root);
   const overlay = document.querySelector<HTMLElement>('[data-overlay]');
   const overlayText = document.querySelector<HTMLElement>('[data-overlay-text]');
   const resetButton = document.querySelector<HTMLButtonElement>('[data-reset]');
@@ -248,6 +250,7 @@ if (root && wide) {
 
   const handle = (events: BenchEvent[]) => {
     state.apply(events);
+    desk.handle(events);
     scheduleChecks();
     tools?.handle(events);
     debug?.handle(events);
@@ -266,6 +269,7 @@ if (root && wide) {
 
   const clear = () => {
     state.reset();
+    desk.reset();
     for (const term of terminals.values()) {
       term.el.replaceChildren();
       term.partial = '';
