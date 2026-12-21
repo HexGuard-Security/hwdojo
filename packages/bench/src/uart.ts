@@ -27,12 +27,16 @@ export function frameEdges(byte: number, cycle: number, baud: number, cpuHz: num
 }
 
 function levelAt(edges: Edge[], cycle: number): 0 | 1 {
-  let level: 0 | 1 = 1;
-  for (const e of edges) {
-    if (e.cycle > cycle) break;
-    level = e.level;
+  // A live capture can span thousands of transitions. Locate the last edge at or
+  // before the sample without scanning the whole trace again for every bit.
+  let lo = 0;
+  let hi = edges.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (edges[mid]!.cycle <= cycle) lo = mid + 1;
+    else hi = mid;
   }
-  return level;
+  return edges[lo - 1]?.level ?? 1;
 }
 
 /** Samples one frame that starts at `start` at the receiver's baud. */
@@ -65,16 +69,13 @@ export interface Measurements {
 const STANDARD_BAUDS = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800];
 
 /** Measures a captured window of edges (as a logic analyzer would show them). */
-export function measure(edges: Edge[], cpuHz: number, windowStart: number, windowEnd: number): Measurements {
+export function measure(edges: Edge[], cpuHz: number, windowStart: number, windowEnd: number, initial: 0 | 1 = 1, uart = true): Measurements {
   if (edges.length < 2) return { edges: edges.length, minPulseUs: null, inferredBaud: null, dutyCycle: null, decoded: '' };
   let min = Infinity;
   for (let i = 1; i < edges.length; i++) min = Math.min(min, (edges[i]?.cycle ?? 0) - (edges[i - 1]?.cycle ?? 0));
   const minPulseUs = (min / cpuHz) * 1e6;
-  const raw = cpuHz / min;
-  const inferredBaud = STANDARD_BAUDS.reduce((best, b) => (Math.abs(b - raw) < Math.abs(best - raw) ? b : best), STANDARD_BAUDS[0] ?? 9600);
-
   let high = 0;
-  let level: 0 | 1 = 1;
+  let level: 0 | 1 = initial;
   let last = windowStart;
   for (const e of edges) {
     if (level === 1) high += e.cycle - last;
@@ -82,8 +83,12 @@ export function measure(edges: Edge[], cpuHz: number, windowStart: number, windo
     last = e.cycle;
   }
   if (level === 1) high += windowEnd - last;
-  const dutyCycle = high / Math.max(1, windowEnd - windowStart);
+  const dutyCycle = Math.round((high / Math.max(1, windowEnd - windowStart)) * 1000) / 1000;
+  const timing = { edges: edges.length, minPulseUs: Math.round(minPulseUs * 100) / 100, dutyCycle };
+  if (!uart) return { ...timing, inferredBaud: null, decoded: '' };
 
+  const raw = cpuHz / min;
+  const inferredBaud = STANDARD_BAUDS.reduce((best, b) => (Math.abs(b - raw) < Math.abs(best - raw) ? b : best), STANDARD_BAUDS[0] ?? 9600);
   let decoded = '';
   let next = -Infinity;
   const cpb = cpuHz / inferredBaud;
@@ -93,5 +98,5 @@ export function measure(edges: Edge[], cpuHz: number, windowStart: number, windo
     if (!frame.framingError) decoded += frame.byte >= 32 && frame.byte < 127 ? String.fromCharCode(frame.byte) : '·';
     next = e.cycle + Math.round(9.5 * cpb);
   }
-  return { edges: edges.length, minPulseUs: Math.round(minPulseUs * 100) / 100, inferredBaud, dutyCycle: Math.round(dutyCycle * 1000) / 1000, decoded };
+  return { ...timing, inferredBaud, decoded };
 }

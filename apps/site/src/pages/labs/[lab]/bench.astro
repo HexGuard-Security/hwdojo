@@ -2,7 +2,7 @@
 import { type MessageKey, t } from '@hwdojo/shared';
 import AccountLink from '../../../components/AccountLink.astro';
 import BrandMark from '../../../components/BrandMark.astro';
-import { BOARDS, TOOLS } from '@hwdojo/bench';
+import { BENCH_METERS, BOARDS, TOOLS } from '@hwdojo/bench';
 import BoardCam from '../../../components/bench/BoardCam.astro';
 import BoardDoor from '../../../components/bench/BoardDoor.astro';
 import BoardPlug from '../../../components/bench/BoardPlug.astro';
@@ -17,6 +17,7 @@ import DeskWindow from '../../../components/bench/DeskWindow.astro';
 import DeskBar from '../../../components/bench/DeskBar.astro';
 import DeskGrip from '../../../components/bench/DeskGrip.astro';
 import UsbMonitor from '../../../components/bench/UsbMonitor.astro';
+import ToolPalette from '../../../components/bench/ToolPalette.astro';
 import ToolDock from '../../../components/bench/ToolDock.astro';
 import ToolPanels from '../../../components/bench/ToolPanels.astro';
 import { en } from '@hwdojo/shared/messages/en';
@@ -57,6 +58,13 @@ messages['bench.newLines.one'] = t('bench.newLines', { port: '{port}', count: 1 
 messages['bench.newLines.other'] = t('bench.newLines', { port: '{port}', count: 2 }).replace('2', '{count}');
 const signIn = `/sign-in?next=${encodeURIComponent(lab.benchUrl)}`;
 const board = BOARDS[lab.board.id]!;
+// The lesson supplies the initial kit. Additional instruments only listen to
+// signals the simulated board exposes, and never add extra console ports.
+const analyzer = board.tools.includes('logic-analyzer') || board.pads.some((pad) => pad.signal === 'uart-tx');
+const extras = board.tools.includes('multimeter')
+  ? [...BENCH_METERS, 'logic-probe', 'frequency-counter', ...(analyzer ? ['logic-analyzer'] : [])].filter((id) => !lab.tools.includes(id))
+  : [];
+const tools = [...lab.tools, ...extras];
 const showMonitor = board.id === 'arduino-uno' && board.usbSerial && !lab.tools.length;
 /** One console tab per text stream: the Board's own USB serial, and each Tool with a terminal. */
 const consoles = [
@@ -134,7 +142,7 @@ const flagMessages = Object.fromEntries(
               <DeskGrip label={lab.board.name} />
               {board.id === 'arduino-uno' ? (
                 <div class="uno">
-                  <BoardUno />
+                  <BoardUno pads={board.pads} />
                   <button data-model-reset type="button" aria-label={t('bench.resetSwitch')} title={t('bench.reset')}></button>
                 </div>
               ) : board.id === 'hwdojo-securegate' ? (
@@ -158,7 +166,7 @@ const flagMessages = Object.fromEntries(
               )}
             </div>
             {showMonitor && <UsbMonitor />}
-            {lab.tools.length > 0 && <ToolDock tools={lab.tools} />}
+            {tools.length > 0 && <ToolDock tools={tools} extras={extras} />}
           </div>
           {showMonitor && (
             <svg class="wires" data-usb-cord fill="none" stroke-linecap="round" aria-hidden="true">
@@ -188,6 +196,7 @@ const flagMessages = Object.fromEntries(
             <button class="button" type="button" data-overlay-reset hidden>{t('bench.reset')}</button>
           </div>
         </section>
+        {extras.length > 0 && <ToolPalette analyzer={analyzer} />}
         <DeskWindow name="console" label={t('bench.console')}>
           <div class="console-area">
             <div class="console-bar">
@@ -236,7 +245,7 @@ const flagMessages = Object.fromEntries(
             {showMonitor && <p class="muted">{t('bench.monitorHelp')}</p>}
             <ul class="status-list" data-connections></ul>
           </DeskWindow>
-          {lab.tools.length > 0 && <ToolPanels tools={lab.tools} pads={board.pads} />}
+          {tools.length > 0 && <ToolPanels tools={tools} extras={extras} pads={board.pads} />}
           <DeskWindow name="flag" label={t('flag.title')}>
             <FlagForm id="flag-wide" lab={lab.slug} />
           </DeskWindow>
@@ -499,6 +508,7 @@ const flagMessages = Object.fromEntries(
   }
   .workspace { display: contents; }
   .worktop:has([data-overlay]:not([hidden])) :global([data-window]),
+  .worktop:has([data-overlay]:not([hidden])) :global([data-palette]),
   .worktop:has([data-overlay]:not([hidden])) .workspace { display: none; }
   .bench[data-immersive] .live-status,
   .bench[data-immersive] :global(.segments),

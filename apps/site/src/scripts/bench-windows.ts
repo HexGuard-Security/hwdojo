@@ -147,10 +147,16 @@ export function setUpWindows(root: HTMLElement) {
   document.querySelector('a[href="#bench-inspector"]')?.addEventListener('click', (event) => {
     event.preventDefault();
     const tab = root.querySelector<HTMLElement>('.segments [aria-selected=true]');
-    if (tab) tab.focus();
+    if (tab?.offsetWidth) tab.focus();
+    else if (root.querySelector('[data-palette]')) root.querySelector<HTMLElement>('[data-place-tool]')?.focus();
     else root.querySelector<HTMLElement>('[data-window-open="status"]')?.focus();
   });
   return {
+    forget(name: string) {
+      previous = previous.filter((win) => win.dataset.window !== name);
+      const win = find(name);
+      if (win) show(win, false);
+    },
     restore() {
       for (const win of windows) {
         for (const rule of ['left', 'right', 'top', 'bottom', 'width', 'height', 'z-index']) win.style.removeProperty(rule);

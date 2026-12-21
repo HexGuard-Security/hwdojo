@@ -122,10 +122,15 @@ export function setUpLeads(wiring: ReadonlyMap<string, string | null>, pads: SVG
     // otherwise cause a synchronous layout for every wire on each pointer move.
     const box = wires.getBoundingClientRect();
     const candidates = targets();
-    const geometry = leads.map((lead) => ({ lead, bounds: lead.measure() }));
+    const geometry = leads.map((lead) => ({ lead, bounds: lead.handle.offsetWidth ? lead.measure() : null }));
     const snapped = drag?.point ? nearest(drag.point, candidates) : undefined;
     for (const pad of pads) pad.dataset.drop = String(snapped?.pad === pad);
     for (const { lead, bounds } of geometry) {
+      if (!bounds) {
+        lead.group.remove();
+        continue;
+      }
+      if (!lead.group.isConnected) wires.append(lead.group);
       const point = drag?.lead === lead ? drag.point : undefined;
       const pad = wiring.get(lead.key);
       lead.draw(box, bounds, point ? (snapped ?? point) : candidates.find((target) => target.pad.dataset.pad === pad), Boolean(point));

@@ -16,7 +16,7 @@ const view = [
 ] as const;
 ---
 
-<div class="desk-bar" role="group" aria-label={t('bench.desk')}>
+<div class="desk-bar" role="toolbar" aria-orientation="horizontal" data-desk-toolbar aria-label={t('bench.desk')}>
   <div class="buttons">
     {panels.map(([id, label, path]) => (
       <button type="button" data-desk-action={id} aria-pressed="true" aria-controls={`bench-${id}`} aria-label={label} title={label}>

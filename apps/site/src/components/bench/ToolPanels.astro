@@ -1,19 +1,21 @@
 ---
 import { BAUD_RATES, IO_LEVELS, type PadInfo, TOOLS } from '@hwdojo/bench';
 import DeskWindow from './DeskWindow.astro';
+import AnalyzerView from './AnalyzerView.astro';
 import { t } from '@hwdojo/shared';
 
 // Compact patch controls double as the keyboard path to each instrument.
 interface Props {
   tools: string[];
+  extras: string[];
   pads: PadInfo[];
 }
-const { tools, pads } = Astro.props;
+const { tools, pads, extras } = Astro.props;
 const has = (id: string) => tools.includes(id);
 const files = has('swd-probe') || has('spi-programmer');
 ---
 
-<div class="tool-panels" data-tool-panels>
+<div class="tool-panels" data-tool-panels data-optional-only={tools.length === extras.length}>
   <div role="tablist" aria-label={t('tools.segments')} class="segments">
     <button role="tab" id="seg-uart" aria-controls="panel-uart" aria-selected="true" type="button" aria-label={has('uart-adapter') ? undefined : t('bench.uartAbsent')}>{has('uart-adapter') ? t('tools.uart') : t('bench.wiring')}</button>
     <button role="tab" id="seg-probe" aria-controls="panel-probe" aria-selected="false" tabindex="-1" type="button">{t('tools.probe')}</button>
@@ -62,64 +64,34 @@ const files = has('swd-probe') || has('spi-programmer');
 
   <section role="tabpanel" id="panel-probe" aria-labelledby="seg-probe" class="instrument-windows" hidden>
     {tools.filter((id) => id !== 'uart-adapter').map((id) => (
-      <DeskWindow name={id} label={TOOLS[id]?.name ?? id}>
+      <DeskWindow name={id} label={TOOLS[id]?.name ?? id} hidden={extras.includes(id)}>
         <div class="tool">
           <div class="patch">
             {TOOLS[id]?.leads.map((lead) => (
               <label class="field">
                 {lead}
                 <select data-lead={`${id}:${lead}`} aria-label={`${TOOLS[id]?.name} ${lead}`}>
-                  <option value="">{t('tools.notConnected')}</option>
+                  <option value="" aria-label={t('tools.notConnected')}>{id === 'logic-analyzer' ? '—' : t('tools.notConnected')}</option>
                   {pads.map((pad) => <option value={pad.id}>{pad.id}</option>)}
                 </select>
               </label>
             ))}
           </div>
-            {id === 'multimeter' && (
+            {(id === 'logic-probe' || id === 'frequency-counter') && (
+              <>
+                <p class="reading" data-sample-reading>{t('tools.sampleIdle')}</p>
+                <p class="muted small">{t(id === 'logic-probe' ? 'tools.probeInfo' : 'tools.counterInfo')}</p>
+                <button class="button" type="button" data-sample={id}>{t('tools.sample')}</button>
+              </>
+            )}
+            {id.startsWith('multimeter') && (
               <>
                 <p class="reading" data-meter-reading>
                   {t('tools.meterIdle')}
                 </p>
               </>
             )}
-            {id === 'logic-analyzer' && (
-              <>
-                <label class="field">
-                  {t('tools.decoder')}
-                  <select data-setting="logic-analyzer:decoder">
-                    <option value="0" selected>{t('tools.decoder.uart')}</option>
-                    <option value="1">{t('tools.decoder.i2c')}</option>
-                    <option value="2">{t('tools.decoder.spi')}</option>
-                    <option value="3">{t('tools.decoder.wiegand')}</option>
-                  </select>
-                </label>
-                <button class="button" type="button" data-capture>
-                  {t('tools.capture')}
-                </button>
-                <div data-channels hidden>
-                  <svg class="waveform multi" viewBox="0 0 300 150" role="img" aria-label={t('tools.channels')} data-channels-svg />
-                </div>
-                <div data-waveform hidden>
-                  <svg class="waveform" viewBox="0 0 300 60" role="img" aria-label={t('tools.waveform')}>
-                    <polyline data-wave points="" />
-                    <line data-cursor x1="0" x2="0" y1="0" y2="60" />
-                  </svg>
-                </div>
-                <table class="measurements" data-measurements hidden>
-                  <caption>{t('tools.measurements')}</caption>
-                  <tbody />
-                </table>
-                <div class="edges" data-edge-stepper hidden>
-                  <button class="button" type="button" data-edge-prev>
-                    {t('tools.prevEdge')}
-                  </button>
-                  <button class="button" type="button" data-edge-next>
-                    {t('tools.nextEdge')}
-                  </button>
-                  <p data-edge-readout aria-live="polite" />
-                </div>
-              </>
-            )}
+            {id === 'logic-analyzer' && <AnalyzerView />}
             {id === 'swd-probe' && (
               <>
                 <p class="reading" data-swd-status>
@@ -339,6 +311,8 @@ const files = has('swd-probe') || has('spi-programmer');
   }
   .tool-panels > * { pointer-events: auto; }
   .instrument-windows { display: contents; }
+  /* The USB lesson starts without a kit. Added tools open from the mat. */
+  [data-optional-only='true'] .segments, [data-optional-only='true'] #panel-uart { display: none; }
   .segments, #panel-uart {
     align-items: center;
     display: flex;
@@ -403,59 +377,9 @@ const files = has('swd-probe') || has('spi-programmer');
   .reading {
     font: 1.25rem var(--font-mono);
   }
-  .waveform {
-    inline-size: 100%;
-    block-size: auto;
-    border-radius: var(--radius-s);
-    background: var(--console-bg);
-  }
-  .waveform polyline {
-    fill: none;
-    stroke: var(--scope-ch1); /* the capture is channel 1, as on the landing scope */
-    stroke-width: 1;
-  }
-  .waveform line {
-    stroke: var(--scope-ch2);
-    stroke-width: 1;
-  }
-  .waveform.multi :global(polyline) {
-    fill: none;
-    stroke: var(--scope-ch1);
-    stroke-width: 0.8;
-  }
-  .waveform.multi :global(text) {
-    fill: var(--scope-ch2);
-    font: 5px var(--font-mono);
-  }
-  .waveform.multi :global(text.ch) {
-    fill: #9aa4b2;
-  }
-  .measurements {
-    border-collapse: collapse;
-    font-size: var(--text-s);
-  }
-  .measurements caption {
-    text-align: start;
-    font-weight: 600;
-  }
-  .measurements :global(th),
-  .measurements :global(td) {
-    padding: 0.25rem 0.375rem;
-    border-block-end: 1px solid var(--line);
-    text-align: start;
-  }
-  .measurements :global(td) {
-    overflow-wrap: anywhere;
-    font-family: var(--font-mono);
-  }
-  .measurements :global(td) {
-    font-family: var(--font-mono);
-  }
-  .edges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    font-size: var(--text-s);
+  :global([data-window='logic-analyzer']) .tool { container-type: inline-size; }
+  @container (min-width: 366px) {
+    :global([data-window='logic-analyzer']) .patch { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    :global([data-window='logic-analyzer']) .patch select { padding-inline: 4px; font: 12px var(--font-mono); }
   }
 </style>

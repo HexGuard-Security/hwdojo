@@ -1,10 +1,21 @@
 ---
+import type { PadInfo } from '@hwdojo/bench';
+interface Props {
+  pads: PadInfo[];
+}
+const { pads } = Astro.props;
 /** The simulator owns LED state. The two header banks keep digital pins in D13 → D0 order. */
 const range = (length: number) => Array.from({ length }, (_, i) => i);
 const digital = ['SCL', 'SDA', 'AREF', 'GND', '13', '12', '~11', '~10', '~9', '8', '7', '~6', '~5', '4', '~3', '2', '1', '0'];
 const power = ['', 'IOREF', 'RESET', '3V3', '5V', 'GND', 'GND', 'VIN'];
 const analog = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5'];
 const headerX = (i: number) => 165 + 15 * i + (i >= 10 ? 17 : 0);
+// Centre the contact on the actual socket. Only pins connected to the
+// simulated circuit take probes. The adjacent headers stay as silkscreen.
+const contacts: Record<string, [number, number]> = {
+  GND: [headerX(3), 22], D13: [headerX(4), 22], D1: [headerX(16), 22],
+  '3V3': [218 + 3 * 15, 285], '5V': [218 + 4 * 15, 285],
+};
 const decoupling = [
   [125, 72], [126, 140], [150, 146], [175, 146], [194, 75],
   [194, 140], [126, 42], [126, 55], [268, 160], [288, 160],
@@ -18,7 +29,7 @@ const vias = [
 ];
 ---
 
-<svg class="board-uno" viewBox="0 0 480 310" role="img" aria-labelledby="board-title" data-board="arduino-uno">
+<svg class="board-uno" viewBox="0 0 480 310" role="group" aria-labelledby="board-title" data-board="arduino-uno">
   <title id="board-title">Arduino Uno</title>
   <defs>
     <path id="uno-outline" d="M41 6H450Q455 6 455 11V31L474 50V245L458 261V296Q458 301 453 301H41Q33 301 33 293V14Q33 6 41 6Z" />
@@ -225,7 +236,7 @@ const vias = [
     <rect x="157" y="13" width="151" height="20" rx="2" fill="#0c1218" />
     <rect x="324" y="13" width="121" height="20" rx="2" fill="#0c1218" />
     {digital.map((pin, i) => (
-      <g transform={`translate(${headerX(i)} 22)`} data-pad={i < 4 ? undefined : `D${17 - i}`}>
+      <g transform={`translate(${headerX(i)} 22)`} data-pin={i < 4 ? undefined : `D${17 - i}`}>
         <use href="#uno-socket" />
         <text transform={i < 4 ? 'translate(3 15) rotate(-90)' : 'translate(0 25)'} class="silk" font-size={pin.startsWith('~') ? 8 : 9} font-weight="700"
           text-anchor={i < 4 ? 'end' : 'middle'}>{pin}</text>
@@ -249,6 +260,15 @@ const vias = [
     <text x="395" y="254" class="silk small" text-anchor="middle">ANALOG IN</text>
     <text x="185" y="289" class="silk small" text-anchor="middle">POWER</text>
   </g>
+  <g role="group" aria-label="Test pins" data-pads>
+    {pads.map(({id}, index) => (
+      <g role="button" tabindex={index === 0 ? 0 : -1} data-pad={id}
+        transform={`translate(${contacts[id]!.join(' ')})`} aria-label={`${id}, pin, not connected`}>
+        <rect x="-7.5" y="-12" width="15" height="24" fill="transparent" />
+        <circle class="pad-copper" r="5.9" fill="#0b1015" stroke="#e3bc64" stroke-width="1.7" />
+      </g>
+    ))}
+  </g>
 </svg>
 
 <style>
@@ -257,6 +277,12 @@ const vias = [
     inline-size: 100%;
     block-size: auto;
     font-family: Arial, Helvetica, sans-serif;
+  }
+  [data-pad] { cursor: crosshair; }
+  [data-pad]:focus-visible .pad-copper, [data-pad][data-connected='true'] .pad-copper {
+    stroke: #a0ffdf;
+    stroke-width: 3;
+    fill: #327568;
   }
   .pcb { fill: #1d5d7a; }
   .traces {

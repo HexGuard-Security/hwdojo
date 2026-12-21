@@ -5,8 +5,9 @@ interface Props {
   label: string;
   inspect?: string;
   port?: boolean;
+  removable?: boolean;
 }
-const { label, inspect, port } = Astro.props;
+const { label, inspect, port, removable } = Astro.props;
 ---
 
 <div class="rail">
@@ -27,6 +28,11 @@ const { label, inspect, port } = Astro.props;
       <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
         <path d="M2 5h4m4 0h8M2 15h8m4 0h4" /><circle cx="8" cy="5" r="2" /><circle cx="12" cy="15" r="2" />
       </svg>
+    </button>
+  )}
+  {removable && (
+    <button type="button" data-remove-tool={inspect} aria-label={t('tools.paletteRemove', { name: label })} title={t('tools.paletteRemoveHint', { name: label })}>
+      <svg viewBox="0 0 20 20" width="16" height="16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m5 5 10 10M5 15 15 5" /></svg>
     </button>
   )}
 </div>
@@ -53,6 +59,11 @@ const { label, inspect, port } = Astro.props;
     cursor: pointer;
   }
   [data-open-port], [data-quick-capture] { color: #93d8dc; }
+  .rail:has([data-remove-tool]) { gap: 2px; }
+  .rail:has([data-remove-tool]) button { padding-inline: 4px; font-size: 13px; }
+  .rail:has([data-remove-tool]) button:not([data-grip]) { min-width: var(--grip-size, 28px); min-height: var(--grip-size, 28px); }
+  [data-remove-tool] { color: #acbac1; }
+  [data-remove-tool]:hover { color: #ffaea3; }
   [data-grip] {
     cursor: grab;
   }

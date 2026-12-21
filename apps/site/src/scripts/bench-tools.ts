@@ -1,4 +1,6 @@
-import type { BenchCommand, BenchEvent, Measurements } from '@hwdojo/bench';
+import type { BenchCommand, BenchEvent } from '@hwdojo/bench';
+import { setUpAnalyzer } from './bench-analyzer.ts';
+import { setUpPalette, type Placement } from './bench-palette.ts';
 import { setUpLeads } from './bench-leads.ts';
 
 /**
@@ -13,6 +15,7 @@ export interface ToolStrings {
 const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? '');
 
 export function setUpTools(opts: {
+  desk: Placement;
   send(command: BenchCommand): void;
   announce(text: string): void;
   strings: ToolStrings;
@@ -21,9 +24,8 @@ export function setUpTools(opts: {
   const { send, announce, strings, toolNames } = opts;
   const t = (k: string, v: Record<string, string> = {}) => fill(strings[k] ?? k, v);
   const wiring = new Map<string, string | null>(); // "tool:lead" -> pad
-  const deskMeter = document.querySelector<SVGTextElement>('[data-desk-meter]');
+  const instruments = new Map([...document.querySelectorAll<HTMLElement>('[data-instrument]')].map((el) => [el.dataset.instrument!, el]));
   const deskBaud = document.querySelector<SVGTextElement>('[data-desk-baud]');
-  const deskWave = document.querySelector<SVGPolylineElement>('[data-desk-wave]');
   const uart = document.querySelector<HTMLElement>('[data-instrument="uart-adapter"]');
   let activityTimer: number | undefined;
   const statusList = document.querySelector<HTMLElement>('[data-status-list]');
@@ -36,7 +38,10 @@ export function setUpTools(opts: {
     const active = document.getElementById(tab.getAttribute('aria-controls') ?? '');
     const selectedWindow = active?.querySelector<HTMLElement>(`[data-window="${instrument}"]`);
     for (const win of active?.querySelectorAll<HTMLElement>('[data-window]') ?? []) {
-      win.hidden = Boolean(selectedWindow && selectedWindow !== win);
+      const device = instruments.get(win.dataset.window!);
+      // Opening the Probe tab shows the lesson kit. Extra windows open
+      // directly from a tool, so four meters never stack over the board.
+      win.hidden = Boolean(device?.hidden || (selectedWindow ? selectedWindow !== win : device?.dataset.extra === 'true'));
     }
     for (const other of tabs) {
       const on = other === tab;
@@ -71,6 +76,8 @@ export function setUpTools(opts: {
       if (!menu || !tab) return;
       leads.cancel();
       select(tab, button.dataset.inspectTool);
+      const id = button.dataset.inspectTool!;
+      if (id === 'logic-probe' || id === 'frequency-counter') send({ type: 'capture', tool: id });
       const field = button.dataset.inspectTool === 'uart-adapter' ? panel?.querySelector<HTMLSelectElement>('[data-setting]') : menu;
       requestAnimationFrame(() => field?.focus({ preventScroll: true }));
     });
@@ -91,6 +98,21 @@ export function setUpTools(opts: {
   const settings = [...document.querySelectorAll<HTMLSelectElement>('select[data-setting]')];
   const baud = settings.find((menu) => menu.dataset.setting === 'uart-adapter:baud');
   const display = document.querySelector<HTMLSelectElement>('[data-model-baud]');
+  // Step one connection or setting at a time on every desktop OS. Space,
+  // pointer clicks and modified arrows still open the native picker.
+  for (const field of [...menus, ...settings, display]) {
+    if (!field) continue;
+    field.addEventListener('keydown', (event) => {
+      if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.defaultPrevented) return;
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      if (CSS.supports('selector(:open)') && field.matches(':open')) return;
+      event.preventDefault();
+      const next = field.selectedIndex + (event.key === 'ArrowDown' ? 1 : -1);
+      if (next < 0 || next >= field.options.length) return;
+      field.selectedIndex = next;
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
   display?.addEventListener('change', () => {
     if (!baud) return;
     baud.value = display.value;
@@ -109,6 +131,9 @@ export function setUpTools(opts: {
     });
   }
   document.querySelector('[data-capture]')?.addEventListener('click', () => send({ type: 'capture', tool: 'logic-analyzer' }));
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-sample]')) {
+    button.addEventListener('click', () => send({ type: 'capture', tool: button.dataset.sample! }));
+  }
   // The CAN adapter's buttons, likewise.
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-can]')) {
     button.addEventListener('click', () => send({ type: 'tool-input', tool: 'can-adapter', text: button.dataset.can ?? '' }));
@@ -149,9 +174,10 @@ export function setUpTools(opts: {
       const key = handle.dataset.leadHandle ?? '';
       const pad = wiring.get(key);
       const label = handle.querySelector('[data-clip-name]');
-      if (label) label.textContent = pad ?? '';
+      if (label) label.textContent = pad ? pad + ' ' : '';
       handle.dataset.attached = String(Boolean(pad));
-      handle.setAttribute('aria-label', pad ? `${leadName(key)}, ${pad}` : leadName(key));
+      const [tool, lead] = key.split(':');
+      handle.setAttribute('aria-label', pad ? `${toolNames[tool!]} ${pad} ${lead}` : leadName(key));
     }
     // Mirror wiring into the menus (drag-and-drop changes them too), but never the menu the Learner is in:
     // a confirmation for an earlier choice would otherwise overwrite the one they just made.
@@ -174,163 +200,71 @@ export function setUpTools(opts: {
     leads.redraw();
   };
 
-  // ---- Logic analyzer: waveform, measurements table, edge-by-edge readout. ----
-  let edges: { us: number; level: 0 | 1 }[] = [];
-  let cursor = -1;
-  const readout = document.querySelector<HTMLElement>('[data-edge-readout]');
-  const cursorLine = document.querySelector<SVGLineElement>('[data-cursor]');
-  let duration = 1;
-  const step = (delta: number) => {
-    if (!edges.length) return;
-    cursor = Math.max(0, Math.min(edges.length - 1, cursor + delta));
-    const e = edges[cursor];
-    if (!e) return;
-    const width = cursor > 0 ? (e.us - (edges[cursor - 1]?.us ?? 0)).toFixed(2) : '—';
-    if (readout) {
-      readout.textContent = t('tools.edgeReadout', {
-        n: String(cursor + 1),
-        total: String(edges.length),
-        direction: t(e.level === 1 ? 'tools.rising' : 'tools.falling'),
-        us: e.us.toFixed(2),
-        width,
-      });
-    }
-    const x = String((e.us / duration) * 300);
-    cursorLine?.setAttribute('x1', x);
-    cursorLine?.setAttribute('x2', x);
+  const analyzer = setUpAnalyzer(t);
+  const follow = document.querySelector<HTMLInputElement>('[data-analyzer-follow]');
+  const stopFollowing = () => {
+    if (!follow?.checked) return;
+    follow.checked = false;
+    send({ type: 'set', tool: 'logic-analyzer', key: 'follow', value: 0 });
   };
-  document.querySelector('[data-edge-prev]')?.addEventListener('click', () => step(-1));
-  document.querySelector('[data-edge-next]')?.addEventListener('click', () => step(1));
-
-  /** I2C and SPI: every channel stacked, with the decoder's marks above the first. */
-  const SVG = 'http://www.w3.org/2000/svg';
-  const showChannels = (e: Extract<BenchEvent, { type: 'capture' }>) => {
-    const svg = document.querySelector<SVGSVGElement>('[data-channels-svg]');
-    if (!svg) return;
-    const parts: SVGElement[] = [];
-    const scale = (us: number) => 24 + (us / e.durationUs) * 272;
-    (e.channels ?? []).forEach((ch, i) => {
-      const top = 22 + i * 32;
-      const y = (level: 0 | 1) => (level ? top : top + 18);
-      let level = ch.idle;
-      const points = [`24,${y(level)}`];
-      for (const edge of ch.edges) {
-        const x = scale(edge.us);
-        points.push(`${x},${y(level)}`, `${x},${y(edge.level)}`);
-        level = edge.level;
-      }
-      points.push(`296,${y(level)}`);
-      const line = document.createElementNS(SVG, 'polyline');
-      line.setAttribute('points', points.join(' '));
-      const label = document.createElementNS(SVG, 'text');
-      label.setAttribute('x', '1');
-      label.setAttribute('y', String(top + 11));
-      label.setAttribute('class', 'ch');
-      label.textContent = `${ch.lead}${ch.pad ? ` ${ch.pad}` : ''}`;
-      parts.push(line, label);
-    });
-    (e.annotations ?? []).forEach((a, i) => {
-      const text = document.createElementNS(SVG, 'text');
-      text.setAttribute('x', String(scale(a.us)));
-      text.setAttribute('y', String(8 + (i % 2) * 7));
-      text.textContent = a.label;
-      parts.push(text);
-    });
-    svg.replaceChildren(...parts);
-  };
-
-  const trace = (e: Extract<BenchEvent, { type: 'capture' }>, width: number, high: number, low: number, detail = false) => {
-    // Hundreds of transitions collapse into a solid block on the small
-    // screen. Show a detail of the burst there and the complete trace in the inspector.
-    let start = 0;
-    let end = e.durationUs;
-    if (detail) {
-      const i = e.edges.findIndex((edge) => edge.us >= 0);
-      const first = e.edges[i];
-      const last = e.edges[i + 16];
-      if (first && last && last.us > first.us) {
-        const margin = (last.us - first.us) / 16;
-        start = Math.max(0, first.us - margin);
-        end = Math.min(e.durationUs, last.us + margin);
-      }
+  follow?.addEventListener('change', () => {
+    send({ type: 'set', tool: 'logic-analyzer', key: 'follow', value: Number(follow.checked) });
+    if (follow.checked) send({ type: 'capture', tool: 'logic-analyzer' });
+  });
+  // Hold the frame while taking measurements or exporting a capture.
+  document.querySelector('[data-analyzer-result]')?.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('svg.plot, [data-edge-next], [data-edge-prev], [data-edge-channel], [data-trace-export]')) stopFollowing();
+  });
+  function reading(id: string, value: string, description: string) {
+    const device = instruments.get(id);
+    const screen = device?.querySelector('[data-desk-meter], [data-desk-probe], [data-desk-counter]');
+    const panel = document.getElementById(`bench-${id}`)?.querySelector('[data-meter-reading], [data-sample-reading]');
+    if (screen) screen.textContent = value;
+    if (panel) panel.textContent = description;
+    device?.querySelector('[data-inspect-tool]')?.setAttribute('aria-description', description);
+  }
+  function clearReading(id: string) {
+    if (id.startsWith('multimeter')) reading(id, '— V', t('tools.meterIdle'));
+    if (id === 'logic-probe' || id === 'frequency-counter') {
+      instruments.get(id)!.dataset.signal = 'idle';
+      reading(id, id === 'logic-probe' ? '—' : '— Hz', t('tools.sampleIdle'));
     }
-    let y = e.idle ? high : low;
-    const points = [`0,${y}`];
-    for (const edge of e.edges) {
-      if (edge.us > end) break;
-      const x = Math.max(0, ((edge.us - start) / (end - start)) * width);
-      points.push(`${x},${y}`);
-      y = edge.level ? high : low;
-      points.push(`${x},${y}`);
-    }
-    points.push(`${width},${y}`);
-    return points.join(' ');
-  };
-
-  const showCapture = (e: Extract<BenchEvent, { type: 'capture' }>) => {
-    const table = document.querySelector<HTMLTableElement>('[data-measurements]');
-    const wave = document.querySelector<HTMLElement>('[data-waveform]');
-    const stepper = document.querySelector<HTMLElement>('[data-edge-stepper]');
-    const multi = document.querySelector<HTMLElement>('[data-channels]');
-    // The instrument screen mirrors the first captured channel in every decoder.
-    deskWave?.setAttribute('points', e.grounded && e.channel ? trace(e, 100, 2, 26, true) : '');
-    if (e.decoder && e.decoder !== 'uart') {
-      if (wave) wave.hidden = true;
-      if (stepper) stepper.hidden = true;
-      if (multi) multi.hidden = false;
-      showChannels(e);
-      const rows: [string, string][] = [
-        [t('tools.decoderUsed'), t(`tools.decoder.${e.decoder}`)],
-        [t('tools.decodedBus'), !e.grounded ? t('tools.noGround') : e.decoded || t('tools.nothingDecoded')],
-      ];
-      table?.querySelector('tbody')?.replaceChildren(
-        ...rows.map(([k, v]) => {
-          const tr = document.createElement('tr');
-          const th = Object.assign(document.createElement('th'), { scope: 'row', textContent: k });
-          tr.append(th, Object.assign(document.createElement('td'), { textContent: v }));
-          return tr;
-        }),
-      );
-      if (table) table.hidden = false;
+    if (id === 'logic-analyzer') analyzer.reset();
+  }
+  function showSample({ tool, level, rises, durationUs }: Extract<BenchEvent, { type: 'sample' }>) {
+    const device = instruments.get(tool);
+    if (!device || device.hidden) return;
+    const connected = wiring.get(`${tool}:IN`) && wiring.get(`${tool}:GND`);
+    if (level === null || !connected) {
+      device.dataset.signal = 'idle';
+      reading(tool, tool === 'logic-probe' ? '—' : '— Hz', t(connected ? 'tools.noSample' : 'tools.sampleIdle'));
       return;
     }
-    if (multi) multi.hidden = true;
-    edges = e.edges;
-    duration = e.durationUs;
-    cursor = -1;
-    if (readout) readout.textContent = '';
-    wave?.querySelector('polyline')?.setAttribute('points', trace(e, 300, 10, 50));
-    if (wave) wave.hidden = false;
+    const signal = rises ? 'pulse' : level ? 'high' : 'low';
+    device.dataset.signal = signal;
+    const hz = durationUs ? (rises * 1e6) / durationUs : 0;
+    const rate = hz >= 1e6 ? `${+(hz / 1e6).toFixed(3)} MHz` : hz >= 1000 ? `${+(hz / 1000).toFixed(3)} kHz` : `${+hz.toFixed(2)} Hz`;
+    const value = tool === 'logic-probe' ? signal.toUpperCase() : rate;
+    const detail = t('tools.sampleDetail', { rises: String(rises), ms: String(+(durationUs / 1000).toFixed(4)) });
+    reading(tool, value, `${value} · ${detail}`);
+  }
 
-    const rows: [string, string][] = [];
-    const m: Measurements | null = e.measurements;
-    if (!e.grounded) rows.push([t('tools.measurements'), t('tools.noGround')]);
-    else if (!m || m.edges === 0) rows.push([t('tools.measurements'), t('tools.flat', { level: t(e.idle ? 'tools.high' : 'tools.low') })]);
-    else {
-      rows.push(
-        [t('tools.edges'), String(m.edges)],
-        [t('tools.minPulse'), m.minPulseUs === null ? '—' : `${m.minPulseUs} µs`],
-        [t('tools.inferredBaud'), m.inferredBaud === null ? '—' : String(m.inferredBaud)],
-        [t('tools.duty'), m.dutyCycle === null ? '—' : `${Math.round(m.dutyCycle * 100)}%`],
-        [t('tools.decoded'), m.decoded.slice(-60) || '—'],
-      );
+  setUpPalette(opts.desk, toolNames, (id) => {
+    leads.cancel();
+    // Always clear both the worker and the local view, even if the last
+    // connection is still in transit when the learner removes this tool.
+    for (const menu of menus) {
+      const key = menu.dataset.lead!;
+      const [tool, lead] = key.split(':');
+      if (id !== tool || !lead) continue;
+      send({ type: 'attach', tool, lead, pad: null });
+      wiring.delete(key);
+      menu.value = '';
     }
-    const body = table?.querySelector('tbody');
-    body?.replaceChildren(
-      ...rows.map(([k, v]) => {
-        const tr = document.createElement('tr');
-        const th = document.createElement('th');
-        th.scope = 'row';
-        th.textContent = k;
-        const td = document.createElement('td');
-        td.textContent = v;
-        tr.append(th, td);
-        return tr;
-      }),
-    );
-    if (table) table.hidden = false;
-    if (stepper) stepper.hidden = edges.length === 0;
-  };
+    if (id === 'logic-analyzer') stopFollowing();
+    clearReading(id);
+    refreshWiring();
+  }, announce, t);
 
   return {
     handle(events) {
@@ -342,6 +276,7 @@ export function setUpTools(opts: {
       let rewired = false;
       for (const e of events) {
         if (e.type === 'wired') {
+          if (instruments.get(e.tool)?.hidden) continue;
           wiring.set(`${e.tool}:${e.lead}`, e.pad);
           rewired = true;
           announce(
@@ -350,13 +285,16 @@ export function setUpTools(opts: {
               : t('tools.unwired', { tool: toolNames[e.tool] ?? e.tool, lead: e.lead }),
           );
         } else if (e.type === 'meter') {
-          const reading = e.volts === null ? t('tools.meterNoRef') : t('tools.meterVolts', { volts: e.volts.toFixed(2) });
-          const el = document.querySelector<HTMLElement>('[data-meter-reading]');
-          if (el) el.textContent = reading;
-          if (deskMeter) deskMeter.textContent = e.volts === null ? '— V' : `${e.volts.toFixed(2)} V`;
-          announce(t('tools.meterAnnounce', { reading }));
-        } else if (e.type === 'capture') {
-          showCapture(e);
+          if (instruments.get(e.tool)?.hidden) continue;
+          const connected = wiring.get(`${e.tool}:COM`) && wiring.get(`${e.tool}:V`);
+          const value = e.volts === null ? '— V' : t('tools.meterVolts', { volts: e.volts.toFixed(2) });
+          const text = e.volts === null ? t(connected ? 'tools.meterNoRef' : 'tools.meterIdle') : value;
+          reading(e.tool, value, text);
+          if (rewired) announce(t('tools.meterAnnounce', { name: toolNames[e.tool]!, reading: text }));
+        } else if (e.type === 'sample') {
+          showSample(e);
+        } else if (e.type === 'capture' && !instruments.get(e.tool)?.hidden) {
+          analyzer.showCapture(e);
         }
       }
       if (rewired) refreshWiring();
@@ -366,19 +304,14 @@ export function setUpTools(opts: {
       leads.cancel();
       window.clearTimeout(activityTimer);
       if (uart) uart.dataset.activity = 'false';
-      if (deskMeter) deskMeter.textContent = '— V';
-      deskWave?.setAttribute('points', '');
-      edges = [];
-      cursor = -1;
+      if (follow) follow.checked = false;
+      for (const id of instruments.keys()) clearReading(id);
       for (const menu of [...settings, ...menus]) {
         const initial = [...menu.options].find((option) => option.defaultSelected);
         menu.selectedIndex = initial?.index ?? 0;
       }
       refreshBaud();
       refreshWiring();
-      const reading = document.querySelector<HTMLElement>('[data-meter-reading]');
-      if (reading) reading.textContent = t('tools.meterIdle');
-      for (const el of document.querySelectorAll<HTMLElement>('[data-measurements], [data-waveform], [data-edge-stepper], [data-channels]')) el.hidden = true;
     },
   };
 }

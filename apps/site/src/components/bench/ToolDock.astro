@@ -1,5 +1,5 @@
 ---
-import { BAUD_RATES, TOOLS } from '@hwdojo/bench';
+import { BAUD_RATES, BENCH_METERS, TOOLS } from '@hwdojo/bench';
 import { t } from '@hwdojo/shared';
 import DeskGrip from './DeskGrip.astro';
 import Instrument from './Instrument.astro';
@@ -7,21 +7,24 @@ import Instrument from './Instrument.astro';
 const colours = ['#e84d4d', '#379cfa', '#edab24', '#28b889', '#a57bea', '#ef7f36', '#34bed0'];
 const leadColour = (id: string, lead: string, index: number) => {
   if (/^(gnd|ground|com|black|negative|-)$/i.test(lead)) return '#273441';
-  if (id === 'multimeter' || /^(vcc|vdd|red|positive|\+)$/i.test(lead)) return '#e83e43';
+  if (id.startsWith('multimeter') || /^(vcc|vdd|red|positive|\+)$/i.test(lead)) return '#e83e43';
   return colours[index % colours.length] ?? '#379cfa';
 };
 interface Props {
   tools: string[];
+  extras: string[];
 }
-const { tools } = Astro.props;
+const { tools, extras } = Astro.props;
+const removable = new Set([...BENCH_METERS, 'logic-probe', 'frequency-counter', 'logic-analyzer']);
 ---
 
 <div class="dock" data-dock aria-label={t('tools.dock')} role="group">
   {tools.map((id) => (
-    <div class="dock-tool" data-instrument={id} data-desk-item={id}>
-      <DeskGrip label={TOOLS[id]?.name ?? id} inspect={id} port={Boolean(TOOLS[id]?.console)} />
+    <div class="dock-tool" data-instrument={id} data-desk-item={extras.includes(id) ? undefined : id}
+      data-extra={extras.includes(id)} hidden={extras.includes(id)}>
+      <DeskGrip label={TOOLS[id]?.name ?? id} inspect={id} removable={removable.has(id)} port={Boolean(TOOLS[id]?.console)} />
       <div class="face">
-        <Instrument id={id} leads={[...(TOOLS[id]?.leads ?? [])]} />
+        <Instrument id={id.startsWith('multimeter') ? 'multimeter' : id} instance={id} leads={[...(TOOLS[id]?.leads ?? [])]} />
         {id === 'uart-adapter' && (
           <select class="baud" data-model-baud aria-label={t('bench.baudDisplay')} title={t('tools.baud')}>
             {BAUD_RATES.map(rate => <option value={rate} selected={rate === 9600}>{rate}</option>)}
@@ -62,9 +65,11 @@ const { tools } = Astro.props;
   [data-instrument='swd-probe'] { width: 186px; }
   [data-instrument='can-adapter'] { width: 188px; }
   [data-instrument='logic-analyzer'] { width: 202px; }
-  [data-instrument='multimeter'] { width: 190px; }
+  [data-instrument^='multimeter'] { width: 190px; }
   [data-instrument='spi-programmer'] { width: 286px; }
   [data-instrument='spi-programmer'] :global(.instrument) { width: 198px; margin-inline: auto; }
+  [data-instrument='logic-probe'] { width: 160px; }
+  [data-instrument='frequency-counter'] { width: 210px; }
   .face { position: relative; }
   /* The native select and capture button sit on the actual display glass. */
   .baud, .capture {
@@ -103,7 +108,7 @@ const { tools } = Astro.props;
     cursor: grab;
     touch-action: none;
   }
-  [data-instrument='multimeter'] .connectors { gap: 18px; }
+  [data-instrument^='multimeter'] .connectors { gap: 18px; }
   [data-instrument='swd-probe'] .lead, [data-instrument='can-adapter'] .lead { flex-basis: 54px; }
   .lead svg {
     width: 20px;

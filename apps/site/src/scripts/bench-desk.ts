@@ -97,8 +97,32 @@ function usbMonitor(area: HTMLElement) {
   return { drawCable, handle, reset };
 }
 
+// Each toolbar takes one Tab stop regardless of how many tools are available.
+// Return focus to the last used command when coming back from a device.
+function setUpToolbar(bar: HTMLElement) {
+  const buttons = [...bar.querySelectorAll('button')];
+  const vertical = bar.getAttribute('aria-orientation') === 'vertical';
+  const next = vertical ? 'ArrowDown' : 'ArrowRight';
+  const previous = vertical ? 'ArrowUp' : 'ArrowLeft';
+  function select(button: HTMLButtonElement) {
+    for (const option of buttons) option.tabIndex = option === button ? 0 : -1;
+  }
+  select(buttons[0]!);
+  for (const [index, button] of buttons.entries()) {
+    button.addEventListener('focus', () => select(button));
+    button.addEventListener('keydown', (event) => {
+      const i = event.key === next ? index + 1 : event.key === previous ? index - 1
+        : event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : null;
+      if (i === null) return;
+      event.preventDefault();
+      buttons[(i + buttons.length) % buttons.length]?.focus({ preventScroll: true });
+    });
+  }
+}
+
 /** The board, instruments and sockets share a single plane. Only the camera and desk objects move. */
 export function setUpDesk(root: HTMLElement) {
+  root.querySelectorAll<HTMLElement>('[data-desk-toolbar]').forEach(setUpToolbar);
   const area = root.querySelector<HTMLElement>('[data-board-area]')!;
   const plane = root.querySelector<HTMLElement>('[data-desk-plane]')!;
   const readout = root.querySelector<HTMLElement>('[data-desk-zoom]')!;
@@ -148,6 +172,7 @@ export function setUpDesk(root: HTMLElement) {
 
   function render() {
     plane.style.transform = `translate(${camera.x}px, ${camera.y}px) scale(${scale})`;
+    plane.style.setProperty('--grip-size', `${Math.min(38, Math.max(26, 26 / scale))}px`);
     area.style.setProperty('--mat-x', `${camera.x}px`);
     area.style.setProperty('--mat-y', `${camera.y}px`);
     area.style.setProperty('--grid', `${scale * 100}px`);
@@ -167,7 +192,9 @@ export function setUpDesk(root: HTMLElement) {
     const top = root.hasAttribute('data-immersive') ? 16 : 80;
     const lower = ['console', 'flag'].map((name) => document.getElementById(`bench-${name}`)!);
     const bottom = Math.max(16, ...lower.map((win) => (win.hidden ? 0 : Math.min(area.clientHeight * 0.32, win.offsetHeight + 24))));
-    return { top, height: Math.max(140, area.clientHeight - top - bottom) };
+    const palette = root.querySelector<HTMLElement>('[data-palette]');
+    const left = palette ? palette.offsetLeft + palette.offsetWidth + 12 : 0;
+    return { top, left, width: area.clientWidth - left, height: Math.max(140, area.clientHeight - top - bottom) };
   }
 
   function fit() {
@@ -182,12 +209,61 @@ export function setUpDesk(root: HTMLElement) {
     // Use one scale for every model. Leave working room on a large mat instead of
     // stretching the kit to the edges, particularly for the two-device USB lab.
     const natural = Math.min(1.42, Math.max(0.82, area.clientHeight / 940));
-    base = Math.max(0.1, Math.min(natural, (area.clientWidth - 48) / (width + 24), (view.height - 20) / height));
+    base = Math.max(0.1, Math.min(natural, (view.width - 48) / (width + 24), (view.height - 20) / height));
     zoom = 1;
     scale = base;
-    camera.x = (area.clientWidth - width * scale) / 2 - x * scale;
+    camera.x = view.left + (view.width - width * scale) / 2 - x * scale;
     camera.y = view.top + (view.height - height * scale) / 2 - y * scale;
     render();
+  }
+
+  // Try the clear space beside each existing object. Prefer positions that
+  // fit at the current zoom, then those that need the least extra mat.
+  function findSpace(item: Item, drop?: Point) {
+    const others = [...items.values()].filter((other) => other !== item);
+    const view = workspace();
+    const gap = 24;
+    const left = Math.min(...others.map((o) => o.x));
+    const right = Math.max(...others.map((o) => o.x + o.width));
+    const top = Math.min(...others.map((o) => o.y));
+    const bottom = Math.max(...others.map((o) => o.y + o.height));
+    const board = items.get('board')!;
+    const centre = board.x + board.width / 2;
+    const goal = drop
+      ? { x: (drop.x - camera.x) / scale - item.width / 2, y: (drop.y - camera.y) / scale - item.height / 2 }
+      : { x: centre - item.width / 2, y: (top + bottom - item.height) / 2 };
+    const xs = [goal.x], ys = [goal.y];
+    for (const o of others) {
+      xs.push(o.x - gap - item.width, o.x, o.x + o.width + gap, o.x + o.width - item.width);
+      ys.push(o.y - gap - item.height, o.y, o.y + o.height + gap, o.y + o.height - item.height);
+    }
+    let best = Infinity;
+    for (const x of xs) for (const y of ys) {
+      if (others.some((o) => x < o.x + o.width + gap && x + item.width + gap > o.x && y < o.y + o.height + gap && y + item.height + gap > o.y)) continue;
+      const width = Math.max(right, x + item.width) - Math.min(left, x);
+      const height = Math.max(bottom, y + item.height) - Math.min(top, y);
+      const size = Math.max(width / view.width, height / view.height);
+      const distance = Math.hypot(x - goal.x, y - goal.y);
+      const offset = Math.abs((Math.max(right, x + item.width) + Math.min(left, x)) / 2 - centre);
+      const score = drop ? distance : size * 6500 + distance + offset * 2;
+      if (score < best) {
+        best = score;
+        item.x = x;
+        item.y = y;
+      }
+    }
+  }
+
+  function restoreLayout() {
+    // The lesson's positions stay the same with or without extra tools.
+    const extra = [...items].filter(([, item]) => item.el.dataset.extra === 'true');
+    for (const [id] of extra) items.delete(id);
+    arrange(items);
+    for (const [id, item] of extra) {
+      findSpace(item);
+      items.set(id, item);
+    }
+    fit();
   }
 
   function zoomAt(factor: number, x = area.clientWidth / 2, y = area.clientHeight / 2) {
@@ -262,18 +338,19 @@ export function setUpDesk(root: HTMLElement) {
     },
     { passive: false },
   );
-  for (const item of items.values()) {
-    item.el.querySelector<HTMLElement>('[data-grip]')?.addEventListener('keydown', (event) => {
-      const step = event.shiftKey ? 40 : 8;
-      const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
-      const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
-      if (!dx && !dy) return;
-      event.preventDefault();
-      raise(item);
-      move(item, item.x + dx / scale, item.y + dy / scale);
-      render();
-    });
-  }
+  plane.addEventListener('keydown', (event) => {
+    if (!(event.target instanceof Element) || !event.target.closest('[data-grip]')) return;
+    const item = items.get(event.target.closest<HTMLElement>('[data-desk-item]')?.dataset.deskItem ?? '');
+    if (!item) return;
+    const step = event.shiftKey ? 40 : 8;
+    const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
+    const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
+    if (!dx && !dy) return;
+    event.preventDefault();
+    raise(item);
+    move(item, item.x + dx / scale, item.y + dy / scale);
+    render();
+  });
 
   const windows = setUpWindows(root);
   const button = (id: string) => root.querySelector<HTMLButtonElement>(`[data-desk-action="${id}"]`)!;
@@ -289,8 +366,8 @@ export function setUpDesk(root: HTMLElement) {
       const item = items.get('board')!;
       raise(item);
       const view = workspace();
-      zoom = Math.min(4, (area.clientWidth - 48) / item.width / base, (view.height - 16) / item.height / base);
-      camera.x = area.clientWidth / 2 - (item.x + item.width / 2) * base * zoom;
+      zoom = Math.min(4, (view.width - 48) / item.width / base, (view.height - 16) / item.height / base);
+      camera.x = view.left + view.width / 2 - (item.x + item.width / 2) * base * zoom;
       camera.y = view.top + view.height / 2 - (item.y + item.height / 2) * base * zoom;
     }
     scale = base * zoom;
@@ -303,16 +380,36 @@ export function setUpDesk(root: HTMLElement) {
   button('restore').addEventListener('click', () => {
     area.removeAttribute('data-exploring');
     windows.restore();
-    arrange(items);
-    fit();
+    restoreLayout();
   });
-  arrange(items);
-  fit();
+  restoreLayout();
   new ResizeObserver(fit).observe(area);
   // The loading overlay conceals the windows until the firmware is ready.
   new MutationObserver(fit).observe(area.querySelector('[data-overlay]')!, { attributes: true, attributeFilter: ['hidden'] });
   return {
     handle,
+    place(el: HTMLElement, drop?: Point) {
+      const id = el.dataset.instrument!;
+      el.dataset.deskItem = id;
+      el.hidden = false;
+      const item = { el, x: 0, y: 0, width: el.offsetWidth, height: el.offsetHeight };
+      findSpace(item, drop);
+      items.set(id, item);
+      raise(item);
+      const view = workspace();
+      const x = camera.x + item.x * scale;
+      const y = camera.y + item.y * scale;
+      if (overview || x < view.left || y < view.top || x + item.width * scale > area.clientWidth || y + item.height * scale > view.top + view.height) fit();
+      else render();
+    },
+    remove(el: HTMLElement) {
+      const id = el.dataset.instrument!;
+      items.delete(id);
+      el.hidden = true;
+      delete el.dataset.deskItem;
+      windows.forget(id);
+      render();
+    },
     reset() {
       power(false);
       monitor?.reset();

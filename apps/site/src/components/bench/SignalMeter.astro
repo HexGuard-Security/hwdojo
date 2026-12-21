@@ -1,0 +1,124 @@
+---
+/** Both instruments have a front-panel reference and signal jack. Instrument supplies the shared finishes. */
+interface Props {
+  logic: boolean;
+  instance: string;
+  leads: string[];
+  key: (name: string) => string;
+}
+const { logic, instance, leads, key } = Astro.props;
+const part = (name: string) => `#${key(name)}`;
+const paint = (name: string) => `url(${part(name)})`;
+const lamps = [
+  { name: 'high', label: 'HI', colour: '#ff6d65' },
+  { name: 'pulse', label: 'PULSE', colour: '#ffd259' },
+  { name: 'low', label: 'LO', colour: '#50c8ff' },
+];
+---
+
+{logic ? (
+  <g>
+    <defs>
+      <linearGradient id={key('rubber')} x2="1" y2=".08">
+        <stop stop-color="#10505c" />
+        <stop offset=".06" stop-color="#23b6ba" />
+        <stop offset=".16" stop-color="#84e1da" />
+        <stop offset=".58" stop-color="#27b5b9" />
+        <stop offset=".93" stop-color="#148b98" />
+        <stop offset="1" stop-color="#0d5869" />
+      </linearGradient>
+      <path id={key('case')} d="M39 5H131Q148 5 149 22L151 78L144 95V147L149 161V187Q149 204 132 204H38Q21 204 21 187V161L26 147V95L19 78L21 22Q22 5 39 5Z" />
+      <g id={key('grip')}>
+        <path d="M23 88L35 95V151L23 156L25 145V99Z" fill="#0c2830" />
+        {Array.from({ length: 7 }, (_, i) => <rect x="22" y={96 + i * 8} width="12" height="5" rx="2" fill={paint('body')} stroke="#0d161c" />)}
+      </g>
+    </defs>
+    <use href={part('case')} y="5" fill="#0c424f" stroke="#091d23" />
+    <use href={part('case')} fill={paint('rubber')} stroke="#22a0a6" />
+    <use href={part('grip')} />
+    <use href={part('grip')} transform="translate(170) scale(-1 1)" />
+    <path d="M42 13H128Q140 13 140 26L142 77L136 92V149L141 162V184Q141 196 129 196H41Q29 196 29 184V162L34 149V92L28 77L30 26Q30 13 42 13Z" fill={paint('body')} stroke="#0b3f4c" stroke-width="2" />
+    <path d="M33 29V26Q33 16 43 16H127Q137 16 137 26V29" fill="none" stroke="#68737d" />
+    <path d="M41 32h5v-9h8v9h6" stroke="#69f4e7" stroke-width="2" fill="none" />
+    <text x="67" y="32" font-size="11" font-weight="700" letter-spacing="1.4" fill="#d6e9ed">LP–01</text>
+    <use href={part('screw')} x="127" y="28" />
+    <rect x="35" y="39" width="100" height="41" rx="5" fill="#060e14" stroke="#636e72" />
+    <rect x="39" y="43" width="92" height="33" rx="2" fill="#0b2329" />
+    <text data-desk-probe x="85" y="68" font-size="24" text-anchor="middle" fill="#90ffdc">—</text>
+    <path d="M40 44H108L79 75H40Z" fill="#fff" opacity=".06" />
+    {lamps.map(({ name, label, colour }, i) => (
+      <g transform={`translate(${53 + i * 32} 99)`} color={colour}>
+        <circle r="10" fill={paint('bevel')} />
+        <circle r="8.5" fill="#070c10" />
+        <circle r="6.4" class={name} fill="currentColor" opacity=".3" />
+        <ellipse cx="-1.5" cy="-3.2" rx="3" ry="1.4" fill="#fff" opacity=".52" />
+        <text y="23" font-size="9" font-weight="700" fill="#d3dfe3" text-anchor="middle">{label}</text>
+      </g>
+    ))}
+    <path d="M42 131H128M42 141H128" stroke="#4e565e" />
+    <path d="M42 136H128" stroke="#10171e" stroke-width="2" />
+    <use href={part('screw')} x="85" y="181" />
+  </g>
+) : (
+  <g>
+    <defs>
+      <linearGradient id={key('alloy')} x1=".4" y1="0" x2=".55" y2="1">
+        <stop stop-color="#f1f5f6" />
+        <stop offset=".12" stop-color="#cdd7dc" />
+        <stop offset=".8" stop-color="#a0adb5" />
+        <stop offset="1" stop-color="#75838c" />
+      </linearGradient>
+      <g id={key('end-cap')}>
+        <rect x="19" y="140" width="33" height="15" rx="4" fill="#10181d" stroke="#49505a" />
+        <path d="M22 6H12Q3 6 3 16V137Q3 146 12 146H22V137H16V15H22Z" fill={paint('body')} stroke="#0d1116" />
+        <path d="M17 9H13Q6 9 6 17V135" fill="none" stroke="#5e6c73" stroke-width="2" />
+        <use href={part('screw')} x="26" y="20" />
+        <use href={part('screw')} x="26" y="128" />
+        {Array.from({ length: 5 }, (_, i) => (
+          <g transform={`translate(38 ${100 + i * 7}) skewX(-16)`}>
+            <rect y="1.3" width="31" height="4" rx="2" fill="#cedbe0" />
+            <rect width="31" height="4" rx="2" fill="#243039" />
+            <path d="M2 1H29" stroke="#11181d" />
+          </g>
+        ))}
+      </g>
+    </defs>
+    <rect x="9" y="9" width="242" height="140" rx="7" fill="#35434d" stroke="#151d22" />
+    <rect x="10" y="5" width="240" height="138" rx="7" fill={paint('alloy')} stroke="#84959f" stroke-width="1.5" />
+    <use href={part('end-cap')} />
+    <use href={part('end-cap')} transform="translate(260) scale(-1 1)" />
+    <text x="40" y="24" font-size="11" letter-spacing="1.1" fill="#172e42" font-weight="800">HWDOJO</text>
+    <path d="M108 19H173M108 22H151" stroke="#176796" stroke-width="2" />
+    <text x="221" y="24" font-size="11" text-anchor="end" fill="#172e42" font-weight="700">FC–01</text>
+    <rect x="24" y="31" width="212" height="59" rx="6" fill={paint('bevel')} stroke="#dae2e5" />
+    <rect x="26" y="32" width="208" height="55" rx="5" fill="#13191c" />
+    <rect x="31" y="37" width="198" height="45" rx="3" fill="#230e0d" stroke="#483032" />
+    <text data-desk-counter x="220" y="70" font-size="27" text-anchor="end" fill="#ff995d">— Hz</text>
+    <path d="M33 39H171L125 80H33Z" fill="#fff" opacity=".055" />
+    <path d="M120 126h6v-10h8v10h6" fill="none" stroke="#293d4d" stroke-width="1.8" />
+  </g>
+)}
+
+{leads.map((lead, i) => (
+  <g transform={logic ? `translate(${58 + i * 54} 175)` : `translate(${101 + i * 58} 122)`}>
+    <text y="-19" font-size="11" font-weight="700" text-anchor="middle" fill={logic ? '#e7f1f6' : '#162633'}>{lead}</text>
+    <circle r="16" fill={paint('bevel')} stroke="#162128" />
+    <circle r="13.5" fill={i ? '#1466ba' : '#1e252d'} stroke={i ? '#5ebeff' : '#536575'} stroke-width="2" />
+    <circle r="9.5" fill={i ? '#0c3860' : '#0d1217'} />
+    <circle r="5.7" data-socket={`${instance}:${lead}`} fill="#0b1114" stroke={paint('steel')} stroke-width="2.5" />
+  </g>
+))}
+<style>
+  [data-desk-probe], [data-desk-counter] {
+    font-family: var(--font-mono, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  [data-desk-counter] { filter: drop-shadow(0 0 3px #ff623773); }
+  :global(.dock-tool[data-signal='high']) .high,
+  :global(.dock-tool[data-signal='pulse']) .pulse,
+  :global(.dock-tool[data-signal='low']) .low {
+    opacity: 1;
+    filter: drop-shadow(0 0 4px currentColor);
+  }
+</style>

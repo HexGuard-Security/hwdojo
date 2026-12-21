@@ -116,8 +116,8 @@ const { name, label, hidden = false } = Astro.props;
   [data-window='flag'] :global(input) { width: 100%; min-height: 34px; }
   [data-window='flag'] :global(.button) { min-block-size: 34px; padding: 6px 10px; }
   [data-window='logic-analyzer'], [data-window='flash'] { width: min(440px, 100% - 24px); }
-  [data-window='multimeter'] { inset: 74px auto auto 16px; width: 280px; }
-  [data-window='status'] { inset: 70px auto auto 16px; }
+  [data-window^='multimeter'] { inset: 74px auto auto 94px; width: 280px; }
+  [data-window='status'] { inset: 70px auto auto 94px; }
   [data-window='spi-programmer'], [data-window='i2c-adapter'], [data-window='can-adapter'] { top: 92px; }
   .desk-window[data-expanded] {
     inset: 8px !important;
