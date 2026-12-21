@@ -1,0 +1,129 @@
+---
+import { t } from '@hwdojo/shared';
+
+interface Props {
+  name: string;
+  label: string;
+  hidden?: boolean;
+}
+const { name, label, hidden = false } = Astro.props;
+---
+
+<section id={`bench-${name}`} class="desk-window" aria-label={label} tabindex="-1" data-window={name} hidden={hidden}>
+  <div class="window-bar" data-window-handle>
+    <button class="title" type="button" data-window-grip aria-label={t('bench.move', { name: label })} title={t('bench.moveHint')}>
+      <svg width="13" height="16" viewBox="0 0 13 16" fill="currentColor" aria-hidden="true">
+        {[3,8,13].map(y => <><circle cx="4" cy={y} r="1.4"/><circle cx="9" cy={y} r="1.4"/></>)}
+      </svg>
+      {label}
+    </button>
+    <slot name="actions" />
+    {name !== 'flag' && <button type="button" data-window-expand title={t('bench.maximize')} aria-label={t('bench.maximize')} aria-pressed="false">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1" /></svg>
+    </button>}
+    <button type="button" data-window-hide title={t('bench.hide', { name: label })} aria-label={t('bench.hide', { name: label })}>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 10h12" /></svg>
+    </button>
+  </div>
+  <div class="window-content"><slot /></div>
+</section>
+
+<style>
+  .desk-window {
+    position: absolute;
+    display: grid;
+    grid-template-rows: auto minmax(0,1fr);
+    pointer-events: auto;
+    width: min(338px, 100% - 24px);
+    min-width: min(280px, 100% - 24px);
+    max-width: calc(100% - 16px);
+    max-height: calc(100% - 16px);
+    min-height: 96px;
+    inset: 74px 16px auto auto;
+    border: 1px solid #48575f;
+    border-radius: 10px;
+    background: #13181b;
+    color: var(--fg);
+    overflow: hidden;
+    box-shadow: 0 10px 30px #02060860, 0 2px 6px #02060880;
+    resize: both;
+    font-size: 14px;
+  }
+  .desk-window:focus-within { border-color: #758b97; }
+  .window-bar {
+    display: flex;
+    align-items: center;
+    height: 34px;
+    background: linear-gradient(#273137, #20282c);
+    border-bottom: 1px solid #38434a;
+    user-select: none;
+    touch-action: none;
+    cursor: grab;
+  }
+  .window-bar:active, .window-bar:active .title { cursor: grabbing; }
+  button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    color: #d6e1e6;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    width: 33px;
+    height: 32px;
+    cursor: pointer;
+  }
+  button:not(.title) svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+  button:not(.title):hover { background: #3b454b; color: #fff; }
+  button:focus-visible { outline-offset: -3px; }
+  .title {
+    cursor: grab;
+    gap: 7px;
+    flex: 1;
+    min-width: 0;
+    padding: 0 9px;
+    font: 600 13px/1 var(--font-system);
+    justify-content: start;
+    white-space: nowrap;
+  }
+  .title svg { color: #8b9ea8; }
+  .window-content {
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 12px;
+  }
+  [data-window='console'] {
+    inset: auto auto 16px 16px;
+    width: clamp(390px, 56%, 740px);
+    height: clamp(188px, 26%, 268px);
+    min-height: 158px;
+    min-width: min(388px, 100% - 16px);
+  }
+  [data-window='console'] .window-content {
+    padding: 0;
+    display: grid;
+    grid-template-rows: minmax(0,1fr);
+  }
+  [data-window='flag'] {
+    inset: auto 16px 16px auto;
+    width: 284px;
+    resize: none;
+  }
+  [data-window='flag'] :global(.flag-form) { padding: 0; border: none; }
+  [data-window='flag'] :global(h3) { display: none; }
+  [data-window='flag'] :global(input) { width: 100%; min-height: 34px; }
+  [data-window='flag'] :global(.button) { min-block-size: 34px; padding: 6px 10px; }
+  [data-window='logic-analyzer'], [data-window='flash'] { width: min(440px, 100% - 24px); }
+  [data-window='multimeter'] { inset: 74px auto auto 16px; width: 280px; }
+  [data-window='status'] { inset: 70px auto auto 16px; }
+  [data-window='spi-programmer'], [data-window='i2c-adapter'], [data-window='can-adapter'] { top: 92px; }
+  .desk-window[data-expanded] {
+    inset: 8px !important;
+    width: auto !important;
+    height: auto !important;
+    resize: none;
+  }
+  .desk-window[data-expanded] .window-bar, .desk-window[data-expanded] .title { cursor: default; }
+</style>

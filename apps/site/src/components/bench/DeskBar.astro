@@ -4,11 +4,12 @@ import { t } from '@hwdojo/shared';
 const panels = [
   ['steps', t('bench.steps'), 'M3 4h18v16H3zM9 4v16M5 8h2m-2 4h2'],
   ['console', t('bench.console'), 'M3 4h18v16H3zM6 8l4 4-4 4m6 0h5'],
-  ['inspector', t('bench.inspector'), 'M3 4h18v16H3zM15 4v16m2-12h2m-2 4h2'],
+  ['flag', t('flag.label'), 'M5 21V3m0 1c6-5 8 5 15 0v10c-7 5-9-5-15 0'],
 ] as const;
 const view = [
   ['zoom-out', t('bench.zoomOut'), 'M5 12h14'],
   ['zoom-in', t('bench.zoomIn'), 'M5 12h14M12 5v14'],
+  ['inspect', t('bench.closeUp'), 'M15 15l6 6M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M7 8h6v4H7z'],
   ['fit', t('bench.fit'), 'M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4M8 9h8v6H8z'],
   ['restore', t('bench.restore'), 'M3 10a9 9 0 1 1 2 8M3 4v6h6'],
   ['focus', t('bench.focus'), 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6'],
@@ -28,8 +29,9 @@ const view = [
     {view.map(([id, label, path]) => (
       <>
         {id === 'zoom-in' && <span class="zoom" data-desk-zoom>100%</span>}
-        <button type="button" data-desk-action={id} aria-pressed={id === 'focus' ? 'false' : undefined} aria-label={label} title={label}>
+        <button type="button" data-desk-action={id} aria-pressed={id === 'focus' || id === 'inspect' ? 'false' : undefined} aria-label={label} title={label}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>
+          {id === 'inspect' && <span>{label}</span>}
         </button>
       </>
     ))}
@@ -71,5 +73,6 @@ const view = [
   button:hover { border-color: var(--muted); }
   button[aria-pressed='true'] svg { color: var(--accent); }
   .zoom { text-align: center; min-width: 4ch; font: 500 13px var(--font-mono); }
-  @container (max-width: 36rem) { button span { display: none; } }
+  @container (max-width: 46rem) { [data-desk-action='inspect'] span { display: none; } }
+  @container (max-width: 38rem) { button span { display: none; } }
 </style>

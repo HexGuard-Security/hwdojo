@@ -1,0 +1,90 @@
+---
+import type { PadInfo } from '@hwdojo/bench';
+import BoardParts from './BoardParts.astro';
+
+interface Props {
+  pads: PadInfo[];
+}
+const { pads } = Astro.props;
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+---
+
+<svg class="board-plug" viewBox="0 0 520 365" data-board="hwdojo-plug" aria-labelledby="plug-title">
+  <title id="plug-title">hwdojo-plug board</title>
+  <defs>
+    <linearGradient id="plug-case" x2=".18" y2="1">
+      <stop stop-color="#fffeef" /><stop offset=".42" stop-color="#e1e1dc" />
+      <stop offset=".91" stop-color="#b6b6ad" /><stop offset="1" stop-color="#9da19f" />
+    </linearGradient>
+    <linearGradient id="plug-relay" x2=".14" y2="1">
+      <stop stop-color="#509ed1" /><stop offset=".11" stop-color="#267fb7" />
+      <stop offset=".81" stop-color="#186295" /><stop offset="1" stop-color="#0f4165" />
+    </linearGradient>
+    <linearGradient id="plug-mask" x2=".27" y2="1">
+      <stop stop-color="#7ef5d7" stop-opacity=".16" /><stop offset=".8" stop-color="#0f3938" stop-opacity=".11" />
+      <stop offset="1" stop-color="#001b1f" stop-opacity=".24" />
+    </linearGradient>
+  </defs>
+  <!-- Open, rounded two-piece enclosure and recessed PCB. -->
+  <rect x="4" y="11" width="512" height="350" rx="82" fill="#707b7b" stroke="#2a3335" stroke-width="2" />
+  <rect x="4" y="4" width="512" height="349" rx="82" fill="url(#plug-case)" stroke="#f4f4ef" stroke-width="2" />
+  <rect x="16" y="15" width="488" height="326" rx="70" fill="#596162" stroke="#8f9189" stroke-width="2" />
+  <rect x="23" y="22" width="474" height="314" rx="64" fill="#2a3839" stroke="#f1efdc" stroke-width="1.5" />
+  <rect x="29" y="31" width="460" height="304" rx="55" fill="#918263" />
+  <rect x="29" y="26" width="460" height="304" rx="55" class="pcb" />
+  <rect x="29" y="26" width="460" height="304" rx="55" fill="url(#plug-mask)" stroke="#81af95" />
+  <g class="traces">
+    {range(4).map((i) => (
+      <path d={`M119 ${126 + 16 * i}H${154 + 6 * i}L198 ${76 + i * 48}H258`} />
+    ))}
+    {range(3).map((i) => (
+      <path d={`M${208 + i * 54} 287V${273 - i * 7}L${181 + i * 54} ${246 - i * 7}H${145 + i * 10}L125 ${216 - i * 7}V183`} />
+    ))}
+    <path d="M105 120H144L164 100V60L180 44H261M101 118H137L158 97V57L178 37H264M107 204V239L90 256V283M318 179H343L372 208V240L396 264V292M322 168H353L382 197V235L406 259V280" />
+  </g>
+  {[[55, 63], [460, 61], [50, 265], [473, 265]].map(([x, y]) => (
+    <use href="#plug-mount" transform={`translate(${x} ${y}) scale(1.3)`} />
+  ))}
+  <text x="86" y="50" class="silk" font-size="15">hwdojo-plug</text>
+  <!-- RF module with a printed meander antenna and a stamped shield. -->
+  <rect x="53" y="78" width="86" height="137" rx="2" fill="#08181e" stroke="#366271" stroke-width="1.5" />
+  <path d="M61 112V87H73V107H84V87H95V107H106V87H117V107H129V86" fill="none" stroke="url(#plug-gold)" stroke-width="4" />
+  {range(10).map((i) => (
+    <g transform={`translate(45 ${123 + i * 9})`}>
+      <rect width="14" height="5" rx="1.4" fill="url(#plug-gold)" />
+      <rect x="88" width="14" height="5" rx="1.4" fill="url(#plug-gold)" />
+    </g>
+  ))}
+  <rect x="60" y="115" width="72" height="95" rx="3" fill="url(#plug-steel)" stroke="#6f8087" stroke-width="1.2" />
+  <rect x="65" y="120" width="62" height="85" rx="2" fill="none" stroke="#6e797b" />
+  <text x="96" y="159" fill="#23303a" font-size="15" font-weight="700" text-anchor="middle">ESP32</text>
+  <text x="96" y="175" fill="#475560" font-size="11" text-anchor="middle" letter-spacing="1">Wi-Fi</text>
+  {range(6).map((i) => <use href="#plug-ceramic" transform={`translate(${57 + 16 * i} 227) scale(1.3)`} />)}
+  <text x="90" y="256" text-anchor="middle" class="silk" font-size="14">RESET</text>
+
+  <use href="#plug-cap" transform="translate(365 47) scale(1.05)" />
+  <use href="#plug-cap" transform="translate(403 47) scale(1.05)" />
+  <!-- Board slots around the blue relay and the brass contact springs. -->
+  <path d="M400 88V230H474" stroke="#13272c" stroke-width="8" fill="none" stroke-linecap="round" />
+  <path d="M397 88V233H474" stroke="#a6945f" stroke-width="1.5" fill="none" />
+  <rect x="408" y="94" width="75" height="125" rx="6" fill="#0b2737" />
+  <rect x="407" y="89" width="75" height="125" rx="6" fill="url(#plug-relay)" stroke="#0c4363" stroke-width="2" />
+  <path d="M411 208V94H476" fill="none" stroke="#75b8db" stroke-width="1.5" />
+  <text transform="translate(440 151) rotate(-90)" text-anchor="middle" class="silk" font-size="15" letter-spacing="2">RELAY</text>
+  <text transform="translate(461 151) rotate(-90)" text-anchor="middle" fill="#dce7f2" font-size="12">K1</text>
+  {[413, 443].map((x) => (
+    <g transform={`translate(${x} 240)`}>
+      <rect width="20" height="24" rx="2" fill="url(#plug-gold)" stroke="#62441c" />
+      <circle cx="10" cy="11" r="6" fill="url(#plug-steel)" stroke="#625028" />
+      <path d="M7 7L13 15" stroke="#304353" stroke-width="2" />
+    </g>
+  ))}
+  <BoardParts model="plug" pads={pads} />
+</svg>
+
+<style>
+  .board-plug { display: block; inline-size: 100%; block-size: auto; font-family: Arial, Helvetica, sans-serif; }
+  .pcb { fill: #185146; }
+  .silk { fill: #f4f1e6; font-weight: 700; }
+  .traces { fill: none; stroke: #073c36; stroke-width: 2.4; opacity: .76; }
+</style>

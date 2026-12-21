@@ -3,7 +3,7 @@ import { setUpLeads } from './bench-leads.ts';
 
 /**
  * The Tool side of the Bench page: lead menus and dragging, wires, pads with
- * roving focus, the inspector's segments, the multimeter readout and the logic
+ * roving focus, the instrument windows, the multimeter readout and the logic
  * analyzer's capture. Talks to the Worker only through commands and events.
  */
 export interface ToolStrings {
@@ -31,7 +31,13 @@ export function setUpTools(opts: {
 
   // ---- Segments (UART / Probe / Flash): a tablist with arrow keys. ----
   const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-tool-panels] [role="tab"]')];
-  const select = (tab: HTMLButtonElement) => {
+  const select = (tab: HTMLButtonElement, instrument?: string) => {
+    document.querySelector('[data-bench]')?.toggleAttribute('data-show-settings', tab.id === 'seg-uart');
+    const active = document.getElementById(tab.getAttribute('aria-controls') ?? '');
+    const selectedWindow = active?.querySelector<HTMLElement>(`[data-window="${instrument}"]`);
+    for (const win of active?.querySelectorAll<HTMLElement>('[data-window]') ?? []) {
+      win.hidden = Boolean(selectedWindow && selectedWindow !== win);
+    }
     for (const other of tabs) {
       const on = other === tab;
       other.setAttribute('aria-selected', String(on));
@@ -64,8 +70,15 @@ export function setUpTools(opts: {
       const tab = tabs.find((el) => el.getAttribute('aria-controls') === panel?.id);
       if (!menu || !tab) return;
       leads.cancel();
-      select(tab);
-      requestAnimationFrame(() => menu.focus());
+      select(tab, button.dataset.inspectTool);
+      const field = button.dataset.inspectTool === 'uart-adapter' ? panel?.querySelector<HTMLSelectElement>('[data-setting]') : menu;
+      requestAnimationFrame(() => field?.focus({ preventScroll: true }));
+    });
+  }
+  for (const trigger of document.querySelectorAll('[data-quick-capture], [data-model-capture]')) {
+    trigger.addEventListener('click', () => {
+      document.querySelector<HTMLButtonElement>('[data-inspect-tool="logic-analyzer"]')?.click();
+      document.querySelector<HTMLButtonElement>('[data-capture]')?.click();
     });
   }
   for (const menu of menus) {
@@ -77,7 +90,14 @@ export function setUpTools(opts: {
   }
   const settings = [...document.querySelectorAll<HTMLSelectElement>('select[data-setting]')];
   const baud = settings.find((menu) => menu.dataset.setting === 'uart-adapter:baud');
+  const display = document.querySelector<HTMLSelectElement>('[data-model-baud]');
+  display?.addEventListener('change', () => {
+    if (!baud) return;
+    baud.value = display.value;
+    baud.dispatchEvent(new Event('change'));
+  });
   const refreshBaud = () => {
+    if (display && baud) display.value = baud.value;
     if (deskBaud && baud) deskBaud.textContent = baud.value;
   };
   refreshBaud();
@@ -126,7 +146,12 @@ export function setUpTools(opts: {
       );
     }
     for (const handle of document.querySelectorAll<HTMLElement>('[data-lead-handle]')) {
-      handle.dataset.attached = String(Boolean(wiring.get(handle.dataset.leadHandle ?? '')));
+      const key = handle.dataset.leadHandle ?? '';
+      const pad = wiring.get(key);
+      const label = handle.querySelector('[data-clip-name]');
+      if (label) label.textContent = pad ?? '';
+      handle.dataset.attached = String(Boolean(pad));
+      handle.setAttribute('aria-label', pad ? `${leadName(key)}, ${pad}` : leadName(key));
     }
     // Mirror wiring into the menus (drag-and-drop changes them too), but never the menu the Learner is in:
     // a confirmation for an earlier choice would otherwise overwrite the one they just made.
@@ -144,6 +169,8 @@ export function setUpTools(opts: {
         statusList.append(li);
       }
     }
+    const summary = document.querySelector('[data-connections]');
+    if (summary && statusList) summary.replaceChildren(...[...statusList.children].map((item) => item.cloneNode(true)));
     leads.redraw();
   };
 

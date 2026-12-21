@@ -348,6 +348,7 @@ if (root && wide) {
       host.reset();
     };
     resetButton?.addEventListener('click', () => dialog?.showModal());
+    root.querySelector('[data-model-reset]')?.addEventListener('click', () => resetButton?.click());
     dialog?.addEventListener('close', () => {
       if (dialog.returnValue === 'reset') reset();
     });

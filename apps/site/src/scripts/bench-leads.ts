@@ -146,10 +146,11 @@ export function setUpLeads(wiring: ReadonlyMap<string, string | null>, pads: SVG
     choose(null);
     redraw();
   };
-  const connect = (pad?: SVGGElement) => {
+  const connect = (pad?: SVGGElement, toggle = false) => {
+    const current = selected && wiring.get(selected.key);
     const [tool, lead] = selected?.key.split(':') ?? [];
     cancel();
-    if (tool && lead && pad?.dataset.pad) send({ type: 'attach', tool, lead, pad: pad.dataset.pad });
+    if (tool && lead && pad?.dataset.pad) send({ type: 'attach', tool, lead, pad: toggle && current === pad.dataset.pad ? null : pad.dataset.pad });
   };
   for (const lead of leads) {
     const { handle } = lead;
@@ -197,13 +198,13 @@ export function setUpLeads(wiring: ReadonlyMap<string, string | null>, pads: SVG
   }
   for (const pad of pads) {
     pad.addEventListener('click', () => {
-      if (selected) connect(pad);
+      if (selected) connect(pad, true);
     });
     pad.addEventListener('keydown', (e) => {
       if (selected && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
         selected.handle.focus();
-        connect(pad);
+        connect(pad, true);
       }
     });
   }

@@ -1,112 +1,181 @@
 ---
 import type { PadInfo } from '@hwdojo/bench';
-/**
- * The SecureGate access controller: an RP2040 with its flash chip, a status
- * LED, and a five-pad debug header (J1–J5) with no labels beyond that. Pads are
- * one tab stop; arrow keys move between them (roving focus, from the Bench script).
- */
+import ControllerParts from './ControllerParts.astro';
+
 interface Props {
   pads: PadInfo[];
 }
 const { pads } = Astro.props;
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+const banks = [
+  { x: 59, labels: ['NC', 'C', 'NO', 'NC', 'C', 'NO'], colour: 'green' },
+  { x: 184, labels: ['+', '–', 'D0', 'D1', 'LED', 'BZ'], colour: 'green' },
+  { x: 308, labels: ['IN', 'G', '+', '–'], colour: 'blue' },
+];
+const conductors = [
+  ['#e7b448', 'M78 5V22Q78 31 72 34T59 56'],
+  ['#353a40', 'M84 5V23C84 34 78 36 78 56'],
+  ['#eef2e7', 'M90 5V26Q90 34 94 39T97 56'],
+  ['#cc3e3b', 'M155 6C155 36 184 23 184 56'],
+  ['#1b2026', 'M161 6C161 34 203 22 203 56'],
+  ['#48ab74', 'M167 6C167 35 222 17 222 56'],
+  ['#ece8da', 'M173 6C173 32 241 13 241 56'],
+  ['#db4031', 'M337 4C337 34 346 24 346 56'],
+  ['#23292e', 'M345 4C345 30 365 22 365 56'],
+];
 ---
 
-<svg class="board-gate" viewBox="0 0 420 260" data-board="hwdojo-securegate" aria-labelledby="gate-title">
+<svg class="board-gate" viewBox="0 0 420 300" data-board="hwdojo-securegate" aria-labelledby="gate-title" font-family="monospace">
   <title id="gate-title">SecureGate access controller board</title>
-  <rect x="10" y="10" width="400" height="240" rx="14" class="pcb"></rect>
-  <rect x="150" y="56" width="92" height="92" rx="4" class="chip"></rect>
-  <text x="196" y="100" text-anchor="middle" class="chip-label">RP2040</text>
-  <text x="196" y="116" text-anchor="middle" class="chip-label small">B1</text>
-  <rect x="270" y="70" width="64" height="40" rx="3" class="chip"></rect>
-  <text x="302" y="94" text-anchor="middle" class="chip-label small">W25Q16</text>
-  <rect x="36" y="56" width="70" height="44" rx="4" class="relay"></rect>
-  <text x="71" y="83" text-anchor="middle" class="chip-label small">RELAY</text>
-  <g data-led="STATUS">
-    <rect x="356" y="44" width="18" height="10" rx="2" class="led" data-led-body></rect>
-    <text x="365" y="70" class="silk small" text-anchor="middle">STATUS</text>
+  <defs>
+    <linearGradient id="gate-shell" x2=".48" y2="1">
+      <stop stop-color="#f9f6e9" /><stop offset=".32" stop-color="#c9cdc9" /><stop offset=".67" stop-color="#b6b8b2" /><stop offset="1" stop-color="#858e93" />
+    </linearGradient>
+    <linearGradient id="gate-floor" x2="0" y2="1">
+      <stop stop-color="#515d66" /><stop offset=".13" stop-color="#828e94" /><stop offset=".78" stop-color="#a4abac" /><stop offset="1" stop-color="#d6d8d0" />
+    </linearGradient>
+    <linearGradient id="gate-green" x2="0" y2="1">
+      <stop stop-color="#437827" /><stop offset=".24" stop-color="#77ac3a" /><stop offset=".3" stop-color="#bae67b" />
+      <stop offset=".41" stop-color="#94c94a" /><stop offset=".88" stop-color="#6ea336" /><stop offset="1" stop-color="#355f18" />
+    </linearGradient>
+    <linearGradient id="gate-blue" x2="0" y2="1">
+      <stop stop-color="#26669d" /><stop offset=".26" stop-color="#45a7f0" /><stop offset=".3" stop-color="#9ad8fd" />
+      <stop offset=".41" stop-color="#4599d5" /><stop offset=".88" stop-color="#257ab5" /><stop offset="1" stop-color="#12446f" />
+    </linearGradient>
+    <linearGradient id="gate-relay" x2=".16" y2="1">
+      <stop stop-color="#ffc974" /><stop offset=".1" stop-color="#f39a39" /><stop offset=".92" stop-color="#d46522" /><stop offset="1" stop-color="#8f441c" />
+    </linearGradient>
+    <g id="gate-block">
+      <rect x="-9.4" y="-14" width="18.8" height="30" rx="1.1" stroke="#122d30" stroke-width=".6" />
+      <rect x="-6" y="-12" width="12" height="6.5" rx="1.8" fill="#142939" />
+      <circle cy="4.5" r="7.5" fill="#152731" />
+      <circle cy="4.5" r="6.1" fill="url(#gate-steel)" stroke="#d5dbe0" stroke-width=".65" />
+      <path d="M-1.6-1L1.6 10M-5 6L5 3" stroke="#37414a" stroke-width="1.7" />
+      <path d="M-2.7-1L.5 10" stroke="#ffffff" stroke-width=".65" />
+      <path d="M-8-3V12H7" stroke="#ffffff" stroke-opacity=".34" fill="none" />
+    </g>
+    <g id="gate-relay-unit">
+      <rect x="1" y="2" width="67" height="40" rx="3" fill="#101b26" />
+      <rect width="66" height="39" rx="2.8" fill="url(#gate-relay)" stroke="#ffcc83" stroke-width=".8" />
+      <path d="M3 36V3H63" stroke="#ffdaa2" stroke-width=".7" fill="none" />
+      <g fill="#422513">
+        <text x="7" y="14" font-size="8.3" font-weight="bold">RELAY</text>
+        <text x="7" y="23" font-size="6.2">12V DC</text>
+        <path d="M8 31h6l10-5m0 5h5m13-22h13v14H42Zm6 14v8M48 9V5" fill="none" stroke="#50301f" stroke-width=".85" />
+        <text x="47" y="34" text-anchor="middle" font-size="5.4">SPDT</text>
+      </g>
+    </g>
+    <g id="gate-gland">
+      <rect x="-19" y="-2" width="38" height="23" rx="6" fill="url(#gate-epoxy)" stroke="#171a1c" />
+      {range(4).map((i) => <rect x="-21" y={i * 4} width="42" height="2.3" rx="1" fill="#5a6060" stroke="#161d22" stroke-width=".8" />)}
+      <rect x="-23" y="17" width="46" height="8" rx="3" fill="#151d24" stroke="#505356" />
+    </g>
+  </defs>
+
+  <!-- Molded ABS back box with an inset gasket, ribs and slotted fixing ears. -->
+  {[3,386].map((x) => [69,196].map((y) => (
+    <g transform={`translate(${x} ${y})`}>
+      <rect width="31" height="47" rx="7" fill="url(#gate-shell)" stroke="#4c565c" />
+      <rect x="7" y="9" width="17" height="29" rx="6" fill="#4a555c" stroke="#e0e5e0" />
+      <rect x="10" y="12" width="11" height="24" rx="5" fill="#131f24" />
+    </g>
+  )))}
+  <rect x="16" y="14" width="388" height="282" rx="21" fill="#525d64" stroke="#252f34" />
+  <rect x="16" y="10" width="388" height="281" rx="21" fill="url(#gate-shell)" stroke="#f3f3ef" />
+  <rect x="21" y="16" width="378" height="268" rx="17" fill="none" stroke="#394349" stroke-width="3.6" />
+  <rect x="28" y="24" width="364" height="253" rx="14" fill="url(#gate-floor)" stroke="#50575b" stroke-width="2.6" />
+  {range(13).map((i) => [29,379].map((x) => (
+    <rect x={x} y={54 + 16 * i} width="12" height="4" rx=".7" fill="url(#gate-shell)" stroke="#596368" stroke-width=".6" />
+  )))}
+  {[35,385].map((x) => [31,269].map((y) => (
+    <g transform={`translate(${x} ${y})`}>
+      <circle r="13" fill="url(#gate-shell)" stroke="#626d76" stroke-width=".8" />
+      <circle r="8.4" fill="#586065" />
+      <use href="#gate-screw" transform="rotate(-16)" />
+    </g>
+  )))}
+  <path d="M91 272H157M262 272H328" stroke="#58636a" stroke-width="7" stroke-linecap="round" />
+  <path d="M92 271H156M263 271H327" stroke="#dae0df" stroke-width="4" />
+  <rect x="40" y="45" width="341" height="222" rx="8" fill="#101d29" stroke="#152533" stroke-width="3" />
+  <rect class="pcb" x="39" y="40" width="341" height="222" rx="8" stroke="#6085aa" stroke-width="1.7" />
+
+  <!-- Routed traces, plated vias, bypass capacitors and ceramic resonator. -->
+  <g fill="none" stroke="#5090c1" stroke-opacity=".53" stroke-width="1.1">
+    {range(7).map((i) => <path d={`M${185+i*4} 78v${11+i}l${10+i} ${10+i}v23M238 ${121+i*5}h${8+i}l18 -18H297`} />)}
+    {range(6).map((i) => <path d={`M182 ${125+i*4}h-${9+i*2}l-${19+i*2} -${19+i*2}V82M116 ${163+i*5}h${26+i*3}l24-24h19`} />)}
+    {pads.map((_, i) => <path d={`M${130+40*i} 218v-${6+i*5}l${23-i*11} -${23-i*2}H${194+i*6}V154`} />)}
+    <path d="M356 80V105H310V187H279L260 168H238M90 203V188H64V92H149M119 213H90V249" stroke-width="3.3" />
   </g>
-  <text x="114" y="182" class="silk small">DEBUG</text>
-  <rect x="104" y="188" width="212" height="40" rx="6" class="header"></rect>
-  <g role="group" aria-label="Debug header pads" data-pads>
-    {
-      pads.map((pad, i) => (
-        <g class="pad" data-pad={pad.id} role="button" tabindex={i === 0 ? 0 : -1} aria-label={`${pad.id}, pad, not connected`}>
-          <circle cx={130 + i * 40} cy="208" r="11" class="pad-copper" />
-          <text x={130 + i * 40} y="243" text-anchor="middle" class="silk">
-            {pad.id}
-          </text>
-        </g>
-      ))
-    }
+  {range(12).map((i) => (
+    <g>
+      <use href="#gate-via" x={152 + i * 12} y="254" />
+      <use href="#gate-via" x="373" y={95 + i * 10} />
+      <use href="#gate-via" x="46" y={93 + i * 10} />
+    </g>
+  ))}
+
+  {banks.map((bank) => bank.labels.map((label,i) => (
+    <g transform={`translate(${bank.x + i * 19} 65)`}>
+      <use href="#gate-block" fill={`url(#gate-${bank.colour})`} />
+      <text y="24" font-size="6.5" fill="#f4f3eb" text-anchor="middle">{label}</text>
+    </g>
+  )))}
+  {conductors.map(([colour,d]) => (
+    <g stroke-linecap="round" fill="none">
+      <path d={d} stroke="#17222a" stroke-width="6.1" />
+      <path d={d} stroke={colour} stroke-width="4.8" />
+      <path d={d} stroke="#fff" stroke-opacity=".35" stroke-width="1.05" transform="translate(-.8 -.9)" />
+    </g>
+  ))}
+  {[84,164,341].map((x) => <use href="#gate-gland" x={x} y="3" />)}
+  <path d="M104 27h37M191 15h119" stroke="#dce1e0" stroke-width="2" opacity=".62" />
+
+  <use href="#gate-relay-unit" x="55" y="97" />
+  <use href="#gate-relay-unit" x="55" y="146" />
+  <use href="#gate-mcu" x="211" y="137" />
+  <use href="#gate-flash" x="273" y="137" />
+  <use href="#gate-crystal" x="250" y="100" />
+  <use href="#gate-cap" x="328" y="113" />
+  <use href="#gate-cap" x="357" y="113" />
+  <g transform="translate(343 157)">
+    <circle r="24" fill="#0b1824" stroke="#e2e7e7" stroke-width=".8" />
+    <circle r="14" fill="none" stroke="#945523" stroke-width="15" />
+    {range(20).map((i) => (
+      <g transform={`rotate(${i*18})`}>
+        <path d="M-1-8Q-3-14 1-21" fill="none" stroke="#de8137" stroke-width="3.1" stroke-linecap="round" />
+        <path d="M-1-10Q-3-14 1-20" fill="none" stroke="#ffd79d" stroke-width="1" />
+      </g>
+    ))}
+    <circle r="6" fill="#142a43" />
   </g>
-  <text x="400" y="34" text-anchor="end" class="silk">SecureGate v2.3</text>
+  {([[145,107,4],[156,130,8],[172,126,8],[247,119,7],[302,118,11],[318,187,2],[333,187,2],[349,187,2]] as const).map(([x,y,n]) => (
+    <g>{range(n).map((i) => <use href={i % 3 ? '#gate-resistor' : '#gate-ceramic'} x={x} y={y + i * 7} />)}</g>
+  ))}
+  {range(10).map((i) => <use href="#gate-ceramic" transform={`translate(${196 + i * 10} 178) rotate(90)`} />)}
+  {[107,155].map((y) => (
+    <g transform={`translate(130 ${y})`}>
+      <rect x="-4" y="-7" width="8" height="21" rx="1" fill="url(#gate-tin)" />
+      <rect x="-5" y="-4" width="10" height="15" rx="1" fill="#171d21" />
+      <path d="M-5-1H5" stroke="#e2ded2" stroke-width="2.3" />
+    </g>
+  ))}
+  <g fill="#f1f4ee" font-size="6.5">
+    <text x="141" y="98">K1</text><text x="141" y="156">K2</text>
+    <text x="76" y="251">OUT</text>
+    <text x="117" y="198" font-size="8.5">DEBUG</text>
+    <text x="316" y="134">L1</text>
+    <text x="174" y="103">U1</text>
+    <text x="266" y="113">U2</text>
+    <text x="199" y="197" font-weight="bold" font-size="10.6">SecureGate v2.3</text>
+  </g>
+  <g transform="translate(81 231) rotate(-90)">
+    {[0,19].map((x) => <use href="#gate-block" x={x} fill="url(#gate-green)" />)}
+  </g>
+  {[[54,246],[363,248],[169,49],[290,50]].map(([x,y]) => <use href="#gate-mount" x={x} y={y} />)}
+  <ControllerParts model="gate" pads={pads} />
 </svg>
 
 <style>
-  .board-gate {
-    inline-size: min(100%, 34rem);
-    block-size: auto;
-  }
-  .pcb {
-    fill: #1d3f6e;
-  }
-  .chip {
-    fill: #1b1c1f;
-  }
-  .relay {
-    fill: #2c4a7d;
-    stroke: #c9cbd1;
-    stroke-width: 1;
-  }
-  .header {
-    fill: none;
-    stroke: #f4f1e6;
-    stroke-dasharray: 4 3;
-  }
-  .chip-label {
-    fill: #c9cbd1;
-    font: 11px ui-monospace, monospace;
-  }
-  .small {
-    font-size: 9px;
-  }
-  .silk {
-    fill: #f4f1e6;
-    font: 11px ui-monospace, monospace;
-  }
-  .pad {
-    cursor: pointer;
-    outline: none;
-  }
-  .pad-copper {
-    fill: #c8a15a;
-    stroke: #f4f1e6;
-    stroke-width: 1.5;
-  }
-  .pad:focus-visible .pad-copper,
-  .pad[data-drop='true'] .pad-copper {
-    stroke: #7d96f7;
-    stroke-width: 4;
-  }
-  .pad[data-connected='true'] .pad-copper {
-    fill: #e8c27a;
-  }
-  .led {
-    fill: #1f4a2a;
-    transition: fill 80ms linear;
-  }
-  .led[data-on='true'] {
-    fill: #46d37b;
-    filter: drop-shadow(0 0 6px #46d37b);
-  }
-  .led[data-blinking='true'][data-reduced='true'] {
-    fill: #3cb36a;
-    filter: none;
-    outline: 2px dashed #46d37b;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .led {
-      transition: none;
-    }
-  }
+  .board-gate { inline-size: 100%; block-size: auto; }
+  .pcb { fill: #1d3f6e; }
 </style>

@@ -1,0 +1,154 @@
+---
+import type { PadInfo } from '@hwdojo/bench';
+
+/** Reusable footprints and the accessible header on the RP2040 controllers. */
+type Props =
+  | { model: 'lock' | 'gate' | 'keypad' | 'thermostat'; pads: PadInfo[] }
+  | { model: 'router' | 'node' | 'door' | 'plug'; pads?: never };
+const { model, pads = [] } = Astro.props;
+const id = (part: string) => `${model}-${part}`;
+const paint = (part: string) => `url(#${id(part)})`;
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+const marking = {
+  lock: 'B1 • QFN56', gate: 'B1 • QFN56', router: 'B2 • QFN56',
+  thermostat: 'IOVDD', keypad: 'QFN56', node: 'QFN56', door: 'QFN56', plug: 'QFN56',
+}[model];
+const status = {
+  router: null, node: null, door: null, plug: null,
+  lock: 'translate(351 207)', gate: 'translate(336 221)',
+  keypad: 'translate(186 188)', thermostat: 'translate(342 241)',
+}[model];
+const header = {
+  router: null, node: null, door: null, plug: null,
+  lock: { x: 110, y: 232, label: 'Test header pads' },
+  gate: { x: 130, y: 218, label: 'Debug header pads' },
+  thermostat: { x: 110, y: 244, label: 'Service header pads' },
+  keypad: null, // Its SOIC pins and console header share one custom roving tab stop.
+}[model];
+---
+
+<defs>
+  <linearGradient id={id('steel')} x2=".3" y2="1">
+    <stop stop-color="#6c747d" /><stop offset=".19" stop-color="#eaeef0" /><stop offset=".4" stop-color="#c0c6cb" />
+    <stop offset=".68" stop-color="#848c94" /><stop offset=".88" stop-color="#d7dedd" /><stop offset="1" stop-color="#737b84" />
+  </linearGradient>
+  <linearGradient id={id('tin')} x2="0" y2="1">
+    <stop stop-color="#555b5e" /><stop offset=".26" stop-color="#fdfaf0" /><stop offset=".54" stop-color="#9da29f" /><stop offset="1" stop-color="#e3e9e6" />
+  </linearGradient>
+  <linearGradient id={id('gold')} x2=".74" y2=".83">
+    <stop stop-color="#9b5d24" /><stop offset=".24" stop-color="#ffe7a3" /><stop offset=".49" stop-color="#e9ac52" />
+    <stop offset=".76" stop-color="#b97529" /><stop offset="1" stop-color="#ffe19c" />
+  </linearGradient>
+  <linearGradient id={id('epoxy')} x2=".2" y2="1">
+    <stop stop-color="#42464a" /><stop offset=".1" stop-color="#2c3033" /><stop offset=".92" stop-color="#16191b" /><stop offset="1" stop-color="#080a0d" />
+  </linearGradient>
+  <g id={id('screw')}>
+    <circle cy=".9" r="7.8" fill="#070c0fb0" />
+    <circle r="6.8" fill={paint('steel')} stroke="#49525a" stroke-width=".7" />
+    <circle r="5.1" fill="none" stroke="#f1f5f4" stroke-opacity=".52" />
+    <path d="M-1-4H1L1.35-1.35L4-1V1L1.35 1.35L1 4H-1L-1.35 1.35L-4 1V-1L-1.35-1.35Z" fill="#283136" stroke="#858e94" stroke-width=".4" />
+  </g>
+  <g id={id('mount')}>
+    <circle r="9" fill="#10151a" stroke={paint('gold')} stroke-width="2" />
+    <use href={`#${id('screw')}`} transform="rotate(24)" />
+  </g>
+  <g id={id('cap')}>
+    <circle cy="2" r="14" fill="#080e15" />
+    <circle r="13.5" fill="#172532" stroke="#668494" stroke-width=".7" />
+    <path d="M-9-8A12 12 0 0 0-9 8" stroke="#c1cddd" stroke-width="3" fill="none" />
+    <circle r="9.8" fill={paint('steel')} stroke="#080b0d" stroke-width="1.3" />
+    <path d="M-5-5L5 5M-5 5L5-5" stroke="#656c6f" stroke-width="1" />
+    <path d="M-4.5-5.5L5.5 4.5M-4.5 5.5L5.5-4.5" stroke="#fafafa" stroke-width=".65" />
+  </g>
+  <g id={id('resistor')}>
+    <rect x="-5.5" y="-2.6" width="11" height="5.2" rx=".8" fill={paint('tin')} />
+    <rect x="-3.2" y="-2.3" width="6.4" height="4.6" rx=".5" fill="#292726" stroke="#131619" stroke-width=".4" />
+    <path d="M-2-1.2H2" stroke="#b3a89c" stroke-width=".5" />
+  </g>
+  <g id={id('ceramic')}>
+    <rect x="-4.5" y="-2.4" width="9" height="4.8" rx=".8" fill={paint('tin')} />
+    <rect x="-2.7" y="-2.1" width="5.4" height="4.2" rx=".35" fill="#c8a178" stroke="#775034" stroke-width=".45" />
+  </g>
+  <g id={id('via')}>
+    <circle r="1.25" fill="#0c1822" stroke="#cbdab5" stroke-opacity=".54" stroke-width=".6" />
+  </g>
+  <g id={id('crystal')}>
+    <rect x="-12" y="-5.5" width="24" height="12" rx="4" fill="#181f27" />
+    <rect x="-11.5" y="-6" width="23" height="11" rx="4" fill={paint('steel')} stroke="#f6f6f3" stroke-width=".65" />
+    <text y="1" text-anchor="middle" font-size="4.7" fill="#353f47">12.000</text>
+  </g>
+  <g id={id('mcu')}>
+    {range(4).map((side) => (
+      <g transform={`rotate(${side * 90})`}>
+        {range(14).map((n) => (
+          <rect x={-23.6 + n * 3.5} y="-29.2" width="1.9" height="6.5" rx=".65" fill={paint('tin')} />
+        ))}
+      </g>
+    ))}
+    <rect x="-26" y="-26" width="52" height="52" rx="2.2" fill={paint('epoxy')} stroke="#0d1215" stroke-width="1" />
+    <path d="M-25 23V-24H24" fill="none" stroke="#565c5c" stroke-width=".85" />
+    <circle cx="-20" cy="-20" r="2.35" fill="#131718" stroke="#48494a" stroke-width=".55" />
+    <g fill="#ced1cc" text-anchor="middle" font-family="monospace">
+      <text y="-4" font-size="9" font-weight="600">RP2040</text>
+      <text y="5" font-size="5.4" letter-spacing=".6">{marking}</text>
+      <text y="16" font-size="5.2" opacity=".65">U1</text>
+    </g>
+  </g>
+  <g id={id('flash')}>
+    {[0,180].map((angle) => (
+      <g transform={`rotate(${angle})`}>
+        {range(4).map((n) => (
+          <rect x={-12.5 + n * 7} y="-17" width="4" height="8" rx=".8" fill={paint('tin')} />
+        ))}
+      </g>
+    ))}
+    <rect x="-17" y="-12" width="34" height="24" rx="1.4" fill={paint('epoxy')} stroke="#101112" />
+    <circle cx="-13" cy="-8" r="1.6" fill="#10161c" />
+    <text y="2" font-size="6.3" text-anchor="middle" fill="#deddd6">W25Q16</text>
+    <text y="8" font-size="4.5" text-anchor="middle" fill="#b3b5b0">16M</text>
+  </g>
+</defs>
+
+{status && <g transform={status} text-anchor="middle" font-family="monospace" font-size="6.4" font-weight="bold" fill="#ebf4e4">
+  <g data-led="STATUS">
+    <rect x="-9" y="-6" width="18" height="12" fill={paint('tin')} rx="1.2" />
+    <rect x="-6" y="-6" width="12" height="12" fill="#dfebce" rx="1" />
+    <rect x="-4.8" y="-4.8" width="9.6" height="9.6" rx="2" class="led" data-led-body />
+    <path d="M-3-1V-3H2" fill="none" stroke="#fff" stroke-opacity=".6" />
+    <text y="14">STATUS</text>
+  </g>
+  <g transform="translate(28)">
+    <rect x="-7" y="-5" width="14" height="10" rx="1" fill={paint('tin')} />
+    <rect x="-4.5" y="-4" width="9" height="8" rx="1" class="power" />
+    <text y="14">PWR</text>
+  </g>
+</g>}
+
+{header && <g transform={`translate(${header.x} ${header.y})`} role="group" aria-label={header.label} data-pads>
+  <rect x="-17" y="-17" width={(pads.length - 1) * 40 + 34} height="47" rx="6" fill="#07161d" fill-opacity=".46" stroke="#becfc6" stroke-width=".9" />
+  <path d="M-13-13H-6L-13-6Z" fill="#f1f5e7" />
+  {pads.map((pad, i) => (
+    <g class="pad" data-pad={pad.id} role="button" tabindex={i === 0 ? 0 : -1} aria-label={`${pad.id}, pad, not connected`}>
+      <circle cx={i * 40} r="12.2" fill="#091319" />
+      <circle cx={i * 40} r="10.9" class="pad-copper" fill={paint('gold')} />
+      <circle cx={i * 40} r="5.4" fill="#382913" stroke="#fbe6a6" stroke-width="1" pointer-events="none" />
+      <circle cx={i * 40} cy="1" r="4.2" fill="#0e171b" pointer-events="none" />
+      <text x={i * 40} y="24.5" text-anchor="middle" fill="#f4f5e7" font-family="monospace" font-size="11.8" font-weight="bold">{pad.id}</text>
+    </g>
+  ))}
+</g>}
+
+<style>
+  .pad { cursor: pointer; outline: none; }
+  .pad-copper { stroke: #fde8b0; stroke-width: 1; }
+  .pad:focus-visible .pad-copper, .pad[data-drop='true'] .pad-copper { stroke: #fff; stroke-width: 3; }
+  .pad[data-connected='true'] .pad-copper { fill: #ffd275; }
+  .power { fill: #522718; }
+  :global(svg[data-powered='true']) .power { fill: #ff893f; filter: drop-shadow(0 0 4px #ff893f); }
+  .led { fill: #1f4a2a; transition: fill 80ms linear; }
+  .led[data-on='true'] { fill: #46d37b; filter: drop-shadow(0 0 6px #46d37b); }
+  .led[data-blinking='true'][data-reduced='true'] { fill: #3cb36a; filter: none; outline: 2px dashed #46d37b; }
+  @media (prefers-reduced-motion: reduce) {
+    .led { transition: none; }
+  }
+</style>

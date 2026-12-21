@@ -1,148 +1,129 @@
 ---
 import type { PadInfo } from '@hwdojo/bench';
-/**
- * The hwdojo-node: an RP2040 sensor node with an MCP2515 CAN controller (U3) and a CAN transceiver
- * (U4) behind a 4-way field terminal block X1, a sensor probe socket, a status LED and a three-pad
- * console header J1–J3. Terminal and header pads are pads; arrow keys move between them (roving
- * focus, from the Bench script).
- */
+import BoardParts from './BoardParts.astro';
+
 interface Props {
   pads: PadInfo[];
 }
 const { pads } = Astro.props;
-const at = (id: string, i: number): { x: number; y: number; r: number; label: { x: number; y: number; anchor: string } } => {
-  const term = /^X1-(\d)$/.exec(id);
-  if (term) {
-    const n = Number(term[1]);
-    const y = 62 + (n - 1) * 36;
-    return { x: 372, y, r: 10, label: { x: 352, y: y + 4, anchor: 'end' } };
-  }
-  const h = Number(/^J(\d)$/.exec(id)?.[1] ?? i);
-  return { x: 62 + (h - 1) * 38, y: 214, r: 10, label: { x: 62 + (h - 1) * 38, y: 242, anchor: 'middle' } };
-};
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+const passives = [
+  [121, 80], [121, 96], [132, 111], [152, 111], [181, 110],
+  [203, 102], [203, 116], [221, 228], [237, 228], [298, 165],
+  [314, 165], [327, 195], [327, 210], [327, 225], [359, 251],
+  [279, 254], [296, 254], [313, 254], [57, 208], [57, 220],
+];
 ---
 
-<svg class="board-node" viewBox="0 0 420 260" data-board="hwdojo-node" aria-labelledby="node-title">
+<svg class="board-node" viewBox="0 0 520 365" data-board="hwdojo-node" aria-labelledby="node-title">
   <title id="node-title">hwdojo-node board</title>
-  <rect x="10" y="10" width="400" height="240" rx="14" class="pcb"></rect>
-  <rect x="44" y="40" width="70" height="44" rx="6" class="jack"></rect>
-  <text x="79" y="98" text-anchor="middle" class="silk small">PROBE</text>
-  <rect x="70" y="112" width="64" height="64" rx="4" class="chip"></rect>
-  <text x="102" y="148" text-anchor="middle" class="chip-label small">RP2040</text>
-  <rect x="170" y="70" width="64" height="48" rx="4" class="chip"></rect>
-  <circle cx="180" cy="80" r="3.5" class="pin1"></circle>
-  <text x="202" y="98" text-anchor="middle" class="chip-label small">MCP2515</text>
-  <text x="202" y="62" text-anchor="middle" class="silk small">U3</text>
-  <rect x="170" y="140" width="48" height="36" rx="4" class="chip"></rect>
-  <text x="194" y="162" text-anchor="middle" class="chip-label small">TJA1051</text>
-  <text x="194" y="192" text-anchor="middle" class="silk small">U4</text>
-  <rect x="246" y="76" width="22" height="12" rx="2" class="jack" aria-hidden="true"></rect>
-  <text x="257" y="100" text-anchor="middle" class="silk small">16 MHz</text>
-  <rect x="358" y="40" width="40" height="150" rx="5" class="connector"></rect>
-  <text x="378" y="206" text-anchor="middle" class="silk small">X1</text>
-  <g data-led="STATUS">
-    <rect x="290" y="210" width="18" height="10" rx="2" class="led" data-led-body></rect>
-    <text x="299" y="236" class="silk small" text-anchor="middle">STATUS</text>
+  <defs>
+    <linearGradient id="node-rim" x2=".24" y2="1">
+      <stop stop-color="#c6cdd0" /><stop offset=".1" stop-color="#596977" />
+      <stop offset=".86" stop-color="#3f505d" /><stop offset="1" stop-color="#293842" />
+    </linearGradient>
+    <linearGradient id="node-mask" x2=".18" y2="1">
+      <stop stop-color="#65cb86" stop-opacity=".23" /><stop offset=".7" stop-color="#20905d" stop-opacity=".03" />
+      <stop offset="1" stop-color="#0b281c" stop-opacity=".21" />
+    </linearGradient>
+  </defs>
+
+  <!-- Reinforced base and exposed board. -->
+  <rect x="5" y="11" width="480" height="350" rx="24" fill="#111c23" />
+  <rect x="5" y="4" width="480" height="349" rx="24" fill="url(#node-rim)" stroke="#93a5b2" stroke-width="1.5" />
+  <rect x="20" y="19" width="449" height="320" rx="15" fill="#192832" stroke="#93a2ad" stroke-width="1.3" />
+  {[10, 340].map((y) => [45, 344].map((x) => (
+    <g transform={`translate(${x} ${y})`}>
+      {range(7).map((i) => <rect x={i * 13} width="8" height="8" rx="1.5" fill="url(#node-epoxy)" />)}
+    </g>
+  )))}
+  <rect x="30" y="32" width="428" height="305" rx="8" fill="#99895c" />
+  <rect x="30" y="27" width="428" height="306" rx="8" class="pcb" />
+  <rect x="30" y="27" width="428" height="306" rx="8" fill="url(#node-mask)" stroke="#69a489" stroke-width="1.5" />
+  <g class="traces">
+    {range(5).map((i) => (
+      <path d={`M74 ${93 + i * 10}H${93 + 4 * i}L${138 + i * 4} ${138 + i * 10}H176`} />
+    ))}
+    {range(6).map((i) => (
+      <path d={`M175 ${137 + 8 * i}H${189 + 5 * i}L${226 + i * 5} ${100 + i * 8}H272`} />
+    ))}
+    {range(3).map((i) => (
+      <path d={`M${109 + i * 54} 287V249L${146 + i * 19} 209V181`} />
+    ))}
+    {range(4).map((i) => (
+      <path d={`M288 ${187 + 12 * i}H343L396 ${76 + i * 52}H443`} />
+    ))}
+    <path d="M145 142V93L179 59H288M149 147V97L183 63H302M247 77V151L264 168V190M255 73V147L272 164V193M120 201L95 226H61L49 238V282H86M130 203L101 232H64L54 242V271" />
   </g>
-  <rect x="44" y="198" width="114" height="32" rx="6" class="header"></rect>
-  <text x="44" y="192" class="silk small">CONSOLE</text>
-  <g role="group" aria-label="Pads: field terminal block and console header" data-pads>
-    {
-      pads.map((pad, i) => {
-        const p = at(pad.id, i);
-        return (
-          <g class="pad" data-pad={pad.id} role="button" tabindex={i === 0 ? 0 : -1} aria-label={`${pad.id}, pad, not connected`}>
-            <circle cx={p.x} cy={p.y} r={p.r} class="pad-copper" />
-            <text x={p.label.x} y={p.label.y} text-anchor={p.label.anchor} class="silk small">
-              {pad.id}
-            </text>
-          </g>
-        );
-      })
-    }
+  {[[50, 47], [438, 47], [50, 312], [437, 311]].map(([x, y]) => (
+    <use href="#node-mount" transform={`translate(${x} ${y}) scale(1.44)`} />
+  ))}
+  {passives.map(([x, y], i) => (
+    <use href={i % 3 === 1 ? '#node-resistor' : '#node-ceramic'} transform={`translate(${x} ${y}) scale(1.35)`} />
+  ))}
+  {range(7).map((i) => (
+    <g>
+      <use href="#node-via" x={130 + i * 12} y="61" />
+      <use href="#node-via" x={343 + i * 9} y="43" />
+    </g>
+  ))}
+  <text x="78" y="51" class="silk" font-size="16">hwdojo-node</text>
+  <text x="190" y="51" class="silk" font-size="12" letter-spacing="1.3">REV B</text>
+
+  <!-- Keyed probe socket, processor and local decoupling. -->
+  <g transform="translate(12 77)">
+    <rect x="4" y="4" width="95" height="66" rx="4" fill="#101e26" />
+    {range(5).map((i) => <rect x="80" y={5 + 12 * i} width="22" height="6" rx="1" fill="url(#node-tin)" />)}
+    <rect width="95" height="65" rx="4" class="jack" />
+    <path d="M3 7H79V58H3V44H9V21H3Z" fill="#555d5e" stroke="#f0eee6" stroke-width="2" />
+    <path d="M9 12H72V52H9Z" fill="#323a3b" />
+    {range(5).map((i) => (
+      <g transform={`translate(25 ${16 + 8 * i})`}>
+        <rect width="45" height="4" rx="1.8" fill="url(#node-gold)" />
+        <path d="M2 1H44" stroke="#ffefc5" />
+      </g>
+    ))}
+    <path d="M10 28H25V39H10Z" fill="#d6d3c5" />
   </g>
-  <text x="340" y="34" text-anchor="end" class="silk">hwdojo-node rev B</text>
+  <text x="68" y="161" class="silk" text-anchor="middle" font-size="13">PROBE</text>
+  <use href="#node-cap" transform="translate(83 188) scale(1.32)" />
+  <use href="#node-cap" x="139" y="82" />
+  <use href="#node-mcu" transform="translate(159 169) scale(1.48)" />
+  <use href="#node-crystal" transform="translate(158 230) scale(1.5)" />
+
+  <!-- CAN controller with external crystal, and its transceiver. -->
+  <g transform="translate(268 109)">
+    <text y="-45" text-anchor="middle" class="silk" font-size="13">U3</text>
+    {range(9).map((i) => (
+      <rect x={-42 + 10 * i} y="-36" width="5" height="72" rx="1.3" fill="url(#node-steel)" />
+    ))}
+    <rect x="-47" y="-25" width="94" height="52" rx="3" class="chip" />
+    <circle cx="-37" cy="-16" r="4" class="pin1" />
+    <text y="8" class="chip-label">MCP2515</text>
+  </g>
+  <rect x="328" y="78" width="24" height="59" rx="12" fill="url(#node-steel)" stroke="#132b2a" />
+  <rect x="331" y="82" width="18" height="51" rx="9" fill="url(#node-steel)" stroke="#6a7978" stroke-width=".9" />
+  <text transform="translate(344 107) rotate(-90)" text-anchor="middle" font-size="11" font-weight="700" fill="#44575c">16 MHz</text>
+  <g transform="translate(270 201)">
+    <text x="-46" y="4" text-anchor="end" class="silk" font-size="13">U4</text>
+    {range(4).map((i) => (
+      <rect x={-27 + 15 * i} y="-33" width="9" height="66" rx="1.3" fill="url(#node-steel)" />
+    ))}
+    <rect x="-39" y="-22" width="78" height="44" rx="3" class="chip" />
+    <circle cx="-30" cy="-14" r="2.5" class="pin1" />
+    <text y="6" class="chip-label small">TJA1051</text>
+  </g>
+  <BoardParts model="node" pads={pads} />
 </svg>
 
 <style>
-  .board-node {
-    inline-size: min(100%, 34rem);
-    block-size: auto;
-  }
-  .pcb {
-    fill: #1e4a36;
-  }
-  .chip {
-    fill: #1b1c1f;
-  }
-  .connector {
-    fill: #1b1c1f;
-    stroke: #f4f1e6;
-    stroke-width: 1;
-  }
-  .jack {
-    fill: #c9cbd1;
-    stroke: #8a8d94;
-    stroke-width: 1;
-  }
-  .key {
-    fill: #d9dbe0;
-  }
-  .key + .chip-label {
-    fill: #1b1c1f;
-  }
-  .pin1 {
-    fill: #8a8d94;
-  }
-  .header {
-    fill: none;
-    stroke: #f4f1e6;
-    stroke-dasharray: 4 3;
-  }
-  .chip-label {
-    fill: #c9cbd1;
-    font: 11px ui-monospace, monospace;
-  }
-  .small {
-    font-size: 9px;
-  }
-  .silk {
-    fill: #f4f1e6;
-    font: 11px ui-monospace, monospace;
-  }
-  .pad {
-    cursor: pointer;
-    outline: none;
-  }
-  .pad-copper {
-    fill: #c8a15a;
-    stroke: #f4f1e6;
-    stroke-width: 1.5;
-  }
-  .pad:focus-visible .pad-copper,
-  .pad[data-drop='true'] .pad-copper {
-    stroke: #7d96f7;
-    stroke-width: 4;
-  }
-  .pad[data-connected='true'] .pad-copper {
-    fill: #e8c27a;
-  }
-  .led {
-    fill: #1f4a2a;
-    transition: fill 80ms linear;
-  }
-  .led[data-on='true'] {
-    fill: #46d37b;
-    filter: drop-shadow(0 0 6px #46d37b);
-  }
-  .led[data-blinking='true'][data-reduced='true'] {
-    fill: #3cb36a;
-    filter: none;
-    outline: 2px dashed #46d37b;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .led {
-      transition: none;
-    }
-  }
+  .board-node { display: block; inline-size: 100%; block-size: auto; font-family: Arial, Helvetica, sans-serif; }
+  .pcb { fill: #1e4a36; }
+  .traces { fill: none; stroke: #0b3429; stroke-width: 2.6; opacity: .67; }
+  .chip { fill: url(#node-epoxy); stroke: #10151a; stroke-width: 2; }
+  .jack { fill: #b9b8aa; stroke: #e7e6dc; stroke-width: 1.5; }
+  .pin1 { fill: #969fa2; }
+  .chip-label { fill: #d3d6d9; font: 16px var(--font-mono, ui-monospace, monospace); text-anchor: middle; }
+  .small { font-size: 14px; }
+  .silk { fill: #f4f1e6; font-weight: 700; }
 </style>

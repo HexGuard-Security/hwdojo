@@ -1,93 +1,303 @@
 ---
-/**
- * The Arduino Uno's 2D board view. Pads are named elements (wiring arrives with
- * the Tools ticket); the L LED's state is driven by the Bench script and
- * mirrored in words in the Board status list.
- */
-const digital = Array.from({ length: 14 }, (_, i) => 13 - i);
+/** The simulator owns LED state. The two header banks keep digital pins in D13 → D0 order. */
+const range = (length: number) => Array.from({ length }, (_, i) => i);
+const digital = ['SCL', 'SDA', 'AREF', 'GND', '13', '12', '~11', '~10', '~9', '8', '7', '~6', '~5', '4', '~3', '2', '1', '0'];
+const power = ['', 'IOREF', 'RESET', '3V3', '5V', 'GND', 'GND', 'VIN'];
+const analog = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5'];
+const headerX = (i: number) => 165 + 15 * i + (i >= 10 ? 17 : 0);
+const decoupling = [
+  [125, 72], [126, 140], [150, 146], [175, 146], [194, 75],
+  [194, 140], [126, 42], [126, 55], [268, 160], [288, 160],
+  [118, 191], [118, 201], [388, 160], [410, 159],
+];
+const vias = [
+  [80, 56], [114, 55], [145, 70], [174, 62], [202, 67], [206, 151],
+  [121, 162], [50, 203], [69, 203], [171, 214], [246, 146],
+  [340, 146], [354, 126], [406, 101], [416, 139], [460, 197],
+  [184, 277], [285, 241], [331, 253], [403, 245],
+];
 ---
 
-<svg class="board-uno" viewBox="0 0 420 280" role="img" aria-labelledby="board-title" data-board="arduino-uno">
+<svg class="board-uno" viewBox="0 0 480 310" role="img" aria-labelledby="board-title" data-board="arduino-uno">
   <title id="board-title">Arduino Uno</title>
-  <rect x="10" y="10" width="400" height="260" rx="12" class="pcb"></rect>
-  <rect x="0" y="40" width="70" height="56" rx="4" class="usb"></rect>
-  <text x="35" y="110" class="silk small" text-anchor="middle">USB</text>
-  <rect x="0" y="190" width="56" height="48" rx="4" class="jack"></rect>
-  <rect x="210" y="150" width="140" height="44" rx="4" class="chip"></rect>
-  <text x="280" y="177" class="chip-label" text-anchor="middle">ATmega328P</text>
+  <defs>
+    <path id="uno-outline" d="M41 6H450Q455 6 455 11V31L474 50V245L458 261V296Q458 301 453 301H41Q33 301 33 293V14Q33 6 41 6Z" />
+    <linearGradient id="uno-mask" x2=".35" y2="1">
+      <stop stop-color="#55cee7" stop-opacity=".22" />
+      <stop offset=".6" stop-color="#26b1ca" stop-opacity=".06" />
+      <stop offset="1" stop-color="#06172e" stop-opacity=".22" />
+    </linearGradient>
+    <linearGradient id="uno-steel" x2=".09" y2="1">
+      <stop stop-color="#6f7c86" />
+      <stop offset=".08" stop-color="#f8fbfd" />
+      <stop offset=".28" stop-color="#c2cdd4" />
+      <stop offset=".5" stop-color="#e4e9ed" />
+      <stop offset=".83" stop-color="#a9b6c1" />
+      <stop offset=".93" stop-color="#e2e8e9" />
+      <stop offset="1" stop-color="#637484" />
+    </linearGradient>
+    <linearGradient id="uno-tin" x2="1" y2=".18">
+      <stop stop-color="#687984" />
+      <stop offset=".2" stop-color="#f4f9fa" />
+      <stop offset=".6" stop-color="#bac4cb" />
+      <stop offset="1" stop-color="#637380" />
+    </linearGradient>
+    <linearGradient id="uno-resin" x2=".18" y2="1">
+      <stop stop-color="#565c63" />
+      <stop offset=".09" stop-color="#35383c" />
+      <stop offset=".85" stop-color="#24262a" />
+      <stop offset="1" stop-color="#111216" />
+    </linearGradient>
+    <linearGradient id="uno-jack" x2="0" y2="1">
+      <stop stop-color="#0d1014" />
+      <stop offset=".24" stop-color="#4e5155" />
+      <stop offset=".45" stop-color="#24272a" />
+      <stop offset=".82" stop-color="#0c0f13" />
+      <stop offset="1" stop-color="#232931" />
+    </linearGradient>
+    <g id="uno-hole">
+      <circle r="12" fill="none" stroke="#e1dccc" stroke-width=".8" />
+      <circle r="10" fill="#10161a" stroke="url(#uno-steel)" stroke-width="3" />
+      <path d="M-8 2Q0 -8 8 2Q4 -9 0 -8Q-7 -8 -8 2" fill="#05080a" />
+    </g>
+    <g id="uno-socket">
+      <path d="M-7 -6L-5 -8H5L7 -6V6L5 8H-5L-7 6Z" fill="url(#uno-resin)" stroke="#0e1013" stroke-width=".8" />
+      <rect x="-4.3" y="-4.6" width="8.6" height="9.2" rx="1.4" class="pad" />
+      <rect x="-3.4" y="-3.6" width="6.8" height="7.2" fill="#050709" stroke="#604d34" />
+      <path d="M-6 -5l2 -2H5" stroke="#747b81" fill="none" />
+    </g>
+    <g id="uno-cap">
+      <rect x="-7" y="-3.5" width="14" height="7" rx="1.5" fill="url(#uno-steel)" stroke="#344551" stroke-width=".65" />
+      <rect x="-4.2" y="-3.5" width="8.4" height="7" rx=".6" fill="#ba9265" stroke="#845f40" stroke-width=".6" />
+      <path d="M-3 -2h6" stroke="#ebc894" />
+    </g>
+    <g id="uno-tank">
+      <rect x="-17" y="-16" width="34" height="36" rx="5" fill="#14191c" stroke="#415363" />
+      <circle cy="2" r="17" fill="#4f5e68" />
+      <circle r="16.5" fill="url(#uno-tin)" stroke="#e3e9ec" />
+      <circle r="14" fill="url(#uno-steel)" stroke="#677880" stroke-width=".6" />
+      <path d="M-10 -9A13.45 13.45 0 0 0 -10 9Z" fill="#394456" />
+      <text x="1" y="-.5" font-size="8" font-weight="700" text-anchor="middle" fill="#485260">47</text>
+      <text x="1" y="7" font-size="7" text-anchor="middle" fill="#485260">25V</text>
+    </g>
+    <g id="uno-dip-leg">
+      <rect x="-3.7" width="7.4" height="15" rx=".7" fill="url(#uno-steel)" stroke="#59646a" stroke-width=".7" />
+      <path d="M-3.4 3H3.4" stroke="#fafcfd" />
+    </g>
+    <g id="uno-led-bed">
+      <rect x="-18" y="-10" width="36" height="20" rx="2" fill="#0c435a" stroke="#fffbea" />
+      <rect x="-15" y="-7" width="30" height="14" rx="2" fill="url(#uno-steel)" />
+      <path d="M-13 -4V4" stroke="#667782" stroke-width="2" />
+    </g>
+  </defs>
+
+  <use href="#uno-outline" fill="#9a865b" y="5" stroke="#2d2f26" />
+  <use href="#uno-outline" class="pcb" />
+  <use href="#uno-outline" fill="url(#uno-mask)" stroke="#6595ac" stroke-width="1.5" />
+  <g class="traces">
+    {range(14).map((i) => (
+      <path d={`M${headerX(4 + i)} 23v${26 + 2 * i}l${-32 + 5 * i} 32V${107 + i * 2}L${222 + i * 14} 162v22`} />
+    ))}
+    {range(6).map((i) => (
+      <path d={`M${359 + i * 15} 285v${-18 - 2 * i}l-32 -32v-16`} />
+    ))}
+    {range(5).map((i) => (
+      <path d={`M${183 + i * 6} 195v${13 + i * 6}l${36 + i * 5} 36V285`} />
+    ))}
+    <path d="M52 274V207L67 192H116L133 209H184L206 231H250M175 186H121L107 172H89M42 196H74L104 166H133M82 31H106L124 49H161V93M87 39H102L123 60H153V95M45 78H110L132 100H161M45 85H107L129 107H156M62 130L99 130L119 110H150M102 118L130 146H177L209 178H246M388 126H419L450 157V210M379 133H417L444 160V205L412 237H394" />
+  </g>
+  {vias.map(([x, y]) => <circle cx={x} cy={y} r="2.2" fill="#0a2e42" stroke="#7aa9b6" stroke-width=".9" />)}
+  {[[132, 22], [432, 75], [443, 235], [127, 283]].map(([x, y]) => <use href="#uno-hole" x={x} y={y} />)}
+
+  <!-- Stamped type B jack. The cable anchors to the centre of its exposed left edge. -->
+  <rect x="7" y="69" width="108" height="79" rx="4" fill="#092534" opacity=".75" />
+  <rect x="3" y="64" width="109" height="78" rx="3" class="usb" />
+  <path d="M9 67V139M19 67V139M103 67V139" stroke="#7a8a94" stroke-width="2" />
+  <path d="M7 68V138M17 67V139M101 66V139" stroke="#fff" stroke-width="1.5" />
+  {[76, 115].map((y) => (
+    <g transform={`translate(35 ${y})`}>
+      <path d="M0 0H42V15H0Z" fill="#273541" />
+      <path d="M0 1H38L41 14H0Z" fill="url(#uno-steel)" />
+      <path d="M4 3H36" stroke="#f9fafb" />
+    </g>
+  ))}
+  <path d="M23 103h45m-18 0l9 -9h9m-23 9l10 9h7" fill="none" stroke="#7f8d97" stroke-width="1.5" />
+  <path d="M66 100l8 3 -8 3ZM64 91h6v6h-6Z" fill="#7f8d97" />
+  <circle cx="28" cy="103" r="3.5" fill="#7f8d97" />
+  <circle cx="63" cy="112" r="2.5" fill="#7f8d97" />
+  <rect x="88" y="92" width="11" height="21" rx="2" fill="#415361" />
+  <rect x="89" y="94" width="9" height="16" rx="1" fill="url(#uno-steel)" />
+
+  <!-- Reset switch, USB interface and its quartz can. -->
+  <g transform="translate(68 33)" data-board-switch>
+    <rect x="-20" y="-20" width="40" height="41" rx="4" fill="#181c20" />
+    <rect x="-18" y="-19" width="36" height="36" rx="3" fill="url(#uno-steel)" />
+    {[-13, 13].map((x) => [-14, 12].map((y) => <circle cx={x} cy={y} r="3" fill="#2d3236" />))}
+    <circle r="12.5" fill="#3a2523" />
+    <circle r="11" cy="-1" fill="#c23328" stroke="#912922" />
+    <path d="M-9 -3Q-6 -12 3 -10" fill="none" stroke="#ff8069" stroke-width="2" />
+  </g>
+  <text class="silk" transform="translate(103 51) rotate(-90)" font-size="10">RESET</text>
+  <g transform="translate(161 105)">
+    {range(4).map((side) => (
+      <g transform={`rotate(${90 * side})`}>
+        {range(8).map((i) => <rect x={-19 + 5 * i} y="-32" width="3.2" height="12" rx=".8" fill="url(#uno-steel)" />)}
+      </g>
+    ))}
+    <rect x="-24" y="-24" width="48" height="48" rx="3" class="chip" />
+    <rect x="-22" y="-22" width="44" height="43" rx="2" fill="url(#uno-resin)" />
+    <circle cx="-16" cy="-15" r="2.4" fill="#17191a" stroke="#474c50" />
+    <text y="3" text-anchor="middle" font-size="9" class="chip-label">16U2</text>
+  </g>
+  <rect x="134" y="155" width="53" height="22" rx="11" fill="url(#uno-tin)" stroke="#1b282f" />
+  <rect x="138" y="158" width="45" height="16" rx="8" fill="url(#uno-steel)" stroke="#85949d" />
+  <text x="160" y="169" text-anchor="middle" font-size="9" fill="#465269">16.000</text>
+  {decoupling.map(([x, y]) => <use href="#uno-cap" x={x} y={y} />)}
+
+  <g data-led="L" transform="translate(231 90)">
+    <use href="#uno-led-bed" />
+    <rect x="-10" y="-7" width="20" height="14" rx="2" class="led" data-led-body />
+    <text y="-15" class="silk" text-anchor="middle" font-size="16" font-weight="800">L</text>
+  </g>
+  <g transform="translate(231 128)">
+    <use href="#uno-led-bed" />
+    <rect x="-10" y="-7" width="20" height="14" rx="2" class="serial-led" />
+    <text y="-14" class="silk" text-anchor="middle" font-size="11" font-weight="700">TX</text>
+  </g>
+  <g transform="translate(385 123)">
+    <use href="#uno-led-bed" />
+    <rect x="-10" y="-7" width="20" height="14" rx="2" class="power-led" />
+    <text y="-15" class="silk" text-anchor="middle" font-size="13" font-weight="700">ON</text>
+  </g>
+  <rect x="264" y="74" width="93" height="51" rx="13" fill="none" stroke="#edf4ed" stroke-width="3" />
+  <text x="311" y="111" font-size="35" font-weight="800" class="silk" text-anchor="middle">UNO</text>
+  <text x="311" y="140" font-size="11" font-weight="700" class="silk" letter-spacing="1.7" text-anchor="middle">REV 3</text>
+
+  <!-- Voltage regulator, resettable fuse, DC input and smoothing capacitors. -->
+  <rect x="44" y="154" width="25" height="16" rx="2" fill="url(#uno-tin)" />
+  <rect x="48" y="154" width="17" height="16" rx="1" fill="#d4af32" stroke="#f0d47b" />
+  <rect x="78" y="153" width="29" height="27" rx="1" fill="url(#uno-steel)" />
+  {range(3).map((i) => <rect x={76 + 13 * i} y="183" width="7" height="14" rx="1.5" fill="url(#uno-steel)" />)}
+  <rect x="74" y="166" width="37" height="22" rx="1.5" fill="url(#uno-resin)" stroke="#232729" />
+  <text class="chip-label" x="92" y="180" font-size="8.5" text-anchor="middle">1117</text>
+  <rect x="19" y="210" width="91" height="64" rx="2" class="jack" />
+  <rect x="24" y="213" width="84" height="56" rx="3" fill="url(#uno-jack)" />
+  <rect x="17" y="207" width="21" height="67" rx="2" fill="url(#uno-resin)" stroke="#0d1115" />
+  <path d="M22 210V271M35 211V268" stroke="#646a70" />
+  <rect x="96" y="227" width="16" height="27" rx="2" fill="url(#uno-resin)" stroke="#0d1115" />
+  <rect x="101" y="234" width="8" height="13" rx="1.5" fill="url(#uno-steel)" />
+  <text x="74" y="289" text-anchor="middle" class="silk" font-size="11">DC IN</text>
+  <use href="#uno-tank" x="139" y="236" />
+  <use href="#uno-tank" x="179" y="236" />
+  <rect x="133" y="184" width="37" height="17" rx="2" fill="url(#uno-tin)" />
+  <rect x="137" y="184" width="29" height="17" rx="2" fill="url(#uno-resin)" />
+  <path d="M143 184V201" stroke="#a3b0b7" stroke-width="3" />
+  <text class="silk" font-size="9" x="137" y="215">+</text>
+  <text class="silk" font-size="9" x="177" y="215">+</text>
+
+  <g transform="translate(440 151)">
+    <rect x="-18" y="-27" width="36" height="54" rx="2" fill="#11171a" stroke="#dfede8" />
+    {range(6).map((i) => (
+      <g transform={`translate(${i % 2 ? 8 : -8} ${Math.floor(i / 2) * 16 - 16})`}>
+        <rect x="-6.5" y="-6.5" width="13" height="13" rx="2" fill="url(#uno-resin)" />
+        <rect x="-2.5" y="-2.5" width="5" height="5" fill="#e3b156" stroke="#ffebaa" />
+      </g>
+    ))}
+    <text y="-33" class="silk" text-anchor="middle" font-size="11">ICSP</text>
+  </g>
+
+  <!-- Socketed 28-pin DIP, including the notch and the pin-one dimple. -->
+  <g transform="translate(210 173)">
+    <rect x="-4" y="4" width="210" height="56" rx="3" fill="#062a3e" />
+    {range(14).map((i) => (
+      <g transform={`translate(${10 + 14 * i})`}>
+        <use href="#uno-dip-leg" y="-5" />
+        <use href="#uno-dip-leg" transform="translate(0 58) scale(1 -1)" />
+      </g>
+    ))}
+    <path d="M0 6H202V49H0V34A7 7 0 0 0 0 20Z" class="chip" stroke="#070a0d" stroke-width="2" />
+    <path d="M3 8H199V46H3V36A9.5 9.5 0 0 0 3 18Z" fill="url(#uno-resin)" />
+    <circle cx="17" cy="39" r="3.3" fill="#141518" stroke="#464b4d" />
+    <text x="104" y="32.5" class="chip-label" font-size="17" letter-spacing=".8" text-anchor="middle">ATmega328P</text>
+    <path d="M9 63l4 6H5Z" fill="#f6ead3" />
+  </g>
   <g class="header" aria-hidden="true">
-    {
-      digital.map((pin, i) => (
-        <g data-pad={`D${pin}`}>
-          <rect x={150 + i * 17} y="24" width="12" height="12" rx="2" class="pad" />
-          <text x={156 + i * 17} y="50" class="silk tiny" text-anchor="middle">
-            {pin}
-          </text>
-        </g>
-      ))
-    }
+    <rect x="157" y="13" width="151" height="20" rx="2" fill="#0c1218" />
+    <rect x="324" y="13" width="121" height="20" rx="2" fill="#0c1218" />
+    {digital.map((pin, i) => (
+      <g transform={`translate(${headerX(i)} 22)`} data-pad={i < 4 ? undefined : `D${17 - i}`}>
+        <use href="#uno-socket" />
+        <text transform={i < 4 ? 'translate(3 15) rotate(-90)' : 'translate(0 25)'} class="silk" font-size={pin.startsWith('~') ? 8 : 9} font-weight="700"
+          text-anchor={i < 4 ? 'end' : 'middle'}>{pin}</text>
+      </g>
+    ))}
+    <path d="M248 60H272M367 60H407" fill="none" stroke="#e1ebe6" />
+    <text x="320" y="64" class="silk small" text-anchor="middle">DIGITAL ~ PWM</text>
+    <text x="430" y="59" class="silk tiny" text-anchor="middle">TX RX</text>
+    {[power, analog].map((labels, bank) => (
+      <g transform={`translate(${bank ? 359 : 218} 285)`}>
+        <rect x="-8" y="-8" width={labels.length * 15 + 1} height="20" rx="2" fill="#0c1218" />
+        {labels.map((label, i) => (
+          <g transform={`translate(${i * 15})`}>
+            <use href="#uno-socket" />
+            <text transform={bank ? 'translate(0 -14)' : 'translate(3 -13) rotate(-90)'} class="silk tiny"
+              text-anchor={bank ? 'middle' : 'start'}>{label}</text>
+          </g>
+        ))}
+      </g>
+    ))}
+    <text x="395" y="254" class="silk small" text-anchor="middle">ANALOG IN</text>
+    <text x="185" y="289" class="silk small" text-anchor="middle">POWER</text>
   </g>
-  <g data-led="L">
-    <rect x="118" y="62" width="18" height="10" rx="2" class="led" data-led-body></rect>
-    <text x="127" y="88" class="silk small" text-anchor="middle">L</text>
-  </g>
-  <rect x="118" y="100" width="18" height="10" rx="2" class="power-led"></rect>
-  <text x="127" y="126" class="silk small" text-anchor="middle">ON</text>
-  <text x="380" y="255" class="silk small" text-anchor="end">UNO</text>
 </svg>
 
 <style>
   .board-uno {
-    inline-size: min(100%, 34rem);
+    display: block;
+    inline-size: 100%;
     block-size: auto;
+    font-family: Arial, Helvetica, sans-serif;
   }
-  .pcb {
-    fill: #1d5d7a;
+  .pcb { fill: #1d5d7a; }
+  .traces {
+    fill: none;
+    stroke: #052f45;
+    stroke-width: 2.2;
+    opacity: .38;
   }
-  .usb,
-  .jack {
-    fill: #b9bcc2;
-  }
-  .chip {
-    fill: #1b1c1f;
-  }
+  .usb { fill: url(#uno-steel); }
+  .jack, .chip { fill: #17191c; }
   .chip-label {
-    fill: #c9cbd1;
-    font: 11px ui-monospace, monospace;
+    fill: #ced1d3;
+    font-family: var(--font-mono, ui-monospace, monospace);
   }
-  .pad {
-    fill: #c8a15a;
-  }
-  .silk {
-    fill: #f4f1e6;
-    font-family: ui-monospace, monospace;
-  }
-  .small {
-    font-size: 11px;
-  }
-  .tiny {
-    font-size: 8px;
-  }
-  .led {
-    fill: #6b3a1f;
-    transition: fill 80ms linear;
-  }
+  .pad { fill: #c8a15a; }
+  .silk { fill: #f4f1e6; }
+  .small { font-size: 11px; font-weight: 700; }
+  .tiny { font-size: 9px; font-weight: 700; }
+  .led, .serial-led { fill: #6b3a1f; }
+  .led { transition: fill 80ms linear; }
   .led[data-on='true'] {
     fill: #ffb347;
     filter: drop-shadow(0 0 6px #ffb347);
   }
-  /* Reduced motion: a steady "blinking" glow instead of flashing; the state is in words, too. */
+  .power-led { fill: #234534; }
+  [data-powered='true'] .power-led {
+    fill: #75fa98;
+    filter: drop-shadow(0 0 5px #61ee93);
+  }
+  [data-serial-active='true'] .serial-led {
+    fill: #ffe694;
+    filter: drop-shadow(0 0 5px #ffad46);
+  }
+  /* The script provides a steady visual state for users who prefer reduced motion. */
   .led[data-blinking='true'][data-reduced='true'] {
     fill: #f0a050;
     filter: none;
     outline: 2px dashed #ffb347;
   }
-  .power-led {
-    fill: #46d37b;
-  }
   @media (prefers-reduced-motion: reduce) {
-    .led {
-      transition: none;
-    }
+    .led { transition: none; }
+    [data-serial-active='true'] .serial-led { fill: #6b3a1f; filter: none; }
   }
 </style>

@@ -1,124 +1,139 @@
 ---
 import type { PadInfo } from '@hwdojo/bench';
-/**
- * The hwdojo-thermostat: an RP2040 whose I/O bank runs from a 1.8 V rail, two regulators (3.3 V and
- * 1.8 V) fed from a 5 V input, a display connector, the heating relay, a status LED, and the six-pad
- * service header J5 (J5-1 to J5-6) with nothing printed beside it. Pads are one tab stop; arrow keys
- * move between them (roving focus, from the Bench script).
- */
+import ControllerParts from './ControllerParts.astro';
+
 interface Props {
   pads: PadInfo[];
 }
 const { pads } = Astro.props;
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 ---
 
-<svg class="board-thermostat" viewBox="0 0 420 260" data-board="hwdojo-thermostat" aria-labelledby="thermostat-title">
+<svg class="board-thermostat" viewBox="0 0 420 308" data-board="hwdojo-thermostat" aria-labelledby="thermostat-title" font-family="monospace">
   <title id="thermostat-title">hwdojo-thermostat main board</title>
-  <rect x="10" y="10" width="400" height="240" rx="14" class="pcb"></rect>
-  <rect x="160" y="50" width="88" height="88" rx="4" class="chip"></rect>
-  <text x="204" y="92" text-anchor="middle" class="chip-label">RP2040</text>
-  <text x="204" y="108" text-anchor="middle" class="chip-label small">IOVDD</text>
-  <rect x="36" y="50" width="56" height="28" rx="3" class="connector"></rect>
-  <text x="64" y="68" text-anchor="middle" class="chip-label small">5V IN</text>
-  <rect x="36" y="92" width="44" height="22" rx="2" class="chip"></rect>
-  <text x="58" y="107" text-anchor="middle" class="chip-label small">U4</text>
-  <rect x="92" y="92" width="44" height="22" rx="2" class="chip"></rect>
-  <text x="114" y="107" text-anchor="middle" class="chip-label small">U5</text>
-  <rect x="276" y="50" width="70" height="40" rx="4" class="relay"></rect>
-  <text x="311" y="74" text-anchor="middle" class="chip-label small">HEAT</text>
-  <rect x="276" y="104" width="70" height="22" rx="3" class="connector"></rect>
-  <text x="311" y="119" text-anchor="middle" class="chip-label small">LCD</text>
-  <g data-led="STATUS">
-    <rect x="364" y="44" width="18" height="10" rx="2" class="led" data-led-body></rect>
-    <text x="373" y="70" class="silk small" text-anchor="middle">STATUS</text>
+  <defs>
+    <linearGradient id="thermostat-shell" x2=".25" y2="1">
+      <stop stop-color="#fffef7" /><stop offset=".29" stop-color="#dfe4e2" /><stop offset=".83" stop-color="#c1c9c9" /><stop offset="1" stop-color="#979fa1" />
+    </linearGradient>
+    <linearGradient id="thermostat-screen" x2=".4" y2="1">
+      <stop stop-color="#7e9595" /><stop offset=".3" stop-color="#acc6b8" /><stop offset="1" stop-color="#8ea89b" />
+    </linearGradient>
+    <linearGradient id="thermostat-knob" x2=".64" y2=".86">
+      <stop stop-color="#fff" /><stop offset=".47" stop-color="#edf0ea" /><stop offset=".86" stop-color="#c7ccca" /><stop offset="1" stop-color="#a6acad" />
+    </linearGradient>
+    <linearGradient id="thermostat-relay" x2=".1" y2="1">
+      <stop stop-color="#3aa7ab" /><stop offset=".08" stop-color="#118689" /><stop offset=".92" stop-color="#076062" /><stop offset="1" stop-color="#033637" />
+    </linearGradient>
+    <g id="thermostat-digit" stroke="#314f44" stroke-width="4.9" stroke-linecap="round" fill="none">
+      <path d="M6 0H21M6 23H21M6 46H21M1 5V18M1 28V41M26 5V18M26 28V41" />
+    </g>
+    <g id="thermostat-regulator">
+      <rect x="-7" y="-13" width="14" height="10" rx="1" fill="url(#thermostat-tin)" />
+      {[0,1,2].map((i) => <rect x={-9+i*7} y="5" width="4" height="10" rx=".7" fill="url(#thermostat-tin)" />)}
+      <rect x="-12" y="-7" width="24" height="15" rx="1.5" fill="url(#thermostat-epoxy)" stroke="#070f14" />
+      <path d="M-10 6V-5H10" fill="none" stroke="#535d63" stroke-width=".8" />
+    </g>
+  </defs>
+  <!-- White molded fascia, side vents and recessed tray. The LCD is
+       un-driven glass; faint segment outlines are not a temperature reading. -->
+  <rect x="6" y="9" width="408" height="296" rx="42" fill="#727e82" stroke="#354449" />
+  <rect x="5" y="4" width="410" height="295" rx="42" fill="url(#thermostat-shell)" stroke="#fafffb" stroke-width="1.4" />
+  <rect x="11" y="10" width="398" height="282" rx="36" fill="none" stroke="#b1b7b5" stroke-width="1.4" />
+  <rect x="20" y="116" width="380" height="168" rx="19" fill="#737e83" stroke="#f1f1ed" stroke-width="1.6" />
+  <rect x="25" y="121" width="370" height="158" rx="16" fill="#404e56" stroke="#384248" />
+  {[15,404].map((x) => range(11).map((i) => (
+    <rect x={x-2.3} y={128+i*12.5} width="4.6" height="8.7" rx="2" fill="#445158" stroke="#eef3f4" stroke-width=".5" />
+  )))}
+  <g aria-hidden="true">
+    <rect x="42" y="23" width="187" height="80" rx="10" fill="#66716e" stroke="#f8fffd" stroke-width="2" />
+    <rect x="44" y="25" width="183" height="76" rx="8" fill="#273837" />
+    <rect x="50" y="31" width="171" height="64" rx="4" fill="url(#thermostat-screen)" stroke="#192620" />
+    <g opacity=".13" transform="translate(70 40) skewX(-6)">
+      <use href="#thermostat-digit" />
+      <use href="#thermostat-digit" x="38" />
+      <circle cx="73" cy="44" r="3.3" fill="#314f44" />
+      <use href="#thermostat-digit" x="84" />
+    </g>
+    <path d="M51 33H203L108 94H52Z" fill="#fff" opacity=".12" />
+    <text x="188" y="54" font-size="16" font-weight="bold" fill="#506961">°C</text>
+    <path d="M190 81q-5-4 0-8t0-8m7 16q-5-4 0-8t0-8m7 16q-5-4 0-8t0-8" fill="none" stroke="#506961" stroke-width="2" />
+    <g transform="translate(315 63)">
+      <circle cy="3" r="42" fill="#727f83" />
+      <circle r="42" fill="#38464a" stroke="#f6f9f8" stroke-width="2" />
+      <circle r="39" fill="url(#thermostat-steel)" />
+      {range(48).map((i) => <path d="M0-39V-34" transform={`rotate(${7.5*i})`} stroke="#43525a" stroke-width="1.3" />)}
+      <circle r="34" fill="url(#thermostat-knob)" stroke="#fff" stroke-width="1.1" />
+      <circle r="29" fill="none" stroke="#9fa8a8" stroke-width=".55" />
+      <path d="M0-18V-30" stroke="#3e4d50" stroke-width="3" stroke-linecap="round" />
+      <path d="M-38 27A47 47 0 0 1-6-46" fill="none" stroke="#167fc3" stroke-linecap="round" stroke-width="4" />
+      <path d="M6-46A47 47 0 0 1 38 27" fill="none" stroke="#e46634" stroke-linecap="round" stroke-width="4" />
+      <path d="M-50 31h10M40 31h10M45 26v10" stroke="#385061" stroke-width="2.5" />
+    </g>
   </g>
-  <text x="94" y="182" class="silk small">J5</text>
-  <rect x="84" y="188" width="252" height="40" rx="6" class="header"></rect>
-  <g role="group" aria-label="Service header pads" data-pads>
-    {
-      pads.map((pad, i) => (
-        <g class="pad" data-pad={pad.id} role="button" tabindex={i === 0 ? 0 : -1} aria-label={`${pad.id}, pad, not connected`}>
-          <circle cx={110 + i * 40} cy="208" r="11" class="pad-copper" />
-          <text x={110 + i * 40} y="243" text-anchor="middle" class="silk">
-            {pad.id}
-          </text>
-        </g>
-      ))
-    }
+
+  <rect x="34" y="124" width="352" height="154" rx="11" class="pcb" stroke="#82a8b0" stroke-width="1.2" />
+  <g stroke="#5294a1" stroke-opacity=".53" stroke-width="1.15" fill="none">
+    {range(6).map((i) => (
+      <path d={`M${190+i*5} 146V${136+i}l-13-13M179 ${159+i*5}h-${14+i*3}l-19 19h-24M233 ${158+i*5}h9l21 21h30`} />
+    ))}
+    {pads.map((_,i) => <path d={`M${110+i*40} 242v-${23+i*2}l${20-i*8} -${20-i}H${190+i*3}V190`} />)}
+    <path d="M86 155V164H128V190H151V225H89V198M255 144H359V172H309M325 245V214H365V190" stroke-width="3.2" />
   </g>
-  <text x="400" y="34" text-anchor="end" class="silk">HT-200 rev C</text>
+  {range(12).map((i) => <use href="#thermostat-via" x={152+i*9} y="221" />)}
+  <use href="#thermostat-mcu" x="207" y="172" />
+  <use href="#thermostat-crystal" x="254" y="156" />
+  <use href="#thermostat-cap" x="53" y="195" />
+  {range(6).map((i) => (
+    <g>
+      <use href="#thermostat-resistor" x="166" y={161 + i*7} />
+      <use href="#thermostat-ceramic" x="248" y={174 + i*7} />
+      <use href="#thermostat-ceramic" transform={`translate(${268 + i * 11} 200) rotate(90)`} />
+    </g>
+  ))}
+  <!-- Display flex, two power regulators and heating relay. -->
+  <path d="M124 99H164V142H124Z" fill="#ac631a" stroke="#845021" />
+  {range(12).map((i) => <path d={`M${127+i*3} 101v36`} stroke="#f2b75a" stroke-width="1.5" />)}
+  <path d="M124 106H164V114H124Z" fill="#f2be78" opacity=".46" />
+  <rect x="118" y="131" width="52" height="15" rx="2" fill="#ece9d9" stroke="#a2a296" />
+  <rect x="122" y="133" width="44" height="6" fill="#343038" />
+  {range(12).map((i) => <rect x={127+i*3} y="141" width="1.9" height="7" fill="url(#thermostat-tin)" />)}
+  {[92,131].map((x,i) => (
+    <g transform={`translate(${x} 184)`}>
+      <use href="#thermostat-regulator" />
+      <text y="3" text-anchor="middle" fill="#f2f3ee" font-size="8.4">U{i+4}</text>
+      <use href="#thermostat-ceramic" y="23" />
+    </g>
+  ))}
+  <rect x="278" y="145" width="61" height="41" rx="3" fill="#0b1619" />
+  <rect x="277" y="143" width="61" height="41" rx="3" fill="url(#thermostat-relay)" stroke="#45b4ac" />
+  <path d="M280 181V146H335" stroke="#5caea5" fill="none" />
+  <g fill="#e8f1ed" font-size="7.3">
+    <text x="286" y="161" font-size="12" font-weight="bold">HEAT</text>
+    <text x="286" y="175">K1 • 5V</text>
+    <text x="225" y="138" font-size="9.7" font-weight="bold">HT-200 rev C</text>
+    <text x="130" y="157">LCD</text>
+    <text x="71" y="166">5V IN</text>
+    <text x="95" y="221" font-size="9">J5</text>
+  </g>
+  <rect x="65" y="133" width="40" height="24" rx="3" fill="#f9f7e7" stroke="#a9afa9" />
+  {[76,94].map((x) => (
+    <g>
+      <rect x={x-7} y="137" width="14" height="16" rx="2" fill="#605d51" />
+      <rect x={x-2.5} y="142" width="5" height="6" fill="url(#thermostat-gold)" />
+    </g>
+  ))}
+  {[168,189,210].map((y) => (
+    <g transform={`translate(362 ${y})`}>
+      <rect x="-14" y="-10.4" width="28" height="20.8" rx="1" fill="#8bb859" stroke="#355736" />
+      <rect x="6" y="-8" width="6" height="16" rx="1" fill="#324a32" />
+      <use href="#thermostat-screw" x="-4" />
+    </g>
+  ))}
+  {[[49,141],[49,261],[370,141],[370,265]].map(([x,y]) => <use href="#thermostat-mount" x={x} y={y} />)}
+  <ControllerParts model="thermostat" pads={pads} />
 </svg>
 
 <style>
-  .board-thermostat {
-    inline-size: min(100%, 34rem);
-    block-size: auto;
-  }
-  .pcb {
-    fill: #23434f;
-  }
-  .chip {
-    fill: #1b1c1f;
-  }
-  .connector {
-    fill: #1b1c1f;
-    stroke: #f4f1e6;
-    stroke-width: 1;
-  }
-  .relay {
-    fill: #2b5a44;
-    stroke: #c9cbd1;
-    stroke-width: 1;
-  }
-  .header {
-    fill: none;
-    stroke: #f4f1e6;
-    stroke-dasharray: 4 3;
-  }
-  .chip-label {
-    fill: #c9cbd1;
-    font: 11px ui-monospace, monospace;
-  }
-  .small {
-    font-size: 9px;
-  }
-  .silk {
-    fill: #f4f1e6;
-    font: 11px ui-monospace, monospace;
-  }
-  .pad {
-    cursor: pointer;
-    outline: none;
-  }
-  .pad-copper {
-    fill: #c8a15a;
-    stroke: #f4f1e6;
-    stroke-width: 1.5;
-  }
-  .pad:focus-visible .pad-copper,
-  .pad[data-drop='true'] .pad-copper {
-    stroke: #7d96f7;
-    stroke-width: 4;
-  }
-  .pad[data-connected='true'] .pad-copper {
-    fill: #e8c27a;
-  }
-  .led {
-    fill: #1f4a2a;
-    transition: fill 80ms linear;
-  }
-  .led[data-on='true'] {
-    fill: #46d37b;
-    filter: drop-shadow(0 0 6px #46d37b);
-  }
-  .led[data-blinking='true'][data-reduced='true'] {
-    fill: #3cb36a;
-    filter: none;
-    outline: 2px dashed #46d37b;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .led {
-      transition: none;
-    }
-  }
+  .board-thermostat { inline-size: 100%; block-size: auto; }
+  .pcb { fill: #23434f; }
 </style>

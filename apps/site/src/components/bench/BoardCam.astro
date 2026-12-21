@@ -1,85 +1,305 @@
 ---
 import type { PadInfo } from '@hwdojo/bench';
 /**
- * The hwdojo-cam board view. Its four test pads are deliberately unlabelled
- * beyond P1–P4: finding out what they carry is the Lab. The pads are one tab
- * stop; arrow keys move between them (roving focus, set up by the Bench script).
+ * Only the P numbers appear on the camera. Discovering the signal on each
+ * contact is the exercise. Bench owns roving focus and the connection state.
  */
 interface Props {
   pads: PadInfo[];
 }
 const { pads } = Astro.props;
+const range = (length: number) => Array.from({ length }, (_, i) => i);
+const contactX = (i: number) => 248 + 54 * i;
+const vias = [
+  [86, 57], [213, 53], [292, 126], [280, 196], [281, 227], [318, 207],
+  [340, 216], [364, 229], [384, 205], [405, 200], [413, 123],
+  [451, 107], [436, 243], [68, 246], [83, 258], [88, 274],
+];
+const passives = [
+  [241, 58], [261, 58], [281, 58], [270, 85], [289, 85], [290, 96],
+  [286, 140], [288, 151], [285, 162], [286, 174], [404, 114], [423, 114],
+  [376, 218], [396, 218], [418, 218], [435, 127], [436, 201],
+];
 ---
 
-<svg class="board-cam" viewBox="0 0 420 260" data-board="hwdojo-cam" aria-labelledby="cam-title">
+<svg class="board-cam" viewBox="0 0 520 365" data-board="hwdojo-cam" aria-labelledby="cam-title">
   <title id="cam-title">hwdojo-cam IP camera board</title>
-  <rect x="10" y="10" width="400" height="240" rx="14" class="pcb"></rect>
-  <circle cx="110" cy="110" r="52" class="lens-ring"></circle>
-  <circle cx="110" cy="110" r="30" class="lens"></circle>
-  <rect x="220" y="60" width="120" height="70" rx="4" class="chip"></rect>
-  <text x="280" y="100" text-anchor="middle" class="chip-label">ATmega328P</text>
-  <rect x="300" y="160" width="60" height="40" rx="3" class="chip"></rect>
-  <text x="330" y="185" text-anchor="middle" class="chip-label small">SPI</text>
-  <g role="group" aria-label="Test pads" data-pads>
-    {
-      pads.map((pad, i) => (
-        <g class="pad" data-pad={pad.id} role="button" tabindex={i === 0 ? 0 : -1} aria-label={`${pad.id}, pad, not connected`}>
-          <circle cx={170 + i * 40} cy="205" r="11" class="pad-copper" />
-          <text x={170 + i * 40} y="235" text-anchor="middle" class="silk">
-            {pad.id}
-          </text>
-        </g>
-      ))
-    }
+  <defs>
+    <linearGradient id="cam-alloy" x2=".2" y2="1">
+      <stop stop-color="#f7fbfe" />
+      <stop offset=".35" stop-color="#bec9d2" />
+      <stop offset=".75" stop-color="#a4b0b9" />
+      <stop offset="1" stop-color="#7e8a95" />
+    </linearGradient>
+    <linearGradient id="cam-shade" x2=".2" y2="1">
+      <stop stop-color="#29353e" />
+      <stop offset=".55" stop-color="#586571" />
+      <stop offset="1" stop-color="#ccd4d7" />
+    </linearGradient>
+    <linearGradient id="cam-steel" x2=".05" y2="1">
+      <stop stop-color="#74808b" />
+      <stop offset=".1" stop-color="#edf0f3" />
+      <stop offset=".36" stop-color="#bbc9d0" />
+      <stop offset=".73" stop-color="#f2f5f8" />
+      <stop offset=".92" stop-color="#96a0a6" />
+      <stop offset="1" stop-color="#606c75" />
+    </linearGradient>
+    <linearGradient id="cam-gold" x2=".6" y2="1">
+      <stop stop-color="#fff6ca" />
+      <stop offset=".18" stop-color="#ca9342" />
+      <stop offset=".5" stop-color="#f8d77b" />
+      <stop offset=".91" stop-color="#b27c3a" />
+      <stop offset="1" stop-color="#8e662a" />
+    </linearGradient>
+    <linearGradient id="cam-surface" x2=".25" y2="1">
+      <stop stop-color="#43d7a0" stop-opacity=".17" />
+      <stop offset=".5" stop-color="#42be96" stop-opacity=".08" />
+      <stop offset="1" stop-color="#011911" stop-opacity=".24" />
+    </linearGradient>
+    <linearGradient id="cam-ink" x2=".2" y2="1">
+      <stop stop-color="#535961" />
+      <stop offset=".08" stop-color="#353a40" />
+      <stop offset=".6" stop-color="#20262d" />
+      <stop offset=".9" stop-color="#161b21" />
+      <stop offset="1" stop-color="#080e15" />
+    </linearGradient>
+    <radialGradient id="cam-ir" cx=".34" cy=".25" r=".76">
+      <stop stop-color="#d8dee5" />
+      <stop offset=".35" stop-color="#7c8d9e" />
+      <stop offset=".67" stop-color="#3f455b" />
+      <stop offset="1" stop-color="#131c2a" />
+    </radialGradient>
+    <radialGradient id="cam-glass" cx=".46" cy=".4" r=".57">
+      <stop stop-color="#081119" />
+      <stop offset=".48" stop-color="#09121e" />
+      <stop offset=".71" stop-color="#1b3153" />
+      <stop offset=".83" stop-color="#325679" />
+      <stop offset=".94" stop-color="#18243d" />
+      <stop offset="1" stop-color="#050b10" />
+    </radialGradient>
+    <linearGradient id="cam-coating" x2=".27" y2="1">
+      <stop stop-color="#d6ffff" stop-opacity=".75" />
+      <stop offset=".34" stop-color="#7ed5fd" stop-opacity=".15" />
+      <stop offset=".71" stop-color="#338fab" stop-opacity="0" />
+      <stop offset="1" stop-color="#ac8bfa" stop-opacity=".45" />
+    </linearGradient>
+    <path id="cam-card" d="M43 67L67 43H449L476 70V291L445 322H69L43 295Z" />
+    <g id="cam-screw">
+      <circle r="15" cy="2" fill="#071415" opacity=".65" />
+      <circle r="14" fill="url(#cam-gold)" stroke="#fbe8b4" />
+      <circle r="11.5" fill="#4c5156" />
+      <circle r="10" cy="-1" fill="url(#cam-steel)" stroke="#929da6" />
+      <path d="M-6 -2H-2V-6H2V-2H6V2H2V6H-2V2H-6Z" transform="translate(0 -1) rotate(32)" fill="#29333e" stroke="#818b90" stroke-width=".6" />
+    </g>
+    <g id="cam-cap">
+      <rect x="-7" y="-3" width="14" height="7" rx="1" fill="url(#cam-steel)" stroke="#082121" stroke-width=".6" />
+      <rect x="-4" y="-3" width="8" height="7" rx=".7" fill="#b69367" stroke="#6a5229" stroke-width=".6" />
+      <path d="M-3 -1.5H3" stroke="#ead0a7" />
+    </g>
+    <g id="cam-bulb">
+      <circle cy="1.1" r="12.7" fill="#090b0e" stroke="#40464c" />
+      <circle r="10.6" fill="url(#cam-steel)" />
+      <circle r="9.2" fill="url(#cam-ir)" stroke="#3d424f" />
+      <circle r="5.5" fill="#414355" stroke="#aaa6ba" stroke-width=".7" />
+      <path d="M-7 -3L-5 -5L6 5L5 7Z" fill="#afa5bc" opacity=".54" />
+      <circle r="3" fill="#382639" stroke="#8b697e" />
+      <ellipse cx="-3.5" cy="-5.6" rx="3.5" ry="1.6" transform="rotate(-29)" fill="white" opacity=".72" />
+    </g>
+    <g id="cam-led">
+      <rect x="-13" y="-6.5" width="26" height="13" rx="2" fill="#12332e" stroke="#e2ead9" />
+      <rect x="-10" y="-4.5" width="20" height="9" rx="1" fill="url(#cam-steel)" />
+    </g>
+  </defs>
+
+  <!-- Cast back shell, inner recess and gasket. -->
+  <rect x="5" y="12" width="510" height="349" rx="68" fill="url(#cam-shade)" stroke="#192026" stroke-width="2" />
+  <rect x="5" y="4" width="510" height="349" rx="68" fill="url(#cam-alloy)" stroke="#e9eff1" stroke-width="1.5" />
+  <rect x="13" y="12" width="494" height="333" rx="60" fill="none" stroke="#5e6971" stroke-width="3" />
+  <rect x="19" y="18" width="482" height="321" rx="54" fill="url(#cam-shade)" stroke="#f1f4f7" stroke-width="1.5" />
+  <rect x="31" y="31" width="458" height="298" rx="44" fill="#354349" stroke="#253339" stroke-width="2" />
+  {[30, 490].map((x) => [101, 147, 193, 239].map((y) => (
+    <g transform={`translate(${x} ${y})`}>
+      <rect x="-6" width="12" height="23" rx="2" fill="url(#cam-shade)" />
+      <rect x="-6" width="12" height="5" rx="1" fill="#c1cbd0" />
+    </g>
+  )))}
+  <use href="#cam-card" y="5" fill="#8c8257" stroke="#18221e" stroke-width="1.5" />
+  <use href="#cam-card" class="pcb" />
+  <use href="#cam-card" fill="url(#cam-surface)" stroke="#68a799" stroke-width="1.6" />
+  <g class="traces">
+    {range(5).map((i) => (
+      <path d={`M354 ${121 + i * 8}H${294 - i * 5}l-27 -27H175`} />
+    ))}
+    {range(5).map((i) => (
+      <path d={`M${337 + i * 9} 112V${78 + i * 5}L${312 + i * 9} ${53 + i * 5}H204`} />
+    ))}
+    {range(4).map((i) => (
+      <path d={`M${contactX(i)} 265V244L${332 + i * 12} ${201 + 4 * i}V165`} />
+    ))}
+    <path d="M451 91V129L431 149V180L408 203H385L362 226M390 224L428 186V122L442 108V83H407L393 97V139M447 249V235L431 219H412L388 195V169M54 207V234L100 280H172L201 251V236M60 207V232L102 274H168L196 246V225M77 137V82L106 53H171M106 86L124 68H185" />
   </g>
-  <text x="400" y="34" text-anchor="end" class="silk">hwdojo-cam rev B</text>
+  {vias.map(([x, y]) => <circle cx={x} cy={y} r="2" fill="#0a3226" stroke="#70ad8b" stroke-width="1.2" />)}
+  {passives.map(([x, y]) => <use href="#cam-cap" x={x} y={y} />)}
+  {[[68, 70], [451, 70], [451, 294], [68, 294]].map(([x, y]) => <use href="#cam-screw" x={x} y={y} />)}
+
+  <!-- Three-way board connector with the harness tucked back under the rim. -->
+  {['#161b1f', '#d5d3bd', '#c54132'].map((wire, i) => (
+    <g transform={`translate(${i * 16})`}>
+      <path d={`M318 61C318 ${38 - i * 8} 284 ${39 - i * 6} ${233 - i * 16} ${41 - i * 8}`} fill="none" stroke="#14171a" stroke-width="10" />
+      <path d={`M318 61C318 ${38 - i * 8} 284 ${39 - i * 6} ${233 - i * 16} ${41 - i * 8}`} fill="none" stroke={wire} stroke-width="8" />
+      <path d={`M317 60C317 ${36 - i * 8} 284 ${37 - i * 6} ${233 - i * 16} ${39 - i * 8}`} fill="none" stroke="#fff" stroke-width="1.4" stroke-opacity=".38" />
+    </g>
+  ))}
+  <rect x="216" y="21" width="24" height="28" rx="3" fill="url(#cam-ink)" />
+  <rect x="303" y="51" width="62" height="32" rx="2" fill="#c8c5b3" stroke="#253530" />
+  <rect x="303" y="49" width="62" height="28" rx="2" fill="#f0ebd9" stroke="#928e7d" />
+  <rect x="310" y="50" width="48" height="20" fill="#bfb9a6" />
+  {range(3).map((i) => (
+    <g transform={`translate(${318 + 16 * i} 51)`}>
+      <path d="M-6 0H6V15H-6Z" fill="#f4f1e6" />
+      <rect x="-3.5" y="3" width="7" height="6" fill="url(#cam-steel)" stroke="#6d716c" />
+      <rect x="-3" y="26" width="6" height="12" rx="1" fill="url(#cam-steel)" />
+    </g>
+  ))}
+  <g transform="translate(417 62)">
+    <use href="#cam-led" />
+    <rect x="-6" y="-4.5" width="12" height="9" rx="1" class="power-led" />
+    <text x="-18" y="4" text-anchor="end" class="silk small">ON</text>
+  </g>
+  <g transform="translate(417 87)">
+    <use href="#cam-led" />
+    <rect x="-6" y="-4.5" width="12" height="9" rx="1" class="serial-led" />
+    <text x="-18" y="4" text-anchor="end" class="silk small">ACT</text>
+  </g>
+
+  <!-- The processor and external serial flash have different lead pitches. -->
+  <g transform="translate(348 147)">
+    {range(4).map((side) => (
+      <g transform={`rotate(${90 * side})`}>
+        {range(8).map((i) => (
+          <rect x={-29.8 + 8 * i} y="-50" width="4.8" height="17" rx="1.2" fill="url(#cam-steel)" stroke="#677679" stroke-width=".6" />
+        ))}
+      </g>
+    ))}
+    <rect x="-38" y="-36" width="77" height="77" rx="3" class="chip" />
+    <path d="M-38 -31L-31 -38H38V37H-38Z" fill="url(#cam-ink)" stroke="#101519" stroke-width="2" />
+    <circle cx="-26" cy="-26" r="4" fill="#1b1e23" stroke="#51575d" />
+    <text y="-2" class="chip-label">ATmega</text>
+    <text y="15" class="chip-label">328P</text>
+  </g>
+  <g transform="translate(429 163)">
+    {range(4).map((i) => (
+      <rect x={-18 + i * 10} y="-28" width="6" height="56" rx="1.6" fill="url(#cam-steel)" stroke="#46514f" stroke-width=".8" />
+    ))}
+    <rect x="-23" y="-17" width="46" height="36" rx="2" class="chip" />
+    <rect x="-22" y="-17" width="44" height="32" rx="1.5" fill="url(#cam-ink)" stroke="#14171c" />
+    <circle cx="-16" cy="-11" r="2" fill="#131a21" />
+    <text y="4" class="chip-label small">SPI</text>
+  </g>
+  <!-- Folded flat-flex tail and locking bar. -->
+  <path d="M209 179H261L303 197H336V226H291L255 211H209Z" fill="#c36c12" stroke="#7a420d" stroke-width="2" />
+  {range(7).map((i) => (
+    <path d={`M215 ${183 + i * 4}H260L299 ${200 + i * 4}H333`} stroke="#efb54d" stroke-width="1.4" fill="none" />
+  ))}
+  <path d="M254 182L266 184L302 197H312L299 226H291L248 209Z" fill="#ffd390" opacity=".26" />
+  <rect x="328" y="195" width="20" height="34" rx="2" fill="url(#cam-steel)" stroke="#243937" />
+  <rect x="325" y="198" width="9" height="28" rx="2" fill="url(#cam-ink)" />
+  {range(6).map((i) => <rect x="347" y={200 + i * 4.4} width="6" height="2.5" fill="url(#cam-steel)" />)}
+
+  <!-- Lens barrel, unlit IR emitters and optical stack. -->
+  <g transform="translate(158 166) scale(.973)">
+    <circle r="113" cy="5" fill="#071718" opacity=".62" />
+    <circle r="112" fill="url(#cam-ink)" stroke="url(#cam-steel)" stroke-width="2" />
+    <circle r="107" class="lens-ring" stroke="#0a1017" stroke-width="3" />
+    <circle r="104" fill="#20232a" stroke="#50545b" stroke-width="1.5" />
+    {range(16).map((i) => (
+      <use href="#cam-bulb" transform={`rotate(${22.5 * i}) translate(0 -89) rotate(${-22.5 * i})`} />
+    ))}
+    <circle r="74" fill="#060a0c" stroke="#656f71" />
+    <circle r="70" fill="url(#cam-ink)" stroke="#13171b" stroke-width="2" />
+    <circle r="66" fill="none" stroke="#080b10" stroke-width="7.5" stroke-dasharray="3 3.48" />
+    <circle r="61" fill="#101721" stroke="#56606c" stroke-width="1.3" />
+    <circle r="57" fill="url(#cam-ink)" stroke="#010406" stroke-width="3" />
+    <circle r="52" fill="#0c1119" stroke="#525b65" stroke-width="1.5" />
+    <circle r="47" class="lens" />
+    <circle r="36" fill="#060a11" stroke="#475778" stroke-width="1.2" />
+    {range(8).map((i) => (
+      <path transform={`rotate(${45 * i})`} d="M-6 -33Q12 -37 27 -20L6 -14H-6L-14 -6Z" fill="#1b2736" stroke="#080d18" stroke-width="1" />
+    ))}
+    <circle r="14" fill="#04060c" />
+    <circle r="44" fill="url(#cam-coating)" />
+    <path d="M-36 -18Q-17 -50 13 -37Q-15 -39 -29 -14Z" fill="#b7f2ff" opacity=".45" />
+    <ellipse cx="-20" cy="-21" rx="8.5" ry="4" transform="rotate(-39 -20 -21)" fill="#e4fcff" opacity=".88" />
+    <circle cx="-12" cy="-12" r="3.4" fill="#a4f3ff" opacity=".67" />
+    <path d="M13 38Q37 29 39 7Q28 22 13 22Z" fill="#7d70c2" opacity=".42" />
+    <circle cx="20" cy="16" r="5" fill="#96bcf4" opacity=".24" />
+  </g>
+
+  <text x="94" y="300" class="silk" font-size="15" letter-spacing=".3">hwdojo-cam</text>
+  <text x="95" y="314" class="silk" font-size="10" letter-spacing="1.3">REV B</text>
+  <rect x="222" y="239" width="214" height="75" rx="7" fill="#113e32" stroke="#abc7ae" stroke-width="1.6" />
+  <g role="group" aria-label="Test pads" data-pads>
+    {pads.map((pad, i) => (
+      <g class="pad" data-pad={pad.id} role="button" tabindex={i === 0 ? 0 : -1}
+        transform={`translate(${contactX(i)} 267)`} aria-label={`${pad.id}, pad, not connected`}>
+        <rect x="-25" y="-25" width="50" height="70" fill="transparent" />
+        <circle r="20" fill="#102520" stroke="#a9b9a3" stroke-width="1.2" />
+        <circle r="16" class="pad-copper" />
+        <circle r="6.7" fill="#3b2c1a" stroke="#f7df9d" stroke-width="1.5" />
+        <circle r="4.6" fill="#090f10" />
+        <text y="40" text-anchor="middle" class="silk" font-size="18">{pad.id}</text>
+      </g>
+    ))}
+  </g>
 </svg>
 
 <style>
   .board-cam {
-    inline-size: min(100%, 34rem);
+    display: block;
+    inline-size: 100%;
     block-size: auto;
+    font-family: Arial, Helvetica, sans-serif;
   }
-  .pcb {
-    fill: #1e5a46;
+  .pcb { fill: #1e5a46; }
+  .traces {
+    fill: none;
+    stroke: #083c31;
+    stroke-width: 2.3;
+    opacity: .62;
   }
-  .lens-ring {
-    fill: #2a2c31;
-  }
-  .lens {
-    fill: #0d1b2a;
-    stroke: #3e5a7a;
-    stroke-width: 3;
-  }
-  .chip {
-    fill: #1b1c1f;
-  }
+  .lens-ring { fill: #2a2c31; }
+  .lens { fill: url(#cam-glass); stroke: #3e5a7a; stroke-width: 2; }
+  .chip { fill: #1b1c1f; }
   .chip-label {
-    fill: #c9cbd1;
-    font: 11px ui-monospace, monospace;
+    fill: #d0d4da;
+    font: 13px var(--font-mono, ui-monospace, monospace);
+    text-anchor: middle;
   }
-  .small {
-    font-size: 9px;
-  }
-  .silk {
-    fill: #f4f1e6;
-    font: 11px ui-monospace, monospace;
-  }
-  .pad {
-    cursor: pointer;
-    outline: none;
-  }
+  .small { font-size: 12px; }
+  .silk { fill: #f4f1e6; font-weight: 700; }
+  .pad { cursor: pointer; outline: none; }
+  .pad-copper ~ * { pointer-events: none; }
   .pad-copper {
-    fill: #c8a15a;
-    stroke: #f4f1e6;
+    fill: url(#cam-gold);
+    stroke: #f4e6be;
     stroke-width: 1.5;
   }
   .pad:focus-visible .pad-copper,
   .pad[data-drop='true'] .pad-copper {
-    stroke: #7d96f7;
-    stroke-width: 4;
+    stroke: #98c5ff;
+    stroke-width: 5;
   }
-  .pad[data-connected='true'] .pad-copper {
-    fill: #e8c27a;
+  .pad[data-connected='true'] .pad-copper { fill: #ffe28d; }
+  .power-led { fill: #23553b; }
+  .serial-led { fill: #724c21; }
+  [data-powered='true'] .power-led {
+    fill: #77ff9c;
+    filter: drop-shadow(0 0 5px #61ee93);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-serial-active='true'] .serial-led {
+      fill: #ffe694;
+      filter: drop-shadow(0 0 5px #ffad46);
+    }
   }
 </style>
