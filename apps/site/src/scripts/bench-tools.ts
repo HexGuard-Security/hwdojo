@@ -74,37 +74,63 @@ export function setUpTools(opts: {
   }
 
   // ---- Dragging a lead handle onto a pad. ----
-  let dragLine: SVGLineElement | null = null;
+  let dragLine: SVGPathElement | null = null;
+  let activePointer: number | null = null;
+  const deskMeter = document.querySelector<SVGTextElement>('[data-desk-meter]');
   const centre = (el: Element) => {
     const r = el.getBoundingClientRect();
-    const box = boardArea?.getBoundingClientRect();
+    const box = wires?.getBoundingClientRect();
     return { x: r.left + r.width / 2 - (box?.left ?? 0), y: r.top + r.height / 2 - (box?.top ?? 0) };
   };
   const padAt = (x: number, y: number) => document.elementsFromPoint(x, y).map((el) => el.closest<SVGGElement>('[data-pad]')).find(Boolean) ?? null;
+  const tip = (handle: Element) => {
+    const probe = handle.querySelector('[data-tip]');
+    const point = centre(probe ?? handle);
+    if (probe) point.y -= probe.getBoundingClientRect().height / 2 - 2;
+    return point;
+  };
+  const cable = (handle: Element) => {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('stroke', handle.getAttribute('data-colour') ?? 'var(--wire)');
+    return path;
+  };
+  const route = (path: SVGPathElement, a: { x: number; y: number }, b: { x: number; y: number }) => {
+    const bend = Math.min(110, Math.max(18, Math.abs(a.y - b.y) * .48));
+    path.setAttribute('d', `M${a.x} ${a.y} C${a.x} ${a.y - bend}, ${b.x} ${b.y + bend}, ${b.x} ${b.y}`);
+  };
+  const cancelDrag = () => {
+    dragLine?.remove();
+    dragLine = null;
+    activePointer = null;
+    for (const p of pads) p.dataset.drop = 'false';
+  };
   for (const handle of document.querySelectorAll<HTMLButtonElement>('[data-lead-handle]')) {
     handle.addEventListener('pointerdown', (e) => {
-      if (!wires) return;
+      if (!wires || activePointer !== null || e.button !== 0) return;
       handle.setPointerCapture(e.pointerId);
-      const from = centre(handle);
-      dragLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      dragLine.setAttribute('x1', String(from.x));
-      dragLine.setAttribute('y1', String(from.y));
-      dragLine.setAttribute('x2', String(from.x));
-      dragLine.setAttribute('y2', String(from.y));
+      activePointer = e.pointerId;
+      const from = tip(handle);
+      dragLine = cable(handle);
+      dragLine.setAttribute('d', `M${from.x} ${from.y}`);
       dragLine.classList.add('dragging');
       wires.append(dragLine);
     });
     handle.addEventListener('pointermove', (e) => {
-      if (!dragLine) return;
-      const box = boardArea?.getBoundingClientRect();
-      dragLine.setAttribute('x2', String(e.clientX - (box?.left ?? 0)));
-      dragLine.setAttribute('y2', String(e.clientY - (box?.top ?? 0)));
-      for (const p of pads) p.dataset.drop = String(p === padAt(e.clientX, e.clientY));
+      if (!dragLine || e.pointerId !== activePointer || !wires) return;
+      const box = wires.getBoundingClientRect();
+      const pad = padAt(e.clientX, e.clientY);
+      route(dragLine, tip(handle), pad ? centre(pad) : { x: e.clientX - box.left, y: e.clientY - box.top });
+      for (const p of pads) p.dataset.drop = String(p === pad);
+    });
+    handle.addEventListener('lostpointercapture', (e) => {
+      if (e.pointerId === activePointer) cancelDrag();
+    });
+    handle.addEventListener('pointercancel', (e) => {
+      if (e.pointerId === activePointer) cancelDrag();
     });
     handle.addEventListener('pointerup', (e) => {
-      dragLine?.remove();
-      dragLine = null;
-      for (const p of pads) p.dataset.drop = 'false';
+      if (e.pointerId !== activePointer) return;
+      cancelDrag();
       const pad = padAt(e.clientX, e.clientY);
       const [tool, lead] = (handle.dataset.leadHandle ?? '').split(':');
       if (pad && tool && lead) send({ type: 'attach', tool, lead, pad: pad.dataset.pad ?? null });
@@ -130,22 +156,31 @@ export function setUpTools(opts: {
 
   const redraw = () => {
     if (!wires) return;
-    for (const line of wires.querySelectorAll('line:not(.dragging)')) line.remove();
+    for (const line of wires.querySelectorAll('path:not(.dragging), circle')) line.remove();
     for (const [key, pad] of wiring) {
       const handle = document.querySelector(`[data-lead-handle="${key}"]`);
       const target = pads.find((p) => p.dataset.pad === pad);
       if (!handle || !target) continue;
-      const a = centre(handle);
+      const a = tip(handle);
       const b = centre(target);
-      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      line.setAttribute('x1', String(a.x));
-      line.setAttribute('y1', String(a.y));
-      line.setAttribute('x2', String(b.x));
-      line.setAttribute('y2', String(b.y));
-      wires.append(line);
+      const line = cable(handle);
+      route(line, a, b);
+      const contact = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      contact.setAttribute('cx', String(b.x));
+      contact.setAttribute('cy', String(b.y));
+      contact.setAttribute('r', '4');
+      contact.setAttribute('fill', handle.getAttribute('data-colour') ?? 'var(--wire)');
+      contact.setAttribute('stroke', '#e3e9ed');
+      contact.setAttribute('stroke-width', '1.5');
+      wires.append(line, contact);
     }
   };
   window.addEventListener('resize', redraw);
+  if (boardArea && typeof ResizeObserver !== 'undefined') {
+    const observer = new ResizeObserver(redraw);
+    observer.observe(boardArea);
+    for (const el of boardArea.querySelectorAll('[data-board], [data-dock], [data-lead-handle]')) observer.observe(el);
+  }
 
   const refreshWiring = () => {
     for (const pad of pads) {
@@ -332,6 +367,7 @@ export function setUpTools(opts: {
           const reading = e.volts === null ? t('tools.meterNoRef') : t('tools.meterVolts', { volts: e.volts.toFixed(2) });
           const el = document.querySelector<HTMLElement>('[data-meter-reading]');
           if (el) el.textContent = reading;
+          if (deskMeter) deskMeter.textContent = e.volts === null ? '— V' : `${e.volts.toFixed(2)} V`;
           announce(t('tools.meterAnnounce', { reading }));
         } else if (e.type === 'capture') {
           showCapture(e);
@@ -340,7 +376,9 @@ export function setUpTools(opts: {
       if (rewired) refreshWiring();
     },
     reset() {
+      cancelDrag();
       wiring.clear();
+      if (deskMeter) deskMeter.textContent = '— V';
       refreshWiring();
       const reading = document.querySelector<HTMLElement>('[data-meter-reading]');
       if (reading) reading.textContent = t('tools.meterIdle');

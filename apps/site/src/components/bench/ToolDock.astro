@@ -1,6 +1,14 @@
 ---
 import { TOOLS } from '@hwdojo/bench';
 import { t } from '@hwdojo/shared';
+import Instrument from './Instrument.astro';
+
+const colours = ['#e84d4d', '#379cfa', '#edab24', '#28b889', '#a57bea', '#ef7f36', '#34bed0'];
+const leadColour = (id: string, lead: string, index: number) => {
+  if (/^(gnd|ground|com|black|negative|-)$/i.test(lead)) return '#273441';
+  if (id === 'multimeter' || /^(vcc|vdd|red|positive|\+)$/i.test(lead)) return '#e83e43';
+  return colours[index % colours.length] ?? '#379cfa';
+};
 /** Lead handles under the board: drag one onto a pad to clip it on. (The inspector menus do the same by keyboard.) */
 interface Props {
   tools: string[];
@@ -12,12 +20,35 @@ const { tools } = Astro.props;
   {
     tools.map((id) => (
       <div class="dock-tool">
+        <div class="connectors">
+          {TOOLS[id]?.leads.map((lead, index) => (
+            <button class="lead" type="button" data-lead-handle={`${id}:${lead}`} data-colour={leadColour(id, lead, index)} style={`--lead-colour:${leadColour(id, lead, index)}`} aria-describedby="dock-help" tabindex="-1">
+              <svg viewBox="0 0 24 38" aria-hidden="true" focusable="false" data-tip>
+                {id === 'multimeter' ? (
+                  <g>
+                    <path d="M12 1v12" stroke="#9baebc" stroke-width="3" />
+                    <path d="M12 1v11" stroke="#eef6fb" />
+                    <path d="M9 10h6l2 9v14H7V19Z" fill="var(--lead-colour)" stroke="#1d2933" />
+                    <rect x="3" y="16" width="18" height="4" rx="2" fill="var(--lead-colour)" stroke="#24313b" />
+                    <path d="M9 22v8" stroke="#fff" opacity=".45" stroke-width="2" />
+                    <path d="M12 33v5" stroke="var(--lead-colour)" stroke-width="5" />
+                  </g>
+                ) : (
+                  <g>
+                    <path d="M12 15V4q0-4 4-2l2 3" fill="none" stroke="#9caeb8" stroke-width="2.5" />
+                    <rect x="7" y="10" width="10" height="23" rx="3" fill="var(--lead-colour)" stroke="#1e2a35" />
+                    <rect x="3" y="15" width="18" height="5" rx="2" fill="var(--lead-colour)" stroke="#24313b" />
+                    <path d="M10 22v8" stroke="#fff" opacity=".5" />
+                    <path d="M12 33v5" stroke="var(--lead-colour)" stroke-width="4" />
+                  </g>
+                )}
+              </svg>
+              <span>{lead}</span>
+            </button>
+          ))}
+        </div>
+        <Instrument id={id} leads={[...(TOOLS[id]?.leads ?? [])]} />
         <span class="dock-name">{TOOLS[id]?.name}</span>
-        {TOOLS[id]?.leads.map((lead) => (
-          <button class="lead" type="button" data-lead-handle={`${id}:${lead}`} aria-describedby="dock-help" tabindex="-1">
-            {lead}
-          </button>
-        ))}
       </div>
     ))
   }
@@ -28,35 +59,65 @@ const { tools } = Astro.props;
   .dock {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.75rem;
+    gap: 0.75rem 1rem;
     justify-content: center;
+    align-items: start;
+    inline-size: 100%;
+    min-inline-size: 0;
   }
   .dock-tool {
+    display: grid;
+    justify-items: center;
+    gap: 0.125rem;
+    flex: 0 1 12rem;
+    min-inline-size: 0;
+    font-size: var(--text-xs);
+    text-align: center;
+  }
+  .connectors {
     display: flex;
-    gap: 0.375rem;
-    align-items: center;
-    padding: 0.375rem 0.5rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-m);
-    background: var(--surface);
-    font-size: var(--text-s);
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.18rem;
+    max-inline-size: 100%;
   }
   .dock-name {
     font-weight: 600;
   }
   .lead {
-    min-block-size: 2rem;
-    padding: 0 0.5rem;
-    border: 1px solid var(--muted);
-    border-radius: var(--radius-l);
-    background: var(--bg);
+    display: grid;
+    justify-items: center;
+    min-inline-size: 1.9rem;
+    min-block-size: 2.75rem;
+    padding: 0 0.125rem 0.125rem;
+    border: 1px solid transparent;
+    border-radius: 0.35rem;
+    background: transparent;
     color: var(--fg);
-    font: var(--text-xs) var(--font-mono);
+    font: 600 0.6875rem var(--font-mono);
     cursor: grab;
     touch-action: none;
+    user-select: none;
+  }
+  .lead svg {
+    inline-size: 1.3rem;
+    block-size: 2rem;
+    filter: drop-shadow(0 2px 1px rgb(0 0 0 / .3));
+  }
+  .lead:hover {
+    background: var(--surface);
+    border-color: var(--lead-colour);
+  }
+  .lead:active {
+    cursor: grabbing;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .lead svg { transition: transform 140ms ease; }
+    .lead:hover svg { transform: translateY(-3px); }
   }
   .lead[data-attached='true'] {
-    border-color: var(--accent);
-    color: var(--accent);
+    border-color: var(--lead-colour);
+    background: var(--surface);
+    box-shadow: inset 0 -2px var(--lead-colour);
   }
 </style>

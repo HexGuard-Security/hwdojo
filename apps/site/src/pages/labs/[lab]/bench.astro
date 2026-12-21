@@ -427,7 +427,7 @@ const flagMessages = Object.fromEntries(
   }
   .stage {
     display: grid;
-    grid-template-rows: minmax(0, 1fr) minmax(11rem, 40%);
+    grid-template-rows: minmax(0, 1fr) minmax(11rem, 34%);
     padding: 0;
     border-inline-end: 1px solid var(--line);
   }
@@ -435,11 +435,18 @@ const flagMessages = Object.fromEntries(
     position: relative;
     display: grid;
     place-items: center;
-    padding: 1.25rem;
-    /* The board lies on the mat. */
+    padding: 1rem;
+    min-inline-size: 0;
+    min-block-size: 0;
+    overflow: auto;
+    align-items: safe center;
     background:
-      radial-gradient(circle, var(--mat-dot) 1.2px, transparent 1.6px) 0 0 / 22px 22px,
+      radial-gradient(ellipse at 50% 30%, transparent 35%, rgb(15 36 48 / .09)),
+      linear-gradient(color-mix(in srgb, var(--mat-dot) 30%, transparent) 1px, transparent 1px) 0 0 / 100px 100px,
+      linear-gradient(90deg, color-mix(in srgb, var(--mat-dot) 30%, transparent) 1px, transparent 1px) 0 0 / 100px 100px,
+      radial-gradient(circle, var(--mat-dot) 1px, transparent 1.3px) 0 0 / 20px 20px,
       var(--bg);
+    box-shadow: inset 0 0 22px rgb(7 25 35 / .1);
   }
   .board-stack :global(svg[data-board]) {
     filter: drop-shadow(0 14px 18px rgb(10 30 40 / 0.28));
@@ -457,9 +464,14 @@ const flagMessages = Object.fromEntries(
   }
   .board-stack {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
-    gap: 1rem;
+    gap: 1.25rem;
     inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .board-stack :global([data-dock]) {
+    padding-block: 0.25rem 0.5rem;
   }
   .wires {
     position: absolute;
@@ -469,15 +481,24 @@ const flagMessages = Object.fromEntries(
     pointer-events: none;
     overflow: visible;
   }
-  /* Yellow jumper leads, edged dark so they read on the pale mat as well as on black. */
-  .wires :global(line) {
-    stroke: var(--wire);
+  .wires :global(path) {
+    fill: none;
     stroke-width: 3.5;
     stroke-linecap: round;
-    filter: drop-shadow(0 0 0.75px var(--wire-edge)) drop-shadow(0 0 0.75px var(--wire-edge)) drop-shadow(0 2px 2px rgb(0 0 0 / 0.35));
+    stroke-linejoin: round;
+    filter: drop-shadow(0 0 0.8px var(--wire-edge)) drop-shadow(0 2px 1.5px rgb(0 0 0 / .35));
   }
-  .wires :global(line.dragging) {
-    stroke-dasharray: 6 4;
+  .wires :global(path.dragging) {
+    stroke-dasharray: 7 4;
+    opacity: .9;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .wires :global(path.dragging) {
+      animation: lead-preview .65s linear infinite;
+    }
+    @keyframes lead-preview {
+      to { stroke-dashoffset: -22; }
+    }
   }
   .console-panel {
     display: grid;

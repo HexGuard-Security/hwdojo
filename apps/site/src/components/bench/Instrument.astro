@@ -1,0 +1,134 @@
+---
+interface Props {
+  id: string;
+  leads: string[];
+}
+const { id, leads } = Astro.props;
+const models: Record<string, [string, string]> = {
+  'uart-adapter': ['UART', '#147b82'],
+  'logic-analyzer': ['LOGIC', '#33475d'],
+  'swd-probe': ['SWD', '#3658a0'],
+  'spi-programmer': ['SPI', '#733b83'],
+  'i2c-adapter': ['I²C', '#167454'],
+  'can-adapter': ['CAN', '#9b492e'],
+};
+const [label, colour] = models[id] ?? [id, '#36576b'];
+const metal = `metal-${id}`;
+const finish = `finish-${id}`;
+const meter = id === 'multimeter';
+const analyzer = id === 'logic-analyzer';
+---
+<svg class="instrument" viewBox="0 0 200 112" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id={metal} x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#85929e" />
+      <stop offset=".24" stop-color="#f5fafc" />
+      <stop offset=".64" stop-color="#c2ccd3" />
+      <stop offset="1" stop-color="#778591" />
+    </linearGradient>
+    <linearGradient id={finish} x1="0" x2=".8" y1="0" y2="1">
+      <stop stop-color="#fff" stop-opacity=".22" />
+      <stop offset=".5" stop-color="#fff" stop-opacity="0" />
+      <stop offset="1" stop-color="#000" stop-opacity=".25" />
+    </linearGradient>
+  </defs>
+  {meter ? (
+    <g>
+      <rect x="9" y="8" width="182" height="100" rx="15" fill="#a05c0d" />
+      <rect x="9" y="4" width="182" height="100" rx="15" fill="#ffb72d" stroke="#e59a16" stroke-width="2" />
+      <rect x="16" y="10" width="168" height="88" rx="10" fill="#25303b" />
+      <rect x="23" y="19" width="94" height="43" rx="5" fill="#101a21" />
+      <rect x="26" y="22" width="88" height="37" rx="3" fill="#c8d9ae" />
+      <path d="M27 23H112L27 44Z" fill="#fff" opacity=".22" />
+      <text x="31" y="33" fill="#364633" font-size="8">DC</text>
+      <text x="109" y="51" text-anchor="end" font-size="19" font-weight="700" fill="#1c3023" data-desk-meter>— V</text>
+      <text x="150" y="22" fill="#ffcf60" text-anchor="middle" font-size="9">V⎓</text>
+      {Array.from({ length: 11 }, (_, i) => (
+        <path d="M150 25v4" transform={`rotate(${i * 27 - 135} 150 51)`} stroke="#c4ced5" stroke-width="1.4" />
+      ))}
+      <circle cx="150" cy="53" r="22" fill="#0e171f" />
+      <circle cx="150" cy="50" r="20" fill="#485562" stroke="#667787" />
+      <rect x="143" y="32" width="14" height="36" rx="5" fill="#202a33" stroke="#101a22" />
+      <path d="M150 33v9" stroke="#ffca46" stroke-width="3" />
+      <text x="26" y="76" fill="#f6f9fc" font-size="9" font-weight="700">HWDOJO</text>
+      <text x="26" y="88" fill="#a9bbc8" font-size="8">DMM-01</text>
+      {['#111820', '#e84241'].map((c, i) => (
+        <g transform={`translate(${91 + i * 25} 81)`}>
+          <circle r="10" fill={c} stroke="#98a4ab" />
+          <circle r="5" fill="#090f14" stroke="#c3c9cb" stroke-width="1.5" />
+        </g>
+      ))}
+      <rect x="9" y="4" width="182" height="100" rx="15" fill={`url(#${finish})`} />
+    </g>
+  ) : (
+    <g>
+      <rect x="32" y="14" width="157" height="88" rx={analyzer ? 12 : 6} fill="#15242d" />
+      <rect x="32" y="10" width="157" height="88" rx={analyzer ? 12 : 6} fill={colour} stroke="#162d38" />
+      <rect x="32" y="10" width="157" height="88" rx="7" fill={`url(#${finish})`} />
+      <rect x="6" y="35" width="36" height="38" rx="3" fill={`url(#${metal})`} stroke="#647682" />
+      <path d="M14 42h8v7h-8zM14 59h8v7h-8z" fill="#465762" />
+      <rect x="33" y="32" width="13" height="44" rx="2" fill="#27333e" />
+      <text x="53" y="27" fill="#fff" font-size="12" font-weight="700" letter-spacing="1">{label}</text>
+      <text x="176" y="26" fill="#d8eef0" font-size="8" text-anchor="end">HWDOJO</text>
+      {analyzer ? (
+        <g>
+          <rect x="52" y="32" width="121" height="43" rx="5" fill="#101e29" stroke="#688194" />
+          {[0, 1, 2].map((i) => (
+            <path d="M58 0h12v-6h15v6h16v-6h8v6h21v-6h14v6h21" transform={`translate(0 ${44 + i * 11})`} fill="none" stroke={['#63e3bf', '#efc553', '#78baff'][i]} stroke-width="2" />
+          ))}
+        </g>
+      ) : (
+        <g>
+          <path d="M47 42h17l10 10h14M47 49h13l11 11h18M47 66h20l7-7M113 43h15l8-8h28M113 54h24l9 9h25M92 68v15M105 68v15" fill="none" stroke="#b2ebcb" stroke-opacity=".46" stroke-width="1.6" />
+          {Array.from({ length: 7 }, (_, i) => (
+            <path d={`M${80 + i * 5} 34v8m0 23v8`} stroke="#d3dce0" stroke-width="2.5" />
+          ))}
+          <rect x="74" y="39" width="42" height="29" rx="3" fill="#17232b" stroke="#0a1219" />
+          <circle cx="79" cy="44" r="1.7" fill="#9daab4" />
+          <text x="95" y="57" fill="#a0b1bc" font-size="7" text-anchor="middle">{label}</text>
+          {id === 'can-adapter' ? (
+            <g>
+              <rect x="139" y="35" width="37" height="36" rx="3" fill="#46ac74" stroke="#165a42" />
+              {[148, 166].map((x) => (<g><circle cx={x} cy="48" r="7" fill={`url(#${metal})`} /><path d={`M${x - 4} 52l8-8`} stroke="#445560" stroke-width="2" /></g>))}
+              <path d="M142 60h12v8h-12zM161 60h12v8h-12z" fill="#183c31" />
+            </g>
+          ) : id === 'spi-programmer' ? (
+            <g>
+              <rect x="133" y="32" width="40" height="43" rx="3" fill="#172028" stroke="#a5b3bc" />
+              {[0, 1, 2, 3].map((i) => (<path d={`M137 ${39 + i * 9}h7m18 0h7`} stroke="#d5b667" stroke-width="4" />))}
+              <path d="M153 32v5" stroke="#e6e9ed" stroke-width="3" />
+            </g>
+          ) : (
+            <g>
+              <rect x="133" y="39" width="28" height="12" rx="6" fill={`url(#${metal})`} stroke="#65747d" />
+              {[130, 144, 158].map((x) => (<g><rect x={x} y="59" width="10" height="6" fill="#d3dce1" /><rect x={x + 2} y="59" width="6" height="6" fill="#303e48" /></g>))}
+            </g>
+          )}
+        </g>
+      )}
+      <circle class="link-led" cx="47" cy="85" r="4" fill="#294937" stroke="#0e2520" />
+      <text x="55" y="88" fill="#e8f4f6" font-size="7">LINK</text>
+      {leads.map((_, i) => (
+        <g transform={`translate(${82 + i * Math.min(15, 94 / Math.max(1, leads.length - 1))} 86)`}>
+          <rect x="-6" y="-6" width="12" height="12" rx="1.5" fill="#17222b" />
+          <rect x="-2.5" y="-2.5" width="5" height="5" fill="#edc46d" stroke="#ffdf91" />
+        </g>
+      ))}
+      {[40, 181].map((x) => (<circle cx={x} cy="18" r="3" fill="#263845" stroke="#a4bbc3" />))}
+    </g>
+  )}
+</svg>
+<style>
+  .instrument {
+    display: block;
+    inline-size: min(100%, 12rem);
+    block-size: auto;
+    filter: drop-shadow(0 4px 3px rgb(5 18 28 / .3));
+    font-family: var(--font-mono);
+    pointer-events: none;
+  }
+  :global(.dock-tool:has([data-attached='true'])) .link-led {
+    fill: #7dff9b;
+    filter: drop-shadow(0 0 3px #54ff98);
+  }
+</style>
