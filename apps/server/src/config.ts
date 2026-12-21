@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { january2027Directory } from './community/magazine.ts';
 import { mediaDirFor } from './content/media.ts';
 
 export type AppEnv = 'production' | 'staging' | 'test' | 'development';
@@ -25,7 +26,7 @@ export interface Config {
    * Its sign-in (plan 2): its own GitHub OAuth app (one app has one callback), and Google (the same client as
    * hwdojo's) only once hw101.me's callback address is added to it.
    */
-  hw101: { baseUrl: string; host: string; staticDir: string; github?: { clientId: string; clientSecret: string }; google: boolean };
+  hw101: { baseUrl: string; host: string; staticDir: string; january2027Dir?: string; github?: { clientId: string; clientSecret: string }; google: boolean };
   authSecret: string;
   google?: { clientId: string; clientSecret: string };
   github?: { clientId: string; clientSecret: string };
@@ -101,12 +102,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (transport !== 'sink' && !resendApiKey) throw new Error('RESEND_API_KEY is required unless MAIL_TRANSPORT=sink');
 
+  const staticDir = resolve(env.STATIC_DIR ?? resolve(import.meta.dirname, '../../site/dist'));
+  const hw101 = hw101Settings(env, appEnv);
+  const january2027Dir = january2027Directory(env, [staticDir, hw101.staticDir]);
+  if (january2027Dir) hw101.january2027Dir = january2027Dir;
+
   return {
     appEnv,
     port: Number(env.PORT ?? 4173),
     host: env.HOST ?? '127.0.0.1',
     databaseUrl: required(env, 'DATABASE_URL'),
-    staticDir: resolve(env.STATIC_DIR ?? resolve(import.meta.dirname, '../../site/dist')),
+    staticDir,
     serverManifest: resolve(env.SERVER_MANIFEST ?? resolve(import.meta.dirname, '../../../build/server-manifest.json')),
     contentDir: resolve(env.CONTENT_DIR ?? resolve(import.meta.dirname, '../../../content')),
     mediaDir: mediaDirFor(env),
@@ -114,7 +120,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ...(env.MARKETING_RESEND_API_KEY ? { marketing: { resendApiKey: env.MARKETING_RESEND_API_KEY, ...(env.MARKETING_RESEND_WEBHOOK_SECRET ? { webhookSecret: env.MARKETING_RESEND_WEBHOOK_SECRET } : {}) } } : {}),
     ...(appEnv === 'test' && env.CONTENT_LOCK_QUIET_MS ? { lockQuietMs: Number(env.CONTENT_LOCK_QUIET_MS) } : {}),
     baseUrl: env.BASE_URL ?? `http://127.0.0.1:${env.PORT ?? 4173}`,
-    hw101: hw101Settings(env, appEnv),
+    hw101,
     authSecret: deployed ? required(env, 'AUTH_SECRET') : (env.AUTH_SECRET ?? 'development-only-secret-not-for-deploys-000'),
     ...(google ? { google } : {}),
     ...(github ? { github } : {}),

@@ -319,6 +319,7 @@ export async function createServices(
     },
     community: communityRoutes({
       origin: config.hw101.baseUrl,
+      ...(config.hw101.january2027Dir ? { january2027Dir: config.hw101.january2027Dir } : {}),
       providers: [...(config.hw101.google && config.google ? (['google'] as const) : []), ...(config.hw101.github ? (['github'] as const) : [])],
       mfa,
       rawSessionOf: hw101RawSessionOf,

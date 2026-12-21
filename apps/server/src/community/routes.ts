@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { codeOf, mfaStatus } from '../account/routes.ts';
 import type { TurnstileVerifier } from '../auth/turnstile.ts';
+import { january2027Download } from './magazine.ts';
 import type { Community } from './service.ts';
 import type { Forum } from './forum.ts';
 import type { ForumPages } from './forum-pages.ts';
@@ -20,6 +21,8 @@ export interface CommunityRouteDeps {
   /** hw101.me's session as Better Auth returns it, pending two-step sign-in included. */
   rawSessionOf(request: Request): Promise<RawSession | null>;
   community: Community;
+  /** Private files for January's issue, only when the server opts in. */
+  january2027Dir?: string;
   turnstile: TurnstileVerifier;
   /** Milliseconds now, for the per-Account write limit. */
   now(): number;
@@ -88,7 +91,7 @@ const editBody = z.object({ displayName: name().optional(), bio: text(280).optio
 const fieldsOf = (error: z.ZodError) => [...new Set(error.issues.map((i) => String(i.path[0])))];
 
 /** /api/community on hw101.me (plan 2): sign-in options, the second step of signing in, and Members. */
-export function communityRoutes({ origin, providers, mfa, rawSessionOf, community, turnstile, now, forum, forumPages, forumImages, notifications, email }: CommunityRouteDeps) {
+export function communityRoutes({ origin, providers, mfa, rawSessionOf, community, january2027Dir, turnstile, now, forum, forumPages, forumImages, notifications, email }: CommunityRouteDeps) {
   const app = new Hono();
   // Before the Origin check: a mail client's one-click unsubscribe has none (email-routes.ts).
   if (email) app.route('/email', email);
@@ -119,11 +122,15 @@ export function communityRoutes({ origin, providers, mfa, rawSessionOf, communit
   // Everything below is the signed-in Member's own: a session past two-step sign-in, on an Account that isn't disabled.
   const writes = new Map<string, number[]>();
   const members = new Hono<{ Variables: { userId: string } }>();
+  members.use('/magazine/*', async (c, next) => {
+    c.header('Cache-Control', 'private, no-store');
+    await next();
+  });
   members.use('*', async (c, next) => {
     const raw = await rawSessionOf(c.req.raw);
     if (!raw || raw.session.mfaPending) return c.json({ code: 'SIGN_IN_REQUIRED' }, 401);
     if ((raw.user as { banned?: boolean | null }).banned) return c.json({ code: 'DISABLED' }, 403);
-    if (c.req.method !== 'GET') {
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
       const since = now() - 60 * 60 * 1000;
       const recent = (writes.get(raw.user.id) ?? []).filter((t) => t > since);
       if (recent.length >= WRITES_PER_HOUR) return c.json({ code: 'TOO_MANY' }, 429);
@@ -134,6 +141,18 @@ export function communityRoutes({ origin, providers, mfa, rawSessionOf, communit
   });
 
   members.get('/me', async (c) => c.json({ member: await community.me(c.get('userId')) }));
+
+  members.get('/magazine/2027-01/:file', async (c) => {
+    if (!january2027Dir) return c.json({ code: 'NOT_FOUND' }, 404);
+    if (!(await community.me(c.get('userId')))) return c.json({ code: 'NOT_MEMBER' }, 403);
+    const file = await january2027Download(january2027Dir, c.req.param('file'), c.req.method === 'HEAD');
+    if (!file) return c.json({ code: 'NOT_FOUND' }, 404);
+    c.header('Content-Type', file.type);
+    c.header('Content-Length', String(file.size));
+    c.header('Content-Disposition', `attachment; filename="${file.name}"`);
+    return c.newResponse(file.body as ReadableStream<Uint8Array> | null);
+  });
+  members.all('/magazine/*', (c) => c.json({ code: 'NOT_FOUND' }, 404));
 
   members.post('/join', async (c) => {
     if (!(await turnstile(c.req.header('x-turnstile-token'), c.req.header('cf-connecting-ip')))) return c.json({ code: 'TURNSTILE_FAILED' }, 403);
