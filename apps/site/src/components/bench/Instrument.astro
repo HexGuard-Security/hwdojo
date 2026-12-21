@@ -5,6 +5,7 @@ interface Props {
   id: string;
   leads: string[];
   instance?: string;
+  initialReading?: string;
 }
 const { id, leads, instance = id } = Astro.props;
 const meter = id === 'multimeter';
@@ -104,7 +105,7 @@ const connector = (i: number) => 145 + (i - (leads.length - 1) / 2) * pitch;
         <text x="66" y="59" font-size="8.5">AUTO</text>
         <path d="M148 52h16v7h-16zM165 54h2v3h-2z" fill="none" stroke="#374c37" />
         <path d="M150 54h12v3h-12z" />
-        <text x="169" y="91" font-size="28" letter-spacing="-.65" text-anchor="end" data-desk-meter>— V</text>
+        <text x="169" y="91" font-size="28" letter-spacing="-.65" text-anchor="end" data-desk-meter>{Astro.props.initialReading ?? '— V'}</text>
       </g>
       <path d="M34 113H79M131 113H176" fill="none" stroke="#73808b" stroke-width="1.2" />
       <text x="105" y="119" font-size="13" font-weight="700" fill="#ffd04c" text-anchor="middle">V</text>
