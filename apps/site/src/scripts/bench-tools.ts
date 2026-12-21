@@ -1,4 +1,5 @@
 import type { BenchCommand, BenchEvent, Measurements } from '@hwdojo/bench';
+import { setUpLeads } from './bench-leads.ts';
 
 /**
  * The Tool side of the Bench page: lead menus and dragging, wires, pads with
@@ -20,8 +21,11 @@ export function setUpTools(opts: {
   const { send, announce, strings, toolNames } = opts;
   const t = (k: string, v: Record<string, string> = {}) => fill(strings[k] ?? k, v);
   const wiring = new Map<string, string | null>(); // "tool:lead" -> pad
-  const boardArea = document.querySelector<HTMLElement>('[data-board-area]');
-  const wires = document.querySelector<SVGSVGElement>('[data-wires]');
+  const deskMeter = document.querySelector<SVGTextElement>('[data-desk-meter]');
+  const deskBaud = document.querySelector<SVGTextElement>('[data-desk-baud]');
+  const deskWave = document.querySelector<SVGPolylineElement>('[data-desk-wave]');
+  const uart = document.querySelector<HTMLElement>('[data-instrument="uart-adapter"]');
+  let activityTimer: number | undefined;
   const statusList = document.querySelector<HTMLElement>('[data-status-list]');
   const pads = [...document.querySelectorAll<SVGGElement>('[data-pad]')];
 
@@ -51,14 +55,35 @@ export function setUpTools(opts: {
   });
 
   // ---- Lead menus and the baud setting: the keyboard path to everything. ----
-  for (const menu of document.querySelectorAll<HTMLSelectElement>('select[data-lead]')) {
+  const leads = setUpLeads(wiring, pads, send);
+  const menus = [...document.querySelectorAll<HTMLSelectElement>('select[data-lead]')];
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-inspect-tool]')) {
+    button.addEventListener('click', () => {
+      const menu = menus.find((el) => el.dataset.lead?.startsWith(`${button.dataset.inspectTool}:`));
+      const panel = menu?.closest('[role="tabpanel"]');
+      const tab = tabs.find((el) => el.getAttribute('aria-controls') === panel?.id);
+      if (!menu || !tab) return;
+      leads.cancel();
+      select(tab);
+      requestAnimationFrame(() => menu.focus());
+    });
+  }
+  for (const menu of menus) {
     menu.addEventListener('change', () => {
+      leads.cancel();
       const [tool, lead] = (menu.dataset.lead ?? '').split(':');
       if (tool && lead) send({ type: 'attach', tool, lead, pad: menu.value || null });
     });
   }
-  for (const menu of document.querySelectorAll<HTMLSelectElement>('select[data-setting]')) {
+  const settings = [...document.querySelectorAll<HTMLSelectElement>('select[data-setting]')];
+  const baud = settings.find((menu) => menu.dataset.setting === 'uart-adapter:baud');
+  const refreshBaud = () => {
+    if (deskBaud && baud) deskBaud.textContent = baud.value;
+  };
+  refreshBaud();
+  for (const menu of settings) {
     menu.addEventListener('change', () => {
+      if (menu === baud) refreshBaud();
       const [tool, key] = (menu.dataset.setting ?? '').split(':');
       if (tool && key) send({ type: 'set', tool, key, value: Number(menu.value) });
     });
@@ -71,70 +96,6 @@ export function setUpTools(opts: {
   // The I2C adapter's buttons type the same commands as its console.
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-i2c]')) {
     button.addEventListener('click', () => send({ type: 'tool-input', tool: 'i2c-adapter', text: button.dataset.i2c ?? '' }));
-  }
-
-  // ---- Dragging a lead handle onto a pad. ----
-  let dragLine: SVGPathElement | null = null;
-  let activePointer: number | null = null;
-  const deskMeter = document.querySelector<SVGTextElement>('[data-desk-meter]');
-  const centre = (el: Element) => {
-    const r = el.getBoundingClientRect();
-    const box = wires?.getBoundingClientRect();
-    return { x: r.left + r.width / 2 - (box?.left ?? 0), y: r.top + r.height / 2 - (box?.top ?? 0) };
-  };
-  const padAt = (x: number, y: number) => document.elementsFromPoint(x, y).map((el) => el.closest<SVGGElement>('[data-pad]')).find(Boolean) ?? null;
-  const tip = (handle: Element) => {
-    const probe = handle.querySelector('[data-tip]');
-    const point = centre(probe ?? handle);
-    if (probe) point.y -= probe.getBoundingClientRect().height / 2 - 2;
-    return point;
-  };
-  const cable = (handle: Element) => {
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('stroke', handle.getAttribute('data-colour') ?? 'var(--wire)');
-    return path;
-  };
-  const route = (path: SVGPathElement, a: { x: number; y: number }, b: { x: number; y: number }) => {
-    const bend = Math.min(110, Math.max(18, Math.abs(a.y - b.y) * .48));
-    path.setAttribute('d', `M${a.x} ${a.y} C${a.x} ${a.y - bend}, ${b.x} ${b.y + bend}, ${b.x} ${b.y}`);
-  };
-  const cancelDrag = () => {
-    dragLine?.remove();
-    dragLine = null;
-    activePointer = null;
-    for (const p of pads) p.dataset.drop = 'false';
-  };
-  for (const handle of document.querySelectorAll<HTMLButtonElement>('[data-lead-handle]')) {
-    handle.addEventListener('pointerdown', (e) => {
-      if (!wires || activePointer !== null || e.button !== 0) return;
-      handle.setPointerCapture(e.pointerId);
-      activePointer = e.pointerId;
-      const from = tip(handle);
-      dragLine = cable(handle);
-      dragLine.setAttribute('d', `M${from.x} ${from.y}`);
-      dragLine.classList.add('dragging');
-      wires.append(dragLine);
-    });
-    handle.addEventListener('pointermove', (e) => {
-      if (!dragLine || e.pointerId !== activePointer || !wires) return;
-      const box = wires.getBoundingClientRect();
-      const pad = padAt(e.clientX, e.clientY);
-      route(dragLine, tip(handle), pad ? centre(pad) : { x: e.clientX - box.left, y: e.clientY - box.top });
-      for (const p of pads) p.dataset.drop = String(p === pad);
-    });
-    handle.addEventListener('lostpointercapture', (e) => {
-      if (e.pointerId === activePointer) cancelDrag();
-    });
-    handle.addEventListener('pointercancel', (e) => {
-      if (e.pointerId === activePointer) cancelDrag();
-    });
-    handle.addEventListener('pointerup', (e) => {
-      if (e.pointerId !== activePointer) return;
-      cancelDrag();
-      const pad = padAt(e.clientX, e.clientY);
-      const [tool, lead] = (handle.dataset.leadHandle ?? '').split(':');
-      if (pad && tool && lead) send({ type: 'attach', tool, lead, pad: pad.dataset.pad ?? null });
-    });
   }
 
   // ---- Pads: one tab stop, arrow keys between them, labels that name their connections. ----
@@ -154,42 +115,14 @@ export function setUpTools(opts: {
     return `${toolNames[tool ?? ''] ?? tool} ${lead}`;
   };
 
-  const redraw = () => {
-    if (!wires) return;
-    for (const line of wires.querySelectorAll('path:not(.dragging), circle')) line.remove();
-    for (const [key, pad] of wiring) {
-      const handle = document.querySelector(`[data-lead-handle="${key}"]`);
-      const target = pads.find((p) => p.dataset.pad === pad);
-      if (!handle || !target) continue;
-      const a = tip(handle);
-      const b = centre(target);
-      const line = cable(handle);
-      route(line, a, b);
-      const contact = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      contact.setAttribute('cx', String(b.x));
-      contact.setAttribute('cy', String(b.y));
-      contact.setAttribute('r', '4');
-      contact.setAttribute('fill', handle.getAttribute('data-colour') ?? 'var(--wire)');
-      contact.setAttribute('stroke', '#e3e9ed');
-      contact.setAttribute('stroke-width', '1.5');
-      wires.append(line, contact);
-    }
-  };
-  window.addEventListener('resize', redraw);
-  if (boardArea && typeof ResizeObserver !== 'undefined') {
-    const observer = new ResizeObserver(redraw);
-    observer.observe(boardArea);
-    for (const el of boardArea.querySelectorAll('[data-board], [data-dock], [data-lead-handle]')) observer.observe(el);
-  }
-
   const refreshWiring = () => {
     for (const pad of pads) {
       const id = pad.dataset.pad ?? '';
-      const leads = [...wiring].filter(([, p]) => p === id).map(([k]) => leadName(k));
-      pad.dataset.connected = String(leads.length > 0);
+      const connections = [...wiring].filter(([, p]) => p === id).map(([k]) => leadName(k));
+      pad.dataset.connected = String(connections.length > 0);
       pad.setAttribute(
         'aria-label',
-        t('tools.padLabel', { pad: id, connections: leads.length ? t('tools.padConnected', { leads: leads.join(', ') }) : t('tools.padFree') }),
+        t('tools.padLabel', { pad: id, connections: connections.length ? t('tools.padConnected', { leads: connections.join(', ') }) : t('tools.padFree') }),
       );
     }
     for (const handle of document.querySelectorAll<HTMLElement>('[data-lead-handle]')) {
@@ -197,7 +130,7 @@ export function setUpTools(opts: {
     }
     // Mirror wiring into the menus (drag-and-drop changes them too), but never the menu the Learner is in:
     // a confirmation for an earlier choice would otherwise overwrite the one they just made.
-    for (const menu of document.querySelectorAll<HTMLSelectElement>('select[data-lead]')) {
+    for (const menu of menus) {
       if (menu !== document.activeElement) menu.value = wiring.get(menu.dataset.lead ?? '') ?? '';
     }
     if (statusList) {
@@ -211,7 +144,7 @@ export function setUpTools(opts: {
         statusList.append(li);
       }
     }
-    redraw();
+    leads.redraw();
   };
 
   // ---- Logic analyzer: waveform, measurements table, edge-by-edge readout. ----
@@ -279,11 +212,41 @@ export function setUpTools(opts: {
     svg.replaceChildren(...parts);
   };
 
+  const trace = (e: Extract<BenchEvent, { type: 'capture' }>, width: number, high: number, low: number, detail = false) => {
+    // Hundreds of transitions collapse into a solid block on the small
+    // screen. Show a detail of the burst there and the complete trace in the inspector.
+    let start = 0;
+    let end = e.durationUs;
+    if (detail) {
+      const i = e.edges.findIndex((edge) => edge.us >= 0);
+      const first = e.edges[i];
+      const last = e.edges[i + 16];
+      if (first && last && last.us > first.us) {
+        const margin = (last.us - first.us) / 16;
+        start = Math.max(0, first.us - margin);
+        end = Math.min(e.durationUs, last.us + margin);
+      }
+    }
+    let y = e.idle ? high : low;
+    const points = [`0,${y}`];
+    for (const edge of e.edges) {
+      if (edge.us > end) break;
+      const x = Math.max(0, ((edge.us - start) / (end - start)) * width);
+      points.push(`${x},${y}`);
+      y = edge.level ? high : low;
+      points.push(`${x},${y}`);
+    }
+    points.push(`${width},${y}`);
+    return points.join(' ');
+  };
+
   const showCapture = (e: Extract<BenchEvent, { type: 'capture' }>) => {
     const table = document.querySelector<HTMLTableElement>('[data-measurements]');
     const wave = document.querySelector<HTMLElement>('[data-waveform]');
     const stepper = document.querySelector<HTMLElement>('[data-edge-stepper]');
     const multi = document.querySelector<HTMLElement>('[data-channels]');
+    // The instrument screen mirrors the first captured channel in every decoder.
+    deskWave?.setAttribute('points', e.grounded && e.channel ? trace(e, 100, 2, 26, true) : '');
     if (e.decoder && e.decoder !== 'uart') {
       if (wave) wave.hidden = true;
       if (stepper) stepper.hidden = true;
@@ -309,16 +272,7 @@ export function setUpTools(opts: {
     duration = e.durationUs;
     cursor = -1;
     if (readout) readout.textContent = '';
-    const y = (level: 0 | 1) => (level ? 10 : 50);
-    let level = e.idle;
-    const points = [`0,${y(level)}`];
-    for (const edge of edges) {
-      const x = (edge.us / duration) * 300;
-      points.push(`${x},${y(level)}`, `${x},${y(edge.level)}`);
-      level = edge.level;
-    }
-    points.push(`300,${y(level)}`);
-    wave?.querySelector('polyline')?.setAttribute('points', points.join(' '));
+    wave?.querySelector('polyline')?.setAttribute('points', trace(e, 300, 10, 50));
     if (wave) wave.hidden = false;
 
     const rows: [string, string][] = [];
@@ -353,6 +307,11 @@ export function setUpTools(opts: {
 
   return {
     handle(events) {
+      if (uart && events.some((e) => e.type === 'serial' && e.port === 'uart-adapter')) {
+        uart.dataset.activity = 'true';
+        window.clearTimeout(activityTimer);
+        activityTimer = window.setTimeout(() => { uart.dataset.activity = 'false'; }, 180);
+      }
       let rewired = false;
       for (const e of events) {
         if (e.type === 'wired') {
@@ -376,15 +335,23 @@ export function setUpTools(opts: {
       if (rewired) refreshWiring();
     },
     reset() {
-      cancelDrag();
       wiring.clear();
+      leads.cancel();
+      window.clearTimeout(activityTimer);
+      if (uart) uart.dataset.activity = 'false';
       if (deskMeter) deskMeter.textContent = '— V';
+      deskWave?.setAttribute('points', '');
+      edges = [];
+      cursor = -1;
+      for (const menu of [...settings, ...menus]) {
+        const initial = [...menu.options].find((option) => option.defaultSelected);
+        menu.selectedIndex = initial?.index ?? 0;
+      }
+      refreshBaud();
       refreshWiring();
       const reading = document.querySelector<HTMLElement>('[data-meter-reading]');
       if (reading) reading.textContent = t('tools.meterIdle');
-      for (const el of document.querySelectorAll<HTMLElement>('[data-measurements], [data-waveform], [data-edge-stepper]')) el.hidden = true;
-      const baud = document.querySelector<HTMLSelectElement>('select[data-setting="uart-adapter:baud"]');
-      if (baud) baud.value = '9600';
+      for (const el of document.querySelectorAll<HTMLElement>('[data-measurements], [data-waveform], [data-edge-stepper], [data-channels]')) el.hidden = true;
     },
   };
 }

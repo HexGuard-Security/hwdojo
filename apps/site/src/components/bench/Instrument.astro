@@ -4,131 +4,332 @@ interface Props {
   leads: string[];
 }
 const { id, leads } = Astro.props;
-const models: Record<string, [string, string]> = {
-  'uart-adapter': ['UART', '#147b82'],
-  'logic-analyzer': ['LOGIC', '#33475d'],
-  'swd-probe': ['SWD', '#3658a0'],
-  'spi-programmer': ['SPI', '#733b83'],
-  'i2c-adapter': ['I²C', '#167454'],
-  'can-adapter': ['CAN', '#9b492e'],
-};
-const [label, colour] = models[id] ?? [id, '#36576b'];
-const metal = `metal-${id}`;
-const finish = `finish-${id}`;
 const meter = id === 'multimeter';
 const analyzer = id === 'logic-analyzer';
+const probe = id === 'swd-probe';
+const uart = id === 'uart-adapter';
+const spi = id === 'spi-programmer';
+const can = id === 'can-adapter';
+const pcbs: Record<string, [string, string, string]> = {
+  'uart-adapter': ['USB / UART', '#108d8a', '#064347'],
+  'spi-programmer': ['SPI FLASH', '#8155ac', '#3d235d'],
+  'can-adapter': ['CAN BUS', '#b84838', '#702522'],
+  'i2c-adapter': ['I²C BUS', '#238562', '#0d4b39'],
+};
+const [name, mask, edge] = pcbs[id] ?? ['', '', ''];
+// These definitions share the document with every other instrument on the desk.
+const key = (part: string) => `instrument-${id}-${part}`;
+const paint = (part: string) => `url(#${key(part)})`;
+const part = (name: string) => `#${key(name)}`;
+const range = (length: number) => Array.from({ length }, (_, i) => i);
+const pitch = Math.min(45, 174 / Math.max(1, leads.length - 1));
+const connector = (i: number) => 145 + (i - (leads.length - 1) / 2) * pitch;
 ---
-<svg class="instrument" viewBox="0 0 200 112" aria-hidden="true" focusable="false">
+
+<svg class="instrument" viewBox={meter ? '0 0 210 300' : '0 0 260 150'} aria-hidden="true" focusable="false">
   <defs>
-    <linearGradient id={metal} x1="0" x2="0" y1="0" y2="1">
-      <stop stop-color="#85929e" />
-      <stop offset=".24" stop-color="#f5fafc" />
-      <stop offset=".64" stop-color="#c2ccd3" />
-      <stop offset="1" stop-color="#778591" />
+    <linearGradient id={key('steel')} x1="0" y1="0" x2=".1" y2="1">
+      <stop stop-color="#697580" />
+      <stop offset=".12" stop-color="#eff4f6" />
+      <stop offset=".45" stop-color="#b0bdc3" />
+      <stop offset=".75" stop-color="#e4e9ea" />
+      <stop offset="1" stop-color="#697780" />
     </linearGradient>
-    <linearGradient id={finish} x1="0" x2=".8" y1="0" y2="1">
-      <stop stop-color="#fff" stop-opacity=".22" />
-      <stop offset=".5" stop-color="#fff" stop-opacity="0" />
-      <stop offset="1" stop-color="#000" stop-opacity=".25" />
+    <linearGradient id={key('body')} x1=".3" y1="0" x2=".6" y2="1">
+      <stop stop-color="#424b52" />
+      <stop offset=".42" stop-color="#252c34" />
+      <stop offset="1" stop-color="#11171e" />
     </linearGradient>
+    <linearGradient id={key('bevel')} x1="0" y1="0" x2=".5" y2="1">
+      <stop stop-color="#9ca9ac" />
+      <stop offset=".45" stop-color="#464e54" />
+      <stop offset=".75" stop-color="#0d1319" />
+      <stop offset="1" stop-color="#384047" />
+    </linearGradient>
+    <g id={key('screw')}>
+      <circle r="5.2" cy=".6" fill="#111921" stroke="#adb9c1" stroke-opacity=".4" />
+      <circle r="3.8" fill={paint('steel')} />
+      <path d="M-2 -1.5L2 1.5M-1.5 2L1.5 -2" stroke="#303739" stroke-width="1.5" />
+    </g>
   </defs>
+
   {meter ? (
     <g>
-      <rect x="9" y="8" width="182" height="100" rx="15" fill="#a05c0d" />
-      <rect x="9" y="4" width="182" height="100" rx="15" fill="#ffb72d" stroke="#e59a16" stroke-width="2" />
-      <rect x="16" y="10" width="168" height="88" rx="10" fill="#25303b" />
-      <rect x="23" y="19" width="94" height="43" rx="5" fill="#101a21" />
-      <rect x="26" y="22" width="88" height="37" rx="3" fill="#c8d9ae" />
-      <path d="M27 23H112L27 44Z" fill="#fff" opacity=".22" />
-      <text x="31" y="33" fill="#364633" font-size="8">DC</text>
-      <text x="109" y="51" text-anchor="end" font-size="19" font-weight="700" fill="#1c3023" data-desk-meter>— V</text>
-      <text x="150" y="22" fill="#ffcf60" text-anchor="middle" font-size="9">V⎓</text>
-      {Array.from({ length: 11 }, (_, i) => (
-        <path d="M150 25v4" transform={`rotate(${i * 27 - 135} 150 51)`} stroke="#c4ced5" stroke-width="1.4" />
-      ))}
-      <circle cx="150" cy="53" r="22" fill="#0e171f" />
-      <circle cx="150" cy="50" r="20" fill="#485562" stroke="#667787" />
-      <rect x="143" y="32" width="14" height="36" rx="5" fill="#202a33" stroke="#101a22" />
-      <path d="M150 33v9" stroke="#ffca46" stroke-width="3" />
-      <text x="26" y="76" fill="#f6f9fc" font-size="9" font-weight="700">HWDOJO</text>
-      <text x="26" y="88" fill="#a9bbc8" font-size="8">DMM-01</text>
-      {['#111820', '#e84241'].map((c, i) => (
-        <g transform={`translate(${91 + i * 25} 81)`}>
-          <circle r="10" fill={c} stroke="#98a4ab" />
-          <circle r="5" fill="#090f14" stroke="#c3c9cb" stroke-width="1.5" />
+      <defs>
+        <linearGradient id={key('boot')} x1="0" y1="0" x2="1" y2=".05">
+          <stop stop-color="#ba680a" />
+          <stop offset=".045" stop-color="#ffb919" />
+          <stop offset=".1" stop-color="#ffda56" />
+          <stop offset=".3" stop-color="#ffc127" />
+          <stop offset=".94" stop-color="#ffb30d" />
+          <stop offset="1" stop-color="#c47304" />
+        </linearGradient>
+        <linearGradient id={key('lcd')} x1="0" y1="0" x2=".1" y2="1">
+          <stop stop-color="#7b8e6f" />
+          <stop offset=".14" stop-color="#bfd1a9" />
+          <stop offset=".82" stop-color="#d9e4bd" />
+          <stop offset="1" stop-color="#adb899" />
+        </linearGradient>
+        <path id={key('shell')} d="M26 4H184Q198 4 199 19L201 87L197 109V223L201 239V278Q201 292 185 292H25Q9 292 9 278V239L13 223V109L9 87L11 19Q12 4 26 4Z" />
+        <g id={key('grip')}>
+          <path d="M13 110L23 116V213L13 222Z" fill="#252d32" stroke="#a16308" />
+          {range(10).map((i) => (
+            <rect x="10" y={118 + i * 10} width="12" height="6" rx="2.5" fill={paint('body')} stroke="#151c21" />
+          ))}
+          <path d="M10 49L16 34V79L10 73ZM10 251L16 243V274L10 269Z" fill="#d98308" />
+        </g>
+      </defs>
+      <use href={part('shell')} y="5" fill="#99520b" stroke="#291c0d" />
+      <use href={part('shell')} fill={paint('boot')} stroke="#ffcf54" />
+      <use href={part('grip')} />
+      <use href={part('grip')} transform="translate(210) scale(-1 1)" />
+      <path d="M33 12H177Q190 12 190 25V86L185 103V220L190 234V273Q190 284 179 284H31Q20 284 20 273V234L25 220V103L20 86V25Q20 12 33 12Z" fill={paint('body')} stroke="#b67911" stroke-width="2" />
+      <path d="M24 33V25Q24 16 34 16H176Q186 16 186 25V33" fill="none" stroke="#626b70" />
+      <g font-size="10" font-weight="700">
+        <text x="35" y="31" fill="#ffcf42" letter-spacing="1.2">HWDOJO</text>
+        <text x="175" y="31" fill="#e1e8e8" text-anchor="end">DMM–01</text>
+      </g>
+      <rect x="27" y="37" width="156" height="69" rx="7" fill="#0a1014" stroke="#656e71" />
+      <rect x="33" y="43" width="144" height="57" rx="3" fill={paint('lcd')} />
+      <path d="M34 45H138L93 99H34Z" fill="#fff" opacity=".14" />
+      <g fill="#213226" font-weight="600">
+        <rect x="40" y="50" width="21" height="11" rx="1" />
+        <text x="50.5" y="58.5" fill="#d9e4bd" font-size="9" text-anchor="middle">DC</text>
+        <text x="66" y="59" font-size="8.5">AUTO</text>
+        <path d="M148 52h16v7h-16zM165 54h2v3h-2z" fill="none" stroke="#374c37" />
+        <path d="M150 54h12v3h-12z" />
+        <text x="169" y="91" font-size="28" letter-spacing="-.65" text-anchor="end" data-desk-meter>— V</text>
+      </g>
+      <path d="M34 113H79M131 113H176" fill="none" stroke="#73808b" stroke-width="1.2" />
+      <text x="105" y="119" font-size="13" font-weight="700" fill="#ffd04c" text-anchor="middle">V</text>
+      <path d="M116 110h12m-12 4h3m2 0h3m2 0h2" stroke="#ffd04c" stroke-width="1.3" />
+      <g transform="translate(105 175)">
+        <circle r="49" cy="3" fill="#0b0f14" stroke="#474f54" />
+        <circle r="47" fill={paint('bevel')} />
+        <circle r="44" fill="#1a2027" />
+        {range(25).map((i) => (
+          <path transform={`rotate(${i * 12 - 144})`} d={i === 12 ? 'M0 -54v4' : i % 3 ? 'M0 -55v4' : 'M0 -58v7'} stroke={i === 12 ? '#ffbc15' : '#b3babb'} stroke-width={i === 12 ? 3 : 1.6} />
+        ))}
+        {range(32).map((i) => (
+          <path transform={`rotate(${i * 11.25})`} d="M0 -43v6" stroke="#454d54" stroke-width="4" />
+        ))}
+        <circle r="36" fill={paint('body')} stroke="#606971" />
+        <rect x="-16" y="-41" width="32" height="86" rx="9" fill="#090c10" />
+        <rect x="-15" y="-43" width="30" height="84" rx="8" fill={paint('bevel')} stroke="#15191c" />
+        <rect x="-11" y="-41" width="22" height="78" rx="5" fill={paint('body')} stroke="#777e81" />
+        <path d="M-3 -41H3L2 -23H-2Z" fill="#ffcb29" />
+        {range(6).map((i) => (
+          <path d={`M-7 ${i * 6 - 9}h14`} stroke="#11171e" stroke-linecap="round" stroke-width="3.5" />
+        ))}
+      </g>
+      {[39, 171].map((x) => (
+        <g>
+          <use href={part('screw')} x={x} y="130" />
+          <use href={part('screw')} x={x} y="216" />
         </g>
       ))}
-      <rect x="9" y="4" width="182" height="100" rx="15" fill={`url(#${finish})`} />
+      <path d="M32 230H178" stroke="#515b65" />
+      <path d="M105 249l11 20H94Z" fill="none" stroke="#edbf42" stroke-width="1.5" />
+      <text x="105" y="265" fill="#edbf42" font-size="13" font-weight="700" text-anchor="middle">!</text>
+      {leads.map((lead, i) => (
+        <g transform={`translate(${65 + i * 80} 265)`}>
+          <text y="-21" font-size="12" text-anchor="middle" fill={i ? '#ff8072' : '#f1f4f5'} font-weight="700">{lead}</text>
+          <circle r="18" fill="#090c0f" stroke="#656d71" />
+          <circle r="15" fill={i ? '#e4322a' : '#272f36'} stroke={i ? '#fc7660' : '#626a6d'} stroke-width="2" />
+          <circle r="10" fill={i ? '#871713' : '#0c1014'} />
+          <circle r="6.5" data-socket={`${id}:${lead}`} fill="#121214" stroke={paint('steel')} stroke-width="2.5" />
+        </g>
+      ))}
     </g>
   ) : (
     <g>
-      <rect x="32" y="14" width="157" height="88" rx={analyzer ? 12 : 6} fill="#15242d" />
-      <rect x="32" y="10" width="157" height="88" rx={analyzer ? 12 : 6} fill={colour} stroke="#162d38" />
-      <rect x="32" y="10" width="157" height="88" rx="7" fill={`url(#${finish})`} />
-      <rect x="6" y="35" width="36" height="38" rx="3" fill={`url(#${metal})`} stroke="#647682" />
-      <path d="M14 42h8v7h-8zM14 59h8v7h-8z" fill="#465762" />
-      <rect x="33" y="32" width="13" height="44" rx="2" fill="#27333e" />
-      <text x="53" y="27" fill="#fff" font-size="12" font-weight="700" letter-spacing="1">{label}</text>
-      <text x="176" y="26" fill="#d8eef0" font-size="8" text-anchor="end">HWDOJO</text>
-      {analyzer ? (
+      <!-- Pressed steel USB shell, locking tabs and connector sleeve. -->
+      <rect x="3" y="40" width="44" height="47" rx="2" fill="#59646a" />
+      <rect x="3" y="38" width="44" height="46" rx="2" fill={paint('steel')} stroke="#4c5b63" />
+      <path d="M5 41V81M25 40V82" stroke="#fff" stroke-opacity=".45" />
+      {[48, 66].map((y) => (
+        <rect x="11" y={y} width="9" height="8" rx="1" fill="#162029" stroke="#919da0" />
+      ))}
+      <rect x="29" y="34" width="27" height="54" rx="2" fill={paint('bevel')} stroke="#0e191e" />
+
+      {analyzer || probe ? (
         <g>
-          <rect x="52" y="32" width="121" height="43" rx="5" fill="#101e29" stroke="#688194" />
-          {[0, 1, 2].map((i) => (
-            <path d="M58 0h12v-6h15v6h16v-6h8v6h21v-6h14v6h21" transform={`translate(0 ${44 + i * 11})`} fill="none" stroke={['#63e3bf', '#efc553', '#78baff'][i]} stroke-width="2" />
+          <rect x="35" y="10" width="220" height="136" rx="15" fill="#0c1116" />
+          <rect x="35" y="6" width="220" height="135" rx="14" fill={paint('body')} stroke={paint('bevel')} stroke-width="2" />
+          <rect x="39" y="10" width="212" height="127" rx="11" fill={probe ? '#204e76' : '#272d34'} stroke="#111820" />
+          {analyzer ? (
+            <g>
+              <text x="59" y="27" font-size="13" font-weight="800" letter-spacing="2" fill="#eff3f7">LOGIC</text>
+              <text x="211" y="27" font-size="10" font-weight="700" text-anchor="end" fill="#83eac4">4 CH</text>
+              <rect x="48" y="33" width="194" height="61" rx="5" fill="#090e12" stroke="#59666a" />
+              <rect x="54" y="38" width="182" height="51" rx="2" fill="#0c1e23" />
+              {range(11).map((i) => (
+                <path d={`M${56 + 17.8 * i} 39v49`} stroke="#284145" />
+              ))}
+              {range(5).map((i) => (
+                <path d={`M55 ${40 + 11.75 * i}h180`} stroke="#284145" />
+              ))}
+              <polyline data-desk-wave points="" transform="translate(56 38) scale(1.78 1.82)" fill="none" stroke="#78ffd0" stroke-width="1.3" stroke-linejoin="round" />
+              <text class="waiting" x="145" y="67" text-anchor="middle" font-size="10" letter-spacing="1" fill="#a1b2b3">NO CAPTURE</text>
+              <path d="M54 38H167L121 89H54Z" fill="#fff" fill-opacity=".04" />
+            </g>
+          ) : (
+            <g>
+              <path d="M66 11H209L148 98H40V47Z" fill="#276798" />
+              {range(3).map((i) => (
+                <path d="M173 94L230 13" transform={`translate(${i * -8})`} stroke="#52a9d8" stroke-width="3" />
+              ))}
+              <path d="M45 36H169L136 82H45Z" fill="#182b3f" stroke="#15406a" />
+              <text x="59" y="62" font-size="27" font-weight="800" letter-spacing="2" fill="#f0f5fb">SWD</text>
+              <text x="59" y="75" font-size="8.5" font-weight="700" letter-spacing="1" fill="#9dd9fc">DEBUG PROBE</text>
+              {range(6).map((i) => (
+                <g transform={`translate(207 ${42 + 8 * i})`}>
+                  <rect width="34" height="4" rx="2" fill="#6d9ab8" />
+                  <rect y="-1" width="34" height="4" rx="2" fill="#091e31" />
+                </g>
+              ))}
+              <path d="M40 98H250V124Q250 137 239 137H51Q40 137 40 124Z" fill="#182b3f" />
+            </g>
+          )}
+          {[48, 242].map((x, i) => (
+            <g>
+              <use href={part('screw')} x={x} y="21" />
+              <use href={part('screw')} x={analyzer ? 77.5 + i * 135 : x} y="123" />
+            </g>
           ))}
         </g>
       ) : (
         <g>
-          <path d="M47 42h17l10 10h14M47 49h13l11 11h18M47 66h20l7-7M113 43h15l8-8h28M113 54h24l9 9h25M92 68v15M105 68v15" fill="none" stroke="#b2ebcb" stroke-opacity=".46" stroke-width="1.6" />
-          {Array.from({ length: 7 }, (_, i) => (
-            <path d={`M${80 + i * 5} 34v8m0 23v8`} stroke="#d3dce0" stroke-width="2.5" />
+          <rect x="39" y="10" width="214" height="135" rx="9" fill={edge} stroke="#13191c" />
+          <rect x="39" y="6" width="214" height="135" rx="9" fill={mask} stroke="#a3b29c" stroke-width=".9" />
+          <rect x="40" y="7" width="212" height="133" rx="8" fill={paint('body')} fill-opacity=".18" />
+          <path d="M49 28H141L150 26H198M49 93H124L133 84H231L240 75V32M116 31L133 48H173M77 34L62 49V80L73 91" fill="none" stroke={edge} stroke-width="2" />
+          {leads.map((_, i) => (
+            <path d={`M${connector(i)} 119V94L${106 + i * 12} 72V57`} fill="none" stroke={edge} stroke-width="2" />
           ))}
-          <rect x="74" y="39" width="42" height="29" rx="3" fill="#17232b" stroke="#0a1219" />
-          <circle cx="79" cy="44" r="1.7" fill="#9daab4" />
-          <text x="95" y="57" fill="#a0b1bc" font-size="7" text-anchor="middle">{label}</text>
-          {id === 'can-adapter' ? (
+          {[49, 243].map((x) => (
             <g>
-              <rect x="139" y="35" width="37" height="36" rx="3" fill="#46ac74" stroke="#165a42" />
-              {[148, 166].map((x) => (<g><circle cx={x} cy="48" r="7" fill={`url(#${metal})`} /><path d={`M${x - 4} 52l8-8`} stroke="#445560" stroke-width="2" /></g>))}
-              <path d="M142 60h12v8h-12zM161 60h12v8h-12z" fill="#183c31" />
+              <circle cx={x} cy="16" r="6" fill="#c9a458" stroke="#ffe7a5" />
+              <circle cx={x} cy="16" r="4" fill="#151d21" stroke="#8c712d" />
             </g>
-          ) : id === 'spi-programmer' ? (
+          ))}
+          <text x="62" y="22" fill="#f4ffff" font-weight="800" font-size="12" letter-spacing="1">{name}</text>
+          <rect x="34" y="36" width="22" height="50" rx="1.5" fill={paint('steel')} stroke="#889694" />
+          {range(4).map((i) => (
+            <rect x="54" y={44 + 10 * i} width="11" height="4" rx="1" fill={paint('steel')} />
+          ))}
+          <!-- Surface-mount IC with gull-wing leads, pin-one mark and decoupling capacitors. -->
+          {range(8).map((i) => (
+            <g transform={`translate(74 ${38 + 6 * i})`}>
+              <rect width="15" height="3" rx="1" fill={paint('steel')} />
+              <rect x="35" width="15" height="3" rx="1" fill={paint('steel')} />
+            </g>
+          ))}
+          <rect x="83" y="32" width="32" height="56" rx="2" fill="#15181b" />
+          <rect x="85" y="33" width="28" height="52" rx="1.5" fill={paint('body')} stroke="#454f55" />
+          <circle cx="91" cy="39" r="2" fill="#171d22" />
+          <text transform="translate(102 78) rotate(-90)" font-size="8" fill="#9ba9a8" letter-spacing="1">U1</text>
+          {range(4).map((i) => (
+            <g transform={`translate(129 ${33 + 15 * i})`}>
+              <rect width="7" height="11" rx="1" fill={paint('steel')} />
+              <rect y="2.5" width="7" height="6" fill={i < 2 ? '#201f1e' : '#c79861'} />
+            </g>
+          ))}
+          {uart ? (
             <g>
-              <rect x="133" y="32" width="40" height="43" rx="3" fill="#172028" stroke="#a5b3bc" />
-              {[0, 1, 2, 3].map((i) => (<path d={`M137 ${39 + i * 9}h7m18 0h7`} stroke="#d5b667" stroke-width="4" />))}
-              <path d="M153 32v5" stroke="#e6e9ed" stroke-width="3" />
+              <rect x="144" y="35" width="89" height="43" rx="3" fill="#081914" stroke="#94bdb8" />
+              <text x="188" y="60" text-anchor="middle" font-size="19" font-weight="700" data-desk-baud fill="#8dfac5">—</text>
+              <text x="188" y="72" text-anchor="middle" font-size="8.5" letter-spacing="2" fill="#91b3ad">BAUD</text>
+              <circle class="activity" cx="241" cy="43" r="4" fill="#492922" stroke="#d99f67" />
+            </g>
+          ) : spi ? (
+            <g>
+              <rect x="146" y="29" width="80" height="62" rx="3" fill="#102a2d" />
+              <rect x="146" y="28" width="79" height="59" rx="3" fill="#14766d" stroke="#76beb5" />
+              <rect x="155" y="48" width="60" height="19" rx="2" fill="#115049" />
+              {range(7).map((i) => (
+                <g transform={`translate(${155 + i * 9} 34)`}>
+                  <rect width="6" height="10" rx="1" fill="#092524" />
+                  <rect y="37" width="6" height="10" rx="1" fill="#092524" />
+                  <path d="M3 3v6M3 38v6" stroke="#dcb45c" stroke-width="2" />
+                </g>
+              ))}
+              <path d="M224 38h11v44" stroke={paint('steel')} stroke-width="5" fill="none" />
+              <rect x="230" y="63" width="10" height="24" rx="3" fill={paint('body')} stroke="#0c1417" />
+            </g>
+          ) : can ? (
+            <g>
+              <rect x="147" y="37" width="90" height="50" rx="3" fill="#18441d" />
+              {range(3).map((i) => (
+                <g transform={`translate(${147 + i * 30} 34)`}>
+                  <rect width="30" height="49" rx="2" fill="#67ab47" stroke="#476f3b" />
+                  <circle cx="15" cy="16" r="11" fill="#22451b" />
+                  <circle cx="15" cy="16" r="8.5" fill={paint('steel')} />
+                  <path d="M9 10l12 12" stroke="#4c5657" stroke-width="3" />
+                  <rect x="6" y="31" width="18" height="14" rx="2" fill="#16251b" stroke="#9ac487" />
+                  <path d="M9 34h12" stroke="#e5bf7e" stroke-width="3" />
+                </g>
+              ))}
             </g>
           ) : (
             <g>
-              <rect x="133" y="39" width="28" height="12" rx="6" fill={`url(#${metal})`} stroke="#65747d" />
-              {[130, 144, 158].map((x) => (<g><rect x={x} y="59" width="10" height="6" fill="#d3dce1" /><rect x={x + 2} y="59" width="6" height="6" fill="#303e48" /></g>))}
+              <rect x="146" y="32" width="23" height="55" rx="11" fill={paint('steel')} stroke="#435152" />
+              <rect x="150" y="36" width="15" height="47" rx="7" fill={paint('steel')} stroke="#8b9799" />
+              <text x="207" y="43" text-anchor="middle" fill="#d9f1ed" font-weight="600" font-size="10">PULL-UP</text>
+              <rect x="179" y="49" width="56" height="36" rx="2" fill={paint('body')} stroke="#111516" />
+              {range(3).map((i) => (
+                <g transform={`translate(${182 + i * 17} 52)`}>
+                  <rect width="15" height="29" rx="1" fill={i ? '#e8ad32' : '#111719'} />
+                  <path d="M5 6h5v5H5ZM5 19h5v5H5Z" fill="#eac56d" stroke="#92631e" />
+                </g>
+              ))}
             </g>
           )}
         </g>
       )}
-      <circle class="link-led" cx="47" cy="85" r="4" fill="#294937" stroke="#0e2520" />
-      <text x="55" y="88" fill="#e8f4f6" font-size="7">LINK</text>
-      {leads.map((_, i) => (
-        <g transform={`translate(${82 + i * Math.min(15, 94 / Math.max(1, leads.length - 1))} 86)`}>
-          <rect x="-6" y="-6" width="12" height="12" rx="1.5" fill="#17222b" />
-          <rect x="-2.5" y="-2.5" width="5" height="5" fill="#edc46d" stroke="#ffdf91" />
+
+      <circle cx="224" cy="22" r="4.5" fill="#111920" stroke="#859c9a" />
+      <circle cx="224" cy="22" r="3" fill="#435750" class="link-led" />
+      {leads.map((lead, i) => (
+        <g transform={`translate(${connector(i)} 125)`}>
+          <text y="-16" font-size={pitch < 35 ? '9' : '10.5'} font-weight="700" text-anchor="middle" fill="#fff">{lead}</text>
+          <rect x="-11" y="-11" width="22" height="23" rx="3" fill="#081016" stroke="#111820" />
+          <rect x="-11" y="-12" width="22" height="21" rx="3" fill={paint('body')} stroke="#647276" />
+          <circle r="7" fill="#090d11" />
+          <circle r="4.4" data-socket={`${id}:${lead}`} fill="#101014" stroke={lead === 'GND' ? '#abbac0' : '#e7be68'} stroke-width="2.4" />
         </g>
       ))}
-      {[40, 181].map((x) => (<circle cx={x} cy="18" r="3" fill="#263845" stroke="#a4bbc3" />))}
     </g>
   )}
 </svg>
+
 <style>
   .instrument {
     display: block;
-    inline-size: min(100%, 12rem);
+    inline-size: 100%;
     block-size: auto;
-    filter: drop-shadow(0 4px 3px rgb(5 18 28 / .3));
-    font-family: var(--font-mono);
     pointer-events: none;
+    user-select: none;
+    font-family: Arial, Helvetica, sans-serif;
+    filter: drop-shadow(0 4px 3px rgb(0 0 0 / 52%));
   }
+
+  [data-desk-meter], [data-desk-baud] {
+    font-family: var(--font-mono, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace);
+    font-variant-numeric: tabular-nums;
+  }
+
+  [data-desk-wave][points]:not([points='']) + .waiting {
+    display: none;
+  }
+
   :global(.dock-tool:has([data-attached='true'])) .link-led {
-    fill: #7dff9b;
-    filter: drop-shadow(0 0 3px #54ff98);
+    fill: #8cfab1;
+    filter: drop-shadow(0 0 3px #34ea89);
+  }
+
+  :global(.dock-tool[data-activity='true']) .activity {
+    fill: #ffe191;
+    filter: drop-shadow(0 0 3px #ffaf40);
   }
 </style>
