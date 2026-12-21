@@ -122,10 +122,15 @@ export function setUpLeads(wiring: ReadonlyMap<string, string | null>, pads: SVG
     // otherwise cause a synchronous layout for every wire on each pointer move.
     const box = wires.getBoundingClientRect();
     const candidates = targets();
-    const geometry = leads.map((lead) => ({ lead, bounds: lead.measure() }));
+    const geometry = leads.map((lead) => ({ lead, bounds: lead.handle.offsetWidth ? lead.measure() : null }));
     const snapped = drag?.point ? nearest(drag.point, candidates) : undefined;
     for (const pad of pads) pad.dataset.drop = String(snapped?.pad === pad);
     for (const { lead, bounds } of geometry) {
+      if (!bounds) {
+        lead.group.remove();
+        continue;
+      }
+      if (!lead.group.isConnected) wires.append(lead.group);
       const point = drag?.lead === lead ? drag.point : undefined;
       const pad = wiring.get(lead.key);
       lead.draw(box, bounds, point ? (snapped ?? point) : candidates.find((target) => target.pad.dataset.pad === pad), Boolean(point));
@@ -146,10 +151,11 @@ export function setUpLeads(wiring: ReadonlyMap<string, string | null>, pads: SVG
     choose(null);
     redraw();
   };
-  const connect = (pad?: SVGGElement) => {
+  const connect = (pad?: SVGGElement, toggle = false) => {
+    const current = selected && wiring.get(selected.key);
     const [tool, lead] = selected?.key.split(':') ?? [];
     cancel();
-    if (tool && lead && pad?.dataset.pad) send({ type: 'attach', tool, lead, pad: pad.dataset.pad });
+    if (tool && lead && pad?.dataset.pad) send({ type: 'attach', tool, lead, pad: toggle && current === pad.dataset.pad ? null : pad.dataset.pad });
   };
   for (const lead of leads) {
     const { handle } = lead;
@@ -197,13 +203,13 @@ export function setUpLeads(wiring: ReadonlyMap<string, string | null>, pads: SVG
   }
   for (const pad of pads) {
     pad.addEventListener('click', () => {
-      if (selected) connect(pad);
+      if (selected) connect(pad, true);
     });
     pad.addEventListener('keydown', (e) => {
       if (selected && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
         selected.handle.focus();
-        connect(pad);
+        connect(pad, true);
       }
     });
   }

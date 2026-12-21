@@ -18,7 +18,7 @@ export type BenchCommand =
   | { type: 'set'; tool: string; key: string; value: number }
   /** Text typed into a Tool's terminal (the UART adapter's TX). */
   | { type: 'tool-input'; tool: string; text: string }
-  /** Take a logic-analyzer capture. */
+  /** Capture a logic-analyzer trace or refresh a probe/counter sample. */
   | { type: 'capture'; tool: string }
   /**
    * A file the Learner brought to the Bench: opened from their computer, or a
@@ -41,6 +41,8 @@ export type BenchEvent =
   | { type: 'setting'; tool: string; key: string; value: number; at: number }
   /** A multimeter reading in volts, or null when there's no reference to read against. */
   | { type: 'meter'; tool: string; volts: number | null; at: number }
+  /** Last digital level (null without a valid reference) and rising edges across the whole sampled window. */
+  | { type: 'sample'; tool: 'logic-probe' | 'frequency-counter'; level: 0 | 1 | null; rises: number; durationUs: number; at: number }
   | {
       type: 'capture';
       tool: string;

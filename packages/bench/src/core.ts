@@ -100,7 +100,11 @@ export class BenchCore {
         } else {
           const program = command.firmware.format === 'bin' ? loadBin(command.firmware.data) : loadHex(command.firmware.data);
           let rack: ToolRack | null = null;
-          const engine = new AvrBoard(board.id, program, emit, { usbSerial: board.usbSerial, onTx: (byte, cycle) => rack?.onDeviceTx(byte, cycle) });
+          const engine = new AvrBoard(board.id, program, emit, {
+            usbSerial: board.usbSerial,
+            onTx: (byte, cycle) => rack?.onDeviceTx(byte, cycle),
+            onLed: (on, cycle) => rack?.onLed(on, cycle),
+          });
           rack = new ToolRack(board, engine, emit);
           this.engine = engine;
           this.tools = rack;
@@ -144,6 +148,7 @@ export class BenchCore {
     if (!this.engine || this.paused) return;
     this.engine.run(Math.round((ms / 1000) * this.engine.frequency));
     this.gateway?.tick(this.engine.millis());
+    this.tools?.advance(ms);
   }
 
   /** Takes the events produced since the last call. */

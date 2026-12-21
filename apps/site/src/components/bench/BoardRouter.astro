@@ -1,143 +1,100 @@
 ---
 import type { PadInfo } from '@hwdojo/bench';
-/**
- * The hwdojo-router: an RP2040 next to its SPI flash chip U3 (a W25Q16 in an 8-pin SOIC package,
- * pin 1 by the dot), two Ethernet jacks, a status LED, the processor's reset test point TP1 and a
- * four-pad console header J1–J4. U3's pins are pads a test clip's leads attach to. Pads are one tab
- * stop; arrow keys move between them (roving focus, from the Bench script).
- */
+import BoardParts from './BoardParts.astro';
+
 interface Props {
   pads: PadInfo[];
 }
 const { pads } = Astro.props;
-/** Where each pad sits: U3's pins in the standard SOIC layout (1–4 down the left, 5–8 up the right), then TP1 and the header. */
-const at = (id: string, i: number): { x: number; y: number; r: number; label: { x: number; y: number; anchor: string } } => {
-  const pin = /^U3-(\d)$/.exec(id);
-  if (pin) {
-    const n = Number(pin[1]);
-    const left = n <= 4;
-    const row = left ? n - 1 : 8 - n;
-    const x = left ? 202 : 298;
-    const y = 82 + row * 22;
-    return { x, y, r: 7, label: { x: left ? x - 12 : x + 12, y: y + 4, anchor: left ? 'end' : 'start' } };
-  }
-  if (id === 'TP1') return { x: 112, y: 210, r: 9, label: { x: 112, y: 236, anchor: 'middle' } };
-  const h = Number(/^J(\d)$/.exec(id)?.[1] ?? i);
-  return { x: 250 + (h - 1) * 38, y: 210, r: 10, label: { x: 250 + (h - 1) * 38, y: 240, anchor: 'middle' } };
-};
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+const passives = [
+  [56, 90], [72, 90], [119, 90], [135, 90], [49, 142], [49, 156], [49, 170],
+  [60, 204], [126, 204], [142, 204], [202, 51], [344, 51], [409, 249], [426, 249],
+  [138, 278], [154, 278], [138, 290], [154, 290],
+];
 ---
 
-<svg class="board-router" viewBox="0 0 420 260" data-board="hwdojo-router" aria-labelledby="router-title">
+<svg class="board-router" viewBox="0 0 520 365" data-board="hwdojo-router" aria-labelledby="router-title">
   <title id="router-title">hwdojo-router board</title>
-  <rect x="10" y="10" width="400" height="240" rx="14" class="pcb"></rect>
-  <rect x="40" y="56" width="92" height="92" rx="4" class="chip"></rect>
-  <text x="86" y="100" text-anchor="middle" class="chip-label">RP2040</text>
-  <text x="86" y="116" text-anchor="middle" class="chip-label small">B2</text>
-  <rect x="210" y="66" width="80" height="96" rx="4" class="chip"></rect>
-  <circle cx="222" cy="78" r="4" class="pin1"></circle>
-  <text x="250" y="114" text-anchor="middle" class="chip-label small">25Q16JV</text>
-  <text x="250" y="58" text-anchor="middle" class="silk small">U3</text>
-  <rect x="356" y="48" width="40" height="30" rx="3" class="jack"></rect>
-  <rect x="356" y="86" width="40" height="30" rx="3" class="jack"></rect>
-  <text x="376" y="130" text-anchor="middle" class="silk small">LAN</text>
-  <g data-led="STATUS">
-    <rect x="367" y="146" width="18" height="10" rx="2" class="led" data-led-body></rect>
-    <text x="376" y="172" class="silk small" text-anchor="middle">STATUS</text>
+  <defs>
+    <linearGradient id="router-case" x2=".12" y2="1">
+      <stop stop-color="#7d8790" /><stop offset=".12" stop-color="#343d47" />
+      <stop offset=".8" stop-color="#202832" /><stop offset="1" stop-color="#49525a" />
+    </linearGradient>
+    <linearGradient id="router-mask" x2=".3" y2="1">
+      <stop stop-color="#48dda2" stop-opacity=".23" /><stop offset=".6" stop-color="#258f6c" stop-opacity=".03" />
+      <stop offset="1" stop-color="#0c251d" stop-opacity=".18" />
+    </linearGradient>
+    <g id="router-lan">
+      <rect x="-7" y="3" width="106" height="76" rx="4" fill="#11221c" />
+      {range(8).map((i) => <rect x="-9" y={7 + i * 8} width="15" height="4" rx="1" fill="url(#router-tin)" />)}
+      <rect width="103" height="74" rx="3" class="jack" />
+      <path d="M13 5V69M78 3V70M92 2V71" stroke="#6f7b80" fill="none" stroke-width="1.4" />
+      <path d="M15 5V69M80 3V70M94 2V71" stroke="#eff5f6" fill="none" />
+      {[13, 48].map((y) => (
+        <g transform={`translate(23 ${y})`}>
+          <rect width="42" height="12" rx="2" fill="#24313a" />
+          <path d="M0 1H36L40 11H0Z" fill="url(#router-steel)" />
+          <path d="M3 2H33" stroke="#fdfdfd" />
+        </g>
+      ))}
+      <rect x="94" y="12" width="9" height="50" fill="#20252b" />
+      {range(8).map((i) => <path d={`M95 ${19 + 5 * i}h6`} stroke="#ba9c59" stroke-width="2" />)}
+    </g>
+  </defs>
+
+  <!-- Open, vented moulding with the jack bodies projecting past the wall. -->
+  <rect x="4" y="10" width="505" height="351" rx="29" fill="#0b1119" />
+  <rect x="4" y="4" width="505" height="350" rx="29" fill="url(#router-case)" stroke="#838c91" stroke-width="1.6" />
+  <rect x="17" y="18" width="479" height="322" rx="17" fill="#111a20" stroke="#8d979d" />
+  {[11, 347].map((y) => range(31).map((i) => (
+    <rect x={35 + i * 14.5} y={y - 3} width="9" height="6" rx="2" fill="#0b1014" stroke="#859099" stroke-width=".6" />
+  )))}
+  <rect x="25" y="31" width="464" height="309" rx="14" fill="#817952" />
+  <rect x="25" y="27" width="464" height="308" rx="14" class="pcb" />
+  <rect x="25" y="27" width="464" height="308" rx="14" fill="url(#router-mask)" stroke="#8bbb94" stroke-width="1.4" />
+  <g class="traces">
+    {range(5).map((i) => (
+      <path d={`M99 ${120 + i * 9}H${130 + i * 4}L195 ${82 + 33 * i}H275`} />
+    ))}
+    {range(6).map((i) => (
+      <path d={`M319 ${76 + 21 * i}H${355 + 6 * i}l29 29H449`} />
+    ))}
+    {range(4).map((i) => (
+      <path d={`M${208 + i * 54} 287V${274 - i * 6}L${183 + i * 54} ${249 - i * 6}H${128 + i * 8}L${84 + i * 8} ${205 - i * 6}V165`} />
+    ))}
+    <path d="M46 73H128L173 118H251M42 78H122L169 125H265M211 193L180 224H127L91 260V287M407 99L372 64H299M398 99L368 69H318M395 214L423 242V281M407 214L430 237V272" />
   </g>
-  <text x="112" y="190" text-anchor="middle" class="silk small">RESET</text>
-  <rect x="226" y="194" width="168" height="34" rx="6" class="header"></rect>
-  <text x="232" y="188" class="silk small">CONSOLE</text>
-  <g role="group" aria-label="Pads: flash chip pins, reset test point and console header" data-pads>
-    {
-      pads.map((pad, i) => {
-        const p = at(pad.id, i);
-        return (
-          <g class="pad" data-pad={pad.id} role="button" tabindex={i === 0 ? 0 : -1} aria-label={`${pad.id}, pad, not connected`}>
-            <circle cx={p.x} cy={p.y} r={p.r} class="pad-copper" />
-            <text x={p.label.x} y={p.label.y} text-anchor={p.label.anchor} class="silk small">
-              {pad.id}
-            </text>
-          </g>
-        );
-      })
-    }
-  </g>
-  <text x="400" y="34" text-anchor="end" class="silk">hwdojo-router rev B</text>
+  {[[44, 47], [469, 47], [44, 315], [475, 320]].map(([x, y]) => (
+    <use href="#router-mount" transform={`translate(${x} ${y}) scale(1.4)`} />
+  ))}
+  {passives.map(([x, y], i) => (
+    <use href={i % 4 === 0 ? '#router-resistor' : '#router-ceramic'} transform={`translate(${x} ${y}) scale(1.3)`} />
+  ))}
+  {range(8).map((i) => (
+    <g>
+      <use href="#router-via" x={49 + i * 12} y="67" />
+      <use href="#router-via" x={375 + i * 10} y="52" />
+    </g>
+  ))}
+  <text x="63" y="52" class="silk" font-size="14">hwdojo-router</text>
+  <text x="143" y="66" class="silk" font-size="9" letter-spacing="1">REV B</text>
+  <use href="#router-mcu" transform="translate(100 146) scale(1.48)" />
+  <use href="#router-crystal" transform="translate(95 205) scale(1.45)" />
+  <use href="#router-cap" transform="translate(51 238) scale(1.1)" />
+  <use href="#router-cap" transform="translate(143 236) scale(1.1)" />
+  <text x="90" y="256" text-anchor="middle" class="silk" font-size="14">RESET</text>
+  <use href="#router-lan" x="411" y="66" />
+  <use href="#router-lan" x="411" y="159" />
+  <text x="469" y="253" text-anchor="middle" class="silk" font-size="14">LAN</text>
+
+  <BoardParts model="router" pads={pads} />
 </svg>
 
 <style>
-  .board-router {
-    inline-size: min(100%, 34rem);
-    block-size: auto;
-  }
-  .pcb {
-    fill: #1e4a36;
-  }
-  .chip {
-    fill: #1b1c1f;
-  }
-  .connector {
-    fill: #1b1c1f;
-    stroke: #f4f1e6;
-    stroke-width: 1;
-  }
-  .jack {
-    fill: #c9cbd1;
-    stroke: #8a8d94;
-    stroke-width: 1;
-  }
-  .pin1 {
-    fill: #8a8d94;
-  }
-  .header {
-    fill: none;
-    stroke: #f4f1e6;
-    stroke-dasharray: 4 3;
-  }
-  .chip-label {
-    fill: #c9cbd1;
-    font: 11px ui-monospace, monospace;
-  }
-  .small {
-    font-size: 9px;
-  }
-  .silk {
-    fill: #f4f1e6;
-    font: 11px ui-monospace, monospace;
-  }
-  .pad {
-    cursor: pointer;
-    outline: none;
-  }
-  .pad-copper {
-    fill: #c8a15a;
-    stroke: #f4f1e6;
-    stroke-width: 1.5;
-  }
-  .pad:focus-visible .pad-copper,
-  .pad[data-drop='true'] .pad-copper {
-    stroke: #7d96f7;
-    stroke-width: 4;
-  }
-  .pad[data-connected='true'] .pad-copper {
-    fill: #e8c27a;
-  }
-  .led {
-    fill: #1f4a2a;
-    transition: fill 80ms linear;
-  }
-  .led[data-on='true'] {
-    fill: #46d37b;
-    filter: drop-shadow(0 0 6px #46d37b);
-  }
-  .led[data-blinking='true'][data-reduced='true'] {
-    fill: #3cb36a;
-    filter: none;
-    outline: 2px dashed #46d37b;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .led {
-      transition: none;
-    }
-  }
+  .board-router { display: block; inline-size: 100%; block-size: auto; font-family: Arial, Helvetica, sans-serif; }
+  .pcb { fill: #1e4a36; }
+  .traces { fill: none; stroke: #0c372b; stroke-width: 2.5; opacity: .66; }
+  .jack { fill: url(#router-steel); stroke: #6d7a82; stroke-width: 1.4; }
+  .silk { fill: #f4f1e6; font-weight: 700; }
 </style>

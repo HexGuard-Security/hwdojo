@@ -1,152 +1,142 @@
 ---
 import type { PadInfo } from '@hwdojo/bench';
-/**
- * The hwdojo-keypad: an RP2040 behind a 3×4 key matrix, with its settings EEPROM U2 (a 24C02 in
- * an 8-pin SOIC, pin 1 by the dot), a relay, a status LED and a four-pad console header J1–J4.
- * U2's pins are pads; arrow keys move between pads (roving focus, from the Bench script).
- */
+import ControllerParts from './ControllerParts.astro';
+
 interface Props {
   pads: PadInfo[];
 }
 const { pads } = Astro.props;
-const at = (id: string, i: number): { x: number; y: number; r: number; label: { x: number; y: number; anchor: string } } => {
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
+// The exposed SOIC is enlarged so each foot can be probed individually.
+// Keep the chip's counterclockwise pin numbering and the incoming focus order.
+const locations = pads.map(({ id }) => {
   const pin = /^U2-(\d)$/.exec(id);
   if (pin) {
     const n = Number(pin[1]);
     const left = n <= 4;
-    const row = left ? n - 1 : 8 - n;
-    const x = left ? 212 : 308;
-    const y = 82 + row * 22;
-    return { x, y, r: 7, label: { x: left ? x - 12 : x + 12, y: y + 4, anchor: left ? 'end' : 'start' } };
+    const y = 72 + (left ? n - 1 : 8 - n) * 32;
+    return { id, x: left ? 258 : 349, y, left, header: false };
   }
-  const h = Number(/^J(\d)$/.exec(id)?.[1] ?? i);
-  return { x: 250 + (h - 1) * 38, y: 210, r: 10, label: { x: 250 + (h - 1) * 38, y: 240, anchor: 'middle' } };
-};
-const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
+  return { id, x: 228 + (Number(id.slice(1)) - 1) * 40, y: 229, left: false, header: true };
+});
 ---
 
-<svg class="board-keypad" viewBox="0 0 420 260" data-board="hwdojo-keypad" aria-labelledby="keypad-title">
+<svg class="board-keypad" viewBox="0 0 420 296" data-board="hwdojo-keypad" aria-labelledby="keypad-title" font-family="monospace">
   <title id="keypad-title">hwdojo-keypad board</title>
-  <rect x="10" y="10" width="400" height="240" rx="14" class="pcb"></rect>
+  <defs>
+    <linearGradient id="keypad-frame" x2=".44" y2="1">
+      <stop stop-color="#e2e6e6" /><stop offset=".15" stop-color="#77818b" /><stop offset=".33" stop-color="#e2e8eb" />
+      <stop offset=".64" stop-color="#9da6ac" /><stop offset=".8" stop-color="#646d74" /><stop offset="1" stop-color="#b4bec5" />
+    </linearGradient>
+    <linearGradient id="keypad-rubber" x2=".2" y2="1">
+      <stop stop-color="#646e76" /><stop offset=".15" stop-color="#465058" /><stop offset=".85" stop-color="#242e36" /><stop offset="1" stop-color="#161c23" />
+    </linearGradient>
+    <linearGradient id="keypad-ribbon" x2="1" y2=".1">
+      <stop stop-color="#cb751e" /><stop offset=".32" stop-color="#ecaa46" /><stop offset=".62" stop-color="#935725" /><stop offset=".9" stop-color="#e4993a" />
+    </linearGradient>
+    <pattern id="keypad-brushed" width="2" height="5" patternUnits="userSpaceOnUse">
+      <path d="M.4 0V5" stroke="#fff" stroke-width=".42" opacity=".3" />
+    </pattern>
+  </defs>
+  <!-- The opened faceplate carries a sealed 3 × 4 key matrix. -->
   <g aria-hidden="true">
-    {keys.map((k, i) => (
-      <g>
-        <rect x={34 + (i % 3) * 34} y={34 + Math.floor(i / 3) * 34} width="28" height="28" rx="5" class="key"></rect>
-        <text x={48 + (i % 3) * 34} y={53 + Math.floor(i / 3) * 34} text-anchor="middle" class="chip-label">{k}</text>
+    <rect x="4" y="7" width="135" height="286" rx="20" fill="#394048" />
+    <rect x="4" y="4" width="135" height="285" rx="20" fill="url(#keypad-frame)" stroke="#c7d1d3" />
+    <rect x="5" y="5" width="133" height="283" rx="19" fill="url(#keypad-brushed)" />
+    <rect x="14" y="16" width="115" height="262" rx="15" fill="#0e141c" stroke="#525862" stroke-width="2.6" />
+    <rect x="17" y="18" width="109" height="257" rx="12" fill="url(#keypad-epoxy)" stroke="#68727a" />
+    <rect x="23" y="25" width="97" height="36" rx="8" fill="#091015" stroke="#555f63" />
+    <path d="M24 31Q24 26 30 26H113L98 36H24Z" fill="#fff" opacity=".09" />
+    <g fill="none" stroke="#b4c7cb" stroke-width="1.6" stroke-linecap="round">
+      <rect x="65" y="40" width="13" height="11" rx="1.5" />
+      <path d="M67 40V35a4.5 4.5 0 0 1 9 0v5M71.5 44v3M55 42h-14m47 0h14" />
+    </g>
+    {keys.map((k,i) => (
+      <g transform={`translate(${37 + (i % 3)*34.5} ${87 + Math.floor(i/3)*43})`}>
+        <rect x="-16" y="-18" width="32" height="38" rx="7" fill="#090e12" stroke="#555e64" stroke-width=".85" />
+        <rect x="-14.5" y="-16.6" width="29" height="32.6" rx="6" fill="url(#keypad-rubber)" stroke="#5c666d" stroke-width=".9" />
+        <path d="M-13-8Q-13-15-7-15H8Q12-15 13-11" fill="none" stroke="#c4ced2" opacity=".55" />
+        <text y="6" font-family="Arial,sans-serif" font-size="18" font-weight="600" fill={k === '*' || k === '#' ? '#ffca6d' : '#f2f3ef'} text-anchor="middle">{k}</text>
+        {k === '5' && <path d="M-2 11H2" stroke="#d3dadd" stroke-width="1.6" stroke-linecap="round" />}
+      </g>
+    ))}
+    {range(5).map((i) => <rect x={42 + i*13} y="251" width="7" height="14" rx="3.4" fill="#080e14" stroke="#424c53" stroke-width=".7" />)}
+    {[34,216].map((y) => (
+      <g transform={`translate(132 ${y})`}>
+        <rect width="31" height="35" fill="#39434b" stroke="#1e262e" />
+        {range(3).map((i) => <rect x="6" y={-3 + i * 14} width="17" height="13" rx="2" fill="url(#keypad-steel)" stroke="#313d46" />)}
       </g>
     ))}
   </g>
-  <rect x="150" y="160" width="64" height="64" rx="4" class="chip"></rect>
-  <text x="182" y="196" text-anchor="middle" class="chip-label small">RP2040</text>
-  <rect x="220" y="66" width="80" height="96" rx="4" class="chip"></rect>
-  <circle cx="232" cy="78" r="4" class="pin1"></circle>
-  <text x="260" y="114" text-anchor="middle" class="chip-label small">24C02</text>
-  <text x="260" y="58" text-anchor="middle" class="silk small">U2</text>
-  <rect x="362" y="48" width="36" height="40" rx="4" class="jack"></rect>
-  <text x="380" y="102" text-anchor="middle" class="silk small">RELAY</text>
-  <g data-led="STATUS">
-    <rect x="371" y="146" width="18" height="10" rx="2" class="led" data-led-body></rect>
-    <text x="380" y="172" class="silk small" text-anchor="middle">STATUS</text>
+  <rect x="150" y="7" width="266" height="286" rx="18" fill="#131b20" />
+  <rect x="150" y="4" width="266" height="284" rx="18" fill="url(#keypad-frame)" stroke="#a4b5ba" />
+  <rect x="155" y="10" width="256" height="271" rx="14" fill="#0d151a" stroke="#485761" stroke-width="3" />
+  <path d="M174 17H393M174 274H393M159 52V240M407 52V240" stroke="#35424c" stroke-width="3" />
+  <rect x="164" y="24" width="238" height="244" rx="12" class="pcb" stroke="#97bd9f" stroke-width="1.2" />
+  <g fill="none" stroke="#4b9f78" stroke-opacity=".48" stroke-width="1.2">
+    {range(5).map((i) => <path d={`M${178+i*6} 72v-${12-i}l${9+i}-9H${249+i*14}l17 17M216 ${86+i*5}h${8+i*3}l14-14h24`} />)}
+    {range(6).map((i) => <path d={`M${182+i*5} 113v${9+i*2}l${40+i*2} 40v${21-i}l22 22H325`} />)}
+    {locations.filter((p) => p.header).map((p,i) => <path d={`M${p.x} 228v-${8+i*3}l-19-19V172`} />)}
+    <path d="M351 72H386V168H351M173 202V251H202M232 180V194H346" stroke-width="2.6" />
   </g>
-  <rect x="226" y="194" width="168" height="34" rx="6" class="header"></rect>
-  <text x="232" y="188" class="silk small">CONSOLE</text>
+  {range(11).map((i) => <use href="#keypad-via" x={223 + i*13} y="260" />)}
+  <use href="#keypad-mcu" transform="translate(193 92) scale(.82)" />
+  <use href="#keypad-crystal" x="194" y="125" />
+  <use href="#keypad-cap" x="186" y="223" />
+  <path d="M128 117H164L177 130V167H155L128 152Z" fill="url(#keypad-ribbon)" stroke="#5c3c26" stroke-width=".9" />
+  {range(8).map((i) => <path d={`M128 ${120+i*4}h22l17 14h10`} stroke="#fad384" stroke-width="1.2" fill="none" />)}
+  <rect x="164" y="129" width="13" height="43" rx="2" fill="#ebe6da" stroke="#c2c2aa" />
+  <rect x="165" y="132" width="5" height="37" fill="#272526" />
+  <rect x="182" y="136" width="38" height="31" rx="2" fill="#121a24" />
+  <rect x="181" y="134" width="38" height="31" rx="2" fill="#287fbd" stroke="#87b8d8" />
+  <path d="M184 162V137H216" stroke="#56a3de" fill="none" />
+  <g font-size="7.4" fill="#edf3ea">
+    <text x="188" y="147">RELAY</text>
+    <text x="188" y="158">K1</text>
+    <text x="197" y="42" font-size="10.2" font-weight="bold">hwdojo-keypad rev C</text>
+    <text x="232" y="207" font-size="8.4">CONSOLE</text>
+  </g>
+  {range(6).map((i) => (
+    <g>
+      <use href="#keypad-resistor" transform={`translate(${320+i*9} 41) rotate(90)`} />
+      <use href="#keypad-ceramic" transform={`translate(${274+i*10} 199) rotate(90)`} />
+    </g>
+  ))}
+  <rect x="211" y="212" width="154" height="45" rx="6" fill="#112c26" stroke="#a7c7b5" />
+  {[[177,39],[388,39],[177,252],[388,252]].map(([x,y]) => <use href="#keypad-mount" x={x} y={y} />)}
+  <!-- Settings EEPROM U2, pin 1 indicated by the molded dot. -->
+  {locations.filter((p) => !p.header).map((p) => (
+    <rect x={p.left ? 251 : 330} y={p.y-6} width="27" height="12" rx="1.8" fill="url(#keypad-tin)" stroke="#293235" stroke-width=".6" />
+  ))}
+  <rect x="271" y="56" width="65" height="130" rx="4" fill="#10151b" />
+  <rect x="271" y="53" width="65" height="130" rx="4" fill="url(#keypad-epoxy)" stroke="#11161a" stroke-width="1.2" />
+  <path d="M275 180V57H332" stroke="#75797c" stroke-width="1" fill="none" />
+  <circle cx="283" cy="68" r="5.5" fill="#0b0e11" stroke="#787c7b" />
+  <circle cx="283" cy="68" r="3.7" fill="#afada4" />
+  <g fill="#d3d5d5" text-anchor="middle" font-weight="bold">
+    <text x="303" y="104" font-size="11.3">U2</text>
+    <text x="303" y="126" font-size="16">24C02</text>
+    <text x="303" y="143" font-size="8.3" letter-spacing=".7">EEPROM</text>
+  </g>
+  <ControllerParts model="keypad" pads={pads} />
   <g role="group" aria-label="Pads: EEPROM pins and console header" data-pads>
-    {
-      pads.map((pad, i) => {
-        const p = at(pad.id, i);
-        return (
-          <g class="pad" data-pad={pad.id} role="button" tabindex={i === 0 ? 0 : -1} aria-label={`${pad.id}, pad, not connected`}>
-            <circle cx={p.x} cy={p.y} r={p.r} class="pad-copper" />
-            <text x={p.label.x} y={p.label.y} text-anchor={p.label.anchor} class="silk small">
-              {pad.id}
-            </text>
-          </g>
-        );
-      })
-    }
+    {locations.map(({id,x,y,left,header},i) => (
+      <g class="pad" data-pad={id} role="button" tabindex={i === 0 ? 0 : -1} aria-label={`${id}, pad, not connected`}>
+        <circle cx={x} cy={y} r={header ? 11.8 : 10.6} fill="#131f22" />
+        <circle cx={x} cy={y} r={header ? 10.8 : 9.5} class="pad-copper" fill={header ? 'url(#keypad-gold)' : 'url(#keypad-steel)'} />
+        {header && <circle cx={x} cy={y} r="5" fill="#11191e" stroke="#ffeca6" pointer-events="none" />}
+        <text x={header ? x : left ? x-13 : x+13} y={y+(header ? 23 : 3.3)} text-anchor={header ? 'middle' : left ? 'end' : 'start'} fill="#f6f4ea" font-weight="bold" font-size={header ? 11.8 : 9.7}>{id}</text>
+      </g>
+    ))}
   </g>
-  <text x="400" y="34" text-anchor="end" class="silk">hwdojo-keypad rev C</text>
 </svg>
 
 <style>
-  .board-keypad {
-    inline-size: min(100%, 34rem);
-    block-size: auto;
-  }
-  .pcb {
-    fill: #1e4a36;
-  }
-  .chip {
-    fill: #1b1c1f;
-  }
-  .connector {
-    fill: #1b1c1f;
-    stroke: #f4f1e6;
-    stroke-width: 1;
-  }
-  .jack {
-    fill: #c9cbd1;
-    stroke: #8a8d94;
-    stroke-width: 1;
-  }
-  .key {
-    fill: #d9dbe0;
-  }
-  .key + .chip-label {
-    fill: #1b1c1f;
-  }
-  .pin1 {
-    fill: #8a8d94;
-  }
-  .header {
-    fill: none;
-    stroke: #f4f1e6;
-    stroke-dasharray: 4 3;
-  }
-  .chip-label {
-    fill: #c9cbd1;
-    font: 11px ui-monospace, monospace;
-  }
-  .small {
-    font-size: 9px;
-  }
-  .silk {
-    fill: #f4f1e6;
-    font: 11px ui-monospace, monospace;
-  }
-  .pad {
-    cursor: pointer;
-    outline: none;
-  }
-  .pad-copper {
-    fill: #c8a15a;
-    stroke: #f4f1e6;
-    stroke-width: 1.5;
-  }
-  .pad:focus-visible .pad-copper,
-  .pad[data-drop='true'] .pad-copper {
-    stroke: #7d96f7;
-    stroke-width: 4;
-  }
-  .pad[data-connected='true'] .pad-copper {
-    fill: #e8c27a;
-  }
-  .led {
-    fill: #1f4a2a;
-    transition: fill 80ms linear;
-  }
-  .led[data-on='true'] {
-    fill: #46d37b;
-    filter: drop-shadow(0 0 6px #46d37b);
-  }
-  .led[data-blinking='true'][data-reduced='true'] {
-    fill: #3cb36a;
-    filter: none;
-    outline: 2px dashed #46d37b;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .led {
-      transition: none;
-    }
-  }
+  .board-keypad { inline-size: 100%; block-size: auto; }
+  .pcb { fill: #1e4a36; }
+  .pad { cursor: pointer; outline: none; }
+  .pad-copper { stroke: #fff4d9; stroke-width: 1; }
+  .pad:focus-visible .pad-copper, .pad[data-drop='true'] .pad-copper { stroke: #fff; stroke-width: 3; }
+  .pad[data-connected='true'] .pad-copper { fill: #ffd275; }
 </style>

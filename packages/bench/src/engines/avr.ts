@@ -22,8 +22,9 @@ const RXC0 = 0x80;
 export interface AvrOptions {
   /** The UART goes to the Board's own USB serial port (an Uno) and is shown directly. */
   usbSerial: boolean;
-  /** Otherwise each transmitted byte goes to the Tool models as a line signal. */
+  /** Each transmitted byte is also visible on the board's TX pin. */
   onTx?: (byte: number, cycle: number) => void;
+  onLed?: (on: boolean, cycle: number) => void;
 }
 
 /** An ATmega328P board @ 16 MHz on avr8js. */
@@ -51,11 +52,12 @@ export class AvrBoard implements BoardEngine {
       if (on !== this.led) {
         this.led = on;
         emit({ type: 'led', id: 'L', on, at: this.millis() });
+        options.onLed?.(on, this.cpu.cycles);
       }
     });
     this.usart.onByteTransmit = (byte) => {
       if (options.usbSerial) emit({ type: 'serial', port: 'usb', text: String.fromCharCode(byte), at: this.millis() });
-      else options.onTx?.(byte, this.cpu.cycles);
+      options.onTx?.(byte, this.cpu.cycles);
     };
   }
 

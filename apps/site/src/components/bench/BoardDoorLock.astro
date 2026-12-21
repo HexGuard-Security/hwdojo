@@ -1,120 +1,168 @@
 ---
 import type { PadInfo } from '@hwdojo/bench';
-/**
- * The DoorLock controller: an RP2040 with its flash chip, a relay, a keypad
- * connector, a status LED and a six-pad test header (TP1–TP6) carrying the
- * console UART and SWD, with no labels beyond that. Pads are one tab stop;
- * arrow keys move between them (roving focus, from the Bench script).
- */
+import ControllerParts from './ControllerParts.astro';
+
 interface Props {
   pads: PadInfo[];
 }
 const { pads } = Astro.props;
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+// Cut each gear from a single continuous outline. The mechanism has no
+// position sensor in the emulator, so the illustration is deliberately still.
+const gear = (radius: number, teeth: number) => range(teeth).flatMap((i) =>
+  [0, .18, .32, .68, .82].map((f) => {
+    const angle = 2 * Math.PI * (i + f) / teeth;
+    const r = f === .32 || f === .68 ? radius : radius - 3;
+    return `${(Math.cos(angle) * r).toFixed(2)},${(Math.sin(angle) * r).toFixed(2)}`;
+  }),
+).join(' ');
+const pcb = 'M202 32H385Q394 32 394 41V261Q394 270 385 270H85Q76 270 76 261V198Q76 189 85 189H185Q194 189 194 180V40Q194 32 202 32Z';
+const gears = [[104,104,31,24], [149,99,17,13], [169,129,21,16]] as const;
 ---
 
-<svg class="board-lock" viewBox="0 0 420 260" data-board="hwdojo-doorlock" aria-labelledby="lock-title">
+<svg class="board-lock" viewBox="0 0 420 302" data-board="hwdojo-doorlock" aria-labelledby="lock-title" font-family="monospace">
   <title id="lock-title">DoorLock controller board</title>
-  <rect x="10" y="10" width="400" height="240" rx="14" class="pcb"></rect>
-  <rect x="150" y="56" width="92" height="92" rx="4" class="chip"></rect>
-  <text x="196" y="100" text-anchor="middle" class="chip-label">RP2040</text>
-  <text x="196" y="116" text-anchor="middle" class="chip-label small">B1</text>
-  <rect x="270" y="70" width="64" height="40" rx="3" class="chip"></rect>
-  <text x="302" y="94" text-anchor="middle" class="chip-label small">W25Q16</text>
-  <rect x="36" y="56" width="70" height="44" rx="4" class="relay"></rect>
-  <text x="71" y="83" text-anchor="middle" class="chip-label small">RELAY</text>
-  <rect x="36" y="112" width="70" height="22" rx="3" class="connector"></rect>
-  <text x="71" y="127" text-anchor="middle" class="chip-label small">KEYPAD</text>
-  <g data-led="STATUS">
-    <rect x="356" y="44" width="18" height="10" rx="2" class="led" data-led-body></rect>
-    <text x="365" y="70" class="silk small" text-anchor="middle">STATUS</text>
+  <defs>
+    <linearGradient id="lock-trim" x2=".46" y2="1">
+      <stop stop-color="#dadde0" /><stop offset=".13" stop-color="#5e6a72" /><stop offset=".24" stop-color="#c0c8cb" />
+      <stop offset=".58" stop-color="#3d474e" /><stop offset=".87" stop-color="#6a7176" /><stop offset="1" stop-color="#2f393f" />
+    </linearGradient>
+    <linearGradient id="lock-chassis" x2="0" y2="1">
+      <stop stop-color="#0e1216" /><stop offset=".5" stop-color="#353c40" /><stop offset="1" stop-color="#11191e" />
+    </linearGradient>
+    <linearGradient id="lock-chrome" x2="0" y2="1">
+      <stop stop-color="#484b4b" /><stop offset=".13" stop-color="#a6acb0" /><stop offset=".28" stop-color="#f8f9f5" />
+      <stop offset=".43" stop-color="#ced4d3" /><stop offset=".67" stop-color="#939897" /><stop offset=".82" stop-color="#474e54" /><stop offset="1" stop-color="#a1a6a8" />
+    </linearGradient>
+    <linearGradient id="lock-blue" x2=".2" y2="1">
+      <stop stop-color="#439ce6" /><stop offset=".1" stop-color="#237fc6" /><stop offset=".93" stop-color="#12599f" /><stop offset="1" stop-color="#003562" />
+    </linearGradient>
+    <pattern id="lock-grain" patternUnits="userSpaceOnUse" width="8" height="3">
+      <path d="M0 .3H8M0 1.7H6" stroke="#fff" stroke-width=".4" opacity=".33" />
+    </pattern>
+  </defs>
+  <!-- Die-cast lock body, latch guide and mounting flange. -->
+  <rect x="34" y="12" width="381" height="286" rx="30" fill="#080d10" />
+  <rect x="34" y="8" width="381" height="286" rx="30" fill="url(#lock-trim)" stroke="#b4c1c6" />
+  <rect x="41" y="15" width="367" height="271" rx="23" fill="#12191e" stroke="#2b353c" stroke-width="3" />
+  <rect x="47" y="21" width="355" height="259" rx="17" fill="url(#lock-chassis)" stroke="#617079" stroke-width="1.1" />
+  <path d="M53 127H71L79 133H130L139 127H148M139 122L184 76V38H158M60 183H160L173 171H191M63 269V202M209 278H364" stroke="#10151a" stroke-width="8" fill="none" />
+  <path d="M53 125H71L79 131H130L139 125H148M139 120L184 74V36H158M60 181H160L173 169H191M63 267V200M209 276H364" stroke="#48545c" stroke-width="3" fill="none" />
+  <rect x="27" y="19" width="17" height="260" rx="4" fill="url(#lock-steel)" stroke="#565e61" />
+  <path d="M30 22V276M40 22V276" stroke="#f6fafc" opacity=".59" />
+  <rect x="25" y="36" width="28" height="39" rx="3" fill="#191f25" stroke="#999" />
+  <path d="M4 42H135V69H4Q1 69 1 66V45Q1 42 4 42Z" fill="url(#lock-chrome)" stroke="#495254" />
+  <rect x="5" y="43" width="129" height="25" fill="url(#lock-grain)" />
+  <path d="M7 43V68M24 43V68M53 43V68" stroke="#606769" stroke-width="1.3" />
+  <rect x="74" y="47" width="51" height="16" rx="8" fill="#303439" stroke="#ecf0ed" />
+  <use href="#lock-screw" transform="translate(89 55) rotate(22)" />
+  <rect x="131" y="52" width="47" height="6" rx="2" fill="url(#lock-chrome)" />
+  {range(12).map((i) => <path d={`M${134 + i * 3.4} 62l3-15`} stroke="url(#lock-steel)" stroke-width="2.7" />)}
+  <path d="M176 45H181V65H176Z" fill="url(#lock-steel)" />
+  <rect x="64" y="67" width="70" height="5" fill="url(#lock-gold)" />
+  {range(9).map((i) => <path d={`M${65 + i * 7.7} 71h5l-1 6h-3Z`} fill="url(#lock-gold)" />)}
+
+  <!-- Brass reduction train with steel shafts and retaining washers. -->
+  {gears.map(([x,y,r,teeth]) => (
+    <g transform={`translate(${x} ${y})`}>
+      <polygon points={gear(r, teeth)} fill="#101315" transform="translate(1 2)" />
+      <polygon points={gear(r, teeth)} fill="url(#lock-gold)" stroke="#ffe6a3" stroke-width=".54" />
+      <circle r={r - 5.5} fill="#825223" stroke="#fff1b3" stroke-width=".8" />
+      <circle cy="1.2" r={r - 7} fill="url(#lock-gold)" />
+      {r > 25 && range(5).map((i) => (
+        <circle cy="-16" r="5.1" transform={`rotate(${i * 72})`} fill="#182025" stroke="#f4cf7e" stroke-width="1.2" />
+      ))}
+      <circle r="8.3" fill="#53371c" stroke="#ffdf85" />
+      <circle r="6.7" fill="url(#lock-steel)" stroke="#273037" />
+      <circle r="3.4" fill="#687277" stroke="#cdd2d4" />
+      <path d="M-1-2L2 1" stroke="#333940" stroke-width="1.2" />
+    </g>
+  ))}
+
+  <!-- DC motor can, commutator housing, worm screw and connector leads. -->
+  <rect x="130" y="153" width="58" height="6" fill="url(#lock-chrome)" />
+  {range(8).map((i) => <path d={`M${150 + i * 4} 163l5-15`} stroke="url(#lock-steel)" stroke-width="4.2" />)}
+  <rect x="184" y="148" width="6" height="16" rx="1" fill="url(#lock-gold)" />
+  <rect x="61" y="140" width="77" height="38" rx="6" fill="#0d1215" />
+  <rect x="62" y="137" width="17" height="38" rx="5" fill="url(#lock-epoxy)" stroke="#636970" />
+  <rect x="129" y="146" width="14" height="20" rx="3" fill="url(#lock-chrome)" stroke="#373c40" />
+  <rect x="72" y="136" width="64" height="40" rx="5" fill="url(#lock-chrome)" stroke="#22282e" />
+  <rect x="75" y="137" width="58" height="38" rx="4" fill="url(#lock-grain)" />
+  <path d="M77 137V175M132 137V175" stroke="#6b7174" />
+  {[145,159].map((y) => <rect x="82" y={y} width="6" height="8" rx="2" fill="#262323" stroke="#eef1ef" stroke-width=".65" />)}
+  <text x="94" y="154" fill="#27313b" font-size="7.8" font-weight="700">DC 6V</text>
+  <path d="M61 145H67M61 166H67" stroke="url(#lock-gold)" stroke-width="4" />
+  {[[35,29],[35,268],[61,30],[63,105],[177,28],[58,257],[399,28],[399,273]].map(([x,y],i) => (
+    <use href="#lock-screw" transform={`translate(${x} ${y}) rotate(${i * 23})`} />
+  ))}
+
+  <!-- The controller wraps around the reduction gearbox. -->
+  <path d={pcb} transform="translate(0 3)" fill="#0a271b" stroke="#0a1214" />
+  <path d={pcb} class="pcb" stroke="#689271" stroke-width="1.7" />
+  <g fill="none" stroke="#58a079" stroke-opacity=".48" stroke-width="1.25">
+    {range(7).map((i) => (
+      <path d={`M${267+i*4} 133v-18l${15+i*2} -${15+i*2}V63M300 ${137+i*4}h${7+i*2}l15 -15h47`} />
+    ))}
+    {range(5).map((i) => (
+      <path d={`M245 ${133+i*4}h-${11+i*3}L${219-i*3} ${148+i*4}v29L${186-i*3} ${210+i*3}H${110+i*3}`} />
+    ))}
+    {pads.map((_,i) => <path d={`M${110 + i * 40} 233v-${8+i*2}l${14+i} -${14+i}H${248+i*16}`} />)}
+    <path d="M103 203H190L207 186V106M220 86V44H240L267 71M331 154V179H363L380 162V117" stroke-width="3.4" />
   </g>
-  <text x="94" y="182" class="silk small">TEST</text>
-  <rect x="84" y="188" width="252" height="40" rx="6" class="header"></rect>
-  <g role="group" aria-label="Test header pads" data-pads>
-    {
-      pads.map((pad, i) => (
-        <g class="pad" data-pad={pad.id} role="button" tabindex={i === 0 ? 0 : -1} aria-label={`${pad.id}, pad, not connected`}>
-          <circle cx={110 + i * 40} cy="208" r="11" class="pad-copper" />
-          <text x={110 + i * 40} y="243" text-anchor="middle" class="silk">
-            {pad.id}
-          </text>
-        </g>
-      ))
-    }
+  {range(10).map((i) => (
+    <g>
+      <use href="#lock-via" x={140 + i * 6} y="195" />
+      <use href="#lock-via" x="387" y={76 + i * 10} />
+    </g>
+  ))}
+  <use href="#lock-mcu" x="273" y="151" />
+  <use href="#lock-flash" x="346" y="146" />
+  <use href="#lock-crystal" x="315" y="104" />
+  <use href="#lock-cap" x="348" y="89" />
+  <use href="#lock-cap" x="375" y="89" transform="translate(37.5 9) scale(.9)" />
+  <rect x="208" y="62" width="58" height="42" rx="3" fill="#101518" />
+  <rect x="207" y="59" width="58" height="42" rx="3" fill="url(#lock-blue)" stroke="#6db3e1" stroke-width=".8" />
+  <g fill="#e2f3ff" font-size="6.6">
+    <text x="212" y="71" font-size="8.5" font-weight="bold">RELAY</text>
+    <text x="212" y="82">K1 • 6V DC</text>
+    <path d="M212 94h7l10-6m0 6h7m3 0h4v-5h10v5h6" fill="none" stroke="#f5fdff" />
   </g>
-  <text x="400" y="34" text-anchor="end" class="silk">DoorLock rev C</text>
+  {([[214,117,4],[231,117,4],[313,134,5],[375,127,6],[281,76,5],[338,173,3],[358,173,3]] as const).map(([x,y,n]) => (
+    <g>{range(n).map((i) => (
+      <use href={i % 3 ? '#lock-resistor' : '#lock-ceramic'} x={x} y={y + i * 7} />
+    ))}</g>
+  ))}
+  {range(7).map((i) => <use href="#lock-ceramic" transform={`translate(${234 + i * 10} 188) rotate(90)`} />)}
+  <g fill="#e0eee0" font-size="6.2">
+    <text x="225" y="49" font-size="8.5" font-weight="bold">DoorLock</text>
+    <text x="225" y="56">REV C</text>
+    <text x="301" y="74">KEYPAD</text>
+    <text x="332" y="121">U2</text>
+    <text x="290" y="115">Y1</text>
+    <text x="289" y="211" font-size="8.2">TEST</text>
+    <text x="124" y="207">M1</text>
+  </g>
+  <!-- Keypad flex and ZIF latch. -->
+  <path d="M276 4H316L314 50H274Z" fill="#b56618" stroke="#e79730" />
+  {range(10).map((i) => <path d={`M${278+i*3.9} 5l-2 44`} stroke="#f1ad4e" stroke-width="1.45" />)}
+  <path d="M275 11H315L314 18H275Z" fill="#ffce65" opacity=".55" />
+  <rect x="268" y="43" width="54" height="18" rx="2" fill="#ede8d3" stroke="#817d66" />
+  <rect x="272" y="45" width="46" height="8" rx=".8" fill="#282425" />
+  {range(10).map((i) => <rect x={275 + i * 4} y="55" width="2" height="9" fill="url(#lock-tin)" />)}
+  <rect x="94" y="193" width="24" height="18" rx="2" fill="#e9e6d7" stroke="#999486" />
+  <path d="M98 197H114V207H98Z" fill="#514f46" />
+  {['M64 145Q51 145 51 158V186Q51 204 72 204L100 201','M64 166Q58 166 58 178Q58 196 78 196L111 202'].map((d,i) => (
+    <g fill="none" stroke-linecap="round">
+      <path d={d} stroke="#050709" stroke-width="5.8" />
+      <path d={d} stroke={i ? '#222832' : '#dc3430'} stroke-width="4.2" />
+      <path d={d} stroke="#fff" stroke-opacity=".38" stroke-width="1" transform="translate(0 -1)" />
+    </g>
+  ))}
+  {[[209,45],[380,46],[376,252],[86,256]].map(([x,y]) => <use href="#lock-mount" x={x} y={y} />)}
+  <ControllerParts model="lock" pads={pads} />
 </svg>
 
 <style>
-  .board-lock {
-    inline-size: min(100%, 34rem);
-    block-size: auto;
-  }
-  .pcb {
-    fill: #1e4a36;
-  }
-  .chip {
-    fill: #1b1c1f;
-  }
-  .connector {
-    fill: #1b1c1f;
-    stroke: #f4f1e6;
-    stroke-width: 1;
-  }
-  .relay {
-    fill: #2b5a44;
-    stroke: #c9cbd1;
-    stroke-width: 1;
-  }
-  .header {
-    fill: none;
-    stroke: #f4f1e6;
-    stroke-dasharray: 4 3;
-  }
-  .chip-label {
-    fill: #c9cbd1;
-    font: 11px ui-monospace, monospace;
-  }
-  .small {
-    font-size: 9px;
-  }
-  .silk {
-    fill: #f4f1e6;
-    font: 11px ui-monospace, monospace;
-  }
-  .pad {
-    cursor: pointer;
-    outline: none;
-  }
-  .pad-copper {
-    fill: #c8a15a;
-    stroke: #f4f1e6;
-    stroke-width: 1.5;
-  }
-  .pad:focus-visible .pad-copper,
-  .pad[data-drop='true'] .pad-copper {
-    stroke: #7d96f7;
-    stroke-width: 4;
-  }
-  .pad[data-connected='true'] .pad-copper {
-    fill: #e8c27a;
-  }
-  .led {
-    fill: #1f4a2a;
-    transition: fill 80ms linear;
-  }
-  .led[data-on='true'] {
-    fill: #46d37b;
-    filter: drop-shadow(0 0 6px #46d37b);
-  }
-  .led[data-blinking='true'][data-reduced='true'] {
-    fill: #3cb36a;
-    filter: none;
-    outline: 2px dashed #46d37b;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .led {
-      transition: none;
-    }
-  }
+  .board-lock { inline-size: 100%; block-size: auto; }
+  .pcb { fill: #1e4a36; }
 </style>

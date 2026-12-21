@@ -5,7 +5,7 @@
  */
 
 /** What a pad carries electrically. */
-export type PadSignal = 'gnd' | 'vcc' | 'uart-tx' | 'uart-rx' | 'swdio' | 'swclk' | 'nc' | 'spi-cs' | 'spi-clk' | 'spi-mosi' | 'spi-miso' | 'reset' | 'i2c-sda' | 'i2c-scl' | 'can-h' | 'can-l' | 'wiegand-d0' | 'wiegand-d1' | 'vcc-1v8' | 'vcc-5v';
+export type PadSignal = 'gnd' | 'vcc' | 'uart-tx' | 'uart-rx' | 'led' | 'swdio' | 'swclk' | 'nc' | 'spi-cs' | 'spi-clk' | 'spi-mosi' | 'spi-miso' | 'reset' | 'i2c-sda' | 'i2c-scl' | 'can-h' | 'can-l' | 'wiegand-d0' | 'wiegand-d1' | 'vcc-1v8' | 'vcc-5v';
 
 export interface PadInfo {
   id: string;
@@ -17,7 +17,7 @@ export interface BoardInfo {
   name: string;
   engine: 'avr8js' | 'rp2040js';
   mcu: string;
-  /** Tool ids that can attach to this Board. */
+  /** Tool ids a Lab may include in its starting kit. Passive instruments can also be added at the desk. */
   tools: string[];
   /** Test pads the Learner can attach Tool leads to (labels are deliberately neutral). */
   pads: PadInfo[];
@@ -28,7 +28,22 @@ export interface BoardInfo {
 }
 
 export const BOARDS: Record<string, BoardInfo> = {
-  'arduino-uno': { id: 'arduino-uno', name: 'Arduino Uno', engine: 'avr8js', mcu: 'ATmega328P', tools: [], pads: [], usbSerial: true },
+  'arduino-uno': {
+    id: 'arduino-uno',
+    name: 'Arduino Uno',
+    engine: 'avr8js',
+    mcu: 'ATmega328P',
+    tools: ['multimeter', 'logic-analyzer'],
+    pads: [
+      { id: 'GND', signal: 'gnd' },
+      { id: '5V', signal: 'vcc-5v' },
+      { id: '3V3', signal: 'vcc' },
+      { id: 'D1', signal: 'uart-tx' },
+      { id: 'D13', signal: 'led' },
+    ],
+    usbSerial: true,
+    ioVolts: 5,
+  },
   'hwdojo-cam': {
     id: 'hwdojo-cam',
     name: 'hwdojo-cam IP camera',
@@ -221,9 +236,14 @@ export interface ToolInfo {
   console: boolean;
 }
 
+/** A fixed pool keeps lead identities stable when a meter returns to the palette. */
+export const BENCH_METERS: readonly string[] = ['multimeter', 'multimeter-2', 'multimeter-3', 'multimeter-4'];
+
 export const TOOLS: Record<string, ToolInfo> = {
   'uart-adapter': { id: 'uart-adapter', name: 'UART adapter', leads: ['GND', 'RX', 'TX'], console: true },
-  multimeter: { id: 'multimeter', name: 'Multimeter', leads: ['COM', 'V'], console: false },
+  ...Object.fromEntries(BENCH_METERS.map((id, i) => [id, { id, name: i ? `Multimeter ${i + 1}` : 'Multimeter', leads: ['COM', 'V'], console: false }])),
+  'logic-probe': { id: 'logic-probe', name: 'Logic probe', leads: ['GND', 'IN'], console: false },
+  'frequency-counter': { id: 'frequency-counter', name: 'Frequency counter', leads: ['GND', 'IN'], console: false },
   'logic-analyzer': { id: 'logic-analyzer', name: 'Logic analyzer', leads: ['GND', 'CH0', 'CH1', 'CH2', 'CH3'], console: false },
   'swd-probe': { id: 'swd-probe', name: 'SWD probe', leads: ['GND', 'SWDIO', 'SWCLK'], console: true },
   // A CH341A-style programmer on an SOIC-8 test clip, driven with flashrom-style commands. RST is a

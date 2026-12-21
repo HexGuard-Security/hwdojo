@@ -313,6 +313,7 @@ if (root && wide) {
     host.start();
     if (document.querySelector('[data-tool-panels]')) {
       tools = setUpTools({
+        desk,
         send: (command) => host.send(command),
         announce,
         strings: messages<string>('tool-messages'),
@@ -348,6 +349,7 @@ if (root && wide) {
       host.reset();
     };
     resetButton?.addEventListener('click', () => dialog?.showModal());
+    root.querySelector('[data-model-reset]')?.addEventListener('click', () => resetButton?.click());
     dialog?.addEventListener('close', () => {
       if (dialog.returnValue === 'reset') reset();
     });

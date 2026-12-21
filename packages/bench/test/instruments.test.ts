@@ -1,0 +1,264 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { BenchCore } from '../src/core.ts';
+import { I2cBus } from '../src/i2c.ts';
+import type { BenchEvent } from '../src/protocol.ts';
+import { BENCH_METERS, BOARDS } from '../src/registry.ts';
+import { ToolRack, type ToolTarget } from '../src/tools.ts';
+import { BenchState, newlyMet } from '../src/view.ts';
+
+function desk(board: string, target: Partial<ToolTarget> = {}) {
+  const events: BenchEvent[] = [];
+  const engine = { frequency: 1e6, millis: () => 50, cycles: () => 50_000, ...target };
+  const rack = new ToolRack(BOARDS[board]!, engine, (e) => events.push(e));
+  const wire = (tool: string, leads: Record<string, string | null>) => {
+    for (const [lead, pad] of Object.entries(leads)) rack.attach(tool, lead, pad);
+  };
+  const readings = (tool: string) => events.flatMap((e) => e.type === 'meter' && e.tool === tool ? [e.volts] : []);
+  const sample = () => events.findLast((e) => e.type === 'sample');
+  const capture = () => {
+    rack.capture('logic-analyzer');
+    return events.findLast((e) => e.type === 'capture')!;
+  };
+  return { rack, events, wire, readings, sample, capture };
+}
+
+describe('independent multimeters', () => {
+  it('updates only the meter being rewired and clears either disconnected lead', () => {
+    const { wire, readings, events } = desk('hwdojo-thermostat');
+    wire('multimeter', { COM: 'J5-4', V: 'J5-1' });
+    wire('multimeter-2', { COM: 'J5-4', V: 'J5-3' });
+    wire('multimeter-3', { COM: 'J5-4', V: 'J5-6' });
+    wire('multimeter-4', { COM: 'J5-1', V: 'J5-4' });
+    wire('multimeter-2', { COM: null });
+    wire('multimeter-4', { V: null });
+    expect(BENCH_METERS.map(readings)).toEqual([[5], [3.3, null], [1.8], [-5, null]]);
+    const before = events.length;
+    wire('multimeter-5', { COM: 'J5-4', V: 'J5-1' });
+    wire('multimeter-3', { IN: 'J5-4', V: 'bogus' });
+    expect(events).toHaveLength(before);
+  });
+
+  it('credits measurements on any meter without combining one meter’s wiring with another’s reading', () => {
+    const { events, wire } = desk('hwdojo-thermostat');
+    wire('multimeter', { COM: 'J5-1', V: 'J5-4' });
+    wire('multimeter-2', { COM: 'J5-4', V: 'J5-3' });
+    wire('multimeter-3', { COM: 'J5-4', V: 'J5-6' });
+    const state = new BenchState();
+    state.apply(events);
+    const checks = newlyMet({
+      rail: (v) => v.wiring('multimeter').COM === 'J5-4' && v.readings('multimeter').includes(1.8),
+      pair: (v) => [3.3, 1.8].every((x) => v.readings('multimeter').includes(x)),
+      mixed: (v) => v.wiring('multimeter').V === 'J5-3' && v.readings('multimeter').includes(1.8),
+      reverse: (v) => v.readings('multimeter').includes(-5) && v.wiring('multimeter').COM === 'J5-4',
+    }, state.view(), new Set());
+    expect(checks).toEqual(['rail', 'pair']);
+    expect(state.view().readings('multimeter')).toEqual([-5]);
+    expect(state.view().readings('multimeter-3')).toEqual([1.8]);
+  });
+
+  it('bounds histories independently and clears all observations on reset', () => {
+    const { capture } = desk('hwdojo-cam');
+    const state = new BenchState();
+    state.apply([{ type: 'meter', tool: 'multimeter', volts: 3.3, at: 0 }]);
+    const snapshot = capture();
+    for (let i = 0; i < 1100; i++) {
+      state.apply([
+        { type: 'meter', tool: 'multimeter-2', volts: i, at: i },
+        { ...snapshot, decoded: String(i) },
+      ]);
+    }
+    const view = state.view();
+    expect(view.readings('multimeter')).toEqual([3.3]);
+    expect(view.readings('multimeter-2')).toHaveLength(1024);
+    expect(view.readings('multimeter-2').at(-1)).toBe(1099);
+    expect(view.captures('logic-analyzer')).toHaveLength(128);
+    expect(view.captures('logic-analyzer').at(-1)?.decoded).toBe('1099');
+    state.reset();
+    expect(state.view().readings('multimeter-2')).toEqual([]);
+    expect(state.view().captures('logic-analyzer')).toEqual([]);
+  });
+
+  it('follows target reset on attached meters and the logic probe', () => {
+    const { wire, readings, sample } = desk('hwdojo-router');
+    wire('multimeter', { COM: 'J2', V: 'TP1' });
+    wire('multimeter-2', { COM: 'TP1', V: 'J2' });
+    wire('multimeter-3', { COM: 'J2', V: 'J4' });
+    wire('logic-probe', { GND: 'J2', IN: 'TP1' });
+    wire('spi-programmer', { RST: 'TP1', GND: 'U3-4' });
+    expect(sample()?.level).toBe(0);
+    wire('spi-programmer', { RST: null });
+    expect(sample()?.level).toBe(1);
+    expect(readings('multimeter')).toEqual([3.3, 0, 3.3]);
+    expect(readings('multimeter-2')).toEqual([-3.3, 0, -3.3]);
+    expect(readings('multimeter-3')).toEqual([3.3]);
+  });
+});
+
+describe('digital instruments', () => {
+  it('rejects floating inputs, missing ground, and single-ended measurements of a CAN pair', () => {
+    const { wire, sample } = desk('hwdojo-securegate');
+    wire('logic-probe', { IN: 'J5' });
+    expect(sample()?.level).toBeNull();
+    wire('logic-probe', { GND: 'J2' });
+    expect(sample()).toMatchObject({ level: 1, rises: 0 });
+    wire('logic-probe', { IN: 'J2' });
+    expect(sample()).toMatchObject({ level: 0, rises: 0 });
+    wire('logic-probe', { IN: 'J3' });
+    expect(sample()?.level).toBeNull();
+    wire('logic-probe', { IN: 'J5', GND: null });
+    expect(sample()?.level).toBeNull();
+    const node = desk('hwdojo-node');
+    node.wire('frequency-counter', { GND: 'J1', IN: 'X1-4' });
+    expect(node.sample()?.level).toBeNull();
+  });
+
+  it('captures all UART channels on an optional analyzer with a bounded, untruncated window', () => {
+    const { rack, wire, capture, sample } = desk('hwdojo-thermostat', { frequency: 16e6, uartBaud: () => 115_200 });
+    wire('logic-analyzer', { GND: 'J5-4', CH0: 'J5-1', CH1: 'J5-2', CH2: 'J5-2', CH3: 'J5-2' });
+    wire('frequency-counter', { GND: 'J5-4', IN: 'J5-2' });
+    expect(sample()?.rises).toBe(0);
+    // Several bytes can be enqueued in the same clock cycle, but frames cannot overlap on a wire.
+    for (let i = 0; i < 300; i++) rack.onDeviceTx(0x55, 100);
+    const first = capture();
+    expect(first.edges).toHaveLength(0);
+    expect(first.measurements?.inferredBaud).toBeFalsy();
+    const edges = first.channels![1]!.edges;
+    expect(edges.length).toBeGreaterThan(600);
+    expect(edges.every((e, i) => e.us >= 0 && e.us <= first.durationUs && (!i || e.us > edges[i - 1]!.us))).toBe(true);
+    expect(first.channels!.slice(1).map((ch) => ch.edges.length)).toEqual([edges.length, edges.length, edges.length]);
+    rack.capture('frequency-counter');
+    expect(sample()).toMatchObject({ rises: edges.filter((e) => e.level === 1).length, durationUs: first.durationUs, level: 1 });
+    wire('logic-analyzer', { CH0: 'J5-2' });
+    expect(capture().measurements).toMatchObject({ edges: edges.length, inferredBaud: 115_200 });
+    wire('logic-analyzer', { GND: null });
+    expect(capture().channels!.every((ch) => ch.edges.length === 0)).toBe(true);
+  });
+
+  it('uses the same bus burst as the analyzer without changing its decoder', () => {
+    const bus = new I2cBus([]);
+    const { rack, wire, capture, sample } = desk('hwdojo-keypad', { i2cBus: () => bus });
+    bus.start(false);
+    bus.connect(0x50, false);
+    bus.stop();
+    wire('logic-analyzer', { GND: 'U2-4', CH0: 'U2-5', CH1: 'U2-6' });
+    wire('frequency-counter', { GND: 'U2-4', IN: 'U2-6' });
+    expect(sample()).toMatchObject({ level: 1, rises: 10 });
+    expect(capture().decoder).toBe('uart');
+    rack.set('logic-analyzer', 'decoder', 1);
+    const busTrace = capture();
+    expect(sample()?.durationUs).toBe(busTrace.durationUs);
+    expect(sample()?.rises).toBe(busTrace.channels![1]!.edges.filter((e) => e.level === 1).length);
+  });
+
+  it('coalesces live UART bursts, tracks only attached channels and never replays a manual capture', () => {
+    const { rack, events, wire, capture } = desk('hwdojo-cam');
+    const count = () => events.filter((e) => e.type === 'capture').length;
+    const samples = () => events.filter((e) => e.type === 'sample').length;
+    wire('logic-analyzer', { GND: 'P3', CH3: 'P2' });
+    wire('frequency-counter', { GND: 'P3', IN: 'P2' });
+    wire('logic-probe', { GND: 'P3', IN: 'P2' });
+    rack.onDeviceTx(0x55, 10);
+    rack.set('logic-analyzer', 'follow', 1);
+    rack.advance(350);
+    expect(count()).toBe(0);
+    expect(samples()).toBe(6); // two initial wiring samples per tool, then one fresh sample each
+    for (let i = 0; i < 10; i++) {
+      rack.onDeviceTx(0x55, 1200 * (i + 1));
+      rack.advance(100);
+    }
+    expect(count()).toBe(2);
+    expect(samples()).toBe(10);
+    expect(capture().channels![3]!.edges.length).toBeGreaterThan(0);
+    rack.advance(350);
+    rack.advance(350);
+    expect(count()).toBe(3);
+    expect(samples()).toBe(12);
+    wire('logic-analyzer', { GND: null });
+    rack.onDeviceTx(0x55, 20_000);
+    rack.advance(350);
+    wire('logic-analyzer', { GND: 'P3', CH3: 'P4' });
+    rack.onDeviceTx(0x55, 25_000);
+    rack.advance(350);
+    wire('logic-analyzer', { CH3: 'P2' });
+    rack.set('logic-analyzer', 'decoder', 1);
+    rack.onDeviceTx(0x55, 30_000);
+    rack.advance(350);
+    rack.set('logic-analyzer', 'decoder', 0);
+    rack.set('logic-analyzer', 'follow', 0);
+    rack.onDeviceTx(0x55, 35_000);
+    rack.advance(350);
+    expect(count()).toBe(3);
+  });
+
+  it('refreshes on new I2C traffic after the transaction history fills and stops after disconnect', () => {
+    const bus = new I2cBus([]);
+    const { rack, wire, events } = desk('hwdojo-keypad', { i2cBus: () => bus });
+    wire('logic-analyzer', { GND: 'U2-4', CH0: 'U2-5', CH1: 'U2-6' });
+    rack.set('logic-analyzer', 'decoder', 1);
+    rack.set('logic-analyzer', 'follow', 1);
+    wire('logic-probe', { GND: 'U2-4', IN: 'U2-6' });
+    for (let i = 0; i < 35; i++) {
+      bus.start(false);
+      bus.connect(0x50, false);
+      bus.stop();
+      rack.advance(350);
+    }
+    rack.advance(350);
+    expect(events.filter((e) => e.type === 'capture')).toHaveLength(35);
+    expect(events.filter((e) => e.type === 'sample')).toHaveLength(37);
+    wire('logic-probe', { IN: null });
+    bus.start(false);
+    bus.stop();
+    rack.advance(350);
+    expect(events.filter((e) => e.type === 'sample')).toHaveLength(38);
+  });
+
+  it('captures a simulated SPI clock burst and counts its rising edges', () => {
+    const chip = { select() {}, transfer: () => 0, size: 100 };
+    const { rack, wire, sample } = desk('hwdojo-router', { spiFlash: () => chip });
+    wire('spi-programmer', { GND: 'U3-4', VCC: 'U3-8', CLK: 'U3-6', CS: 'U3-1', MOSI: 'U3-5', MISO: 'U3-2' });
+    wire('frequency-counter', { GND: 'J2', IN: 'U3-6' });
+    rack.input('spi-programmer', 'flashrom -p ch341a_spi');
+    rack.advance(350);
+    expect(sample()).toMatchObject({ level: 0, rises: 32 });
+  });
+
+  it('samples only the most recent Wiegand frame', () => {
+    const { rack, wire, sample } = desk('hwdojo-door');
+    wire('logic-probe', { GND: 'X1-3', IN: 'X1-4' });
+    for (const t of [10, 30_000, 32_000]) {
+      rack.onWiegand(0, 0, t);
+      rack.onWiegand(0, 1, t + 50);
+    }
+    rack.advance(350);
+    expect(sample()).toMatchObject({ level: 1, rises: 2, durationUs: 3050 });
+  });
+
+  it('follows real D13 LED transitions and D1 serial activity on the Uno while preserving USB', () => {
+    const data = readFileSync(new URL('../../../content/labs/blink-serial/firmware/blink_serial.hex', import.meta.url), 'utf8');
+    const core = new BenchCore();
+    core.handle({ type: 'boot', board: 'arduino-uno', firmware: { format: 'hex', data } });
+    const wire = (tool: string, lead: string, pad: string) => core.handle({ type: 'attach', tool, lead, pad });
+    wire('multimeter-4', 'COM', 'GND');
+    wire('multimeter-4', 'V', 'D13');
+    wire('logic-probe', 'GND', 'GND');
+    wire('logic-probe', 'IN', 'D13');
+    wire('logic-analyzer', 'GND', 'GND');
+    wire('logic-analyzer', 'CH0', 'D13');
+    core.handle({ type: 'set', tool: 'logic-analyzer', key: 'follow', value: 1 });
+    core.advance(1200);
+    const events = core.drain();
+    const led = events.filter((e) => e.type === 'led');
+    expect(led.length).toBeGreaterThanOrEqual(3);
+    expect(events.filter((e) => e.type === 'meter').map((e) => e.volts)).toEqual([0, ...led.map((e) => e.on ? 5 : 0)]);
+    expect(events.filter((e) => e.type === 'sample').map((e) => e.level)).toEqual([null, 0, ...led.map((e) => e.on ? 1 : 0)]);
+    const blink = events.find((e) => e.type === 'capture')!;
+    expect(blink.measurements).toMatchObject({ inferredBaud: null, decoded: '', edges: led.length });
+    expect(blink.edges.map((e) => e.level)).toEqual(led.map((e) => e.on ? 1 : 0));
+    expect(events.some((e) => e.type === 'serial' && e.port === 'usb' && e.text.includes('hello'))).toBe(true);
+    wire('logic-analyzer', 'CH0', 'D1');
+    core.handle({ type: 'capture', tool: 'logic-analyzer' });
+    expect(core.drain().find((e) => e.type === 'capture')?.measurements).toMatchObject({ inferredBaud: 9600 });
+  });
+});

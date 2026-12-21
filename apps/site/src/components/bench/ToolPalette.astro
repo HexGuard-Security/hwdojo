@@ -1,0 +1,109 @@
+---
+import { t } from '@hwdojo/shared';
+import { TOOLS } from '@hwdojo/bench';
+interface Props { analyzer: boolean }
+const { analyzer } = Astro.props;
+const entries = [
+  { id: 'multimeter', label: TOOLS.multimeter!.name, color: '#ffd266', path: 'M6 2h12v20H6zM9 5h6v3H9zM15 14a3 3 0 1 1-6 0 3 3 0 1 1 6 0m-3 0 2-2M9 20h.2m5.6 0h.2' },
+  { id: 'logic-analyzer', label: t('tools.paletteAnalyzer'), color: '#67e1dc', path: 'M2 10h4V4h5v6h5V4h6M2 20h8v-6h7v6h5' },
+  { id: 'logic-probe', label: t('tools.paletteProbe'), color: '#95e194', path: 'm3 21 4-4m-1-2L17 4l3 3L9 18zM16 5l3-3 3 3-3 3M5 14l5 5m2-9 2 2' },
+  { id: 'frequency-counter', label: t('tools.paletteCounter'), color: '#90c9ff', path: 'M2 3h20v18H2zM6 7v9m5-9v9m-5-5h5m3-1h4l-4 6h4' },
+].filter(({ id }) => id !== 'logic-analyzer' || analyzer);
+---
+
+<div class="palette" data-palette role="toolbar" aria-orientation="vertical" data-desk-toolbar aria-label={t('tools.palette')}>
+  <span class="heading">{t('tools.paletteHeading')}</span>
+  {entries.map(({id, label, path, color}) => (
+    <div class="entry">
+      <button type="button" data-place-tool={id} aria-label={t('tools.paletteAdd', { name: TOOLS[id]!.name })} aria-describedby={`place-${id}`}>
+        <svg width="23" height="23" viewBox="0 0 24 24" stroke={color} stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">
+          <path d={path} />
+        </svg>
+        <span aria-hidden="true" data-quantity="+"></span>
+        <span>{label}</span>
+      </button>
+      <span class="hint" id={`place-${id}`} role="tooltip">
+        <strong data-palette-name>{TOOLS[id]!.name}</strong>
+        <span data-palette-help>{t('tools.paletteHelp')}</span>
+      </span>
+    </div>
+  ))}
+</div>
+<div class="ghost" data-place-preview aria-hidden="true" hidden></div>
+
+<style>
+  .palette {
+    position: absolute;
+    top: 86px;
+    left: 13px;
+    display: grid;
+    gap: 3px;
+    padding: 4px;
+    color: #e3edf2;
+    background: linear-gradient(120deg, #1e2a30, #0e171c 80%);
+    box-shadow: 0 4px 16px #030c1275, inset 0 1px #fff1;
+    border: 1px solid #41515a;
+    border-radius: 10px;
+    user-select: none;
+  }
+  .heading {
+    font: 600 10px/20px var(--font-system);
+    color: #afc1cb;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+  }
+  button {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    position: relative;
+    gap: 4px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    width: 62px;
+    height: 54px;
+    padding: 0;
+    color: inherit;
+    font: 500 11px/1.1 var(--font-system);
+    touch-action: none;
+    cursor: grab;
+  }
+  button[data-full] { cursor: pointer; }
+  button:hover, button:focus-visible, button[data-placing] { background: #2a3941; border-color: #526773; }
+  .entry { position: relative; }
+  [data-quantity]::before { content: attr(data-quantity); }
+  [data-quantity] {
+    position: absolute;
+    top: 3px;
+    right: 2px;
+    color: #afd0de;
+    font: 600 12px/1 var(--font-mono);
+  }
+  [data-full] [data-quantity] { color: #91daba; }
+  .hint, .ghost {
+    display: grid;
+    gap: 4px;
+    position: absolute;
+    pointer-events: none;
+    white-space: nowrap;
+    border: 1px solid #465c68;
+    background: #10191f;
+    font: 500 12px/1.3 var(--font-system);
+    text-align: start;
+    color: #c1d4dd;
+    border-radius: 6px;
+    padding: 8px 12px;
+    box-shadow: 0 3px 10px #0004;
+  }
+  .hint { left: calc(100% + 12px); top: 0; visibility: hidden; }
+  .hint strong { color: #fff; font-size: 13px; }
+  button:is(:hover,:focus-visible):not([data-placing]) + .hint { visibility: visible; }
+  .ghost { z-index: 2; inset: 0 auto auto 0; border-style: dashed; border-color: #96eed5; color: #b2ffeb; }
+  @media (max-height: 690px) {
+    .palette { top: 72px; gap: 0; }
+    button { height: 41px; gap: 1px; }
+    .heading { display: none; }
+  }
+</style>

@@ -2,8 +2,10 @@
 import { type MessageKey, t } from '@hwdojo/shared';
 import AccountLink from '../../../components/AccountLink.astro';
 import BrandMark from '../../../components/BrandMark.astro';
-import { BOARDS, TOOLS } from '@hwdojo/bench';
+import { BENCH_METERS, BOARDS, TOOLS } from '@hwdojo/bench';
 import BoardCam from '../../../components/bench/BoardCam.astro';
+import BoardDoor from '../../../components/bench/BoardDoor.astro';
+import BoardPlug from '../../../components/bench/BoardPlug.astro';
 import BoardDoorLock from '../../../components/bench/BoardDoorLock.astro';
 import BoardKeypad from '../../../components/bench/BoardKeypad.astro';
 import BoardNode from '../../../components/bench/BoardNode.astro';
@@ -11,9 +13,11 @@ import BoardRouter from '../../../components/bench/BoardRouter.astro';
 import BoardSecureGate from '../../../components/bench/BoardSecureGate.astro';
 import BoardThermostat from '../../../components/bench/BoardThermostat.astro';
 import BoardUno from '../../../components/bench/BoardUno.astro';
+import DeskWindow from '../../../components/bench/DeskWindow.astro';
 import DeskBar from '../../../components/bench/DeskBar.astro';
 import DeskGrip from '../../../components/bench/DeskGrip.astro';
 import UsbMonitor from '../../../components/bench/UsbMonitor.astro';
+import ToolPalette from '../../../components/bench/ToolPalette.astro';
 import ToolDock from '../../../components/bench/ToolDock.astro';
 import ToolPanels from '../../../components/bench/ToolPanels.astro';
 import { en } from '@hwdojo/shared/messages/en';
@@ -54,6 +58,13 @@ messages['bench.newLines.one'] = t('bench.newLines', { port: '{port}', count: 1 
 messages['bench.newLines.other'] = t('bench.newLines', { port: '{port}', count: 2 }).replace('2', '{count}');
 const signIn = `/sign-in?next=${encodeURIComponent(lab.benchUrl)}`;
 const board = BOARDS[lab.board.id]!;
+// The lesson supplies the initial kit. Additional instruments only listen to
+// signals the simulated board exposes, and never add extra console ports.
+const analyzer = board.tools.includes('logic-analyzer') || board.pads.some((pad) => pad.signal === 'uart-tx');
+const extras = board.tools.includes('multimeter')
+  ? [...BENCH_METERS, 'logic-probe', 'frequency-counter', ...(analyzer ? ['logic-analyzer'] : [])].filter((id) => !lab.tools.includes(id))
+  : [];
+const tools = [...lab.tools, ...extras];
 const showMonitor = board.id === 'arduino-uno' && board.usbSerial && !lab.tools.length;
 /** One console tab per text stream: the Board's own USB serial, and each Tool with a terminal. */
 const consoles = [
@@ -123,106 +134,124 @@ const flagMessages = Object.fromEntries(
 
     <main id="main-content" class="pane stage" tabindex="-1">
       <DeskBar />
-      <section id="bench-board" class="board-area" aria-labelledby="board-heading" tabindex="-1" data-board-area>
-        <h2 id="board-heading" class="visually-hidden">{t('bench.board')}</h2>
-        <div class="board-stack" data-desk-plane>
-          <div class="dut" data-desk-item="board">
-            <DeskGrip label={lab.board.name} />
-            {board.id === 'arduino-uno' ? (
-              <BoardUno />
-            ) : board.id === 'hwdojo-securegate' ? (
-              <BoardSecureGate pads={board.pads} />
-            ) : board.id === 'hwdojo-doorlock' ? (
-              <BoardDoorLock pads={board.pads} />
-            ) : board.id === 'hwdojo-router' ? (
-              <BoardRouter pads={board.pads} />
-            ) : board.id === 'hwdojo-keypad' ? (
-              <BoardKeypad pads={board.pads} />
-            ) : board.id === 'hwdojo-node' ? (
-              <BoardNode pads={board.pads} />
-            ) : board.id === 'hwdojo-thermostat' ? (
-              <BoardThermostat pads={board.pads} />
-            ) : (
-              <BoardCam pads={board.pads} />
-            )}
+      <div class="worktop" data-worktop>
+        <section id="bench-board" class="board-area" aria-labelledby="board-heading" tabindex="-1" data-board-area>
+          <h2 id="board-heading" class="visually-hidden">{t('bench.board')}</h2>
+          <div class="board-stack" data-desk-plane>
+            <div class="dut" data-desk-item="board" data-device={board.id}>
+              <DeskGrip label={lab.board.name} />
+              {board.id === 'arduino-uno' ? (
+                <div class="uno">
+                  <BoardUno pads={board.pads} />
+                  <button data-model-reset type="button" aria-label={t('bench.resetSwitch')} title={t('bench.reset')}></button>
+                </div>
+              ) : board.id === 'hwdojo-securegate' ? (
+                <BoardSecureGate pads={board.pads} />
+              ) : board.id === 'hwdojo-door' ? (
+                <BoardDoor pads={board.pads} />
+              ) : board.id === 'hwdojo-plug' ? (
+                <BoardPlug pads={board.pads} />
+              ) : board.id === 'hwdojo-doorlock' ? (
+                <BoardDoorLock pads={board.pads} />
+              ) : board.id === 'hwdojo-router' ? (
+                <BoardRouter pads={board.pads} />
+              ) : board.id === 'hwdojo-keypad' ? (
+                <BoardKeypad pads={board.pads} />
+              ) : board.id === 'hwdojo-node' ? (
+                <BoardNode pads={board.pads} />
+              ) : board.id === 'hwdojo-thermostat' ? (
+                <BoardThermostat pads={board.pads} />
+              ) : (
+                <BoardCam pads={board.pads} />
+              )}
+            </div>
+            {showMonitor && <UsbMonitor />}
+            {tools.length > 0 && <ToolDock tools={tools} extras={extras} />}
           </div>
-          {showMonitor && <UsbMonitor />}
-          {lab.tools.length > 0 && <ToolDock tools={lab.tools} />}
-        </div>
-        {showMonitor && (
-          <svg class="wires" data-usb-cord fill="none" stroke-linecap="round" aria-hidden="true">
-            <defs>
-              <linearGradient id="plug" x2="0" y2="1">
-                <stop stop-color="#7fd6f1" /><stop offset=".25" stop-color="#2b89ba" /><stop offset=".8" stop-color="#134467" /><stop offset="1" stop-color="#0d2b43" />
-              </linearGradient>
-            </defs>
-            <path stroke="#05121d" stroke-width="14" />
-            <path stroke="#2a81af" stroke-width="10" />
-            <path stroke="#a0e1ff" stroke-width="2.5" transform="translate(0 -2)" opacity=".7" />
-            {[0, 1].map((end) => (
-              <g data-plug={end}>
-                <rect x="-10" y="-10" width="11" height="20" fill="#cad5d8" stroke="#37535d" />
-                <path d="M-44 -8L-29 -10L-27 -15H-7V15H-27L-29 10L-44 8Z" fill="url(#plug)" stroke="#081f33" />
-                <path d="M-39 -6v12m5 -13v14" stroke="#0a3048" stroke-width="2" />
-              </g>
-            ))}
-          </svg>
-        )}
-        <svg class="wires" data-wires aria-hidden="true"></svg>
-        <p class="desk-note">{lab.tools.length ? t('bench.leadHint') : t('bench.deskHint')}</p>
-        <div class="overlay" data-overlay>
-          <p data-overlay-text>{t('bench.loading')}</p>
-          <a class="button primary" href={signIn} data-overlay-signin hidden>{t('account.signIn')}</a>
-          <a class="button primary" href="/pricing" data-overlay-pass hidden>{t('pass.seeOptions')}</a>
-          <button class="button" type="button" data-overlay-reset hidden>{t('bench.reset')}</button>
-        </div>
-      </section>
-
-      <section id="bench-console" class="console-area" aria-labelledby="console-heading" tabindex="-1">
-        <h2 id="console-heading" class="visually-hidden">{t('bench.console')}</h2>
-        <div class="console-bar">
-          <div role="tablist" aria-label={t('bench.console')} data-console-tabs>
+          {showMonitor && (
+            <svg class="wires" data-usb-cord fill="none" stroke-linecap="round" aria-hidden="true">
+              <defs>
+                <linearGradient id="plug" x2="0" y2="1">
+                  <stop stop-color="#7fd6f1" /><stop offset=".25" stop-color="#2b89ba" /><stop offset=".8" stop-color="#134467" /><stop offset="1" stop-color="#0d2b43" />
+                </linearGradient>
+              </defs>
+              <path stroke="#05121d" stroke-width="14" />
+              <path stroke="#2a81af" stroke-width="10" />
+              <path stroke="#a0e1ff" stroke-width="2.5" transform="translate(0 -2)" opacity=".7" />
+              {[0, 1].map((end) => (
+                <g data-plug={end}>
+                  <rect x="-10" y="-10" width="11" height="20" fill="#cad5d8" stroke="#37535d" />
+                  <path d="M-44 -8L-29 -10L-27 -15H-7V15H-27L-29 10L-44 8Z" fill="url(#plug)" stroke="#081f33" />
+                  <path d="M-39 -6v12m5 -13v14" stroke="#0a3048" stroke-width="2" />
+                </g>
+              ))}
+            </svg>
+          )}
+          <svg class="wires" data-wires aria-hidden="true"></svg>
+          <p class="desk-note">{lab.tools.length ? t('bench.leadHint') : t('bench.deskHint')}</p>
+          <div class="overlay" data-overlay>
+            <p data-overlay-text>{t('bench.loading')}</p>
+            <a class="button primary" href={signIn} data-overlay-signin hidden>{t('account.signIn')}</a>
+            <a class="button primary" href="/pricing" data-overlay-pass hidden>{t('pass.seeOptions')}</a>
+            <button class="button" type="button" data-overlay-reset hidden>{t('bench.reset')}</button>
+          </div>
+        </section>
+        {extras.length > 0 && <ToolPalette analyzer={analyzer} />}
+        <DeskWindow name="console" label={t('bench.console')}>
+          <div class="console-area">
+            <div class="console-bar">
+              <div role="tablist" aria-label={t('bench.console')} data-console-tabs>
+                {
+                  consoles.map((c, i) => (
+                    <button role="tab" id={`tab-${c.port}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} aria-controls={`panel-${c.port}`} type="button">
+                      {c.label}
+                    </button>
+                  ))
+                }
+              </div>
+              <label class="read-aloud"><input type="checkbox" data-read-aloud /> {t('bench.readAloud')}</label>
+            </div>
             {
               consoles.map((c, i) => (
-                <button role="tab" id={`tab-${c.port}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} aria-controls={`panel-${c.port}`} type="button">
-                  {c.label}
-                </button>
+                <div role="tabpanel" id={`panel-${c.port}`} aria-labelledby={`tab-${c.port}`} class="console-panel" hidden={i !== 0}>
+                  <div class="terminal" data-terminal={c.port} tabindex="0" role="region" aria-label={`${c.label}: ${t('bench.console')}`} />
+                  {c.input && (
+                    <form class="terminal-input" data-terminal-input={c.port}>
+                      <label class="visually-hidden" for={`input-${c.port}`}>
+                        {c.prompt}
+                      </label>
+                      <input id={`input-${c.port}`} type="text" autocomplete="off" spellcheck="false" placeholder={c.prompt} />
+                      <button class="button" type="submit">
+                        {t('tools.send')}
+                      </button>
+                    </form>
+                  )}
+                </div>
               ))
             }
           </div>
-          <label class="read-aloud"><input type="checkbox" data-read-aloud /> {t('bench.readAloud')}</label>
-        </div>
-        {
-          consoles.map((c, i) => (
-            <div role="tabpanel" id={`panel-${c.port}`} aria-labelledby={`tab-${c.port}`} class="console-panel" hidden={i !== 0}>
-              <div class="terminal" data-terminal={c.port} tabindex="0" role="region" aria-label={`${c.label}: ${t('bench.console')}`} />
-              {c.input && (
-                <form class="terminal-input" data-terminal-input={c.port}>
-                  <label class="visually-hidden" for={`input-${c.port}`}>
-                    {c.prompt}
-                  </label>
-                  <input id={`input-${c.port}`} type="text" autocomplete="off" spellcheck="false" placeholder={c.prompt} />
-                  <button class="button" type="submit">
-                    {t('tools.send')}
-                  </button>
-                </form>
-              )}
-            </div>
-          ))
-        }
-      </section>
+        </DeskWindow>
+        <aside id="bench-inspector" class="workspace" aria-label={t('bench.inspector')} tabindex="-1">
+          <div class="live-status" data-desk-status>
+            <button type="button" data-window-open="status" aria-controls="bench-status" aria-expanded="false">
+              <span class="light"></span>
+              <span class="halted">{t('bench.halted')}</span>
+              {boardLed ? <span data-status-led={boardLed}>{t('bench.led', { id: boardLed, state: t('bench.ledOff') })}</span> : t('bench.connections')}
+            </button>
+            <ul class="status-list" data-status-list></ul>
+          </div>
+          <DeskWindow name="status" label={t('bench.status')} hidden>
+            <p><strong>{lab.board.name}</strong> <span class="muted">({lab.board.mcu})</span></p>
+            {showMonitor && <p class="muted">{t('bench.monitorHelp')}</p>}
+            <ul class="status-list" data-connections></ul>
+          </DeskWindow>
+          {tools.length > 0 && <ToolPanels tools={tools} extras={extras} pads={board.pads} />}
+          <DeskWindow name="flag" label={t('flag.title')}>
+            <FlagForm id="flag-wide" lab={lab.slug} />
+          </DeskWindow>
+        </aside>
+      </div>
     </main>
-
-    <aside id="bench-inspector" class="pane inspector" aria-labelledby="inspector-heading" tabindex="-1">
-      <h2 id="inspector-heading">{t('bench.inspector')}</h2>
-      <p><strong>{lab.board.name}</strong> <span class="muted">({lab.board.mcu})</span></p>
-      <h3>{t('bench.status')}</h3>
-      <ul class="status-list" data-status-list>
-        {boardLed && <li data-status-led={boardLed}>{t('bench.led', { id: boardLed, state: t('bench.ledOff') })}</li>}
-      </ul>
-      {lab.tools.length > 0 ? <ToolPanels tools={lab.tools} pads={board.pads} /> : <p class="muted">{showMonitor ? t('bench.monitorHelp') : t('bench.noTools')}</p>}
-      <FlagForm id="flag-wide" lab={lab.slug} />
-    </aside>
   </div>
 
   <p class="narrow-notice card">{t('bench.narrow')}</p>
@@ -335,8 +364,7 @@ const flagMessages = Object.fromEntries(
   .bench {
     display: grid;
     --steps-width: clamp(14rem, 18vw, 17rem);
-    --inspector-width: clamp(16rem, 20vw, 18rem);
-    grid-template-columns: var(--steps-width) minmax(0, 1fr) var(--inspector-width);
+    grid-template-columns: var(--steps-width) minmax(0, 1fr);
     block-size: calc(100dvh - 3.25rem);
   }
   .pane {
@@ -459,22 +487,35 @@ const flagMessages = Object.fromEntries(
   }
   @media (min-width: 64rem) {
     .bench[data-hide-steps] { --steps-width: 0px; }
-    .bench[data-hide-inspector] { --inspector-width: 0px; }
-    .bench[data-hide-steps] .steps, .bench[data-hide-inspector] .inspector, .bench[data-hide-console] .console-area { display: none; }
+    .bench[data-hide-steps] .steps { display: none; }
     .steps { grid-column: 1; }
     .stage { grid-column: 2; }
-    .inspector { grid-column: 3; }
   }
   .stage {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) clamp(9.5rem, 23dvh, 17rem);
+    grid-template-rows: auto minmax(0, 1fr);
     padding: 0;
     overflow: hidden;
     border-inline-end: 1px solid var(--line);
   }
-  .bench[data-hide-console] .stage { grid-template-rows: auto minmax(0, 1fr); }
-  .board-area {
+  .worktop {
     position: relative;
+    isolation: isolate;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    container-type: inline-size;
+  }
+  .workspace { display: contents; }
+  .worktop:has([data-overlay]:not([hidden])) :global([data-window]),
+  .worktop:has([data-overlay]:not([hidden])) :global([data-palette]),
+  .worktop:has([data-overlay]:not([hidden])) .workspace { display: none; }
+  .bench[data-immersive] .live-status,
+  .bench[data-immersive] :global(.segments),
+  .bench[data-immersive]:not([data-show-settings]) :global(#panel-uart) { display: none; }
+  .board-area {
+    position: absolute;
+    inset: 0;
     isolation: isolate;
     min-inline-size: 0;
     min-block-size: 0;
@@ -490,6 +531,26 @@ const flagMessages = Object.fromEntries(
       #172329;
     box-shadow: inset 0 0 24px #03060857;
   }
+  /* The graduations move with the mat. The pattern repeats at each major division. */
+  .board-area::before, .board-area::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: .42;
+  }
+  .board-area::before {
+    height: 10px;
+    background:
+      linear-gradient(90deg, #abc2c9 1px, transparent 1px) var(--mat-x) 0 / var(--grid) 10px repeat-x,
+      linear-gradient(90deg, #708994 1px, transparent 1px) var(--mat-x) 0 / var(--dots) 4px repeat-x;
+  }
+  .board-area::after {
+    width: 10px;
+    background:
+      linear-gradient(#abc2c9 1px, transparent 1px) 0 var(--mat-y) / 10px var(--grid) repeat-y,
+      linear-gradient(#708994 1px, transparent 1px) 0 var(--mat-y) / 4px var(--dots) repeat-y;
+  }
   .board-stack {
     position: absolute;
     inset: 0;
@@ -501,10 +562,32 @@ const flagMessages = Object.fromEntries(
     pointer-events: auto;
   }
   .board-area[data-moving], .board-area[data-moving] :global([data-grip]) { cursor: grabbing; }
-  .dut { width: 456px; }
+  /* The development board is bare. Housings and terminal blocks contribute
+     to the footprints of the assembled devices. */
+  .dut { width: 432px; }
+  .uno { position: relative; }
+  [data-model-reset] {
+    position: absolute;
+    inset: 3.6% auto auto 9.5%;
+    width: 9.4%;
+    height: 14.5%;
+    border: none;
+    background: transparent;
+    border-radius: 50%;
+    padding: 0;
+    cursor: pointer;
+  }
+  [data-model-reset]:hover { box-shadow: 0 0 0 1.5px #fff; }
+  .uno:has(button:active) :global([data-board-switch]) { filter: brightness(.65); }
+  .dut[data-device='arduino-uno'] { width: 302px; }
+  .dut[data-device='hwdojo-cam'] { width: 368px; }
+  .dut[data-device='hwdojo-doorlock'] { width: 450px; }
+  .dut[data-device='hwdojo-router'] { width: 484px; }
+  .dut[data-device='hwdojo-plug'] { width: 384px; }
+  .dut[data-device='hwdojo-node'] { width: 392px; }
   .board-stack :global(svg[data-board]) {
     display: block;
-    filter: drop-shadow(0 14px 13px #03070985);
+    filter: drop-shadow(0 3px 2px #02060880) drop-shadow(0 10px 10px #03070960);
   }
   .board-stack :global([data-pad][data-drop='true'] .pad-copper) {
     stroke: white;
@@ -533,16 +616,20 @@ const flagMessages = Object.fromEntries(
   }
   .desk-note {
     position: absolute;
-    inset: auto 0 0;
+    inset: auto auto 2px 50%;
+    transform: translateX(-50%);
     margin: 0;
-    padding: 6px;
+    padding: 0 8px;
+    border-radius: 3px;
+    white-space: nowrap;
     color: #c3d4d9;
     background: #0b1318cc;
     font: 500 12px/16px var(--font-system);
     text-align: center;
     pointer-events: none;
   }
-  .board-area[data-exploring] .desk-note { display: none; }
+  .board-area[data-exploring] .desk-note,
+  .worktop:has([data-window='console']:not([hidden])) .desk-note { display: none; }
   .console-area { border-top: 1px solid var(--line); }
   .console-panel {
     display: grid;
@@ -638,19 +725,67 @@ const flagMessages = Object.fromEntries(
     outline: 2px solid var(--scope-ch1);
     outline-offset: -2px;
   }
-  .inspector {
-    display: grid;
-    align-content: start;
-    gap: 0.75rem;
-    background: var(--surface);
+  .live-status {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    max-width: min(27%, 330px);
+    font: 500 12px/1.4 var(--font-mono);
   }
-  .inspector h3 {
-    font-size: var(--text-s);
+  .live-status button {
+    max-width: 100%;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font: inherit;
+    border: 1px solid #475960;
+    border-radius: 6px;
+    background: #111a1f;
+    padding: 6px 9px;
+    color: #d7e5e9;
+    cursor: pointer;
   }
-  .status-list {
-    margin: 0;
-    padding-inline-start: 1.25rem;
-    font-size: var(--text-s);
+  @container (max-width: 900px) {
+    .live-status button { font-size: 11px; }
+    [data-desk-status] .status-list { display: none; }
+  }
+  .light {
+    inline-size: 7px;
+    block-size: 7px;
+    background: var(--ok);
+    border-radius: 50%;
+    box-shadow: 0 0 7px #53ed9d77;
+  }
+  .halted { display: none; color: #ffd088; }
+  .worktop:has([data-halted='true']) .halted { display: inline; }
+  .worktop:has([data-halted='true']) [data-status-led] { display: none; }
+  .worktop:has([data-led-body]:not([data-on='true'])) .light {
+    background: #6b777e;
+    box-shadow: none;
+  }
+  [data-desk-status] .status-list {
+    position: absolute;
+    right: 0;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+    pointer-events: none;
+    white-space: nowrap;
+    color: #c1cfd1;
+    font-size: 11px;
+    text-align: end;
+  }
+  [data-desk-status] .status-list :global(li:nth-child(n + 4)) { display: none; }
+  .status-list { margin: 0; padding-inline-start: 1.25rem; }
+  .read-aloud { font-size: 12px; }
+  .console-bar { padding: 0 10px; gap: 6px; }
+  .console-bar [role='tab'] { font-size: 13px; padding-inline: 8px; }
+  .console-area { min-width: 0; min-height: 0; container-type: inline-size; }
+  .terminal-input input { min-width: 0; }
+  @container (max-width: 460px) {
+    .console-bar { flex-wrap: wrap; gap: 0; }
+    .console-bar [role='tab'] { font-size: 12px; padding-inline: 5px; }
+    .read-aloud { min-height: 24px; }
   }
   .narrow-notice {
     display: none;
@@ -683,7 +818,6 @@ const flagMessages = Object.fromEntries(
       block-size: auto;
     }
     .stage,
-    .inspector,
     [data-reset] {
       display: none;
     }

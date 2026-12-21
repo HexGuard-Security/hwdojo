@@ -1,6 +1,6 @@
 import type { DebugPort } from './engines/rp2040.ts';
 import type { BenchEvent } from './protocol.ts';
-import { BAUD_RATES, type BoardInfo, IO_LEVELS, type PadSignal, TOOLS } from './registry.ts';
+import { BAUD_RATES, BENCH_METERS, type BoardInfo, IO_LEVELS, type PadSignal, TOOLS } from './registry.ts';
 import { CanAdapter, type CanBus } from './can.ts';
 import { I2cAdapter, type I2cBus } from './i2c.ts';
 import { type SpiChip, SpiProgrammer } from './spi.ts';
@@ -32,6 +32,24 @@ export interface ToolTarget {
 
 const MAX_EDGES = 50_000;
 const CAPTURE_MS = 20;
+const LED_WINDOW_MS = 5000;
+const REFRESH_MS = 1000 / 3;
+
+type Sampler = Extract<BenchEvent, { type: 'sample' }>['tool'];
+const isSampler = (tool: string): tool is Sampler => tool === 'logic-probe' || tool === 'frequency-counter';
+function source(signal: PadSignal): Decoder | null {
+  if (signal === 'uart-tx' || signal === 'led') return 'uart';
+  if (signal.startsWith('i2c-')) return 'i2c';
+  if (signal.startsWith('spi-')) return 'spi';
+  if (signal.startsWith('wiegand-')) return 'wiegand';
+  return null;
+}
+interface Trace {
+  durationUs: number;
+  lines: Partial<Record<PadSignal, WireEdge[]>>;
+  initial?: Partial<Record<PadSignal, Level>>;
+  measurements?: ReturnType<typeof measure>;
+}
 
 /**
  * The Tool models, inside the Worker next to the emulator. They see the Board
@@ -57,10 +75,17 @@ export class ToolRack {
   private warnedOverdrive = false;
   /** The logic analyzer's decoder: UART on CH0; I2C with SDA on CH0 and SCL on CH1; SPI with CS, CLK, MOSI, MISO on CH0–CH3; Wiegand with D0 on CH0 and D1 on CH1. */
   private decoder: Decoder = 'uart';
+  private follow = false;
+  /** The last edge or bus transaction seen by each live instrument on each of its connected pins. */
+  private watching = new Map<string, Map<PadSignal, object | undefined>>();
+  private refreshMs = 0;
   /** SPI transactions on the flash chip's pins (the latest 8), for the logic analyzer. */
   private spiTransactions: SpiTransaction[] = [];
   /** The device's UART TX line as it really toggled. */
   private txEdges: Edge[] = [];
+  /** The emulated UART may enqueue several bytes more quickly than its shift register can send them. */
+  private txReady = 0;
+  private ledEdges: Edge[] = [];
   /** A door reader's Wiegand D0 and D1 lines as they really toggled (the latest few thousand edges). */
   private wiegandEdges: [Edge[], Edge[]] = [[], []];
 
@@ -128,6 +153,11 @@ export class ToolRack {
   /** The Board was rebuilt (a target reset): Tools keep their wiring and point at the new one. */
   retarget(engine: ToolTarget): void {
     this.engine = engine;
+    // Each CPU starts its own cycle counter at zero.
+    this.txReady = 0;
+    this.txEdges = [];
+    this.ledEdges = [];
+    this.wiegandEdges = [[], []];
     this.probe?.targetReset();
     this.can?.retarget();
   }
@@ -140,14 +170,22 @@ export class ToolRack {
     return this.signal(this.wiring.get(tool)?.get(lead));
   }
 
+  private supports(tool: string): boolean {
+    if (this.board.tools.includes(tool)) return true;
+    if (!this.board.tools.includes('multimeter')) return false;
+    return BENCH_METERS.includes(tool) || isSampler(tool) || (tool === 'logic-analyzer' && this.board.pads.some((pad) => pad.signal === 'uart-tx'));
+  }
+
   attach(tool: string, lead: string, pad: string | null): void {
-    if (!this.board.tools.includes(tool) || !TOOLS[tool]?.leads.includes(lead)) return;
+    if (!this.supports(tool) || !TOOLS[tool]?.leads.includes(lead)) return;
     if (pad !== null && !this.board.pads.some((p) => p.id === pad)) return;
     const leads = this.wiring.get(tool) ?? new Map<string, string | null>();
     leads.set(lead, pad);
     this.wiring.set(tool, leads);
     this.emit({ type: 'wired', tool, lead, pad, at: this.engine.millis() });
-    if (tool === 'multimeter') this.readMeter();
+    if (BENCH_METERS.includes(tool)) this.readMeter(tool, pad === null);
+    if (isSampler(tool) || tool === 'logic-analyzer') this.watch(tool);
+    if (isSampler(tool)) this.sample(tool);
     this.probe?.wiringChanged();
     if (tool === 'i2c-adapter') this.i2c?.wiringChanged();
     // The programmer's RST lead on the reset pad holds the processor in reset (it stops); taking
@@ -156,6 +194,7 @@ export class ToolRack {
     if (held !== this.heldInReset) {
       this.heldInReset = held;
       this.resetTarget(held);
+      this.refresh('reset');
     }
   }
 
@@ -191,8 +230,11 @@ export class ToolRack {
   }
 
   set(tool: string, key: string, value: number): void {
-    if (tool === 'logic-analyzer' && key === 'decoder' && DECODERS[value]) {
-      this.decoder = DECODERS[value];
+    if (tool === 'logic-analyzer' && this.supports(tool)) {
+      if (key === 'decoder' && DECODERS[value]) this.decoder = DECODERS[value];
+      else if (key === 'follow' && (value === 0 || value === 1)) this.follow = value === 1;
+      else return;
+      this.watch(tool);
       this.emit({ type: 'setting', tool, key, value, at: this.engine.millis() });
       return;
     }
@@ -210,7 +252,9 @@ export class ToolRack {
   /** A byte the device transmitted: it becomes line edges, and the adapter decodes it at its own baud. */
   onDeviceTx(byte: number, cycle: number): void {
     const deviceBaud = this.engine.uartBaud?.() || 9600;
-    this.txEdges.push(...frameEdges(byte, cycle, deviceBaud, this.engine.frequency));
+    const start = Math.max(cycle, this.txReady);
+    this.txEdges.push(...frameEdges(byte, start, deviceBaud, this.engine.frequency));
+    this.txReady = start + Math.round((10 * this.engine.frequency) / deviceBaud);
     if (this.txEdges.length > MAX_EDGES) this.txEdges.splice(0, this.txEdges.length - MAX_EDGES);
 
     // The adapter hears the device only with its RX lead on the TX pad and a shared ground.
@@ -266,30 +310,41 @@ export class ToolRack {
     return this.board.ioVolts ?? 3.3;
   }
 
-  /** DC volts between V and COM, once both leads sit on pads. */
-  private readMeter(): void {
-    const com = this.lead('multimeter', 'COM');
-    const v = this.lead('multimeter', 'V');
-    if (!com || !v) return;
-    // SWCLK is held low; SWDIO idles high; a pad that goes nowhere floats (no reading).
-    // Ground, a clock held low and a reset pad held down read 0 V; CAN wires 2.5 V; everything else 3.3 V.
-    // An idle (recessive) CAN bus sits with both wires at half the transceiver's supply.
-    // Supply rails read their voltage; console pads idle at the console's logic high.
-    const level = (s: PadSignal) =>
-      s === 'gnd' || s === 'swclk' || s === 'spi-clk' || (s === 'reset' && this.heldInReset)
-        ? 0
-        : s === 'can-h' || s === 'can-l'
-          ? 2.5
-          : s === 'vcc-5v'
-            ? 5
-            : s === 'vcc-1v8'
-              ? 1.8
-              : s === 'uart-tx' || s === 'uart-rx'
-                ? this.boardVolts
-                : 3.3;
+  /** The Uno's D13 pin and LED are the same signal. Keep the prior level just outside the capture window. */
+  onLed(on: boolean, cycle: number): void {
+    this.ledEdges.push({ cycle, level: on ? 1 : 0 });
+    const start = cycle - this.engine.frequency * (LED_WINDOW_MS / 1000);
+    while (this.ledEdges[1] && (this.ledEdges[1].cycle < start || this.ledEdges.length > MAX_EDGES)) this.ledEdges.shift();
+    this.refresh('led');
+  }
+
+  /** Re-read the instruments on a pin when its sustained level changes. */
+  private refresh(signal: PadSignal): void {
+    for (const tool of this.wiring.keys()) {
+      if (BENCH_METERS.includes(tool) && (this.lead(tool, 'COM') === signal || this.lead(tool, 'V') === signal)) this.readMeter(tool);
+      if (isSampler(tool) && this.lead(tool, 'IN') === signal && this.lead(tool, 'GND') === 'gnd') this.capture(tool);
+    }
+  }
+
+  /** DC volts between V and COM. Removing either lead clears the previous reading. */
+  private readMeter(tool: string, disconnected = false): void {
+    const com = this.lead(tool, 'COM');
+    const v = this.lead(tool, 'V');
+    if (!com || !v) {
+      if (disconnected) this.emit({ type: 'meter', tool, volts: null, at: this.engine.millis() });
+      return;
+    }
+    const level = (s: PadSignal) => {
+      if (this.restLevel(s) === 0) return 0;
+      if (s === 'can-h' || s === 'can-l') return 2.5; // recessive CAN bus
+      if (s === 'vcc-5v') return 5;
+      if (s === 'vcc-1v8') return 1.8;
+      if (s === 'uart-tx' || s === 'uart-rx' || s === 'led') return this.boardVolts;
+      return 3.3;
+    };
     const floating = com === 'nc' || v === 'nc';
     const volts = !floating && (com === 'gnd' || v === 'gnd') ? level(v) - level(com) : null; // no ground on either lead: nothing to read against
-    this.emit({ type: 'meter', tool: 'multimeter', volts: volts === null ? null : Math.round(volts * 100) / 100, at: this.engine.millis() });
+    this.emit({ type: 'meter', tool, volts: volts === null ? null : Math.round(volts * 100) / 100, at: this.engine.millis() });
   }
 
   /** A level change on a Wiegand line (0 = D0, 1 = D1), from the Board. */
@@ -302,47 +357,46 @@ export class ToolRack {
   /** A pad's resting level on the analyzer: ground, held clocks and a held reset read low; the rest (and a loose lead) idle high. */
   private restLevel(signal: PadSignal | null): Level {
     if (!signal || signal === 'nc') return 1;
+    if (signal === 'led') return this.ledEdges.at(-1)?.level ?? 0;
     return signal === 'gnd' || signal === 'swclk' || signal === 'spi-clk' || signal === 'spi-mosi' || (signal === 'reset' && this.heldInReset) ? 0 : 1;
   }
 
-  /**
-   * A capture: up to four channels, each the level of the pad its lead is on, and the chosen decoder
-   * run over the channels it reads. UART: the latest 20 ms of the TX line, measured. I2C and SPI:
-   * the latest burst of bus traffic (a few transactions, back to back), decoded.
-   */
-  capture(tool: string): void {
-    if (tool !== 'logic-analyzer') return;
-    const grounded = this.lead('logic-analyzer', 'GND') === 'gnd';
-    const signals = ANALYZER_CHANNELS.map((ch) => this.lead('logic-analyzer', ch));
-    const pads = ANALYZER_CHANNELS.map((ch) => this.wiring.get(tool)?.get(ch) ?? null);
-    let durationUs: number;
-    let lines: Partial<Record<PadSignal, WireEdge[]>> = {};
-    let annotations: Annotation[] = [];
-    let measurements: ReturnType<typeof measure> | null = null;
-    const CPU_HZ = this.engine.frequency;
+  /** Capture the cycle-timed pins together. D13 alone needs a longer time base to resolve a blink. */
+  private digitalTrace(signals: (PadSignal | null)[], withMeasurements: boolean): Trace {
+    const hz = this.engine.frequency;
+    const tx = signals.includes('uart-tx');
+    const led = signals.includes('led');
+    const slow = led && !tx;
+    const lastTx = tx ? this.txEdges.at(-1) : undefined;
+    // Leave one millisecond of idle after the last TX transition. Apply both window bounds
+    // *after* that offset so the trace, edge count and duty cycle cover exactly the same interval.
+    const end = lastTx ? lastTx.cycle + Math.round(hz / 1000) : this.engine.cycles();
+    const start = slow ? Math.max(0, end - hz * (LED_WINDOW_MS / 1000)) : end - hz * (CAPTURE_MS / 1000);
+    const toUs = (cycles: number) => Math.round((cycles / hz) * 1e8) / 100;
+    const initial: Partial<Record<PadSignal, Level>> = {};
+    const trace: Trace = { durationUs: toUs(Math.max(1, end - start)), lines: {}, initial };
+    const collect = (signal: PadSignal, history: Edge[], idle: Level) => {
+      initial[signal] = history.findLast((e) => e.cycle < start)?.level ?? idle;
+      const edges = history.filter((e) => e.cycle >= start && e.cycle <= end);
+      trace.lines[signal] = edges.map((e) => ({ us: toUs(e.cycle - start), level: e.level }));
+      if (withMeasurements && signals[0] === signal) trace.measurements = measure(edges, hz, start, end, initial[signal], signal === 'uart-tx');
+    };
+    if (tx) collect('uart-tx', this.txEdges, 1);
+    if (led) collect('led', this.ledEdges, 0);
+    return trace;
+  }
 
-    if (this.decoder === 'uart') {
-      const now = this.engine.cycles();
-      const windowCycles = (CAPTURE_MS / 1000) * CPU_HZ;
-      let edges: Edge[] = [];
-      let end = now;
-      if (grounded && signals[0] === 'uart-tx' && this.txEdges.length) {
-        end = this.txEdges.at(-1)?.cycle ?? now;
-        edges = this.txEdges.filter((e) => e.cycle >= end - windowCycles);
-        end += Math.round(CPU_HZ / 1000); // a millisecond of idle after the burst
-      }
-      const start = end - windowCycles;
-      durationUs = (windowCycles / CPU_HZ) * 1e6;
-      lines = { 'uart-tx': edges.slice(0, 600).map((e) => ({ us: Math.round(((e.cycle - start) / CPU_HZ) * 1e6 * 100) / 100, level: e.level })) };
-      measurements = grounded && signals[0] ? measure(edges, CPU_HZ, start, end) : null;
-    } else if (this.decoder === 'i2c') {
+  /** Every passive instrument uses the same reconstructed bus bursts and capture windows. */
+  private busTrace(decoder: Exclude<Decoder, 'uart'>): Trace {
+    const CPU_HZ = this.engine.frequency;
+    if (decoder === 'i2c') {
       const all = this.engine.i2cBus?.()?.transactions ?? [];
       const last = all.at(-1);
       const burst = last ? all.filter((t) => last.atUs - t.atUs < 5000).slice(-3) : [];
       const waves = i2cWaves(burst, 20);
-      durationUs = Math.max(200, waves.endUs + 20);
-      lines = { 'i2c-sda': waves.sda, 'i2c-scl': waves.scl };
-    } else if (this.decoder === 'wiegand') {
+      return { durationUs: Math.max(200, waves.endUs + 20), lines: { 'i2c-sda': waves.sda, 'i2c-scl': waves.scl } };
+    }
+    if (decoder === 'wiegand') {
       // The latest frame on the reader's lines: back from the last edge to the first gap of 20 ms or more.
       const [d0, d1] = this.wiegandEdges;
       const all = [...d0, ...d1].sort((a, b) => a.cycle - b.cycle);
@@ -353,19 +407,93 @@ export class ToolRack {
       const endCycle = all.length ? all.at(-1)!.cycle + CPU_HZ / 2000 : startCycle + (CAPTURE_MS / 1000) * CPU_HZ;
       const toUs = (e: Edge) => ({ us: Math.round(((e.cycle - startCycle) / CPU_HZ) * 1e6 * 100) / 100, level: e.level });
       const inFrame = (e: Edge) => e.cycle >= startCycle && e.cycle <= endCycle;
-      durationUs = ((endCycle - startCycle) / CPU_HZ) * 1e6;
-      lines = { 'wiegand-d0': d0.filter(inFrame).map(toUs), 'wiegand-d1': d1.filter(inFrame).map(toUs) };
-    } else {
-      const burst = this.spiTransactions.slice(-2);
-      const waves = spiWaves(burst, 10);
-      durationUs = Math.max(100, waves.endUs + 10);
-      lines = { 'spi-cs': waves.cs, 'spi-clk': waves.clk, 'spi-mosi': waves.mosi, 'spi-miso': waves.miso };
+      return { durationUs: ((endCycle - startCycle) / CPU_HZ) * 1e6, lines: { 'wiegand-d0': d0.filter(inFrame).map(toUs), 'wiegand-d1': d1.filter(inFrame).map(toUs) } };
     }
+    const waves = spiWaves(this.spiTransactions.slice(-2), 10);
+    return { durationUs: Math.max(100, waves.endUs + 10), lines: { 'spi-cs': waves.cs, 'spi-clk': waves.clk, 'spi-mosi': waves.mosi, 'spi-miso': waves.miso } };
+  }
+
+  /** A single-ended probe cannot read a floating input or a differential CAN pair. */
+  private sample(tool: Sampler): void {
+    const signal = this.lead(tool, 'IN');
+    const at = this.engine.millis();
+    if (this.lead(tool, 'GND') !== 'gnd' || !signal || signal === 'nc' || signal === 'can-h' || signal === 'can-l') {
+      this.emit({ type: 'sample', tool, at, level: null, rises: 0, durationUs: 0 });
+      return;
+    }
+    const decoder = source(signal);
+    const trace = decoder && decoder !== 'uart' ? this.busTrace(decoder) : this.digitalTrace([signal], false);
+    const edges = trace.lines[signal] ?? [];
+    const rises = edges.reduce((sum, e) => sum + e.level, 0);
+    const level = edges.at(-1)?.level ?? this.restLevel(signal);
+    this.emit({ type: 'sample', tool, level, rises, durationUs: trace.durationUs, at });
+  }
+
+  /** Comparing record identities also detects a new, identical burst after a rolling buffer fills. */
+  private latest(signal: PadSignal): object | undefined {
+    switch (signal) {
+      case 'uart-tx': return this.txEdges.at(-1);
+      case 'led': return this.ledEdges.at(-1);
+      case 'wiegand-d0': return this.wiegandEdges[0].at(-1);
+      case 'wiegand-d1': return this.wiegandEdges[1].at(-1);
+      case 'i2c-sda':
+      case 'i2c-scl': return this.engine.i2cBus?.()?.transactions.at(-1);
+      case 'spi-mosi': return this.spiTransactions.findLast((tx) => tx.mosi.some((byte) => byte !== 0));
+      case 'spi-miso': return this.spiTransactions.findLast((tx) => tx.miso.some((byte) => byte !== 0xff));
+      case 'spi-cs':
+      case 'spi-clk': return this.spiTransactions.at(-1);
+    }
+  }
+
+  /** Rewiring, choosing a protocol or enabling follow starts a new observation period.
+   * Older activity remains available through a manual capture. */
+  private watch(tool: string): void {
+    this.watching.delete(tool);
+    if (this.lead(tool, 'GND') !== 'gnd' || (tool === 'logic-analyzer' && !this.follow)) return;
+    const pins = new Map<PadSignal, object | undefined>();
+    for (const lead of isSampler(tool) ? ['IN'] : ANALYZER_CHANNELS) {
+      const signal = this.lead(tool, lead);
+      if (!signal) continue;
+      const decoder = source(signal);
+      if (decoder && (isSampler(tool) || decoder === this.decoder)) pins.set(signal, this.latest(signal));
+    }
+    if (pins.size) this.watching.set(tool, pins);
+  }
+
+  /** Coalesce bursts on the bench clock, even with the target CPU held in reset by an external tool. */
+  advance(ms: number): void {
+    if (!this.watching.size) return;
+    this.refreshMs += ms;
+    if (this.refreshMs < REFRESH_MS) return;
+    this.refreshMs = 0;
+    for (const [tool, pins] of this.watching) {
+      for (const [signal, previous] of pins) {
+        const latest = this.latest(signal);
+        if (latest && latest !== previous) {
+          this.capture(tool);
+          break;
+        }
+      }
+    }
+  }
+
+  /** Capture every connected channel, decoding only the channels specified for the selected protocol. */
+  capture(tool: string): void {
+    if (!this.supports(tool)) return;
+    const pins = this.watching.get(tool);
+    if (pins) for (const signal of pins.keys()) pins.set(signal, this.latest(signal));
+    if (isSampler(tool)) return this.sample(tool);
+    if (tool !== 'logic-analyzer') return;
+    const grounded = this.lead(tool, 'GND') === 'gnd';
+    const signals = ANALYZER_CHANNELS.map((ch) => this.lead(tool, ch));
+    const pads = ANALYZER_CHANNELS.map((ch) => this.wiring.get(tool)?.get(ch) ?? null);
+    const { durationUs, lines, initial, measurements } = this.decoder === 'uart' ? this.digitalTrace(signals, grounded) : this.busTrace(this.decoder);
+    let annotations: Annotation[] = [];
 
     // Without a shared ground nothing is measured: every channel reads flat.
     const channels = ANALYZER_CHANNELS.map((lead, i) => {
       const signal = signals[i] ?? null;
-      const idle = this.restLevel(signal);
+      const idle = grounded && signal ? (initial?.[signal] ?? this.restLevel(signal)) : this.restLevel(signal);
       const edges = grounded && signal ? (lines[signal] ?? []) : [];
       return { lead, pad: pads[i] ?? null, idle, edges };
     });
@@ -384,7 +512,7 @@ export class ToolRack {
       idle: first.idle,
       durationUs,
       edges: first.edges,
-      measurements,
+      measurements: measurements ?? null,
       decoder: this.decoder,
       channels,
       annotations,

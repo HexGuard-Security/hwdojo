@@ -1,10 +1,16 @@
 ---
+import SignalMeter from './SignalMeter.astro';
+
 interface Props {
   id: string;
   leads: string[];
+  instance?: string;
 }
-const { id, leads } = Astro.props;
+const { id, leads, instance = id } = Astro.props;
 const meter = id === 'multimeter';
+const logic = id === 'logic-probe';
+const counter = id === 'frequency-counter';
+const viewBox = meter ? '0 0 210 300' : logic ? '0 0 170 212' : counter ? '0 0 260 158' : '0 0 260 150';
 const analyzer = id === 'logic-analyzer';
 const probe = id === 'swd-probe';
 const uart = id === 'uart-adapter';
@@ -18,7 +24,7 @@ const pcbs: Record<string, [string, string, string]> = {
 };
 const [name, mask, edge] = pcbs[id] ?? ['', '', ''];
 // These definitions share the document with every other instrument on the desk.
-const key = (part: string) => `instrument-${id}-${part}`;
+const key = (part: string) => `instrument-${instance}-${part}`;
 const paint = (part: string) => `url(#${key(part)})`;
 const part = (name: string) => `#${key(name)}`;
 const range = (length: number) => Array.from({ length }, (_, i) => i);
@@ -26,7 +32,7 @@ const pitch = Math.min(45, 174 / Math.max(1, leads.length - 1));
 const connector = (i: number) => 145 + (i - (leads.length - 1) / 2) * pitch;
 ---
 
-<svg class="instrument" viewBox={meter ? '0 0 210 300' : '0 0 260 150'} aria-hidden="true" focusable="false">
+<svg class="instrument" viewBox={viewBox} aria-hidden="true" focusable="false">
   <defs>
     <linearGradient id={key('steel')} x1="0" y1="0" x2=".1" y2="1">
       <stop stop-color="#697580" />
@@ -87,7 +93,7 @@ const connector = (i: number) => 145 + (i - (leads.length - 1) / 2) * pitch;
       <path d="M24 33V25Q24 16 34 16H176Q186 16 186 25V33" fill="none" stroke="#626b70" />
       <g font-size="10" font-weight="700">
         <text x="35" y="31" fill="#ffcf42" letter-spacing="1.2">HWDOJO</text>
-        <text x="175" y="31" fill="#e1e8e8" text-anchor="end">DMM–01</text>
+        <text x="175" y="31" fill="#e1e8e8" text-anchor="end">DMM–0{instance.split('-')[1] ?? '1'}</text>
       </g>
       <rect x="27" y="37" width="156" height="69" rx="7" fill="#0a1014" stroke="#656e71" />
       <rect x="33" y="43" width="144" height="57" rx="3" fill={paint('lcd')} />
@@ -137,10 +143,12 @@ const connector = (i: number) => 145 + (i - (leads.length - 1) / 2) * pitch;
           <circle r="18" fill="#090c0f" stroke="#656d71" />
           <circle r="15" fill={i ? '#e4322a' : '#272f36'} stroke={i ? '#fc7660' : '#626a6d'} stroke-width="2" />
           <circle r="10" fill={i ? '#871713' : '#0c1014'} />
-          <circle r="6.5" data-socket={`${id}:${lead}`} fill="#121214" stroke={paint('steel')} stroke-width="2.5" />
+          <circle r="6.5" data-socket={`${instance}:${lead}`} fill="#121214" stroke={paint('steel')} stroke-width="2.5" />
         </g>
       ))}
     </g>
+  ) : logic || counter ? (
+    <SignalMeter logic={logic} instance={instance} leads={leads} key={key} />
   ) : (
     <g>
       <!-- Pressed steel USB shell, locking tabs and connector sleeve. -->
@@ -170,7 +178,7 @@ const connector = (i: number) => 145 + (i - (leads.length - 1) / 2) * pitch;
                 <path d={`M55 ${40 + 11.75 * i}h180`} stroke="#284145" />
               ))}
               <polyline data-desk-wave points="" transform="translate(56 38) scale(1.78 1.82)" fill="none" stroke="#78ffd0" stroke-width="1.3" stroke-linejoin="round" />
-              <text class="waiting" x="145" y="67" text-anchor="middle" font-size="10" letter-spacing="1" fill="#a1b2b3">NO CAPTURE</text>
+              <text class="waiting" x="145" y="67" text-anchor="middle" font-size="14" letter-spacing="1" fill="#92dac7">▷ CAPTURE</text>
               <path d="M54 38H167L121 89H54Z" fill="#fff" fill-opacity=".04" />
             </g>
           ) : (
@@ -296,7 +304,7 @@ const connector = (i: number) => 145 + (i - (leads.length - 1) / 2) * pitch;
           <rect x="-11" y="-11" width="22" height="23" rx="3" fill="#081016" stroke="#111820" />
           <rect x="-11" y="-12" width="22" height="21" rx="3" fill={paint('body')} stroke="#647276" />
           <circle r="7" fill="#090d11" />
-          <circle r="4.4" data-socket={`${id}:${lead}`} fill="#101014" stroke={lead === 'GND' ? '#abbac0' : '#e7be68'} stroke-width="2.4" />
+          <circle r="4.4" data-socket={`${instance}:${lead}`} fill="#101014" stroke={lead === 'GND' ? '#abbac0' : '#e7be68'} stroke-width="2.4" />
         </g>
       ))}
     </g>
@@ -328,8 +336,10 @@ const connector = (i: number) => 145 + (i - (leads.length - 1) / 2) * pitch;
     filter: drop-shadow(0 0 3px #34ea89);
   }
 
-  :global(.dock-tool[data-activity='true']) .activity {
-    fill: #ffe191;
-    filter: drop-shadow(0 0 3px #ffaf40);
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.dock-tool[data-activity='true']) .activity {
+      fill: #ffe191;
+      filter: drop-shadow(0 0 3px #ffaf40);
+    }
   }
 </style>

@@ -1,4 +1,5 @@
 import type { BenchEvent } from './protocol.ts';
+import { BENCH_METERS } from './registry.ts';
 
 /**
  * What a Check may read: only facts the Learner's tools (and the Board's own
@@ -11,9 +12,9 @@ export interface BenchView {
   serial(port: string): { text: string; lines: string[] };
   /** Where each lead of a Tool is attached (pad id, or null). */
   wiring(tool: string): Record<string, string | null>;
-  /** Every multimeter reading since boot (null: nothing to read against). */
+  /** Recent multimeter readings since boot (null: nothing to read against). */
   readings(tool: string): (number | null)[];
-  /** Every logic-analyzer capture's measurements since boot. */
+  /** Recent logic-analyzer capture measurements since boot. */
   captures(tool: string): { channel: string | null; edges: number; inferredBaud: number | null; decoder: string; decoded: string }[];
   /** The SWD probe's session: connected now (and the IDCODE it read), halted now, and how often each happened. */
   debug(tool: string): { connected: boolean; halted: boolean; idcode: number | null; connects: number; halts: number };
@@ -49,6 +50,9 @@ export type Check = (bench: BenchView) => boolean;
 export type Checks = Record<string, Check>;
 
 const MAX_SERIAL = 64 * 1024;
+// Live instruments can keep producing data for as long as the desk is open.
+const MAX_READINGS = 1024;
+const MAX_CAPTURES = 128;
 
 /** Builds the BenchView from the event log. The platform owns it; Checks only read it. */
 export class BenchState {
@@ -71,10 +75,16 @@ export class BenchState {
       } else if (e.type === 'wired') {
         this.wires.set(e.tool, { ...(this.wires.get(e.tool) ?? {}), [e.lead]: e.pad });
       } else if (e.type === 'meter') {
-        this.meter.set(e.tool, [...(this.meter.get(e.tool) ?? []), e.volts]);
+        const readings = this.meter.get(e.tool) ?? [];
+        readings.push(e.volts);
+        if (readings.length > MAX_READINGS) readings.shift();
+        this.meter.set(e.tool, readings);
       } else if (e.type === 'capture') {
         const m = e.measurements;
-        this.caps.set(e.tool, [...(this.caps.get(e.tool) ?? []), { channel: e.channel, edges: m?.edges ?? 0, inferredBaud: m?.inferredBaud ?? null, decoder: e.decoder ?? 'uart', decoded: e.decoded ?? '' }]);
+        const caps = this.caps.get(e.tool) ?? [];
+        caps.push({ channel: e.channel, edges: m?.edges ?? 0, inferredBaud: m?.inferredBaud ?? null, decoder: e.decoder ?? 'uart', decoded: e.decoded ?? '' });
+        if (caps.length > MAX_CAPTURES) caps.shift();
+        this.caps.set(e.tool, caps);
       } else if (e.type === 'debug') {
         const d = this.debugs.get(e.tool) ?? { connected: false, halted: false, idcode: null, connects: 0, halts: 0 };
         this.debugs.set(e.tool, {
@@ -153,16 +163,45 @@ export class BenchState {
   }
 }
 
+/** Older checks name the one meter that originally shipped with the lab. Give each
+ * extra meter a turn as that meter, keeping its wiring and readings together.
+ * A readings-only check (e.g. three rails) may also use measurements made in parallel.
+ */
+function meterChecks(view: BenchView) {
+  const extras = BENCH_METERS.slice(1).filter((id) => Object.keys(view.wiring(id)).length);
+  const alternatives = extras.map((id): BenchView => Object.freeze({
+    ...view,
+    wiring: (tool: string) => view.wiring(tool === 'multimeter' ? id : tool),
+    readings: (tool: string) => view.readings(tool === 'multimeter' ? id : tool),
+  }));
+  return (check: Check) => {
+    if (check(view) === true) return true;
+    if (!alternatives.length) return false;
+    if (alternatives.some((v) => check(v) === true)) return true;
+    let usesWiring = false;
+    const pooled = Object.freeze({
+      ...view,
+      wiring: (tool: string) => {
+        if (tool === 'multimeter') usesWiring = true;
+        return view.wiring(tool);
+      },
+      readings: (tool: string) => tool === 'multimeter' ? BENCH_METERS.flatMap((id) => view.readings(id)) : view.readings(tool),
+    });
+    return check(pooled) === true && !usesWiring;
+  };
+}
+
 /**
  * Runs the Checks of every unmet Step. Met Steps are latched by the caller:
  * a Check is never asked again once its Step is met. A throwing Check is unmet.
  */
 export function newlyMet(checks: Checks, view: BenchView, met: ReadonlySet<string>): string[] {
   const out: string[] = [];
+  const passes = meterChecks(view);
   for (const [slug, check] of Object.entries(checks)) {
     if (met.has(slug)) continue;
     try {
-      if (check(view) === true) out.push(slug);
+      if (passes(check)) out.push(slug);
     } catch {
       // A broken Check never crashes the Bench; the Step just stays unmet.
     }

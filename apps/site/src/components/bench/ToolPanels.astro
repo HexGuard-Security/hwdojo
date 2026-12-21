@@ -1,34 +1,33 @@
 ---
 import { BAUD_RATES, IO_LEVELS, type PadInfo, TOOLS } from '@hwdojo/bench';
+import DeskWindow from './DeskWindow.astro';
+import AnalyzerView from './AnalyzerView.astro';
 import { t } from '@hwdojo/shared';
 
-/**
- * The inspector's Tool panels: UART / Probe / Flash segments. Every lead has a
- * pop-up menu of pads, the full keyboard and screen-reader path to wiring.
- */
+// Compact patch controls double as the keyboard path to each instrument.
 interface Props {
   tools: string[];
+  extras: string[];
   pads: PadInfo[];
 }
-const { tools, pads } = Astro.props;
+const { tools, pads, extras } = Astro.props;
 const has = (id: string) => tools.includes(id);
-const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, tool, lead, label: `${TOOLS[tool]?.name ?? tool} ${lead}` });
+const files = has('swd-probe') || has('spi-programmer');
 ---
 
-<div class="tool-panels" data-tool-panels>
+<div class="tool-panels" data-tool-panels data-optional-only={tools.length === extras.length}>
   <div role="tablist" aria-label={t('tools.segments')} class="segments">
-    <button role="tab" id="seg-uart" aria-controls="panel-uart" aria-selected="true" type="button">{t('tools.uart')}</button>
+    <button role="tab" id="seg-uart" aria-controls="panel-uart" aria-selected="true" type="button" aria-label={has('uart-adapter') ? undefined : t('bench.uartAbsent')}>{has('uart-adapter') ? t('tools.uart') : t('bench.wiring')}</button>
     <button role="tab" id="seg-probe" aria-controls="panel-probe" aria-selected="false" tabindex="-1" type="button">{t('tools.probe')}</button>
-    <button role="tab" id="seg-flash" aria-controls="panel-flash" aria-selected="false" tabindex="-1" type="button">{t('tools.flash')}</button>
+    {files && <button role="tab" id="seg-flash" aria-controls="panel-flash" aria-selected="false" tabindex="-1" type="button">{t('tools.flash')}</button>}
   </div>
 
   <section role="tabpanel" id="panel-uart" aria-labelledby="seg-uart" class="panel">
     {
       has('uart-adapter') ? (
         <>
-          <h3>{TOOLS['uart-adapter']?.name}</h3>
           <label class="field">
-            {t('tools.baud')}
+            <span>{t('tools.baud')}</span>
             <select data-setting="uart-adapter:baud">
               {BAUD_RATES.map((b) => (
                 <option value={b} selected={b === 9600}>
@@ -38,7 +37,7 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
             </select>
           </label>
           <label class="field">
-            {t('tools.ioLevel')}
+            <span>{t('tools.ioLevel')}</span>
             <select data-setting="uart-adapter:level">
               {IO_LEVELS.map((mv) => (
                 <option value={mv} selected={mv === 3300}>
@@ -47,226 +46,123 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
               ))}
             </select>
           </label>
-          {TOOLS['uart-adapter']?.leads.map((lead) => {
-            const m = leadMenu('uart-adapter', lead);
-            return (
-              <label class="field">
-                {m.label}
-                <select data-lead={`${m.tool}:${m.lead}`}>
-                  <option value="">{t('tools.notConnected')}</option>
-                  {pads.map((p) => (
-                    <option value={p.id}>{p.id}</option>
-                  ))}
-                </select>
-              </label>
-            );
-          })}
+          {TOOLS['uart-adapter']?.leads.map((lead) => (
+            <label class="field">
+              <span>{lead}</span>
+              <select data-lead={`uart-adapter:${lead}`} aria-label={`${TOOLS['uart-adapter']?.name} ${lead}`}>
+                <option value="" aria-label={t('tools.notConnected')}>—</option>
+                {pads.map((pad) => <option value={pad.id}>{pad.id}</option>)}
+              </select>
+            </label>
+          ))}
         </>
       ) : (
-        <p class="muted">{t('tools.noneHere')}</p>
+        <p class="muted">{t('bench.leadHint')}</p>
       )
     }
   </section>
 
-  <section role="tabpanel" id="panel-probe" aria-labelledby="seg-probe" class="panel" hidden>
-    {
-      has('multimeter') && (
+  <section role="tabpanel" id="panel-probe" aria-labelledby="seg-probe" class="instrument-windows" hidden>
+    {tools.filter((id) => id !== 'uart-adapter').map((id) => (
+      <DeskWindow name={id} label={TOOLS[id]?.name ?? id} hidden={extras.includes(id)}>
         <div class="tool">
-          <h3>{TOOLS.multimeter?.name}</h3>
-          {TOOLS.multimeter?.leads.map((lead) => (
-            <label class="field">
-              {`${TOOLS.multimeter?.name} ${lead}`}
-              <select data-lead={`multimeter:${lead}`}>
-                <option value="">{t('tools.notConnected')}</option>
-                {pads.map((p) => (
-                  <option value={p.id}>{p.id}</option>
-                ))}
-              </select>
-            </label>
-          ))}
-          <p class="reading" data-meter-reading>
-            {t('tools.meterIdle')}
-          </p>
+          <div class="patch">
+            {TOOLS[id]?.leads.map((lead) => (
+              <label class="field">
+                {lead}
+                <select data-lead={`${id}:${lead}`} aria-label={`${TOOLS[id]?.name} ${lead}`}>
+                  <option value="" aria-label={t('tools.notConnected')}>{id === 'logic-analyzer' ? '—' : t('tools.notConnected')}</option>
+                  {pads.map((pad) => <option value={pad.id}>{pad.id}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+            {(id === 'logic-probe' || id === 'frequency-counter') && (
+              <>
+                <p class="reading" data-sample-reading>{t('tools.sampleIdle')}</p>
+                <p class="muted small">{t(id === 'logic-probe' ? 'tools.probeInfo' : 'tools.counterInfo')}</p>
+                <button class="button" type="button" data-sample={id}>{t('tools.sample')}</button>
+              </>
+            )}
+            {id.startsWith('multimeter') && (
+              <>
+                <p class="reading" data-meter-reading>
+                  {t('tools.meterIdle')}
+                </p>
+              </>
+            )}
+            {id === 'logic-analyzer' && <AnalyzerView />}
+            {id === 'swd-probe' && (
+              <>
+                <p class="reading" data-swd-status>
+                  {t('tools.swdIdle')}
+                </p>
+                <div class="swd-buttons">
+                  <button class="button" type="button" data-swd="init">
+                    {t('tools.swdConnect')}
+                  </button>
+                  <button class="button" type="button" data-swd="halt" disabled>
+                    {t('tools.swdHalt')}
+                  </button>
+                  <button class="button" type="button" data-swd="resume" disabled>
+                    {t('tools.swdResume')}
+                  </button>
+                </div>
+                <p class="muted small">{t('tools.swdMore')}</p>
+              </>
+            )}
+            {id === 'i2c-adapter' && (
+              <>
+                <div class="swd-buttons">
+                  <button class="button" type="button" data-i2c="i2cdetect -y 1">
+                    {t('tools.i2cScan')}
+                  </button>
+                  <button class="button" type="button" data-i2c="sniff">
+                    {t('tools.i2cSniff')}
+                  </button>
+                </div>
+                <p class="muted small">{t('tools.i2cMore')}</p>
+              </>
+            )}
+            {id === 'can-adapter' && (
+              <>
+                <div class="swd-buttons">
+                  <button class="button" type="button" data-can="ip -details link show can0">
+                    {t('tools.canState')}
+                  </button>
+                  <button class="button" type="button" data-can="candump can0">
+                    {t('tools.canDump')}
+                  </button>
+                  <button class="button" type="button" data-can="stop">
+                    {t('tools.canStop')}
+                  </button>
+                </div>
+                <p class="muted small">{t('tools.canMore')}</p>
+              </>
+            )}
+            {id === 'spi-programmer' && (
+              <>
+                <div class="swd-buttons">
+                  <button class="button" type="button" data-spi="probe">
+                    {t('tools.spiDetect')}
+                  </button>
+                  <button class="button" type="button" data-spi="read">
+                    {t('tools.spiRead')}
+                  </button>
+                </div>
+                <p class="muted small">{t('tools.spiMore')}</p>
+              </>
+            )}
+          {TOOLS[id]?.console && <button type="button" class="button" data-open-port={id}>{t('bench.openConsole')}</button>}
         </div>
-      )
-    }
-    {
-      has('logic-analyzer') && (
-        <div class="tool">
-          <h3>{TOOLS['logic-analyzer']?.name}</h3>
-          {TOOLS['logic-analyzer']?.leads.map((lead) => (
-            <label class="field">
-              {`${TOOLS['logic-analyzer']?.name} ${lead}`}
-              <select data-lead={`logic-analyzer:${lead}`}>
-                <option value="">{t('tools.notConnected')}</option>
-                {pads.map((p) => (
-                  <option value={p.id}>{p.id}</option>
-                ))}
-              </select>
-            </label>
-          ))}
-          <label class="field">
-            {t('tools.decoder')}
-            <select data-setting="logic-analyzer:decoder">
-              <option value="0" selected>{t('tools.decoder.uart')}</option>
-              <option value="1">{t('tools.decoder.i2c')}</option>
-              <option value="2">{t('tools.decoder.spi')}</option>
-              <option value="3">{t('tools.decoder.wiegand')}</option>
-            </select>
-          </label>
-          <button class="button" type="button" data-capture>
-            {t('tools.capture')}
-          </button>
-          <div data-channels hidden>
-            <svg class="waveform multi" viewBox="0 0 300 150" role="img" aria-label={t('tools.channels')} data-channels-svg />
-          </div>
-          <div data-waveform hidden>
-            <svg class="waveform" viewBox="0 0 300 60" role="img" aria-label={t('tools.waveform')}>
-              <polyline data-wave points="" />
-              <line data-cursor x1="0" x2="0" y1="0" y2="60" />
-            </svg>
-          </div>
-          <table class="measurements" data-measurements hidden>
-            <caption>{t('tools.measurements')}</caption>
-            <tbody />
-          </table>
-          <div class="edges" data-edge-stepper hidden>
-            <button class="button" type="button" data-edge-prev>
-              {t('tools.prevEdge')}
-            </button>
-            <button class="button" type="button" data-edge-next>
-              {t('tools.nextEdge')}
-            </button>
-            <p data-edge-readout aria-live="polite" />
-          </div>
-        </div>
-      )
-    }
-    {
-      has('swd-probe') && (
-        <div class="tool">
-          <h3>{TOOLS['swd-probe']?.name}</h3>
-          {TOOLS['swd-probe']?.leads.map((lead) => (
-            <label class="field">
-              {`${TOOLS['swd-probe']?.name} ${lead}`}
-              <select data-lead={`swd-probe:${lead}`}>
-                <option value="">{t('tools.notConnected')}</option>
-                {pads.map((p) => (
-                  <option value={p.id}>{p.id}</option>
-                ))}
-              </select>
-            </label>
-          ))}
-          <p class="reading" data-swd-status>
-            {t('tools.swdIdle')}
-          </p>
-          <div class="swd-buttons">
-            <button class="button" type="button" data-swd="init">
-              {t('tools.swdConnect')}
-            </button>
-            <button class="button" type="button" data-swd="halt" disabled>
-              {t('tools.swdHalt')}
-            </button>
-            <button class="button" type="button" data-swd="resume" disabled>
-              {t('tools.swdResume')}
-            </button>
-          </div>
-          <p class="muted small">{t('tools.swdMore')}</p>
-        </div>
-      )
-    }
-    {
-      has('i2c-adapter') && (
-        <div class="tool">
-          <h3>{TOOLS['i2c-adapter']?.name}</h3>
-          {TOOLS['i2c-adapter']?.leads.map((lead) => (
-            <label class="field">
-              {`${TOOLS['i2c-adapter']?.name} ${lead}`}
-              <select data-lead={`i2c-adapter:${lead}`}>
-                <option value="">{t('tools.notConnected')}</option>
-                {pads.map((p) => (
-                  <option value={p.id}>{p.id}</option>
-                ))}
-              </select>
-            </label>
-          ))}
-          <div class="swd-buttons">
-            <button class="button" type="button" data-i2c="i2cdetect -y 1">
-              {t('tools.i2cScan')}
-            </button>
-            <button class="button" type="button" data-i2c="sniff">
-              {t('tools.i2cSniff')}
-            </button>
-          </div>
-          <p class="muted small">{t('tools.i2cMore')}</p>
-        </div>
-      )
-    }
-    {
-      has('can-adapter') && (
-        <div class="tool">
-          <h3>{TOOLS['can-adapter']?.name}</h3>
-          {TOOLS['can-adapter']?.leads.map((lead) => (
-            <label class="field">
-              {`${TOOLS['can-adapter']?.name} ${lead}`}
-              <select data-lead={`can-adapter:${lead}`}>
-                <option value="">{t('tools.notConnected')}</option>
-                {pads.map((p) => (
-                  <option value={p.id}>{p.id}</option>
-                ))}
-              </select>
-            </label>
-          ))}
-          <div class="swd-buttons">
-            <button class="button" type="button" data-can="ip -details link show can0">
-              {t('tools.canState')}
-            </button>
-            <button class="button" type="button" data-can="candump can0">
-              {t('tools.canDump')}
-            </button>
-            <button class="button" type="button" data-can="stop">
-              {t('tools.canStop')}
-            </button>
-          </div>
-          <p class="muted small">{t('tools.canMore')}</p>
-        </div>
-      )
-    }
-    {
-      has('spi-programmer') && (
-        <div class="tool">
-          <h3>{TOOLS['spi-programmer']?.name}</h3>
-          {TOOLS['spi-programmer']?.leads.map((lead) => (
-            <label class="field">
-              {`${TOOLS['spi-programmer']?.name} ${lead}`}
-              <select data-lead={`spi-programmer:${lead}`}>
-                <option value="">{t('tools.notConnected')}</option>
-                {pads.map((p) => (
-                  <option value={p.id}>{p.id}</option>
-                ))}
-              </select>
-            </label>
-          ))}
-          <div class="swd-buttons">
-            <button class="button" type="button" data-spi="probe">
-              {t('tools.spiDetect')}
-            </button>
-            <button class="button" type="button" data-spi="read">
-              {t('tools.spiRead')}
-            </button>
-          </div>
-          <p class="muted small">{t('tools.spiMore')}</p>
-        </div>
-      )
-    }
-    {!has('multimeter') && !has('logic-analyzer') && !has('swd-probe') && !has('spi-programmer') && !has('i2c-adapter') && !has('can-adapter') && <p class="muted">{t('tools.noneHere')}</p>}
+      </DeskWindow>
+    ))}
   </section>
 
-  <section role="tabpanel" id="panel-flash" aria-labelledby="seg-flash" class="panel" hidden>
-    {
-      has('swd-probe') || has('spi-programmer') ? (
+  {files && (
+    <section role="tabpanel" id="panel-flash" aria-labelledby="seg-flash" class="instrument-windows" hidden>
+      <DeskWindow name="flash" label={t('tools.dumpViewer')}>
         <div class="dump-viewer" data-dump-viewer>
-          <h3>{t('tools.dumpViewer')}</h3>
           <p class="muted small" data-dump-empty>
             {t('tools.dumpNone')}
           </p>
@@ -330,11 +226,9 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
             <ul class="strings" data-dump-strings />
           </div>
         </div>
-      ) : (
-        <p class="muted">{t('tools.noFlash')}</p>
-      )
-    }
-  </section>
+      </DeskWindow>
+    </section>
+  )}
 </div>
 
 <style>
@@ -407,41 +301,63 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
     font-size: var(--text-s);
   }
   .tool-panels {
-    display: grid;
-    gap: 0.75rem;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    padding: 12px 16px;
+    gap: 8px;
+    align-items: start;
   }
-  .segments {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    padding: 0.125rem;
-    border-radius: var(--radius-m);
-    background: var(--side);
+  .tool-panels > * { pointer-events: auto; }
+  .instrument-windows { display: contents; }
+  /* The USB lesson starts without a kit. Added tools open from the mat. */
+  [data-optional-only='true'] .segments, [data-optional-only='true'] #panel-uart { display: none; }
+  .segments, #panel-uart {
+    align-items: center;
+    display: flex;
+    padding: 3px;
+    gap: 3px;
+    border: 1px solid #415057;
+    border-radius: 7px;
+    background: #10181d;
+    box-shadow: 0 3px 6px #0003;
   }
+  #panel-uart { gap: 6px; padding: 5px 9px; font-size: 12px; }
+  #panel-uart .field { gap: 3px; text-align: center; font-size: 11px; line-height: 1.1; color: #becdd3; }
+  #panel-uart select { min-block-size: 26px; min-width: 54px; font: 500 12px var(--font-mono); padding: 0 4px; }
+  #panel-uart > p { max-width: 270px; color: #c4d3d8; }
+  @container (max-width: 860px) {
+    #panel-uart { gap: 3px; padding: 5px; }
+    #panel-uart select { min-width: 44px; padding: 0 1px; }
+  }
+  .patch { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .patch select { min-width: 0; width: 100%; font-size: 13px; }
+  .tool { min-width: 0; }
+  .tool .field { min-width: 0; }
+  .tool select { min-width: 0; }
+  .tool, .dump-viewer { overflow-wrap: anywhere; }
+  .field input { max-width: 100%; }
   .segments [role='tab'] {
-    min-block-size: 2.25rem;
+    min-block-size: 30px;
+    padding-inline: 9px;
+    cursor: pointer;
     border: 0;
     border-radius: var(--radius-s);
     background: none;
     color: var(--fg);
     font: inherit;
-    font-size: var(--text-s);
+    font-size: 13px;
   }
   .segments [aria-selected='true'] {
-    background: var(--surface);
+    color: #fff;
+    background: #34434a;
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
     font-weight: 600;
   }
-  .panel,
   .tool {
     display: grid;
     gap: 0.5rem;
-  }
-  .tool + .tool {
-    padding-block-start: 0.75rem;
-    border-block-start: 1px solid var(--line);
-  }
-  h3 {
-    font-size: var(--text-s);
   }
   .field {
     display: grid;
@@ -450,7 +366,7 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
     color: var(--muted);
   }
   select {
-    min-block-size: 2.5rem;
+    min-block-size: 2.125rem;
     padding: 0.25rem 0.5rem;
     border: 1px solid var(--muted);
     border-radius: var(--radius-m);
@@ -461,59 +377,9 @@ const leadMenu = (tool: string, lead: string) => ({ id: `lead-${tool}-${lead}`, 
   .reading {
     font: 1.25rem var(--font-mono);
   }
-  .waveform {
-    inline-size: 100%;
-    block-size: auto;
-    border-radius: var(--radius-s);
-    background: var(--console-bg);
-  }
-  .waveform polyline {
-    fill: none;
-    stroke: var(--scope-ch1); /* the capture is channel 1, as on the landing scope */
-    stroke-width: 1;
-  }
-  .waveform line {
-    stroke: var(--scope-ch2);
-    stroke-width: 1;
-  }
-  .waveform.multi :global(polyline) {
-    fill: none;
-    stroke: var(--scope-ch1);
-    stroke-width: 0.8;
-  }
-  .waveform.multi :global(text) {
-    fill: var(--scope-ch2);
-    font: 5px var(--font-mono);
-  }
-  .waveform.multi :global(text.ch) {
-    fill: #9aa4b2;
-  }
-  .measurements {
-    border-collapse: collapse;
-    font-size: var(--text-s);
-  }
-  .measurements caption {
-    text-align: start;
-    font-weight: 600;
-  }
-  .measurements :global(th),
-  .measurements :global(td) {
-    padding: 0.25rem 0.375rem;
-    border-block-end: 1px solid var(--line);
-    text-align: start;
-  }
-  .measurements :global(td) {
-    overflow-wrap: anywhere;
-    font-family: var(--font-mono);
-  }
-  .measurements :global(td) {
-    font-family: var(--font-mono);
-  }
-  .edges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    font-size: var(--text-s);
+  :global([data-window='logic-analyzer']) .tool { container-type: inline-size; }
+  @container (min-width: 366px) {
+    :global([data-window='logic-analyzer']) .patch { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    :global([data-window='logic-analyzer']) .patch select { padding-inline: 4px; font: 12px var(--font-mono); }
   }
 </style>

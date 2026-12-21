@@ -1,0 +1,119 @@
+---
+import { t } from '@hwdojo/shared';
+---
+
+<div class="analyzer" data-analyzer>
+  <div class="input-row">
+    <label>
+      {t('tools.decoder')}
+      <select data-setting="logic-analyzer:decoder">
+        <option value="0" selected>{t('tools.decoder.uart')}</option>
+        <option value="1">{t('tools.decoder.i2c')}</option>
+        <option value="2">{t('tools.decoder.spi')}</option>
+        <option value="3">{t('tools.decoder.wiegand')}</option>
+      </select>
+    </label>
+    <label class="follow" title={t('tools.followHint')}>
+      <input type="checkbox" data-analyzer-follow />
+      {t('tools.follow')}
+    </label>
+    <button type="button" data-capture>
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" d="M2 0 12 6 2 12Z" /></svg>
+      {t('tools.capture')}
+    </button>
+  </div>
+
+  <div class="screen" data-analyzer-result hidden>
+    <div class="ribbon">
+      <span data-time-span></span>
+      <button type="button" data-trace-out title={t('tools.traceZoomOut')} aria-label={t('tools.traceZoomOut')}>−</button>
+      <button type="button" data-trace-in title={t('tools.traceZoomIn')} aria-label={t('tools.traceZoomIn')}>+</button>
+      <button type="button" data-trace-fit title={t('tools.traceFitHint')}>{t('tools.traceFit')}</button>
+      <button type="button" data-trace-export title={t('tools.traceExport')}>
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4" fill="none" stroke="currentColor" stroke-width="1.5" />
+        </svg>
+        CSV
+      </button>
+    </div>
+    <div data-waveform hidden>
+      <svg class="plot" role="img" aria-label={t('tools.waveform')} />
+    </div>
+    <div data-channels hidden>
+      <svg class="plot" role="img" aria-label={t('tools.channels')} data-channels-svg />
+    </div>
+    <input type="range" data-trace-pan min="0" step="any" aria-label={t('tools.tracePan')} hidden />
+    <div class="navigator" data-edge-stepper hidden>
+      <div class="ribbon">
+        <select data-edge-channel aria-label={t('tools.traceChannel')}></select>
+        <button type="button" data-edge-prev title={t('tools.prevEdge')} aria-label={t('tools.prevEdge')}>←</button>
+        <button type="button" data-edge-next title={t('tools.nextEdge')} aria-label={t('tools.nextEdge')}>→</button>
+        <button type="button" data-edge-pin title={t('tools.tracePinHint')} aria-pressed="false" disabled>{t('tools.tracePin')}</button>
+      </div>
+      <div aria-live="polite">
+        <p data-edge-readout></p>
+        <p data-edge-delta></p>
+      </div>
+    </div>
+  </div>
+  <table data-measurements hidden>
+    <caption>{t('tools.measurements')}</caption>
+    <tbody />
+  </table>
+</div>
+
+<style>
+  .analyzer { min-width: 0; display: grid; gap: 10px; font-size: 13px; }
+  .input-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: end; }
+  label { display: grid; gap: 4px; color: var(--muted); }
+  .follow { height: 32px; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+  .follow input { width: 16px; height: 16px; margin: 0; accent-color: #7ce8c0; }
+  @container (max-width: 335px) {
+    .input-row { grid-template-columns: 1fr auto; }
+    .input-row > label:first-child { grid-column: 1 / -1; }
+  }
+  select, button {
+    color: #deebf0;
+    font: 500 13px var(--font-system);
+    height: 32px;
+    padding-inline: 7px;
+    border-radius: 5px;
+    background: #172227;
+    border: 1px solid #4e636e;
+    cursor: pointer;
+    min-width: 0;
+  }
+  button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 30px; }
+  button:enabled:hover, select:hover { background: #25353e; border-color: #95a9b5; }
+  button:disabled { opacity: .52; cursor: default; }
+  [data-capture], button[aria-pressed='true'] {
+    background: #7ce8c0;
+    border-color: #7ce8c0;
+    color: #082b22;
+    font-weight: 700;
+    padding-inline: 12px;
+  }
+  [data-capture]:enabled:hover, button[aria-pressed='true']:hover { background: #a5ffdb; }
+  .screen { background: #090f13; border: 1px solid #394951; border-radius: 7px; }
+  .ribbon { display: flex; flex-wrap: wrap; align-items: center; padding: 7px; gap: 5px; }
+  .screen > .ribbon { border-bottom: 1px solid #2e4048; }
+  .ribbon button, .ribbon select { height: 28px; font-size: 12px; }
+  [data-trace-in], [data-trace-out], [data-edge-next], [data-edge-prev] { font: 16px var(--font-mono); }
+  [data-time-span] { margin-right: auto; font: 500 12px var(--font-mono); color: #c3d6e1; }
+  .plot { display: block; width: 100%; cursor: crosshair; font: 11px var(--font-mono); user-select: none; }
+  [data-trace-pan] { display: block; width: calc(100% - 16px); margin: 0 8px 5px; accent-color: #7ce8c0; }
+  .navigator { border-top: 1px solid #2e4048; color: #c3d6e1; padding-bottom: 8px; }
+  .navigator p { padding-inline: 9px; font-size: 12px; }
+  [data-edge-channel] { flex: 1 0 139px; font-family: var(--font-mono); }
+  [data-edge-delta] { color: #ffd681; font: 500 12px/1.6 var(--font-mono); }
+  table { border-collapse: collapse; width: 100%; }
+  caption { text-align: start; font-weight: 600; }
+  table :global(th), table :global(td) {
+    padding: 5px 3px;
+    border-bottom: 1px solid var(--line);
+    text-align: start;
+    vertical-align: top;
+  }
+  table :global(th) { width: 35%; color: #bdced6; font-weight: 500; }
+  table :global(td) { overflow-wrap: anywhere; font: 12px/1.5 var(--font-mono); }
+</style>
