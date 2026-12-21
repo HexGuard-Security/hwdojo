@@ -64,16 +64,6 @@ log "Building the site"
 node packages/content/src/leaks-cli.ts
 
 log "Building hw101.me"
-# An explicitly installed issue persists across releases. Only promote the
-# verified pair. Preserve a manual build override for separate operations.
-issue_dir="$SRV/$env/magazine/2027-01"
-if [ "$env" = prod ] && [ -f "$issue_dir/PUBLISHED" ] && [ -z "${HW101_JANUARY_2027_ENABLED+x}" ]; then
-  if (cd "$issue_dir" && sha256sum --check --strict SHA256SUMS); then
-    export HW101_JANUARY_2027_ENABLED=true
-  else
-    echo "::warning::January files failed verification. Skipping the HW101 promotion."
-  fi
-fi
 # hw101.me (ADR 0009): its own static build, served by the same server for the hw101.me host.
 (cd apps/hw101 && ASTRO_TELEMETRY_DISABLED=1 PUBLIC_TURNSTILE_SITE_KEY="${PUBLIC_TURNSTILE_SITE_KEY:-}" pnpm exec astro build >/dev/null)
 [ -f apps/hw101/dist/index.html ] || { echo "apps/hw101/dist/index.html is missing: refusing to deploy without hw101.me" >&2; exit 1; }

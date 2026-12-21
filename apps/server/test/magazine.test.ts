@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { january2027Directory } from '../src/community/magazine.ts';
 import { loadConfig } from '../src/config.ts';
 import { sessions, users } from '../src/schema.ts';
 import { hw101App, hw101Browser } from './auth-harness.ts';
@@ -112,29 +111,18 @@ it('refuses extra files, symbolic links, invalid formats and other issues', asyn
 });
 
 it('requires an explicit opt-in and a private directory outside both sites', async () => {
-  const { me, signIn, join } = await reader('false');
+  const { me, signIn, join: joinCommunity } = await reader('false');
   expect((await me.fetch(issue.url)).status).toBe(404);
   await signIn();
-  await join();
+  await joinCommunity();
   expect((await me.fetch(issue.url)).status).toBe(404);
   const env = { DATABASE_URL: 'postgres://unused', HW101_JANUARY_2027_DIR: dir };
   expect(loadConfig(env).hw101.january2027Dir).toBeUndefined();
   const enabled = { ...env, HW101_JANUARY_2027_ENABLED: 'true' };
   expect(loadConfig({ ...enabled, HW101_JANUARY_2027_DIR: '' }).hw101.january2027Dir).toBeUndefined();
   expect(() => loadConfig({ ...enabled, HW101_JANUARY_2027_DIR: 'public' })).toThrow('absolute path');
-  for (const key of ['STATIC_DIR', 'HW101_STATIC_DIR']) expect(() => loadConfig({ ...enabled, [key]: tmpdir() })).toThrow('outside both');
-});
-
-it('recognises an installed issue only after publication in production, with a manual off switch', () => {
-  const prod = { APP_ENV: 'production' };
-  expect(january2027Directory(prod, [], dir)).toBeUndefined();
-  writeFileSync(join(dir, 'PUBLISHED'), '');
-  expect(january2027Directory(prod, [], dir)).toBeDefined();
-  expect(january2027Directory(prod, [], dir)).toBe(january2027Directory({ HW101_JANUARY_2027_ENABLED: 'true', HW101_JANUARY_2027_DIR: dir }, []));
-  expect(january2027Directory({ APP_ENV: 'test' }, [], dir)).toBeUndefined();
-  expect(january2027Directory({ ...prod, HW101_JANUARY_2027_ENABLED: 'false' }, [], dir)).toBeUndefined();
-  expect(january2027Directory({ ...prod, HW101_JANUARY_2027_DIR: dir }, [], dir)).toBeUndefined();
-  expect(() => january2027Directory(prod, [tmpdir()], dir)).toThrow('outside both');
+  expect(loadConfig(enabled).hw101.january2027Dir).toBeDefined();
   unlinkSync(join(dir, kit.name));
-  expect(january2027Directory(prod, [], dir)).toBeUndefined();
+  expect(loadConfig(enabled).hw101.january2027Dir).toBeUndefined();
+  for (const key of ['STATIC_DIR', 'HW101_STATIC_DIR']) expect(() => loadConfig({ ...enabled, [key]: tmpdir() })).toThrow('outside both');
 });
