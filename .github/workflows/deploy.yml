@@ -8,6 +8,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      install_january:
+        description: Install the approved January HW101 member files before deploying
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-production
@@ -50,5 +55,10 @@ jobs:
           ref: ${{ steps.hw101.outputs.sha }}
           path: apps/hw101
           persist-credentials: false
+      - name: Install January member files
+        if: github.event_name == 'workflow_dispatch' && inputs.install_january
+        env:
+          HW101_ISSUE_FILES: ${{ secrets.HW101_ISSUE_FILES }}
+        run: ops/install-january.sh
       - name: Deploy production
         run: ops/release.sh

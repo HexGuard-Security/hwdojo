@@ -1,4 +1,4 @@
-import { constants, existsSync, realpathSync } from 'node:fs';
+import { accessSync, constants, existsSync, realpathSync } from 'node:fs';
 import { type FileHandle, open } from 'node:fs/promises';
 import { isAbsolute, join, relative, sep } from 'node:path';
 
@@ -8,15 +8,25 @@ const files = [
 ];
 
 /** The server and the static build opt in separately. Never serve the files from either site's build. */
-export function january2027Directory(env: NodeJS.ProcessEnv, staticDirs: string[]): string | undefined {
-  const dir = env.HW101_JANUARY_2027_DIR;
-  if (env.HW101_JANUARY_2027_ENABLED !== 'true' || !dir) return;
+export function january2027Directory(env: NodeJS.ProcessEnv, staticDirs: string[], installed = '/srv/hwdojo/prod/magazine/2027-01'): string | undefined {
+  const flag = env.HW101_JANUARY_2027_ENABLED;
+  // Only the explicit production install creates this marker. Manual settings
+  // take precedence, including an explicit switch off.
+  const published = env.APP_ENV === 'production' && flag === undefined && env.HW101_JANUARY_2027_DIR === undefined && existsSync(join(installed, 'PUBLISHED'));
+  const dir = published ? installed : env.HW101_JANUARY_2027_DIR;
+  if ((!published && flag !== 'true') || !dir) return;
   if (!isAbsolute(dir)) throw new Error('HW101_JANUARY_2027_DIR must be an absolute path');
   if (!existsSync(dir)) return;
   const privateDir = realpathSync(dir);
   for (const root of staticDirs) {
     const path = relative(existsSync(root) ? realpathSync(root) : root, privateDir);
     if (path !== '..' && !path.startsWith('..' + sep)) throw new Error('HW101_JANUARY_2027_DIR must be outside both static builds');
+  }
+  // A release that cannot read either member file stays unavailable.
+  try {
+    for (const file of files) accessSync(join(privateDir, file.name), constants.R_OK);
+  } catch {
+    return;
   }
   return privateDir;
 }
