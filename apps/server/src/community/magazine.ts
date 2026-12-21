@@ -1,4 +1,4 @@
-import { constants, existsSync, realpathSync } from 'node:fs';
+import { accessSync, constants, existsSync, realpathSync } from 'node:fs';
 import { type FileHandle, open } from 'node:fs/promises';
 import { isAbsolute, join, relative, sep } from 'node:path';
 
@@ -17,6 +17,12 @@ export function january2027Directory(env: NodeJS.ProcessEnv, staticDirs: string[
   for (const root of staticDirs) {
     const path = relative(existsSync(root) ? realpathSync(root) : root, privateDir);
     if (path !== '..' && !path.startsWith('..' + sep)) throw new Error('HW101_JANUARY_2027_DIR must be outside both static builds');
+  }
+  // An incomplete release stays unavailable even to the public preview check.
+  try {
+    for (const file of files) accessSync(join(privateDir, file.name), constants.R_OK);
+  } catch {
+    return;
   }
   return privateDir;
 }

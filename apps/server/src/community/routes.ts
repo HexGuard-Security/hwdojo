@@ -124,7 +124,8 @@ export function communityRoutes({ origin, providers, mfa, rawSessionOf, communit
   const members = new Hono<{ Variables: { userId: string } }>();
   members.use('/magazine/*', async (c, next) => {
     c.header('Cache-Control', 'private, no-store');
-    await next();
+    if (!january2027Dir) return c.json({ code: 'NOT_FOUND' }, 404);
+    return next();
   });
   members.use('*', async (c, next) => {
     const raw = await rawSessionOf(c.req.raw);

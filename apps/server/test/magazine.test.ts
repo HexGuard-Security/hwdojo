@@ -111,14 +111,18 @@ it('refuses extra files, symbolic links, invalid formats and other issues', asyn
 });
 
 it('requires an explicit opt-in and a private directory outside both sites', async () => {
-  const { me, signIn, join } = await reader('false');
+  const { me, signIn, join: joinCommunity } = await reader('false');
+  expect((await me.fetch(issue.url)).status).toBe(404);
   await signIn();
-  await join();
+  await joinCommunity();
   expect((await me.fetch(issue.url)).status).toBe(404);
   const env = { DATABASE_URL: 'postgres://unused', HW101_JANUARY_2027_DIR: dir };
   expect(loadConfig(env).hw101.january2027Dir).toBeUndefined();
   const enabled = { ...env, HW101_JANUARY_2027_ENABLED: 'true' };
   expect(loadConfig({ ...enabled, HW101_JANUARY_2027_DIR: '' }).hw101.january2027Dir).toBeUndefined();
   expect(() => loadConfig({ ...enabled, HW101_JANUARY_2027_DIR: 'public' })).toThrow('absolute path');
+  expect(loadConfig(enabled).hw101.january2027Dir).toBeDefined();
+  unlinkSync(join(dir, kit.name));
+  expect(loadConfig(enabled).hw101.january2027Dir).toBeUndefined();
   for (const key of ['STATIC_DIR', 'HW101_STATIC_DIR']) expect(() => loadConfig({ ...enabled, [key]: tmpdir() })).toThrow('outside both');
 });
