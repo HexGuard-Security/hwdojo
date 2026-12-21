@@ -1,0 +1,119 @@
+---
+import { BOARDS } from '@hwdojo/bench';
+import BoardCam from './bench/BoardCam.astro';
+import BoardDoor from './bench/BoardDoor.astro';
+import BoardDoorLock from './bench/BoardDoorLock.astro';
+import BoardKeypad from './bench/BoardKeypad.astro';
+import BoardNode from './bench/BoardNode.astro';
+import BoardPlug from './bench/BoardPlug.astro';
+import BoardRouter from './bench/BoardRouter.astro';
+import BoardSecureGate from './bench/BoardSecureGate.astro';
+import BoardThermostat from './bench/BoardThermostat.astro';
+import BoardUno from './bench/BoardUno.astro';
+import Instrument from './bench/Instrument.astro';
+
+interface Props {
+  devices: string[];
+}
+const previews: Record<string, typeof BoardUno> = {
+  'arduino-uno': BoardUno,
+  'hwdojo-cam': BoardCam,
+  'hwdojo-door': BoardDoor,
+  'hwdojo-doorlock': BoardDoorLock,
+  'hwdojo-keypad': BoardKeypad,
+  'hwdojo-node': BoardNode,
+  'hwdojo-plug': BoardPlug,
+  'hwdojo-router': BoardRouter,
+  'hwdojo-securegate': BoardSecureGate,
+  'hwdojo-thermostat': BoardThermostat,
+};
+const devices = new Set(['arduino-uno', ...Astro.props.devices]);
+---
+
+<!-- Define each device once, including its gradients. The art is inert. No Bench runtime is loaded. -->
+<div class="scene" aria-hidden="true" inert>
+  <svg viewBox="0 0 680 288" focusable="false">
+    <defs>
+      {Array.from(devices, (id) => {
+        const Board = previews[id];
+        return Board && (
+          <symbol id={`preview-${id}`}>
+            <Board pads={BOARDS[id]!.pads} />
+          </symbol>
+        );
+      })}
+      <linearGradient id="usb-grip" x2="0" y2="1">
+        <stop stop-color="#121619" /><stop offset=".25" stop-color="#464a51" />
+        <stop offset=".82" stop-color="#171c20" /><stop offset="1" stop-color="#09090a" />
+      </linearGradient>
+      <path id="usb-wire" d="M-74 236C2 242 -3 157 94 143" />
+      <path id="com-lead" d="M477 239C453 345 365 299 401 91S229 -21 233 75" />
+      <path id="volts-lead" d="M555 256C536 363 424 220 376 250S310 291 291 198" />
+    </defs>
+
+    <g fill="none" stroke-width="16">
+      <use href="#usb-wire" stroke="#060709" />
+      <use href="#usb-wire" stroke="#23272b" stroke-width="13" />
+      <use href="#usb-wire" stroke="#42464a" stroke-width="3" y="-3" />
+    </g>
+    <g class="device" transform="translate(140 60) rotate(-11 120 77.5)">
+      <use href="#preview-arduino-uno" width="240" height="155" />
+      <g fill="url(#usb-grip)">
+        <rect x="-53" y="41" width="21" height="21" rx="3" />
+        <rect x="-36" y="36" width="38" height="31" rx="4" />
+        <path d="M-49 42v19m5-19v19m5-19v19" stroke="#0a0b0e" stroke-width="2" />
+      </g>
+    </g>
+    <g class="device" transform="translate(435 -15) rotate(12 105 150)">
+      <svg width="210" height="300">
+        <Instrument id="multimeter" leads={['COM', 'V']} initialReading="5.00 V" />
+      </svg>
+    </g>
+    <g fill="none" stroke-linecap="round">
+      <use href="#com-lead" stroke="#070809" stroke-width="8" />
+      <use href="#com-lead" stroke="#343940" stroke-width="5" />
+      <use href="#com-lead" stroke="#727882" stroke-width="1.3" x="1" />
+      <use href="#volts-lead" stroke="#581214" stroke-width="8" />
+      <use href="#volts-lead" stroke="#dd2a27" stroke-width="5" />
+      <use href="#volts-lead" stroke="#ff7970" stroke-width="1.3" x="1" />
+      <path d="M477 239l-4 14M233 75l-.3-11" stroke="#0a0c0e" stroke-width="10" />
+      <path d="M477 239l-4 14M233 75l-.3-11" stroke="#34393d" stroke-width="7" />
+      <path d="M555 256l-4 14M291 198l2 11" stroke="#971a1b" stroke-width="10" />
+      <path d="M555 256l-4 14M291 198l2 11" stroke="#f53b35" stroke-width="7" />
+    </g>
+  </svg>
+</div>
+
+<style>
+  .scene {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 56%;
+    display: grid;
+    place-items: center;
+    background:
+      linear-gradient(#ffffff0a 1px, transparent 1px) center / 24px 24px,
+      linear-gradient(90deg, #ffffff0a 1px, transparent 1px) center / 24px 24px,
+      radial-gradient(ellipse, #272a2c, #111213 80%);
+    mask-image: linear-gradient(90deg, transparent, #000 19%);
+    pointer-events: none;
+  }
+  .scene > svg {
+    display: block;
+    width: 91%;
+    overflow: visible;
+  }
+  .scene :global(svg[data-board]), .scene :global(svg.instrument) {
+    block-size: 100%;
+  }
+  .device { filter: drop-shadow(1px 9px 8px #000b); }
+  .scene :global(.power-led) { fill: #75fa98; filter: drop-shadow(0 0 6px #61ee93); }
+  @media (max-width: 48rem) {
+    .scene { width: 48%; }
+    .scene > svg { width: 100%; }
+  }
+  @media (max-width: 38rem) {
+    .scene { width: 43%; height: clamp(6rem, 27vw, 8.5rem); top: 0; background: radial-gradient(ellipse, #272a2c, transparent 70%); }
+    .scene > svg { width: 108%; }
+  }
+</style>
