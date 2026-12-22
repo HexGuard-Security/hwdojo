@@ -31,6 +31,7 @@ const dialog = document.querySelector<HTMLDialogElement>('[data-notice-dialog]')
 const title = document.querySelector<HTMLElement>('[data-notice-title]');
 const text = document.querySelector<HTMLElement>('[data-notice-text]');
 const raw = document.querySelector<HTMLAnchorElement>('[data-notice-raw]');
+let latestRequest = 0;
 list?.addEventListener('click', async (e) => {
   const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('[data-notice-open]');
   if (!a || !dialog || !text || e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -39,8 +40,12 @@ list?.addEventListener('click', async (e) => {
   if (raw) raw.href = a.href;
   text.textContent = msg['notices.loading'] ?? '';
   dialog.showModal();
-  const res = await fetch(a.href).catch(() => null);
-  text.textContent = res?.ok ? await res.text() : (msg['notices.failed'] ?? '');
+  const request = ++latestRequest;
+  const licence = await fetch(a.href)
+    .then((res) => (res.ok ? res.text() : null))
+    .catch(() => null);
+  if (!dialog.open || request !== latestRequest) return;
+  text.textContent = licence ?? msg['notices.failed'] ?? '';
   text.scrollTop = 0;
 });
 document.querySelector('[data-notice-close]')?.addEventListener('click', () => dialog?.close());
