@@ -1,0 +1,302 @@
+---
+import type { PathPage } from '@hwdojo/content';
+import { t } from '@hwdojo/shared';
+import Icon from './Icon.astro';
+import PathIcon from './PathIcon.astro';
+import StatusBadge from './StatusBadge.astro';
+
+interface Props {
+  path: PathPage;
+  number: number;
+  board: string | undefined;
+}
+const { path, number, board } = Astro.props;
+const items = path.modules.flatMap((m) => m.items);
+const labs = items.filter((item) => item.kind === 'lab');
+const paid = labs.filter((lab) => lab.access === 'paid').length;
+const duration = (minutes: number) => minutes >= 60 && minutes % 60 !== 0
+  ? t('roadmap.hours', { hours: Math.floor(minutes / 60), minutes: minutes % 60 })
+  : t('roadmap.time', { minutes });
+---
+
+<article data-roadmap-path={path.slug} aria-labelledby={`heading-${path.slug}`}>
+  <header>
+    <div class="info">
+      <p class="label hg-label">
+        <span class="terminal" aria-hidden="true"></span>{t('roadmap.path', { number: String(number).padStart(2, '0') })}
+        <StatusBadge status={path.status} />
+      </p>
+      <h2 id={`heading-${path.slug}`}><a href={path.url}>{path.title} <Icon name="arrow" size={22} /></a></h2>
+      <div class="stats">
+        <span><Icon name="read" size={16} />{t('roadmap.lessons', { count: items.length - labs.length })}</span>
+        {labs.length > 0 && <span><Icon name="labs" size={16} />{t('roadmap.labs', { count: labs.length })}</span>}
+      </div>
+    </div>
+    <div class="device" aria-hidden="true" inert>
+      {board ? (
+        <svg viewBox="0 0 256 178" focusable="false">
+          <use href={`#preview-${board}`} width="256" height="178" />
+        </svg>
+      ) : <PathIcon icon={path.icon} size={68} />}
+    </div>
+  </header>
+  <p class="description">{path.summary}</p>
+  <div class="metrics">
+    <div class="estimate">
+      <Icon name="clock" size={16} />
+      {duration(items.reduce((n, item) => n + item.minutes, 0))}
+      <span>·</span>{t('roadmap.modules', { count: path.modules.length })}
+    </div>
+    <div class="meter">
+      <span data-tally id={`tally-${path.slug}`}></span>
+      <progress aria-labelledby={`tally-${path.slug}`}></progress>
+    </div>
+  </div>
+  <div class="outline">
+    <div class="modules">
+      {path.modules.map((module) => (
+        <details data-roadmap-module={module.slug} data-terms={[module.title, ...module.items.map((i) => i.title)].join(' ')}>
+          <summary>
+            <span class="port" aria-hidden="true">
+              <svg viewBox="0 0 14 14" width="14" height="14" fill="none">
+                <path d="M3 7l3 3 5-6" stroke="currentColor" stroke-width="2" />
+              </svg>
+            </span>
+            <span class="title">
+              {module.title}
+              <span class="next">{t('roadmap.next')}</span>
+              <span class="done visually-hidden">{t('progress.complete')}</span>
+            </span>
+            <span class="time">{duration(module.items.reduce((n, item) => n + item.minutes, 0))}</span>
+            <Icon name="chevron" size={18} />
+          </summary>
+          <ul role="list">
+            {module.items.map((item) => (
+              <li>
+                <a data-roadmap-item={`${item.kind}:${item.slug}`} href={item.url}>
+                  <Icon name={item.kind === 'lesson' ? 'read' : 'labs'} />
+                  <span>
+                    {item.title} <StatusBadge status={item.status} />
+                    <small>
+                      <span>{t(item.kind === 'lesson' ? 'item.lesson' : 'item.lab')} · {t('item.minutes', { minutes: item.minutes })}</span>
+                      {item.kind === 'lab' && <span class="access">
+                        {item.access === 'paid' && <Icon name="lock" size={13} />}
+                        {t(item.access === 'free' ? 'labs.free' : 'labs.paid')}
+                      </span>}
+                      {item.optional && <span>{t('item.optional')}</span>}
+                      <span data-item-status></span>
+                    </small>
+                  </span>
+                  <Icon name="arrow" size={16} />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+    </div>
+    <footer>
+      {labs.length > 0 && <span class="access">
+        {paid > 0 && <Icon name="lock" size={15} />}
+        {paid ? t('roadmap.pass', { count: paid }) : t('roadmap.free')}
+      </span>}
+      <a data-path-next href={items[0]?.url ?? path.url}>
+        <span data-next-action>{t('progress.start')}</span>
+        <span class="visually-hidden" data-next-title>{items[0]?.title ?? path.title}</span>
+        <Icon name="arrow" size={18} />
+      </a>
+    </footer>
+  </div>
+</article>
+
+<style>
+  article {
+    --pad: clamp(1rem, 2vw, 1.875rem);
+    --trace: #805137;
+    --led: var(--accent);
+    position: relative;
+    min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    overflow-wrap: anywhere;
+  }
+  article[data-state='complete'], details[data-state='complete'] { --led: var(--ok); }
+  header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 37%;
+    align-items: center;
+    border-radius: inherit;
+    background: linear-gradient(106deg, #261a14 0%, #171615 50%, #1a1d1e);
+  }
+  .info { padding: 1.25rem 0 1.25rem var(--pad); }
+  .label, .stats, .stats span, footer, footer a, .access, small, .meter, .estimate {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+  }
+  .label { color: var(--led); letter-spacing: .12em; font-weight: 600; flex-wrap: wrap; }
+  .terminal {
+    width: .625rem;
+    height: .625rem;
+    border-radius: 50%;
+    background: var(--led);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--led) 45%, transparent);
+  }
+  h2 { margin: .5rem 0 .875rem; font-size: clamp(1.625rem, 2.5vw, 2.0625rem); line-height: 1.12; }
+  h2 a, footer a { text-decoration: none; }
+  h2 a :global(svg) { color: var(--led); transform: rotate(-45deg); vertical-align: middle; }
+  h2 a:hover, footer a:hover { color: var(--accent); text-decoration: underline; }
+  .stats, .access, small { color: #bdb6ab; font-size: var(--text-s); }
+  .stats { flex-wrap: wrap; gap: .375rem 1rem; }
+  .stats span { gap: .375rem; }
+  .device {
+    display: grid;
+    place-items: center;
+    align-self: stretch;
+    overflow: hidden;
+    border-radius: inherit;
+    background: radial-gradient(circle, #ffffff15 1px, transparent 1.4px) center / 12px 12px;
+    mask-image: linear-gradient(90deg, transparent, black 12%);
+  }
+  .device > svg {
+    width: 80%;
+    max-width: 10.25rem;
+    transform: rotate(-10deg);
+    filter: drop-shadow(0 7px 6px #000c);
+    transition: transform .25s ease;
+  }
+  article:nth-child(even) .device > svg { transform: rotate(9deg); }
+  @media (hover: hover) {
+    article:has(header a:hover) .device > svg { transform: rotate(0) scale(1.03); }
+  }
+  .description { margin: 1rem var(--pad) .625rem; color: #ccc6bd; font-size: 1rem; }
+  .metrics { margin: 0 var(--pad) .875rem; color: var(--muted); font-size: var(--text-xs); }
+  article:not([data-state]) .meter, article[data-state] .estimate { display: none; }
+  .meter { gap: 1rem; }
+  [data-state='complete'] .meter { color: var(--ok); }
+  progress { flex: 1; width: 5rem; height: .3125rem; border: none; appearance: none; background: var(--line); }
+  progress::-webkit-progress-bar { background: var(--line); }
+  progress::-webkit-progress-value { background: var(--led); }
+  progress::-moz-progress-bar { background: var(--led); }
+  .modules { margin: 0 var(--pad); border-block: 1px solid var(--line); }
+  details { position: relative; }
+  details + details { border-top: 1px solid #2b2926; }
+  summary {
+    display: grid;
+    align-items: center;
+    gap: .75rem;
+    grid-template-columns: 1rem 1fr auto auto;
+    padding-block: .875rem;
+    min-height: 3.5rem;
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary :global(.icon), [data-roadmap-item] :global(.icon) { color: var(--muted); }
+  details[open] summary :global(.icon) { transform: rotate(180deg); }
+  summary:hover, details[open] summary :global(.icon), [data-roadmap-item]:hover, [data-next] > :global(.icon) { color: var(--led); }
+  .title { font-weight: 600; line-height: 1.35; }
+  .time { color: var(--muted); font: var(--text-xs) var(--font-mono); }
+  .port {
+    display: grid;
+    place-items: center;
+    position: relative;
+    z-index: 1;
+    width: 1rem;
+    height: 1rem;
+    background: var(--surface);
+    border: 2px solid #a67a5e;
+    box-shadow: 0 0 0 4px var(--surface);
+    border-radius: 50%;
+  }
+  .port svg { display: none; }
+  details::before {
+    content: '';
+    position: absolute;
+    inset: -1px auto -1px .4375rem;
+    width: 2px;
+    background: var(--trace);
+    pointer-events: none;
+  }
+  details:first-child::before { top: 1.75rem; }
+  details:last-child::before { height: 1.75rem; }
+  details:only-child::before { display: none; }
+  details:is([data-next], [open], :hover, [data-state='in-progress']) .port {
+    border-color: var(--led);
+    background: var(--led);
+    box-shadow: inset 0 0 0 3px var(--surface), 0 0 0 4px var(--surface), 0 0 14px var(--led);
+  }
+  details[data-state='complete'] .port {
+    background: var(--ok);
+    border: 1px solid var(--ok);
+    color: var(--bg);
+    box-shadow: 0 0 12px #5cc48f55;
+  }
+  details[data-state='complete'] .port svg { display: block; }
+  details:not([data-state='complete']) .done, details:not([data-next]) .next, [data-item-status]:empty { display: none; }
+  .next { display: inline-block; margin-inline-start: .375rem; color: var(--accent); font-size: var(--text-xs); }
+  ul { list-style: none; margin: 0 0 .875rem 1.75rem; padding: 0; }
+  [data-roadmap-item] {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: .75rem;
+    padding: .6875rem .75rem;
+    text-decoration: none;
+    color: var(--fg);
+    font-size: var(--text-s);
+    background: #0b0b0b;
+  }
+  li + li { border-top: 1px solid var(--line); }
+  small { flex-wrap: wrap; gap: .125rem .625rem; }
+  small, small .access { font-size: var(--text-xs); }
+  .access { gap: .25rem; }
+  [data-item-status] { color: var(--accent); }
+  [data-state='complete'] > span > small [data-item-status] { color: var(--ok); }
+  footer { justify-content: space-between; margin: .5rem var(--pad); }
+  footer a { min-height: 2.75rem; color: var(--accent); font-weight: 600; margin-left: auto; }
+  /* Line up paired headings, summaries and meters. Opening a module only expands its own outline. */
+  @supports (grid-template-rows: subgrid) {
+    @media (min-width: 60.01rem) {
+      article { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; }
+      header { align-items: start; }
+      .device { align-self: stretch; }
+    }
+  }
+  @media (min-width: 60.01rem) {
+    article:nth-child(even of :not([hidden]))::before {
+      content: '';
+      position: absolute;
+      inset: 1.625rem 100% auto auto;
+      width: calc(2rem + 2px);
+      height: 9px;
+      border-block: 2px solid var(--trace);
+      background: linear-gradient(var(--accent), var(--accent)) center / 100% 1px no-repeat;
+    }
+  }
+  @media (max-width: 60rem) {
+    article:not([hidden]) ~ article::before {
+      content: '';
+      position: absolute;
+      left: calc(var(--pad) + 2px);
+      bottom: 100%;
+      height: calc(1.5rem + 2px);
+      width: 8px;
+      border-inline: 2px solid var(--trace);
+    }
+  }
+  @media (max-width: 31rem) {
+    .info { padding-block: 1.125rem; }
+    .stats { gap: .375rem .75rem; }
+    .stats, footer .access { font-size: var(--text-xs); }
+    .description { font-size: var(--text-s); }
+    .stats :global(svg) { display: none; }
+    summary { gap: .5rem; }
+    .time { white-space: nowrap; }
+    .title { font-size: var(--text-s); }
+    ul { margin-inline-start: 1.25rem; }
+    [data-roadmap-item] { gap: .5rem; padding-inline: .5rem; }
+    [data-roadmap-item] > :global(.icon):last-child { display: none; }
+  }
+</style>

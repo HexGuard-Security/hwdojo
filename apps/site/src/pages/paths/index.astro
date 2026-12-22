@@ -1,39 +1,187 @@
 ---
-import { siteSearch } from '../../lib/site-search.ts';
 import { t } from '@hwdojo/shared';
-import PathCard from '../../components/PathCard.astro';
-import { content } from '../../content.ts';
+import BoardModel from '../../components/BoardModel.astro';
+import Icon from '../../components/Icon.astro';
+import RoadmapChip from '../../components/RoadmapChip.astro';
+import RoadmapPath from '../../components/RoadmapPath.astro';
+import { content, labBySlug, pathBySlug } from '../../content.ts';
 import AppLayout from '../../layouts/AppLayout.astro';
-import '../../styles/lists.css';
+import { siteSearch } from '../../lib/site-search.ts';
 
-// One certification, CHH: every Path counts towards it.
-const paths = content.catalogue.flatMap((l) => l.paths);
-const hasPaths = paths.length > 0;
 const search = siteSearch('paths');
+// Use the published catalogue's order. Each new path brings its own modules and first lab board.
+const paths = content.catalogue.flatMap((level) => level.paths.map(({ slug }) => pathBySlug(slug)!));
+const steps = paths.map((path) => {
+  const lab = path.modules.flatMap((m) => m.items).find((item) => item.kind === 'lab');
+  return { path, board: lab && labBySlug(lab.slug)?.board.id };
+});
+const boards = new Set(steps.flatMap(({ board }) => board ? [board] : []));
+const modules = paths.flatMap((path) => path.modules);
+const published = paths.filter((p) => p.status === 'published');
+const first = published.flatMap((p) => p.modules).flatMap((m) => m.items)[0];
+const strings = Object.fromEntries(([
+  'progress.complete', 'progress.inProgress', 'progress.meter', 'progress.pathComplete',
+  'progress.start', 'progress.continue', 'progress.review', 'roadmap.completed', 'roadmap.start',
+  'roadmap.continue', 'roadmap.review',
+] as const).map((k) => [k, t(k, { done: '{done}', total: '{total}' })]));
+// Only the fields needed to derive and present progress. Keep authored text inside the data block.
+const progressData = published.map(({ slug, url, title, modules }) => ({ slug, url, title, modules }));
+const counts = Array.from({ length: paths.length + 1 }, (_, count) => t('roadmap.matches', { count }));
 ---
 
 <AppLayout title={search.title} description={search.description} section="paths" crumbs={[{ label: t('paths.title') }]}>
-  <Fragment slot="header">
-    <h1 class="large-title">{t('paths.title')}</h1>
-    <p class="muted lead">{t('paths.lede')}</p>
-  </Fragment>
-  {
-    !hasPaths ? (
-      <p class="card muted">{t('paths.empty')}</p>
-    ) : (
-      <section class="path-grid" aria-label={t('paths.title')}>
-        {paths.map((p) => (
-          <PathCard path={p} />
-        ))}
+  <div data-roadmap data-state="idle">
+    <header class="hero">
+      <RoadmapChip />
+      <div class="copy">
+        <p class="hg-label">{t('paths.level.CHH')}</p>
+        <h1>{t('roadmap.title')}</h1>
+        <p class="lede">{t('paths.lede')}</p>
+        {first && (
+          <a data-resume href={first.url}>
+            <span class="button primary"><span data-resume-action>{t('roadmap.start')}</span><Icon name="arrow" size={20} /></span>
+            <span data-resume-title>{first.title}</span>
+          </a>
+        )}
+      </div>
+    </header>
+
+    {paths.length ? (
+      <section aria-label={t('paths.title')}>
+        <div class="tools" data-tools>
+          <div class="find" role="search" hidden>
+            <label>
+              <Icon name="search" size={19} />
+              <input data-path-search type="search" maxlength="100" aria-label={t('roadmap.search')} placeholder={t('roadmap.search')} />
+            </label>
+            <button type="button" data-search-clear hidden>{t('roadmap.clear')}</button>
+          </div>
+          <div class="counts" role="status">
+            <span class="size">{t('roadmap.counts', { paths: paths.length, modules: modules.length })}</span>
+            <span data-roadmap-total></span>
+            <span class="loading">{t('progress.loading')}</span>
+            <span data-found data-counts={JSON.stringify(counts)}></span>
+          </div>
+          {modules.length > 0 && (
+            <button type="button" data-expand hidden>
+              <span class="expand">{t('roadmap.expand')}</span><span class="collapse">{t('roadmap.collapse')}</span>
+              <Icon name="chevron" size={17} />
+            </button>
+          )}
+        </div>
+        <p class="card muted" data-no-matches hidden>{t('roadmap.noMatches')}</p>
+        <div class="error" role="alert">
+          {t('progress.loadFailed')}
+          <button class="button" type="button" data-roadmap-retry>{t('progress.tryAgain')}</button>
+        </div>
+        <div class="models" inert aria-hidden="true">
+          <svg width="0" height="0" focusable="false">
+            <defs>
+              {Array.from(boards, (id) => <symbol id={`preview-${id}`}><BoardModel id={id} /></symbol>)}
+            </defs>
+          </svg>
+        </div>
+        <div class="paths">
+          {steps.map(({ path, board }, i) => <RoadmapPath path={path} board={board} number={i + 1} />)}
+        </div>
       </section>
-    )
-  }
+    ) : (
+      <p class="card muted">{t('paths.empty')}</p>
+    )}
+    <script type="application/json" id="roadmap-data" set:html={JSON.stringify(progressData).replaceAll('<', '\\u003c')} />
+    <script type="application/json" id="roadmap-messages" set:html={JSON.stringify(strings)} />
+  </div>
 </AppLayout>
 
+<script>
+  import '../../scripts/roadmap-progress.ts';
+  import '../../scripts/roadmap-search.ts';
+</script>
+
 <style>
-  .path-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  .hero {
+    position: relative;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    padding: clamp(1.5rem, 2.45vw, 2rem) clamp(1.5rem, 3.2vw, 2.625rem);
+  }
+  .copy { position: relative; width: 55%; }
+  .hg-label { color: var(--accent); letter-spacing: .13em; font-weight: 600; }
+  h1 { margin: .625rem 0 .75rem; font-size: clamp(2.75rem, 5.3vw, 4.625rem); }
+  .lede { max-width: 50ch; font-size: clamp(1rem, 1.32vw, 1.125rem); color: #ccc6bd; }
+  [data-resume] {
+    display: inline-flex;
+    align-items: center;
     gap: 1rem;
+    max-width: 100%;
+    margin-top: 1.5rem;
+    text-decoration: none;
+  }
+  [data-resume] .button { flex: none; gap: .875rem; padding: .6875rem 1.125rem; }
+  [data-resume]:hover .button { background: #ff794a; border-color: #ff794a; }
+  [data-resume-title] { color: #ccc6bd; font-size: var(--text-s); line-height: 1.35; overflow-wrap: anywhere; }
+  .tools, [data-expand], .error { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .tools { margin: 1.25rem 0; min-height: 2.75rem; gap: 1.25rem; font-size: var(--text-s); }
+  .counts { font: var(--text-xs) var(--font-mono); letter-spacing: .04em; text-transform: uppercase; }
+  .find, .find label { display: flex; align-items: center; gap: .625rem; }
+  .find { flex: 1; min-width: 0; max-width: 25rem; }
+  .find label {
+    flex: 1;
+    min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    padding-inline: .75rem;
+    color: var(--muted);
+  }
+  input { min-width: 0; flex: 1; height: 2.75rem; padding: 0; color: var(--fg); background: transparent; border: 0; font: 1rem var(--font-system); }
+  input::placeholder { color: var(--muted); }
+  input::-webkit-search-cancel-button { display: none; }
+  .find label:focus-within { outline: 2px solid var(--accent); }
+  input:focus { outline: none; }
+  [data-search-clear] { padding: 0; min-height: 2.75rem; color: var(--accent); border: 0; background: transparent; font: inherit; cursor: pointer; }
+  [data-expand] {
+    cursor: pointer;
+    margin-inline-start: auto;
+    background: none;
+    border: 0;
+    min-height: 2.75rem;
+    padding: .375rem .25rem .375rem .75rem;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 600;
+  }
+  [data-expand]:hover { text-decoration: underline; }
+  [data-expanded] :global(svg) { transform: rotate(180deg); }
+  [data-expanded] .expand, [data-expand]:not([data-expanded]) .collapse,
+  [data-filtered] .counts > :not([data-found]), [data-state='ready'] .size, [data-state='loading'] .size,
+  [data-roadmap-total]:empty, [data-found]:empty,
+  [data-roadmap]:not([data-state='loading']) .loading, [data-roadmap]:not([data-state='failed']) .error { display: none; }
+  .error { margin-bottom: 1rem; }
+  .error .button { cursor: pointer; }
+  .models { position: absolute; }
+  .models :global(svg[data-board]) { height: 100%; }
+  .models :global(.power-led) { fill: #75fa98; filter: drop-shadow(0 0 6px #61ee93); }
+  .paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; align-items: start; }
+
+  @media (max-width: 60rem) {
+    .paths { grid-template-columns: 100%; gap: 1.5rem; }
+    .lede { max-width: 43ch; }
+  }
+  @media (max-width: 47rem) {
+    .hero { padding: 1.25rem; }
+    .copy { width: 100%; }
+    .hg-label { max-width: min(60%, 20ch); letter-spacing: .06em; }
+    h1 { max-width: min(60%, 7em); font-size: clamp(1.875rem, 9vw, 3.25rem); margin: .5rem 0 1rem; }
+    .lede { max-width: 100%; }
+    [data-resume] { margin-top: 1rem; flex-wrap: wrap; gap: .625rem 1rem; }
+    .tools { margin: 1rem 0 .5rem; gap: .25rem; }
+    .find { flex-basis: 100%; max-width: none; }
+  }
+  @media (max-width: 27rem) {
+    .counts, [data-roadmap-total] { letter-spacing: 0; text-transform: none; }
+    [data-expand] { padding-inline: .25rem 0; gap: .25rem; }
   }
 </style>

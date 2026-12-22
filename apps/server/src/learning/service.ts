@@ -1,5 +1,6 @@
 import type { Clock } from '@hwdojo/shared';
-import type { ServerManifest } from '@hwdojo/content';
+import type { ItemProgress, ServerManifest } from '@hwdojo/content';
+import { lessonKey } from '@hwdojo/content/model';
 import { and, desc, eq, or, sql } from 'drizzle-orm';
 import type { Db } from '../db.ts';
 import type { Passes } from '../passes/service.ts';
@@ -17,12 +18,27 @@ export class Learning {
   private manifest: ServerManifest;
   private clock: Clock;
   private passes: Pick<Passes, 'hasPass'>;
+  private readonly roadmapLessons = new Set<string>();
+  private readonly roadmapLabs = new Set<string>();
 
   constructor(db: Db, manifest: ServerManifest, clock: Clock, passes: Pick<Passes, 'hasPass'>) {
     this.db = db;
     this.manifest = manifest;
     this.clock = clock;
     this.passes = passes;
+
+    // Index this release once. A published item may have left the curriculum.
+    const lessons = new Set(manifest.lessons.filter((l) => l.status === 'published').map((l) => lessonKey(l.path, l.lesson)));
+    const labs = new Set(manifest.labs.filter((l) => l.status === 'published').map((l) => l.slug));
+    for (const path of manifest.paths) {
+      if (path.status !== 'published') continue;
+      for (const item of path.items) {
+        if (item.kind === 'lesson') {
+          const key = lessonKey(path.slug, item.slug);
+          if (lessons.has(key)) this.roadmapLessons.add(key);
+        } else if (labs.has(item.slug)) this.roadmapLabs.add(item.slug);
+      }
+    }
   }
 
   lesson(path: string, lesson: string) {
@@ -116,6 +132,25 @@ export class Learning {
       slug: r.item,
       state: r.state === 'complete' ? ('complete' as const) : ('in-progress' as const),
     }));
+  }
+
+  /** One snapshot across all published Paths. Shared Labs have one row with an empty path. */
+  async roadmap(userId: string) {
+    const rows = await this.db
+      .select({ kind: itemProgress.kind, path: itemProgress.path, slug: itemProgress.item, state: itemProgress.state })
+      .from(itemProgress)
+      .where(eq(itemProgress.userId, userId))
+      .orderBy(desc(itemProgress.updatedAt), itemProgress.path, itemProgress.item);
+    const items: (ItemProgress & { path: string })[] = [];
+    let recent: string | null = null;
+    for (const { kind, path, slug, state } of rows) {
+      if (kind === 'lesson') {
+        if (!this.roadmapLessons.has(lessonKey(path, slug))) continue;
+        recent ??= path;
+      } else if (kind !== 'lab' || path !== '' || !this.roadmapLabs.has(slug)) continue;
+      items.push({ kind, path, slug, state: state === 'complete' ? 'complete' : 'in-progress' });
+    }
+    return { items, recent };
   }
 
   /** The Path whose Lessons this Learner touched most recently, or null when they haven't started any. */

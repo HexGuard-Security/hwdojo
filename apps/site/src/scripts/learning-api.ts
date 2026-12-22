@@ -25,6 +25,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const learningApi = {
+  roadmap: () => call<{ items: (ItemProgressDto & { path: string })[]; recent: string | null }>('/roadmap', { cache: 'no-store' }),
   labs: () => call<{ items: LabProgressDto[] }>('/labs', { cache: 'no-store' }),
   progress: (path: string) => call<{ items: ItemProgressDto[] }>(`/progress?path=${encodeURIComponent(path)}`),
   open: (path: string, lesson: string) => call<unknown>(`/lessons/${path}/${lesson}/open`, { method: 'POST' }),
