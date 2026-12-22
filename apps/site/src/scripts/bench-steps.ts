@@ -3,6 +3,8 @@
  * ticks, one-at-a-time hints, and saving met Steps with retry. Shared by the
  * full Bench and the narrow read-only view.
  */
+import { StepSaves } from './bench-saves.ts';
+
 export interface StepDto {
   slug: string;
   title: string;
@@ -31,7 +33,7 @@ export class StepsPane {
   private progress: HTMLElement;
   private announce: (text: string) => void;
   private strings: StepStrings;
-  private lab: string;
+  private saves: StepSaves;
   readonly met = new Set<string>();
   private steps: StepDto[] = [];
   private complete = false;
@@ -40,9 +42,9 @@ export class StepsPane {
     this.list = root.querySelector('ol') ?? document.createElement('ol');
     this.saved = root.querySelector('[data-saved]');
     this.progress = root.querySelector<HTMLElement>('[data-step-progress]')!;
-    this.lab = lab;
     this.strings = strings;
     this.announce = announce;
+    this.saves = new StepSaves(lab, (status) => this.setSaved(strings[status]));
   }
 
   render(steps: StepDto[], met: string[], complete: boolean, wide: boolean): void {
@@ -150,29 +152,7 @@ export class StepsPane {
       this.updateProgress();
     }
     this.announce(fill(this.strings.stepMet, { number: String(index + 1), title: this.steps[index]?.title ?? slug }));
-    void this.save(slug);
-  }
-
-  private async save(slug: string, attempt = 1): Promise<void> {
-    this.setSaved(this.strings.saving);
-    try {
-      const res = await fetch(`/api/labs/${encodeURIComponent(this.lab)}/steps/${encodeURIComponent(slug)}/met`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: '{}',
-      });
-      if (!res.ok) throw new Error(String(res.status));
-      this.setSaved(this.strings.saved);
-    } catch {
-      if (attempt >= 4) {
-        this.setSaved(this.strings.saveFailed);
-        window.addEventListener('online', () => void this.save(slug), { once: true });
-        return;
-      }
-      this.setSaved(this.strings.saveRetry);
-      setTimeout(() => void this.save(slug, attempt + 1), 500 * 2 ** attempt);
-    }
+    void this.saves.save(slug);
   }
 
   private setSaved(text: string): void {
