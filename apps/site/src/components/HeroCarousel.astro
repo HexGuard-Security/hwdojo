@@ -1,14 +1,13 @@
 ---
 /**
- * The landing hero's carousel: what hwdojo offers, one slide at a time, beside the pitch.
+ * The landing hero's carousel: what hwdojo offers, one slide at a time, as small Silicon Breach covers.
  * Without JavaScript it's a row of cards that scrolls and snaps. With it, it advances every few
  * seconds, unless the Visitor prefers reduced motion; it pauses on hover and focus and while
  * the tab is hidden, and the Pause button stops it for good (WCAG 2.2.2).
  * Each slide is one link, so it's one stop for the keyboard.
  */
 import { t } from '@hwdojo/shared';
-import type { Render } from '../lib/arsenal.ts';
-import Icon, { type IconName } from './Icon.astro';
+import { splitTitle, type CoverPhoto } from '../lib/covers.ts';
 
 export interface Slide {
   id: string;
@@ -17,12 +16,7 @@ export interface Slide {
   text: string;
   cta: string;
   href: string;
-  image?: Render & { alt: string };
-  /** Reuse one of the board symbols drawn by the landing page. */
-  board?: string;
-  icon?: IconName;
-  /** Dark slides keep their colours in both appearances (they carry a board render on black). */
-  tone?: 'dark' | 'tint' | 'brand';
+  photo: CoverPhoto;
 }
 interface Props {
   slides: Slide[];
@@ -37,41 +31,24 @@ const strings = {
 <section class="carousel" aria-roledescription={t('carousel.role')} aria-label={t('carousel.label')} data-carousel data-strings={JSON.stringify(strings)}>
   <div class="track" data-track>
     {
-      slides.map((s, i) => (
-        <div class:list={['slide', s.tone ?? 'tint']} role="group" aria-roledescription={t('carousel.slide')} aria-label={t('carousel.position', { n: i + 1, total: slides.length })} data-slide>
-          <a href={s.href} class:list={['card', { solo: !s.image && !s.icon && !s.board }]}>
-            <div class="text">
-              <p class="eyebrow">{s.eyebrow}</p>
-              <h2 class="title" id={`slide-${s.id}-title`}>{s.title}</h2>
-              <p class="body" id={`slide-${s.id}-text`}>{s.text}</p>
-              <span class="cta">
-                {s.cta} <span aria-hidden="true">›</span>
-              </span>
-            </div>
-            {(s.image || s.icon || s.board) && (
-              <div class="visual" aria-hidden={s.image ? undefined : 'true'} inert={!!s.board}>
-                {s.board ? (
-                  <svg class="board" viewBox="0 0 256 180" focusable="false">
-                    <use href={`#preview-${s.board}`} width="256" height="180" />
-                  </svg>
-                ) : s.image ? (
-                  <picture>
-                    <source type="image/avif" srcset={s.image.avif} sizes="14rem" />
-                    <source type="image/webp" srcset={s.image.webp} sizes="14rem" />
-                    <img src={s.image.src} width={s.image.width} height={s.image.height} alt={s.image.alt} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" />
-                  </picture>
-                ) : (
-                  s.icon && (
-                    <span class="glyph">
-                      <Icon name={s.icon} size={56} />
-                    </span>
-                  )
-                )}
+      slides.map((s, i) => {
+        const [start, end] = splitTitle(s.title);
+        return (
+          <div class="slide" data-colour={s.photo.colour} role="group" aria-roledescription={t('carousel.slide')} aria-label={t('carousel.position', { n: i + 1, total: slides.length })} data-slide>
+            <a href={s.href} class="card">
+              <img src={s.photo.src} srcset={s.photo.srcset} sizes="(min-width: 80rem) 38rem, (min-width: 64rem) 48vw, 100vw" alt="" loading={i === 0 ? 'eager' : 'lazy'} decoding="async" />
+              <p class="mag-tag">{s.eyebrow}</p>
+              <div class="text">
+                <h2 class="title" id={`slide-${s.id}-title`}>{start}<span>{end}</span></h2>
+                <p class="body" id={`slide-${s.id}-text`}>{s.text}</p>
+                <span class="cta">
+                  {s.cta} <span aria-hidden="true">›</span>
+                </span>
               </div>
-            )}
-          </a>
-        </div>
-      ))
+            </a>
+          </div>
+        );
+      })
     }
   </div>
   <div class="controls" data-controls hidden>
@@ -98,6 +75,7 @@ const strings = {
 <style>
   .carousel {
     display: grid;
+    grid-template-rows: 1fr auto;
     gap: 0.75rem;
     min-inline-size: 0;
   }
@@ -121,131 +99,70 @@ const strings = {
     display: grid;
   }
   .card {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(7rem, 0.7fr);
-    gap: 1rem;
-    align-items: center;
-    min-block-size: 19rem;
-    padding: clamp(1.25rem, 3vw, 2rem);
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-start;
+    min-block-size: 24rem;
+    padding: 0;
+    overflow: hidden;
     border: 1px solid var(--line);
     border-radius: var(--radius-l);
-    color: inherit;
+    background: #000;
+    color: #fff;
     text-decoration: none;
   }
-  /* A slide with no picture: the text has the whole card. */
-  .card.solo {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .solo .title {
-    font-size: clamp(1.75rem, 3.2vw, 2.375rem);
-  }
-  .solo .body {
-    max-inline-size: 30rem;
-    font-size: var(--text-m);
-  }
   .card:focus-visible {
-    outline: 3px solid var(--accent);
+    outline: 3px solid var(--colour);
     outline-offset: -3px;
   }
-  .tint .card {
-    background: linear-gradient(135deg, var(--tint), var(--surface) 70%);
+  img {
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
   }
-  .brand .card {
-    border-color: color-mix(in srgb, var(--brand) 40%, var(--line));
-    background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 16%, var(--surface)), var(--surface) 75%);
-  }
-  .dark .card {
-    border-color: #2a2825;
-    background: var(--ink);
-    color: var(--bone);
+  .card::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(#0003, #0000 40%);
   }
   .text {
     display: grid;
-    align-content: center;
-    gap: 0.625rem;
-  }
-  .eyebrow {
-    color: var(--accent);
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-    font-weight: 500;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-  }
-  .dark .eyebrow {
-    color: var(--signal);
+    gap: 0.75rem;
+    inline-size: 100%;
+    padding: 6rem clamp(1.125rem, 3vw, 1.75rem) clamp(1.25rem, 3vw, 1.75rem);
+    /* The fade starts above the words, however many lines they take. */
+    background: linear-gradient(#0000, #000b 6rem, #000 85%);
   }
   .title {
-    font-family: var(--font-display);
-    font-size: clamp(1.625rem, 2.8vw, 2.125rem);
-    font-stretch: 75%;
-    font-weight: 800;
-    line-height: 1.04;
-    letter-spacing: 0.005em;
+    font: 800 clamp(2.25rem, 4vw, 3.25rem) / 0.96 var(--font-display);
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .title span {
+    display: inline-block;
+    max-inline-size: 100%;
+    color: var(--colour);
   }
   .body {
-    color: var(--muted);
-    font-size: var(--text-s);
-  }
-  .dark .body {
-    color: #a39c90;
+    max-inline-size: 34rem;
+    color: #f1eee8;
   }
   .cta {
-    margin-block-start: 0.25rem;
-    color: var(--accent);
+    color: var(--colour);
     font-weight: 600;
-  }
-  .dark .cta {
-    color: var(--signal);
   }
   .card:hover .cta {
     text-decoration: underline;
-  }
-  .visual {
-    display: grid;
-    place-items: center;
-  }
-  .board {
-    width: 100%;
-    max-width: 14rem;
-    rotate: -9deg;
-    filter: drop-shadow(1px 9px 7px #000b);
-  }
-  .visual img {
-    inline-size: 100%;
-    max-inline-size: 14rem;
-    block-size: auto;
-  }
-  .glyph {
-    display: grid;
-    place-items: center;
-    inline-size: clamp(6rem, 12vw, 8.5rem);
-    aspect-ratio: 1;
-    border-radius: var(--radius-l);
-    background: var(--surface);
-    color: var(--accent);
-    box-shadow: var(--shadow-part);
-  }
-  @media (max-width: 30rem) {
-    .card {
-      grid-template-columns: minmax(0, 1fr);
-      min-block-size: 0;
-    }
-    .visual {
-      grid-row: 1;
-      justify-items: start;
-    }
-    .visual img, .board {
-      max-inline-size: 9rem;
-    }
-    .glyph {
-      inline-size: 4rem;
-      border-radius: var(--radius-l);
-    }
-    .glyph :global(svg) {
-      inline-size: 32px;
-      block-size: 32px;
-    }
   }
   .controls {
     display: flex;
