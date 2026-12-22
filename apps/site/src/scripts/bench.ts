@@ -23,6 +23,8 @@ type Key =
   | 'pass.needed'
   | 'bench.stepMet'
   | 'bench.met'
+  | 'bench.resumeCount'
+  | 'progress.complete'
   | 'bench.saved'
   | 'bench.saving'
   | 'bench.saveRetry'
@@ -52,6 +54,8 @@ const steps =
           showHint: strings['bench.showHint'] ?? '',
           hint: strings['bench.hint'] ?? '',
           stepMet: strings['bench.stepMet'] ?? '',
+          resumeCount: strings['bench.resumeCount'] ?? '',
+          complete: t('progress.complete'),
           saved: t('bench.saved'),
           saving: t('bench.saving'),
           saveRetry: t('bench.saveRetry'),
@@ -71,9 +75,20 @@ const stepsLoaded = root
   : Promise.resolve(null);
 void stepsLoaded.then((data) => {
   if (!data) return;
-  steps?.render(data.steps, data.met);
+  steps?.render(data.steps, data.met, data.complete, wide);
+  document.addEventListener('hwdojo:flag-accepted', () => steps?.flagAccepted(), { once: true });
   // Signed in (the Steps loaded): the Flag form is usable on any screen.
   setUpFlagForms(data.complete);
+  stepsRoot?.querySelector('[data-step-flag]')?.addEventListener('click', () => {
+    if (window.matchMedia('(min-width: 64rem)').matches) {
+      if (root?.querySelector<HTMLElement>('[data-window="flag"]')?.hidden) {
+        root.querySelector<HTMLButtonElement>('[data-desk-action="flag"]')?.click();
+      }
+      document.getElementById('flag-wide-input')?.focus();
+    } else {
+      document.getElementById('flag-narrow-input')?.focus();
+    }
+  });
 });
 
 if (root && wide) {
@@ -295,7 +310,10 @@ if (root && wide) {
     showOverlay(t('bench.loadFailed'));
   } else {
     const data = (await res.json()) as { board: string; complete: boolean; firmware: Firmware };
-    if (data.complete) state.flagWasAccepted();
+    if (data.complete) {
+      state.flagWasAccepted();
+      steps?.flagAccepted();
+    }
     document.addEventListener('hwdojo:flag-accepted', () => {
       state.flagWasAccepted();
       scheduleChecks();

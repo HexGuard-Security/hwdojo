@@ -1,0 +1,43 @@
+---
+/** Only public, build-time labels go in the page. Learner data comes from one signed-in request. */
+import type { LabPage } from '@hwdojo/content';
+import { t } from '@hwdojo/shared';
+import { content } from '../content.ts';
+
+interface Props {
+  surface: 'catalog' | 'overview' | 'account' | 'home';
+  lab?: LabPage;
+}
+const { surface, lab } = Astro.props;
+const labs = (lab ? [lab] : content.labs).filter((l) => l.status !== 'retired').map((l) => ({
+  slug: l.slug, title: l.title, url: l.url, benchUrl: l.benchUrl, board: l.board.id,
+  steps: surface === 'catalog' || surface === 'overview' ? l.steps.map(({ slug, title }) => ({ slug, title })) : [],
+}));
+const labels = Object.fromEntries(([
+  'labProgress.resume', 'labProgress.review', 'labProgress.view', 'labProgress.summary', 'labProgress.step',
+  'labProgress.met', 'labProgress.flag', 'labProgress.pending', 'labProgress.locked', 'labProgress.pass',
+  'labProgress.complete', 'labProgress.browse', 'lab.open', 'progress.complete', 'progress.inProgress', 'bench.met', 'bench.resumeCount',
+] as const).map((key) => [key, t(key, { n: '{n}', done: '{done}', total: '{total}' })]));
+---
+
+<script id="lab-progress-data" type="application/json" set:html={JSON.stringify({ surface, labs, labels }).replaceAll('<', '\\u003c')} />
+{surface !== 'home' && (
+  <div class="notice" data-lab-notice hidden>
+    <span role="status">{t('labProgress.failed')}</span>
+    <button type="button" class="button">{t('progress.tryAgain')}</button>
+  </div>
+)}
+<script>
+  import '../scripts/lab-progress.ts';
+</script>
+<style>
+  .notice {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    font-size: var(--text-s);
+    color: var(--muted);
+  }
+  .notice button { cursor: pointer; color: var(--fg); font-size: var(--text-s); }
+</style>

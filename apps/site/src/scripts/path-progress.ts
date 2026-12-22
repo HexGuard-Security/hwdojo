@@ -72,7 +72,7 @@ if (dataEl?.textContent && meter) {
     for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-continue]')) {
       if (progress.next) {
         link.href = progress.next.url;
-        if (progress.requiredDone > 0 || result.items.length > 0) link.textContent = t('progress.continue');
+        if (items.some((item) => progress.stateOf(item) !== 'not-started')) link.textContent = t('progress.continue');
       } else if (progress.complete) {
         link.textContent = t('progress.review');
       }

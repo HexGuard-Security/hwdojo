@@ -2,9 +2,16 @@ import { HttpError } from './failure.ts';
 
 /** Small client for /api/learning (same origin, cookie session). */
 export interface ItemProgressDto {
-  kind: 'lesson';
+  kind: 'lesson' | 'lab';
   slug: string;
   state: 'in-progress' | 'complete';
+}
+
+export interface LabProgressDto {
+  slug: string;
+  state: 'in-progress' | 'complete';
+  met: string[];
+  accessible: boolean;
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -18,6 +25,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const learningApi = {
+  labs: () => call<{ items: LabProgressDto[] }>('/labs', { cache: 'no-store' }),
   progress: (path: string) => call<{ items: ItemProgressDto[] }>(`/progress?path=${encodeURIComponent(path)}`),
   open: (path: string, lesson: string) => call<unknown>(`/lessons/${path}/${lesson}/open`, { method: 'POST' }),
   done: (path: string, lesson: string) => call<unknown>(`/lessons/${path}/${lesson}/done`, { method: 'POST' }),

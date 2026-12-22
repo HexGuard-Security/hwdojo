@@ -1,4 +1,5 @@
 ---
+import LabProgress from '../components/LabProgress.astro';
 import Base from '../layouts/Base.astro';
 import Footer from '../components/Footer.astro';
 import TabBar from '../components/TabBar.astro';
@@ -68,9 +69,10 @@ const slides: Slide[] = [
         <h1 id="hero-heading">{t('landing.heading')}</h1>
         <p class="lede muted">{t('landing.lede')}</p>
         <div class="ctas">
-          <a class="button primary" href={firstLab?.url ?? '/labs'}>{t(firstLab ? 'landing.ctaLab' : 'landing.slide.labs.cta')}</a>
+          <a class="button primary" data-home-lab href={firstLab?.url ?? '/labs'}>{t(firstLab ? 'landing.ctaLab' : 'landing.slide.labs.cta')}</a>
           <a class="button" href="/paths">{t('landing.ctaPaths')}</a>
         </div>
+        <LabProgress surface="home" />
         <ul class="stats">
           <li>{t('landing.stat.paths', { count: paths.length })}</li>
           <li>{t('landing.stat.lessons', { count: lessonCount })}</li>

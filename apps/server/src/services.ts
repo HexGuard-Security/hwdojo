@@ -129,6 +129,7 @@ export async function createServices(
   const communityInfo = loadCommunityInfo(config.hw101.staticDir);
   const villages = communityInfo?.villages ?? [];
   const passes = new Passes(database.db, clock);
+  const learning = new Learning(database.db, manifest, clock, passes);
   const counting = new Counting(database.db, clock, config.baseUrl);
   const fakeSecret = config.payments.fakeSecret;
   const providers = fakeSecret ? [fakeProvider(fakeSecret)] : [];
@@ -174,10 +175,11 @@ export async function createServices(
         sendCodeGuard({ db: database.db, turnstile, clock, skipTurnstileForTestAddresses: config.appEnv !== 'production' }),
       ),
     },
-    learning: learningRoutes(new Learning(database.db, manifest, clock), { userIdOf, origin: config.baseUrl }),
+    learning: learningRoutes(learning, { userIdOf, origin: config.baseUrl }),
     labs: labRoutes(manifest, {
       db: database.db,
       clock,
+      learning,
       passes,
       flags: new Flags(database.db, config.flagKey, clock),
       contentDir: config.contentDir,
