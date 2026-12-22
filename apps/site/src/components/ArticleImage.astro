@@ -31,7 +31,7 @@ const alternative = placement === 'reader' ? article.coverHtml : article.coverHt
     display: grid;
     place-items: center;
     height: 100%;
-    color: var(--accent);
-    background: radial-gradient(ellipse at center, var(--tint), var(--surface));
+    color: var(--colour);
+    background: radial-gradient(ellipse at center, color-mix(in srgb, var(--colour) 20%, #000), #000);
   }
 </style>

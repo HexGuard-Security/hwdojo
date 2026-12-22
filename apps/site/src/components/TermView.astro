@@ -3,12 +3,13 @@
 import { t } from '@hwdojo/shared';
 import type { RelatedLink, TermPage } from '@hwdojo/content';
 import RetiredBanner from './RetiredBanner.astro';
+import Icon from './Icon.astro';
 import StatusBadge from './StatusBadge.astro';
 import AppLayout from '../layouts/AppLayout.astro';
+import { splitTitle } from '../lib/covers.ts';
 import { ogUrl } from '../lib/og.ts';
 import { absolute, ORIGIN } from '../lib/seo.ts';
 import '../styles/prose.css';
-import '../styles/lists.css';
 
 interface Props {
   term: TermPage;
@@ -16,6 +17,7 @@ interface Props {
   preview?: boolean;
 }
 const { term, preview = false } = Astro.props;
+const [start, end] = splitTitle(term.title);
 const definedTerm = {
   '@type': 'DefinedTerm',
   name: term.title,
@@ -38,27 +40,26 @@ const sections: { id: string; label: string; links: RelatedLink[] }[] = [
   ogImage={ogUrl(term.url)}
   structuredData={[definedTerm]}
 >
-  <article class="term">
+  <article class="term" data-colour="green">
     {term.status === 'retired' && <RetiredBanner kind="term" />}
     <header class="head">
-      <h1 class="title">{term.title} <StatusBadge status={term.status} /></h1>
-      {term.aka.length > 0 && <p class="aka muted">{t('glossary.aka', { names: term.aka.join(', ') })}</p>}
+      <p class="mag-tag small">{t('glossary.title')}</p>
+      <h1><span class="mag-title">{start}<span>{end}</span></span> <StatusBadge status={term.status} /></h1>
+      {term.aka.length > 0 && <p class="aka">{t('glossary.aka', { names: term.aka.join(', ') })}</p>}
+      <p class="definition">{term.definition}</p>
     </header>
-    <p class="definition">{term.definition}</p>
     {term.html && <div class="prose reading" set:html={term.html} />}
     {
       sections.map((s) => (
         <section aria-labelledby={`${s.id}-h`}>
-          <h2 id={`${s.id}-h`} class="group-heading">
-            {s.label}
-          </h2>
-          <ul class="grouped">
+          <h2 id={`${s.id}-h`} class="mag-heading">{s.label}</h2>
+          <ul role="list">
             {s.links.map((l) => (
               <li>
                 <a class="link-row" href={l.url}>
                   <span class="kind">{t(`articles.kind.${l.kind}`)}</span>
                   <span class="link-title">{l.title}</span>
-                  <span aria-hidden="true">›</span>
+                  <Icon name="arrow" />
                 </a>
               </li>
             ))}
@@ -70,50 +71,21 @@ const sections: { id: string; label: string; links: RelatedLink[] }[] = [
 </AppLayout>
 
 <style>
-  .term {
-    display: grid;
-    gap: 1.25rem;
-    max-inline-size: 42.5rem;
-  }
-  .head {
-    display: grid;
-    gap: 0.375rem;
-  }
-  .title {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    font-size: var(--text-xl);
-    letter-spacing: -0.01em;
-  }
-  .aka {
-    margin: 0;
-  }
-  .definition {
-    margin: 0;
-    font-size: 1.1875rem;
-    line-height: 1.5;
-  }
+  .term { display: grid; gap: 1.75rem; max-width: 48rem; }
+  .head { display: grid; gap: .875rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
+  .aka { color: var(--muted); }
+  .definition { color: #f1eee8; font-size: 1.25rem; line-height: 1.5; }
+  ul { margin: .75rem 0 0; padding: 0; list-style: none; border-bottom: 1px solid var(--line); }
   .link-row {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    min-block-size: 3rem;
-    padding: 0.625rem 0.875rem;
+    gap: 1rem;
+    min-height: 3rem;
+    padding: .75rem 0;
+    border-top: 1px solid var(--line);
     text-decoration: none;
   }
-  li + li .link-row {
-    border-block-start: 1px solid var(--line);
-  }
-  .kind {
-    flex: none;
-    min-inline-size: 4.5rem;
-    color: var(--muted);
-    font-size: var(--text-s);
-  }
-  .link-title {
-    flex: 1;
-    min-inline-size: 0;
-  }
+  .link-row:hover, .link-row :global(svg) { color: var(--colour); }
+  .kind { flex: none; min-width: 5rem; color: var(--colour); font: 800 1.1875rem/1.2 var(--font-display); text-transform: uppercase; }
+  .link-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 </style>

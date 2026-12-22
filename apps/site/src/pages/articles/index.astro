@@ -3,7 +3,7 @@ import { t } from '@hwdojo/shared';
 import { listedArticles } from '../../content.ts';
 import AppLayout from '../../layouts/AppLayout.astro';
 import { siteSearch } from '../../lib/site-search.ts';
-import { articleTopic, topics, topicName } from '../../lib/article-library.ts';
+import { articleTopic, topicColour, topics, topicName } from '../../lib/article-library.ts';
 import ArticleCard from '../../components/ArticleCard.astro';
 import Icon from '../../components/Icon.astro';
 
@@ -17,7 +17,7 @@ const counts = articles.map((_,i) => t('articles.count', { count: i + 1 }));
   <div class="library" data-article-library>
     <header class="masthead">
       <div>
-        <h1>{t('articles.title')}</h1>
+        <h1 class="mag-title" data-colour="lime"><span>{t('articles.title')}</span></h1>
         <p>{t('articles.lede')}</p>
       </div>
       {articles.length > 0 && (
@@ -38,7 +38,7 @@ const counts = articles.map((_,i) => t('articles.count', { count: i + 1 }));
         <div class="controls" data-library-controls hidden>
           <div role="group" class="topics" aria-label={t('articles.filter')}>
             <button type="button" data-topic-filter="" aria-pressed="true">{t('articles.all')} <span>{articles.length}</span></button>
-            {available.map((key) => <button type="button" data-topic-filter={key} aria-pressed="false">{topicName(key)}</button>)}
+            {available.map((key) => <button type="button" data-topic-filter={key} data-colour={topicColour[key]} aria-pressed="false">{topicName(key)}</button>)}
           </div>
           <select aria-label={t('articles.filter')} data-topic-select>
             <option value="">{t('articles.all')} ({articles.length})</option>
@@ -64,8 +64,7 @@ const counts = articles.map((_,i) => t('articles.count', { count: i + 1 }));
   .library { min-width: 0; display: grid; gap: 1.6rem; }
   .masthead, .find, .controls, .topics, .find label { display: flex; align-items: center; }
   .masthead, .controls { justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
-  .masthead h1 { font-size: clamp(2.35rem, 3.7vw, 3.15rem); }
-  .masthead p { color: #bbb5ab; margin-top: .42rem; line-height: 1.4; }
+  .masthead p { color: #d6d1c8; margin-top: .5rem; line-height: 1.4; }
   .find { gap: .65rem; }
   .find label {
     border-radius: var(--radius-m);
@@ -98,7 +97,7 @@ const counts = articles.map((_,i) => t('articles.count', { count: i + 1 }));
   .rack {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1.35rem;
+    gap: 1.25rem;
     min-width: 0;
   }
   .rack > :global(.featured), .controls, .empty { grid-column: 1 / -1; }
@@ -119,7 +118,7 @@ const counts = articles.map((_,i) => t('articles.count', { count: i + 1 }));
     white-space: nowrap;
   }
   .topics button:hover { color: var(--fg); }
-  .topics button[aria-pressed=true] { color: var(--accent); border-color: currentColor; }
+  .topics button[aria-pressed=true] { color: var(--colour); border-color: currentColor; }
   .topics button[aria-pressed=true] span { color: inherit; }
   select { font: 550 var(--text-s) var(--font-system); color: var(--fg); background: var(--bg); border: 0; padding: .5rem; min-height: 2.75rem; }
   [data-topic-select] { display: none; }
@@ -130,9 +129,10 @@ const counts = articles.map((_,i) => t('articles.count', { count: i + 1 }));
     text-align: center;
     padding: 4.5rem 1rem;
     border: 1px solid var(--line);
-    background: var(--surface);
+    background: #000;
     border-radius: var(--radius-l);
   }
+  .empty h2 { font: 800 clamp(1.75rem, 3vw, 2.375rem) / 1 var(--font-display); text-transform: uppercase; }
   .empty p { color: #bbb5ab; margin-top: .5rem; }
   .empty button { color: var(--accent); }
   @media (max-width: 64rem) {

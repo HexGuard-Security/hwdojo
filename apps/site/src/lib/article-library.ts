@@ -8,6 +8,10 @@ export function articleTopic(article: ArticlePage): Topic {
   const topic = photos.find((p) => p.slug === article.slug)?.topic;
   return topics.find((value) => value === topic) ?? 'general';
 }
+/** One colour per topic (styles/covers.css). There are four, so the two smallest topics share. */
+export const topicColour: Record<Topic, string> = {
+  bench: 'lime', instruments: 'cyan', firmware: 'pink', devices: 'green', reporting: 'cyan', general: 'lime',
+};
 export const topicName = (topic: Topic) => t(`articles.topic.${topic}`);
 
 // Only replace the original diagram. Changing or removing the cover in the CMS takes precedence.
