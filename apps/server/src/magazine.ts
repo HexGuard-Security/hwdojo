@@ -1,9 +1,12 @@
 import { accessSync, constants, existsSync, realpathSync } from 'node:fs';
 import { type FileHandle, open } from 'node:fs/promises';
 import { isAbsolute, join, relative, sep } from 'node:path';
+import { type Context, Hono } from 'hono';
+import type { RawSession } from './auth/mfa-gate.ts';
 
 const name = 'Silicon-Breach-2027-01.pdf';
 const prefix = Buffer.from('%PDF-');
+export const JANUARY_ISSUE = '/2027-01/issue.pdf';
 
 /** The server and the static build opt in separately. Never serve the files from either site's build. */
 export function january2027Directory(env: NodeJS.ProcessEnv, staticDirs: string[]): string | undefined {
@@ -26,8 +29,7 @@ export function january2027Directory(env: NodeJS.ProcessEnv, staticDirs: string[
 }
 
 /** No request path is ever used as a filename. */
-export async function january2027Download(dir: string, path: string, head: boolean) {
-  if (path !== 'issue.pdf') return;
+async function january2027Download(dir: string, head: boolean) {
   let handle: FileHandle | undefined;
   try {
     handle = await open(join(dir, name), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -45,4 +47,32 @@ export async function january2027Download(dir: string, path: string, head: boole
   } finally {
     await handle?.close();
   }
+}
+
+/** Both sites stream the same private file after their own access checks. */
+export async function january2027Response(c: Context, dir: string) {
+  const file = await january2027Download(dir, c.req.method === 'HEAD');
+  if (!file) return c.json({ code: 'NOT_FOUND' }, 404);
+  c.header('Content-Type', file.type);
+  c.header('Content-Length', String(file.size));
+  c.header('Content-Disposition', `attachment; filename="${file.name}"`);
+  return c.newResponse(file.body as ReadableStream<Uint8Array> | null);
+}
+
+/** /api/magazine on hwdojo.com. sessionOf requires a completed sign-in and HWDOJO Terms. */
+export function magazineRoutes(dir: string | undefined, sessionOf: (request: Request) => Promise<RawSession | null>) {
+  const app = new Hono();
+  app.use('*', async (c, next) => {
+    await next();
+    c.header('Cache-Control', 'private, no-store');
+  });
+  app.get(JANUARY_ISSUE, async (c) => {
+    if (!dir) return c.json({ code: 'NOT_FOUND' }, 404);
+    const session = await sessionOf(c.req.raw);
+    if (!session) return c.json({ code: 'SIGN_IN_REQUIRED' }, 401);
+    if (session.user.banned) return c.json({ code: 'DISABLED' }, 403);
+    return january2027Response(c, dir);
+  });
+  app.all('*', (c) => c.json({ code: 'NOT_FOUND' }, 404));
+  return app;
 }

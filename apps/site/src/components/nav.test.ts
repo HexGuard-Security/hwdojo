@@ -9,6 +9,7 @@ describe('sectionOf', () => {
     expect(sectionOf('/labs/swd-dump')).toBe('labs');
     expect(sectionOf('/arsenal')).toBe('arsenal');
     expect(sectionOf('/arsenal/shuriken-mk1')).toBe('arsenal');
+    expect(sectionOf('/silicon-breach')).toBe('magazine');
     expect(sectionOf('/pricing')).toBe('pricing');
     expect(sectionOf('/account')).toBe('account');
   });

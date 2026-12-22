@@ -1,7 +1,7 @@
 import type { MiddlewareHandler } from 'hono';
 
 /** A session as Better Auth returns it, with the two-step flag. */
-export type RawSession = { user: { id: string; email: string; role?: string | null }; session: { id: string; createdAt: Date | string; mfaPending?: boolean | null } };
+export type RawSession = { user: { id: string; email: string; role?: string | null; banned?: boolean | null }; session: { id: string; createdAt: Date | string; mfaPending?: boolean | null } };
 
 /** While the code is pending, only signing in, the code step itself and signing out work. */
 const OPEN_WHILE_PENDING = [/^\/api\/auth\/sign-out$/, /^\/api\/auth\/sign-in\//, /^\/api\/auth\/email-otp\//, /^\/api\/auth\/callback\//, /^\/api\/auth\/error$/];

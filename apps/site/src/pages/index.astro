@@ -1,6 +1,7 @@
 ---
 import LabProgress from '../components/LabProgress.astro';
 import LabArtwork from '../components/LabArtwork.astro';
+import MagazineFeature from '../components/MagazineFeature.astro';
 import FeaturedLabs from '../components/FeaturedLabs.astro';
 import HomeTools from '../components/HomeTools.astro';
 import Base from '../layouts/Base.astro';
@@ -104,6 +105,8 @@ const slides: Slide[] = [
         <FeaturedLabs labs={featured} />
       </section>
     )}
+
+    <MagazineFeature />
 
     <section class="band" aria-labelledby="how-heading">
       <h2 id="how-heading" class="section-title">{t('landing.how')}</h2>

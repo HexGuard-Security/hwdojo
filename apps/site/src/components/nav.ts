@@ -1,7 +1,7 @@
 import type { MessageKey } from '@hwdojo/shared';
 import type { IconName } from './Icon.astro';
 
-export type Section = 'home' | 'paths' | 'labs' | 'articles' | 'arsenal' | 'pricing' | 'account';
+export type Section = 'home' | 'paths' | 'labs' | 'articles' | 'magazine' | 'arsenal' | 'pricing' | 'account';
 
 interface SectionLink {
   id: Section;
@@ -14,12 +14,13 @@ const home: SectionLink = { id: 'home', href: '/', label: 'nav.home', icon: 'hom
 const paths: SectionLink = { id: 'paths', href: '/paths', label: 'nav.paths', icon: 'paths' };
 const labs: SectionLink = { id: 'labs', href: '/labs', label: 'nav.labs', icon: 'labs' };
 const articles: SectionLink = { id: 'articles', href: '/articles', label: 'nav.articles', icon: 'read' };
+const magazine: SectionLink = { id: 'magazine', href: '/silicon-breach', label: 'nav.magazine', icon: 'read' };
 const arsenal: SectionLink = { id: 'arsenal', href: '/arsenal', label: 'nav.arsenal', icon: 'labs' };
 const pricing: SectionLink = { id: 'pricing', href: '/pricing', label: 'nav.pricing', icon: 'read' };
 const account: SectionLink = { id: 'account', href: '/account', label: 'nav.account', icon: 'account' };
 
 /** The top bar's sections (the logo is Home). */
-export const barSections = [paths, labs, articles, arsenal, pricing];
+export const barSections = [paths, labs, articles, magazine, arsenal, pricing];
 /** The phone tab bar: always these four, never hidden or disabled (Pricing and the Arsenal are reached from Home). */
 export const tabSections = [home, paths, labs, account];
 
@@ -27,6 +28,6 @@ export const tabSections = [home, paths, labs, account];
 export function sectionOf(pathname: string): Section | undefined {
   const p = pathname.replace(/\/+$/, '') || '/';
   if (p === '/') return 'home';
-  for (const s of [paths, labs, articles, arsenal, pricing, account]) if (p === s.href || p.startsWith(`${s.href}/`)) return s.id;
+  for (const s of [paths, labs, articles, magazine, arsenal, pricing, account]) if (p === s.href || p.startsWith(`${s.href}/`)) return s.id;
   return undefined;
 }

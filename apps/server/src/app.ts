@@ -26,6 +26,8 @@ export interface AppDeps {
   /** /api/learning: Progress and Checkpoints. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   learning?: Hono<any, BlankSchema, '/'>;
+  /** /api/magazine: private issues for signed-in Learners. */
+  magazine?: Hono;
   /** Whether this request comes from staff (any admin role): the /admin pages are a 404 to everyone else. */
   staffOf?: (request: Request) => Promise<boolean>;
   /**
@@ -97,7 +99,7 @@ async function withNotice(res: Response, text: string | null): Promise<Response>
   return new Response(filled, { status: res.status, headers });
 }
 
-export function createApp({ database, staticDir, clock = systemClock, auth, learning, labs, payments, admin, staffOf, benchAccess, authoring, marketing, account, siteNotice, contact, resendWebhook, marketingWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
+export function createApp({ database, staticDir, clock = systemClock, auth, learning, magazine, labs, payments, admin, staffOf, benchAccess, authoring, marketing, account, siteNotice, contact, resendWebhook, marketingWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const errorPage = readFileSync(join(staticDir, '500.html'), 'utf8');
   const app = new Hono<AppEnv>();
@@ -153,6 +155,7 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
   }
 
   if (learning) app.route('/api/learning', learning);
+  if (magazine) app.route('/api/magazine', magazine);
   if (labs) app.route('/api/labs', labs);
   if (admin) app.route('/api/admin', admin);
   // The admin's pages are served only to staff; anyone else gets the ordinary 404 page.

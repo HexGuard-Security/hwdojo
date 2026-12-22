@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { codeOf, mfaStatus } from '../account/routes.ts';
 import type { TurnstileVerifier } from '../auth/turnstile.ts';
-import { january2027Download } from './magazine.ts';
+import { JANUARY_ISSUE, january2027Response } from '../magazine.ts';
 import type { Community } from './service.ts';
 import type { Forum } from './forum.ts';
 import type { ForumPages } from './forum-pages.ts';
@@ -130,7 +130,7 @@ export function communityRoutes({ origin, providers, mfa, rawSessionOf, communit
   members.use('*', async (c, next) => {
     const raw = await rawSessionOf(c.req.raw);
     if (!raw || raw.session.mfaPending) return c.json({ code: 'SIGN_IN_REQUIRED' }, 401);
-    if ((raw.user as { banned?: boolean | null }).banned) return c.json({ code: 'DISABLED' }, 403);
+    if (raw.user.banned) return c.json({ code: 'DISABLED' }, 403);
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
       const since = now() - 60 * 60 * 1000;
       const recent = (writes.get(raw.user.id) ?? []).filter((t) => t > since);
@@ -143,15 +143,10 @@ export function communityRoutes({ origin, providers, mfa, rawSessionOf, communit
 
   members.get('/me', async (c) => c.json({ member: await community.me(c.get('userId')) }));
 
-  members.get('/magazine/2027-01/:file', async (c) => {
+  members.get(`/magazine${JANUARY_ISSUE}`, async (c) => {
     if (!january2027Dir) return c.json({ code: 'NOT_FOUND' }, 404);
     if (!(await community.me(c.get('userId')))) return c.json({ code: 'NOT_MEMBER' }, 403);
-    const file = await january2027Download(january2027Dir, c.req.param('file'), c.req.method === 'HEAD');
-    if (!file) return c.json({ code: 'NOT_FOUND' }, 404);
-    c.header('Content-Type', file.type);
-    c.header('Content-Length', String(file.size));
-    c.header('Content-Disposition', `attachment; filename="${file.name}"`);
-    return c.newResponse(file.body as ReadableStream<Uint8Array> | null);
+    return january2027Response(c, january2027Dir);
   });
   members.all('/magazine/*', (c) => c.json({ code: 'NOT_FOUND' }, 404));
 
