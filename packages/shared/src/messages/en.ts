@@ -459,6 +459,7 @@ export const en = {
   'labs.matches': '{count, plural, one {# lab} other {# labs}}',
   'labs.noMatches': 'No labs match those filters',
   'labs.clear': 'Clear filters',
+  'labs.photos': 'Photo credits',
   'lab.learn': 'What you’ll learn',
   'lab.bench': 'The Bench',
   'lab.board': 'Board',

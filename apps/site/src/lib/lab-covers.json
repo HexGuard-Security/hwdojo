@@ -1,0 +1,162 @@
+[
+  {
+    "slug": "blink-serial",
+    "colour": "green",
+    "accent": "and serial",
+    "line": "Watch real firmware run and read what it says.",
+    "by": "Daniel Andrade",
+    "link": "https://unsplash.com/photos/blue-circuit-board-0IZC2kYhYIo"
+  },
+  {
+    "slug": "uart-console",
+    "colour": "cyan",
+    "accent": "a UART console",
+    "line": "Four test pads. One of them is talking.",
+    "by": "Jakub Żerdzicki",
+    "link": "https://unsplash.com/photos/a-camera-sitting-on-top-of-a-table-PcxB6pJN7wE"
+  },
+  {
+    "slug": "find-the-hidden-partition",
+    "colour": "pink",
+    "accent": "hidden partition",
+    "line": "The boot log lists three. The device has four.",
+    "by": "Dhruvansh Soni",
+    "link": "https://unsplash.com/photos/red-and-black-computer-motherboard-Mo7RooYGXi4"
+  },
+  {
+    "slug": "decode-the-nvs",
+    "colour": "cyan",
+    "accent": "NVS",
+    "line": "One smart plug knows the Wi-Fi password.",
+    "by": "Umberto",
+    "link": "https://unsplash.com/photos/blue-circuit-board-jXd2FSvcRr8"
+  },
+  {
+    "slug": "config-log",
+    "colour": "pink",
+    "accent": "config log",
+    "line": "Five copies of one token. Which is in use?",
+    "by": "Stephen Phillips - Hostreviews.co.uk",
+    "link": "https://unsplash.com/photos/black-corded-electronic-device-tN344soypQM"
+  },
+  {
+    "slug": "assess-a-keypad",
+    "colour": "lime",
+    "accent": "end to end",
+    "line": "The vendor says it is fixed. Is it?",
+    "by": "Sharankrishna VP",
+    "link": "https://wordpress.org/photos/photo/604654db5e/"
+  },
+  {
+    "slug": "measure-before-you-connect",
+    "colour": "cyan",
+    "accent": "you connect",
+    "line": "Three voltages on one header. Which is safe?",
+    "by": "Egor Komarov",
+    "link": "https://unsplash.com/photos/close-up-of-a-vintage-audio-mixer-with-vu-meter-oQ62hP_dhX8"
+  },
+  {
+    "slug": "i2c-eeprom",
+    "colour": "lime",
+    "accent": "settings EEPROM",
+    "line": "One changed byte opens service mode.",
+    "by": "rawpixel",
+    "link": "https://www.rawpixel.com/image/6039092/key-lock-free-public-domain-cc0-photo"
+  },
+  {
+    "slug": "swd-dump",
+    "colour": "green",
+    "accent": "over SWD",
+    "line": "No console. One debug port left on.",
+    "by": "Topher",
+    "link": "https://wordpress.org/photos/photo/56968b7216/"
+  },
+  {
+    "slug": "spi-flash-dump",
+    "colour": "pink",
+    "accent": "SPI flash",
+    "line": "Clip onto the chip and read what it keeps.",
+    "by": "Jakub Żerdzicki",
+    "link": "https://unsplash.com/photos/a-group-of-sticks-sticking-out-of-a-white-square-Wx6zqk5eUng"
+  },
+  {
+    "slug": "sniff-the-wiegand",
+    "colour": "green",
+    "accent": "Wiegand line",
+    "line": "Read a door badge bit by bit.",
+    "by": "Mitchell Y",
+    "link": "https://unsplash.com/photos/green-light-streaks-on-black-background-bxE-z_T87c0"
+  },
+  {
+    "slug": "flip-a-flag-in-ram",
+    "colour": "lime",
+    "accent": "in RAM",
+    "line": "Open the lock without changing its flash.",
+    "by": "Justin Lane",
+    "link": "https://unsplash.com/photos/black-and-white-led-light-lwwM_dotpcs"
+  },
+  {
+    "slug": "dump-to-login",
+    "colour": "pink",
+    "accent": "console login",
+    "line": "The password is in a start-up script.",
+    "by": "Philipp Katzenberger",
+    "link": "https://unsplash.com/photos/closeup-photo-of-turned-on-blue-and-white-laptop-computer-iIJrUoeRoCQ"
+  },
+  {
+    "slug": "verify-the-firmware",
+    "colour": "pink",
+    "accent": "shipped?",
+    "line": "Someone added a file. Find it.",
+    "by": "Jonathan",
+    "link": "https://unsplash.com/photos/white-and-gray-cable-SwVkmowt7qA"
+  },
+  {
+    "slug": "decode-the-can-bus",
+    "colour": "green",
+    "accent": "CAN bus",
+    "line": "Find the request the gateway never sends.",
+    "by": "Scott Rodgerson",
+    "link": "https://unsplash.com/photos/a-bunch-of-blue-wires-connected-to-each-other-PSpf_XgOM5w"
+  },
+  {
+    "slug": "swd-patch",
+    "colour": "lime",
+    "accent": "flash over SWD",
+    "line": "Change what it reads at boot.",
+    "by": "Hilaludin Wahid",
+    "link": "https://wordpress.org/photos/photo/31363a572b/"
+  },
+  {
+    "slug": "patch-the-check",
+    "colour": "lime",
+    "accent": "PIN check",
+    "line": "Change two bytes. Any PIN will do.",
+    "by": "Bigul Malayi",
+    "link": "https://wordpress.org/photos/photo/8906b28b52/"
+  },
+  {
+    "slug": "reverse-the-pin",
+    "colour": "lime",
+    "accent": "PIN",
+    "line": "The code that checks it also gives it away.",
+    "by": "Laura Ockel",
+    "link": "https://unsplash.com/photos/silicon-wafer-with-iridescent-microchip-grid-qOx9KsvpqcM"
+  },
+  {
+    "slug": "find-the-fix",
+    "colour": "lime",
+    "accent": "update fixed",
+    "line": "Turn the lock back one version.",
+    "by": "Thomas Bormans",
+    "link": "https://unsplash.com/photos/round-black-and-brown-analog-clock-JsTmUnHdVYQ"
+  },
+  {
+    "slug": "skip-the-signature",
+    "colour": "lime",
+    "accent": "secure boot",
+    "line": "It checks the signature. Who checks the check?",
+    "by": "Leeroy",
+    "link": "https://stocksnap.io/photo/safe-vault-60C35E7502"
+  }
+]
