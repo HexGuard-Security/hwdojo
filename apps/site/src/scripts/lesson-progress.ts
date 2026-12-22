@@ -10,6 +10,7 @@ type Key =
   | 'checkpoint.passed'
   | 'checkpoint.notYet'
   | 'checkpoint.checking'
+  | 'checkpoint.answered'
   | 'progress.done';
 
 const root = document.querySelector<HTMLElement>('[data-lesson-progress]');
@@ -59,16 +60,35 @@ if (root) {
     if (root.dataset.retired !== 'true') void learningApi.open(path, lesson).catch(() => {});
 
     if (form) {
+      const questions = [...form.querySelectorAll<HTMLFieldSetElement>('fieldset[data-question]')];
+      const count = form.querySelector<HTMLElement>('[data-answered]');
+      const meter = form.querySelector<HTMLProgressElement>('[data-answered-meter]');
+      const edited = new Set<string>();
+      const showCount = () => {
+        const answered = questions.filter((question) => question.dataset.kind === 'short'
+          ? question.querySelector<HTMLInputElement>('input')?.value.trim()
+          : question.querySelector('input:checked')).length;
+        if (count) count.textContent = t('checkpoint.answered', { answered: String(answered), total: String(questions.length) });
+        if (meter) meter.value = answered;
+      };
+      form.addEventListener('input', (event) => {
+        if (!(event.target instanceof HTMLInputElement)) return;
+        edited.add(event.target.name);
+        showCount();
+      });
       const restore = async () => {
         const saved = await withPlaceholder(() => learningApi.checkpoint(path, lesson));
         if (!saved) return;
         for (const [id, answer] of Object.entries(saved.answers)) {
+          // A slow response or a retry must not overwrite an answer the learner just entered.
+          if (edited.has(id)) continue;
           const values = Array.isArray(answer) ? answer : [answer];
           for (const input of form.querySelectorAll<HTMLInputElement>(`input[name="${CSS.escape(id)}"]`)) {
             if (input.type === 'text') input.value = String(answer);
             else input.checked = values.includes(input.value);
           }
         }
+        showCount();
         if (saved.complete) say(t('checkpoint.passed'), true);
       };
       root.querySelector('[data-progress-retry]')?.addEventListener('click', () => void restore());
@@ -81,7 +101,7 @@ if (root) {
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const answers: Record<string, string | string[]> = {};
-        for (const fs of form.querySelectorAll<HTMLFieldSetElement>('fieldset[data-question]')) {
+        for (const fs of questions) {
           const id = fs.dataset.question ?? '';
           const kind = fs.dataset.kind;
           if (kind === 'short') {

@@ -42,6 +42,7 @@ interface Props {
 const { title, description, crumbs, outline, noindex = false, ogImage, ogType, structuredData = [], wide = false, railOnPhone = 'show' } = Astro.props;
 const hasHeader = Astro.slots.has('header');
 const hasRail = Astro.slots.has('rail');
+const reader = Astro.slots.has('reader-tools');
 // BreadcrumbList everywhere (ADR 0005), from the same crumbs the page shows.
 const data = [breadcrumbs(crumbs, canonicalPath(pagePath(Astro.locals, Astro.url))), ...structuredData];
 // On phones the page's own action moves out of the bar, under the breadcrumbs.
@@ -49,12 +50,17 @@ const phoneActions = !Astro.props.actionInContentOnPhone && Astro.slots.has('act
 ---
 
 <Base title={title} noindex={noindex} structuredData={data} {...description ? { description } : {}} {...ogImage ? { ogImage } : {}} {...ogType ? { ogType } : {}}>
-  <div class:list={['shell', { wide }]}>
+  <div class:list={['shell', { wide, 'reader-shell': reader }]}>
     <TopBar><slot name="actions" slot="actions" /></TopBar>
     <div class:list={['body', { 'with-outline': outline }]}>
       {outline && <Sidebar outline={outline} />}
       <main id="main-content" tabindex="-1">
-        <Breadcrumbs crumbs={crumbs} />
+        {reader ? (
+          <div class="reader-trail">
+            <Breadcrumbs crumbs={crumbs} />
+            <slot name="reader-tools" />
+          </div>
+        ) : <Breadcrumbs crumbs={crumbs} />}
         {phoneActions && <div class="phone-actions" set:html={phoneActions} />}
         {
           outline && (
@@ -227,4 +233,34 @@ const phoneActions = !Astro.props.actionInContentOnPhone && Astro.slots.has('act
       font-weight: 600;
     }
   }
+
+  /* Lesson controls live in the shared frame so both the desktop and phone outlines can yield to the reader. */
+  .reader-shell { --page-max: 86rem; --sidebar-width: 17rem; }
+  .reader-shell .body.with-outline { gap: 0; }
+  .reader-shell main { gap: 1rem; }
+  .reader-shell .page {
+    gap: 1.25rem;
+    grid-template-areas: 'header' 'body';
+  }
+  .reader-shell .page-body { grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 75rem) {
+    .reader-shell .page.with-rail {
+      grid-template-areas: 'header header' 'body rail';
+      column-gap: 1.5rem;
+    }
+    .reader-shell .page-rail { inset-block-start: 4.625rem; }
+  }
+  @media (width < 75rem) {
+    .reader-shell { --sidebar-width: 15rem; }
+    .reader-shell .page { max-width: 50rem; margin-inline: auto; width: 100%; }
+  }
+  @media (max-width: 53.75rem) {
+    .reader-shell main { padding-top: 1rem; }
+    .reader-shell .page, .reader-shell main { gap: .75rem; }
+  }
+  .reader-shell[data-focused] .body { display: block; max-width: 56rem; }
+  .reader-shell[data-focused] .page.with-rail { grid-template-columns: 100%; grid-template-areas: 'header' 'body'; }
+  .reader-shell[data-focused] :global(.sidebar),
+  .reader-shell[data-focused] .page-rail[data-phone],
+  .reader-shell[data-focused] .contents { display: none; }
 </style>

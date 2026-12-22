@@ -1,0 +1,169 @@
+---
+import { t } from '@hwdojo/shared';
+import BoardModel from './BoardModel.astro';
+import Icon from './Icon.astro';
+import Instrument from './bench/Instrument.astro';
+import RoadmapChip from './RoadmapChip.astro';
+
+interface Props {
+  board: string | undefined;
+  tour: boolean;
+  meter: boolean;
+}
+const { board, tour, meter } = Astro.props;
+// Coordinates are in BoardUno's 480 by 310 viewBox. The diagram is inert. Only the five probes respond.
+const parts = [
+  ['usb', 54, 104], ['reset', 68, 33], ['mcu', 314, 202], ['led', 385, 123], ['header', 320, 22],
+] as const;
+---
+
+{meter || board ? (
+  <div class="hardware">
+    <div class:list={['preview', { meter }]} inert aria-hidden="true">
+      {meter ? (
+        <Instrument id="multimeter" instance="lesson-cover" leads={['COM', 'V']} initialReading="2.50 V" />
+      ) : (
+        <svg viewBox="0 0 480 330" focusable="false">
+          <defs><symbol id="reader-device"><BoardModel id={board!} /></symbol></defs>
+          <use href="#reader-device" width="480" height="330" />
+        </svg>
+      )}
+    </div>
+    {tour && <button type="button" class="action" hidden data-open-board aria-haspopup="dialog">
+      <Icon name="search" size={16} />{t('reader.explore')}
+    </button>}
+    {meter && <a class="action" href="#lesson-meter-heading">{t('reader.tryMeter')} <Icon name="arrow" size={16} /></a>}
+  </div>
+) : <RoadmapChip />}
+{tour && (
+  <dialog data-board-tour aria-labelledby="board-tour-title">
+    <div class="bar">
+      <h2 id="board-tour-title">{t('reader.tourTitle')}</h2>
+      <form method="dialog"><button class="button" type="submit">{t('reader.close')}</button></form>
+    </div>
+    <p class="muted">{t('reader.tourGuide')}</p>
+    <div class="board">
+      <svg viewBox="0 0 480 310" aria-hidden="true" focusable="false">
+        <use href="#reader-device" width="480" height="310" />
+      </svg>
+      {parts.map(([id, x, y], index) => (
+        <button
+          type="button" class="point" data-part={id} aria-pressed={index === 0 ? 'true' : 'false'}
+          aria-label={`${index + 1}. ${t(`reader.${id}`)}`} aria-controls="part-info"
+          style={`left:${x * 100 / 480}%;top:${y * 100 / 310}%`}
+        >{index + 1}</button>
+      ))}
+    </div>
+    <div id="part-info" aria-live="polite" aria-atomic="true">
+      {parts.map(([id], index) => (
+        <div data-part-text={id} hidden={index !== 0}>
+          <h3><span>{index + 1}</span> {t(`reader.${id}`)}</h3>
+          <p>{t(`reader.${id}Body`)}</p>
+        </div>
+      ))}
+    </div>
+  </dialog>
+)}
+
+<script>
+  const opener = document.querySelector<HTMLButtonElement>('[data-open-board]');
+  const tour = document.querySelector<HTMLDialogElement>('[data-board-tour]');
+  if (opener && tour) {
+    opener.hidden = false;
+    opener.addEventListener('click', () => tour.showModal());
+    const pins = tour.querySelectorAll<HTMLButtonElement>('[data-part]');
+    const texts = tour.querySelectorAll<HTMLElement>('[data-part-text]');
+    for (const pin of pins) pin.addEventListener('click', () => {
+      for (const other of pins) other.setAttribute('aria-pressed', String(pin === other));
+      for (const field of texts) field.hidden = field.dataset.partText !== pin.dataset.part;
+    });
+  }
+</script>
+
+<style>
+  .hardware {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 34%;
+    overflow: clip;
+    display: grid;
+    place-items: center;
+    background:
+      radial-gradient(circle, #fff2 1px, transparent 1.5px) center / 14px 14px,
+      radial-gradient(ellipse, #353637, #171819 70%);
+    mask-image: linear-gradient(90deg, transparent, black 18%);
+  }
+  .preview {
+    position: absolute;
+    inset: 9% 11% 9% 14%;
+    transform: rotate(-10deg);
+    filter: drop-shadow(3px 9px 8px #000b);
+  }
+  .hardware:has(.action) .preview { bottom: 4.5rem; }
+  .preview.meter { inset-block-start: .875rem; transform: rotate(9deg); }
+  .preview > svg, .preview :global(svg[data-board]), .preview :global(svg.instrument) { width: 100%; height: 100%; }
+  .preview :global(.power-led) { fill: #75fa98; filter: drop-shadow(0 0 6px #61ee93); }
+  .action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    position: absolute;
+    bottom: .875rem;
+    border: 1px solid #6b584a;
+    border-radius: var(--radius-m);
+    background: #121212;
+    color: var(--fg);
+    padding: .5rem .875rem;
+    min-height: 2.75rem;
+    font: 600 var(--text-s) var(--font-system);
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    margin-left: 5%;
+  }
+  .action :global(svg) { color: var(--accent); }
+  .action:hover { border-color: var(--accent); }
+  dialog {
+    width: min(42rem, 95vw);
+    padding: clamp(.875rem, 2.5vw, 1.5rem);
+    border: 1px solid #51463e;
+    border-radius: var(--radius-l);
+    background: var(--surface);
+    color: var(--fg);
+    max-height: 90dvh;
+  }
+  dialog::backdrop { background: #000d; }
+  dialog button { cursor: pointer; }
+  .bar { display: flex; gap: .75rem; align-items: center; justify-content: space-between; margin-bottom: .375rem; }
+  .bar h2 { font-size: clamp(1.25rem, 3vw, 1.625rem); line-height: 1.2; }
+  .board { position: relative; aspect-ratio: 480 / 310; max-width: 34rem; margin: 1.5rem auto 1rem; }
+  .board svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+  .point {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--fg);
+    width: 2.125rem;
+    height: 2.125rem;
+    font: 600 var(--text-s) var(--font-mono);
+    border: 2px solid var(--fg);
+    box-shadow: 0 2px 7px #000b;
+  }
+  .point::after { content: ''; position: absolute; inset: -.35rem; }
+  .point:hover, .point[aria-pressed='true'] { background: var(--accent); color: var(--accent-fg); box-shadow: 0 0 0 6px #ff5a1f55; }
+  #part-info { padding: .875rem; border-top: 2px solid var(--accent); background: #1c1917; min-height: 8rem; }
+  #part-info h3 { margin-bottom: .25rem; }
+  #part-info span { font-family: var(--font-mono); color: var(--accent); margin-right: .375rem; }
+  @media (max-width: 42rem) {
+    .hardware { width: 100%; inset: auto 0 0; height: 7.5rem; mask-image: linear-gradient(transparent, black 30%); }
+    .hardware .preview, .hardware:has(.action) .preview { inset: 5% 4% 10%; transform: rotate(-6deg); }
+    .hardware:has(.action) .preview { right: 57%; }
+    .action { right: 5%; bottom: 1.875rem; font-size: var(--text-xs); padding: .5rem; gap: .375rem; }
+    .board { max-width: calc(100% - .5rem); }
+    #part-info, .muted { font-size: var(--text-s); }
+  }
+</style>
