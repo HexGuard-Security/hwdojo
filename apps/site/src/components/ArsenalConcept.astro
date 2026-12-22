@@ -1,0 +1,268 @@
+---
+/** Industrial design studies for the four concepts with no virtual model. */
+interface Props {
+  id: 'dojo-probe' | 'glitcher' | 'glitch-target' | 'pcb-re-board';
+}
+
+const { id } = Astro.props;
+const target = id === 'glitch-target';
+const board = target || id === 'pcb-re-board';
+const key = (part: string) => `arsenal-${id}-${part}`;
+const ref = (part: string) => `#${key(part)}`;
+const paint = (part: string) => `url(${ref(part)})`;
+const range = (length: number) => Array.from({ length }, (_, i) => i);
+---
+
+<svg viewBox="0 0 480 330" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id={key('metal')} x2=".12" y2="1">
+      <stop stop-color="#77818b" />
+      <stop offset=".13" stop-color="#f3f5f4" />
+      <stop offset=".39" stop-color="#b7c2ca" />
+      <stop offset=".68" stop-color="#87949f" />
+      <stop offset=".91" stop-color="#e0e7e9" />
+      <stop offset="1" stop-color="#68737c" />
+    </linearGradient>
+    <linearGradient id={key('carbon')} x2=".3" y2="1">
+      <stop stop-color="#505860" />
+      <stop offset=".32" stop-color="#323940" />
+      <stop offset=".88" stop-color="#191e23" />
+      <stop offset="1" stop-color="#30373f" />
+    </linearGradient>
+    <linearGradient id={key('edge')}>
+      <stop stop-color="#505961" />
+      <stop offset=".08" stop-color="#293039" />
+      <stop offset=".8" stop-color="#15191d" />
+      <stop offset=".96" stop-color="#30363b" />
+      <stop offset="1" stop-color="#090b0f" />
+    </linearGradient>
+    <linearGradient id={key('orange')} x2=".12" y2="1">
+      <stop stop-color="#ffb473" />
+      <stop offset=".15" stop-color="#ff7c26" />
+      <stop offset=".85" stop-color="#f54b0d" />
+      <stop offset="1" stop-color="#a12e06" />
+    </linearGradient>
+    <g id={key('bolt')}>
+      <circle cy="1" r="7" fill="#101318" stroke="#ffffff45" />
+      <circle r="5" fill={paint('metal')} stroke="#444d54" />
+      <path d="M-3 0l1.5-2.5h3L3 0 1.5 2.5h-3Z" fill="#252b30" />
+    </g>
+    <g id={key('light')}>
+      <circle cy=".8" r="6.5" fill="#080b10" stroke="#414a50" />
+      <circle r="4" fill="currentColor" />
+      <circle r="7.5" fill="currentColor" opacity=".12" />
+      <ellipse cx="-1" cy="-1.8" rx="1.9" ry="1.1" fill="#fff" opacity=".58" />
+    </g>
+  </defs>
+
+  {id === 'dojo-probe' && (
+    <g transform="translate(240 156) rotate(-16) skewX(-10) translate(-240 -165)">
+      <defs>
+        <rect id={key('shell')} x="101" y="90" width="343" height="150" rx="20" />
+        <g id={key('port')}>
+          <rect x="-8" y="-8" width="16" height="16" rx="2" fill="#20262b" stroke="#08090c" />
+          <path d="M-6 -6H6L3 -3H-3V3L-6 6Z" fill="#5a6165" />
+          <rect x="-3" y="-3" width="6" height="6" fill="#07090d" stroke="#be9346" />
+        </g>
+      </defs>
+      <use href={ref('shell')} y="27" fill="#000" opacity=".52" />
+      <!-- Metal plug with recessed retention windows. -->
+      <rect x="31" y="123" width="86" height="93" rx="4" fill="#65717b" stroke="#262a32" />
+      <rect x="31" y="116" width="86" height="92" rx="3" fill={paint('metal')} stroke="#dde4e9" />
+      <path d="M35 118V205M33 208H114" stroke="#f3f6fa" stroke-width="1.6" />
+      {[132, 174].map(y => (
+        <g transform={`translate(52 ${y})`}>
+          <rect width="17" height="17" rx="2" fill="#dae0e5" />
+          <rect y="-1.5" width="17" height="17" rx="2" fill="#1a2027" />
+          <path d="M1 7V2H16V7" fill="#0c0e11" />
+        </g>
+      ))}
+      <path d="M83 116H101V208H83Z" fill="#343838" opacity=".3" />
+      <rect x="94" y="104" width="58" height="132" rx="10" fill="#161a1e" stroke="#555d61" />
+      <use href={ref('shell')} y="17" fill={paint('edge')} stroke="#0a0d0f" stroke-width="2" />
+      <use href={ref('shell')} y="10" fill="#0a0c0f" />
+      <use href={ref('shell')} y="7" fill={paint('edge')} />
+      <use href={ref('shell')} fill={paint('carbon')} stroke="#767f88" stroke-width="1.5" />
+      <path d="M104 123V111Q104 93 121 93H423" fill="none" stroke="#b4bac0" stroke-width="1.2" />
+      <path d="M154 91H180L163 239H137Z" fill={paint('orange')} />
+      <path d="M137 239H163L166 256H140Z" fill="#933210" />
+      {range(5).map(i => <rect x="114" y={129 + i * 15} width="23" height="7" rx="3" fill="#11161b" stroke="#717980" stroke-width=".8" />)}
+      {[[122,110],[122,220],[424,110],[424,220]].map(([x,y]) => <use href={ref('bolt')} x={x} y={y} />)}
+      <path d="M195 126H286M195 204H326" stroke="#697076" />
+      <text x="193" y="163" font-family="sans-serif" font-size="34" font-weight="800" letter-spacing="1.2" fill="#eef0e9">DOJO</text>
+      <text x="196" y="188" font-family="monospace" font-size="18" font-weight="bold" letter-spacing="6" fill="#daf0ff">PROBE</text>
+      {['#58ffdf','#ff8129','#314045'].map((color,i) => <use href={ref('light')} x="324" y={130 + 23*i} color={color} />)}
+      <rect x="350" y="102" width="53" height="126" rx="6" fill="#0a0c0e" stroke="#8b9193" />
+      <rect x="355" y="108" width="43" height="114" rx="3" fill="#111516" stroke="#4f5963" />
+      {range(6).map(i => [368,385].map(x => <use href={ref('port')} x={x} y={122.5 + 17*i} />))}
+      <path d="M414 132H421L426 165L421 198H414L419 165Z" fill={paint('orange')} />
+    </g>
+  )}
+
+  {id === 'glitcher' && (
+    <g transform="translate(240 153) rotate(-8) skewX(-12) scale(.97 .88) translate(-240 -165)">
+      <defs>
+        <rect id={key('case')} x="50" y="50" width="380" height="230" rx="29" />
+        <g id={key('bumper')}>
+          <path d="M94 42V83H77V249H94V289Q42 289 42 252V77Q42 42 94 42Z" fill="#842507" transform="translate(4 26)" />
+          <path d="M94 42V83H77V249H94V289Q42 289 42 252V77Q42 42 94 42Z" fill={paint('orange')} stroke="#ff9b4e" />
+          <path d="M48 82Q48 50 89 49" fill="none" stroke="#ffbf87" stroke-width="2" />
+          {range(7).map(i => <rect x="45" y={100 + i * 20} width="26" height="9" rx="3" fill="#9c330c" stroke="#ff9851" />)}
+        </g>
+      </defs>
+      <use href={ref('case')} y="34" fill="#000" opacity=".6" />
+      <use href={ref('case')} y="27" fill={paint('edge')} stroke="#303738" />
+      <use href={ref('case')} y="15" fill="#0b1011" />
+      <use href={ref('case')} fill={paint('carbon')} stroke="#90969c" stroke-width="2" />
+      {range(15).map(i => <rect x={152 + i*12} y="286" width="7" height="14" rx="3" fill="#08090b" stroke="#41484f" />)}
+      <use href={ref('bumper')} />
+      <use href={ref('bumper')} transform="translate(480 0) scale(-1 1)" />
+      <rect x="85" y="67" width="310" height="196" rx="14" fill="#0e1216" stroke="#818a93" stroke-width="1.5" />
+      <rect x="89" y="71" width="302" height="187" rx="11" fill={paint('metal')} stroke="#e2e8ec" />
+      {[[104,86],[104,243],[376,86],[376,243]].map(([x,y]) => <use href={ref('bolt')} x={x} y={y} />)}
+      <rect x="111" y="102" width="149" height="85" rx="9" fill="#0c1014" stroke="#555d64" stroke-width="3" />
+      <path d="M116 148V110L120 106H249L220 148Z" fill="#9bc3d9" opacity=".11" />
+      {range(3).map(row => range(7).map(i => (
+        <use href={ref('light')} x={126+i*20} y={121+row*23} color={i < [5,3,6][row]! ? ['#ff6f16','#ffe17b','#5bfade'][row] : '#29333a'} />
+      )))}
+      <text x="114" y="216" font-size="18" font-weight="800" font-family="sans-serif" letter-spacing="1" fill="#161b23">GLITCHER</text>
+      <path d="M114 223H255" stroke="#37404a" stroke-width="2" />
+      {range(3).map(i => <rect x={229+10*i} y="202" width="7" height="13" fill="#c53d09" />)}
+      <g transform="translate(320 158)">
+        <circle cy="6" r="49" fill="#505761" />
+        <circle r="49" fill="#21262c" stroke="#505963" stroke-width="2" />
+        <circle r="43" fill={paint('orange')} stroke="#f8aa5a" />
+        <circle r="37" fill="#16191e" />
+        <circle cy="-6" r="36" fill={paint('edge')} stroke="#0b1014" stroke-width="6" stroke-dasharray="2 2.5" />
+        <circle cy="-8" r="31" fill={paint('carbon')} stroke="#68717a" />
+        <circle cy="-8" r="26" fill="none" stroke="#808a91" stroke-width=".6" />
+        <path d="M-17 -32L-9 -20" stroke="#ff8a2d" stroke-width="4" stroke-linecap="round" />
+      </g>
+      <g fill="#12181e">
+        {range(4).map(i => <rect x={279+i*22} y="228" width="16" height="5" rx="2" />)}
+      </g>
+    </g>
+  )}
+
+  {board && (
+    <g transform={target
+      ? 'translate(240 161) rotate(-8) skewX(-9) scale(1 .94) translate(-240 -165)'
+      : 'translate(240 160) rotate(8) skewX(9) scale(1 .94) translate(-240 -165)'}>
+      <defs>
+        <linearGradient id={key('mask')} x2=".7" y2="1">
+          <stop stop-color={target ? '#dd6553' : '#149caa'} />
+          <stop offset=".47" stop-color={target ? '#a32630' : '#08638a'} />
+          <stop offset="1" stop-color={target ? '#5e101f' : '#072e50'} />
+        </linearGradient>
+        <linearGradient id={key('gold')} x2=".25" y2="1">
+          <stop stop-color="#fff3ba" />
+          <stop offset=".4" stop-color="#cd9041" />
+          <stop offset=".85" stop-color="#ffdf77" />
+          <stop offset="1" stop-color="#b67b30" />
+        </linearGradient>
+        <path id={key('pcb')} d={target
+          ? 'M71 44H389L425 80V265L404 286H71L54 269V61Z'
+          : 'M56 64Q56 46 74 46H405Q424 46 424 64V240L405 259H370V286H110V259H75L56 240Z'} />
+        <g id={key('hole')}>
+          <circle r="16" fill="none" stroke="#f7eee3" />
+          <circle r="13" fill={paint('gold')} />
+          <circle r="8" fill="#11161b" stroke="#6f4922" stroke-width="2" />
+          <path d="M-7 4Q0 12 7 4" fill="none" stroke="#705433" stroke-width="2" />
+        </g>
+        <g id={key('passive')}>
+          <rect x="-11" y="-5" width="22" height="11" rx="2" fill={paint('metal')} stroke="#192228" />
+          <rect x="-6" y="-5" width="12" height="10" fill="#b88c5c" stroke="#86633e" />
+          <path d="M-5 -3H5" stroke="#dfc492" stroke-width="2" />
+        </g>
+        <g id={key('chip')}>
+          <rect x="-45" y="-41" width="90" height="90" rx="4" fill="#081018" opacity=".45" />
+          {range(4).map(side => (
+            <g transform={`rotate(${90*side})`} fill={paint('metal')} stroke="#1e252b" stroke-width=".7">
+              {range(12).map(i => <rect x={i*6-35} y="-54" width="4" height="13" rx="1" />)}
+            </g>
+          ))}
+          <rect x="-43" y="-43" width="86" height="86" rx="4" fill={paint('carbon')} stroke="#12161f" stroke-width="3" />
+          <path d="M-40 36V-40H37" fill="none" stroke="#848e95" />
+          <circle cx="-32" cy="-32" r="4" fill="#181c21" stroke="#717981" />
+          <path d="M-21 -13H25M-21 -5H10M-21 11H19M-21 19H2" stroke="#788187" stroke-width="2" />
+        </g>
+      </defs>
+      <use href={ref('pcb')} y="13" fill="#000" opacity=".52" />
+      <use href={ref('pcb')} y="7" fill={target ? '#633527' : '#83552c'} stroke="#1d1711" stroke-width="2" />
+      <use href={ref('pcb')} fill={paint('mask')} stroke={target ? '#e37b6c' : '#57bfd1'} stroke-width="2" />
+      <g stroke="#e1faff" stroke-width="2.1" opacity=".22" fill="none">
+        {range(8).map(i => (
+          <path transform={`translate(${i*6} 0)`} d="M130 64V93L154 117V180L122 212V247M255 70V110L287 142V207L317 237V249" />
+        ))}
+        {range(6).map(i => (
+          <path transform={`translate(0 ${i*7})`} d="M73 122H104L128 146H192M402 140H363L324 179H221" />
+        ))}
+      </g>
+      {[[81,71],[383,71],[81, target ? 259 : 232],[397, target ? 259 : 232]].map(([x,y]) => <use href={ref('hole')} x={x} y={y} />)}
+      {range(12).map(i => <circle cx={122+i*12} cy="57" r="2.6" fill="#1a2528" stroke="#d3ad7f" stroke-width="1.6" />)}
+      {range(6).map(i => (
+        <g transform={`translate(${126+i*21} 79)`}>
+          <use href={ref('passive')} transform="rotate(90) scale(.82)" />
+        </g>
+      ))}
+      {[283,291,299].map(x => <rect x={x} y="56" width="4" height="20" rx="1" fill="#f2ead9" transform="skewX(-16)" />)}
+
+      {target ? (
+        <g>
+          <rect x="106" y="102" width="226" height="140" rx="7" fill="#430913" />
+          <rect x="104" y="94" width="226" height="140" rx="7" fill={paint('carbon')} stroke="#11171c" stroke-width="2" />
+          <rect x="112" y="103" width="190" height="122" rx="4" fill="#101418" stroke="#727f89" />
+          {[113,202].map(y => range(14).map(i => (
+            <g transform={`translate(${123+i*13} ${y})`}>
+              <rect x="-4" y="-4" width="10" height="21" rx="2" fill="#0b0d10" stroke="#666d74" />
+              <rect x="-2" y="-2" width="6" height="17" fill={paint('metal')} />
+            </g>
+          )))}
+          <rect x="119" y="123" width="176" height="81" rx="5" fill="#090c0f" />
+          <path d="M122 125H292V198H122V171A10 10 0 0 0 122 151Z" fill={paint('carbon')} stroke="#5e686f" />
+          <circle cx="135" cy="137" r="5" fill="#14191f" stroke="#66747c" />
+          <path d="M154 148H253M154 158H209M154 176H236" stroke="#899197" stroke-width="3" />
+          <rect x="308" y="109" width="13" height="109" rx="5" fill={paint('metal')} />
+          <path d="M315 124V99Q315 91 308 91H274" fill="none" stroke="#d6dfe0" stroke-width="6" />
+          <rect x="251" y="84" width="45" height="14" rx="6" fill={paint('orange')} stroke="#701d0b" />
+          <use href={ref('chip')} transform="translate(375 132) scale(.54)" />
+          {range(4).map(i => <use href={ref('passive')} x="354" y={178+i*16} />)}
+          {range(4).map(i => <circle cx="392" cy={176+i*16} r="5.5" fill={paint('gold')} />)}
+          <rect x="137" y="247" width="175" height="25" rx="3" fill="#1b2026" stroke="#ffdbaf" />
+          {range(11).map(i => (
+            <g transform={`translate(${149+i*15} 259)`}>
+              <rect x="-6" y="-6" width="12" height="12" fill="#090b0e" stroke="#5c6367" />
+              <rect x="-2" y="-3" width="5" height="5" fill={paint('gold')} />
+            </g>
+          ))}
+          <path d="M69 107H86V218H69" fill="none" stroke="#fee6c9" />
+          {range(7).map(i => <circle cx="78" cy={118+i*15} r="4" fill={paint('gold')} />)}
+        </g>
+      ) : (
+        <g>
+          {range(24).map(i => <rect x={121+i*10} y="256" width="7" height="29" rx="1" fill={paint('gold')} />)}
+          <g stroke="#d8e6d8" stroke-width="1.2" fill="none">
+            <path d="M122 104H110V116M252 104H264V116M264 214V226H252M110 214V226H122M73 92H96V207H73Z" />
+            <path d="M302 91H346V105M365 206V221H322M292 56V71H358V56" />
+          </g>
+          <use href={ref('chip')} transform="translate(187 165) scale(1.28)" />
+          <use href={ref('chip')} transform="translate(320 161) rotate(45) scale(.71)" />
+          {range(8).map(i => <use href={ref('passive')} x="392" y={99+i*14} />)}
+          {range(2).map(i => range(9).map(j => (
+            <circle cx={79+i*11} cy={101+j*12} r="4" fill="#0e2531" stroke={paint('gold')} stroke-width="2" />
+          )))}
+          {range(7).map(i => <circle cx={297+i*9} cy="64" r="3" fill={paint('gold')} />)}
+          {range(4).map(i => (
+            <g transform={`translate(${287+i*19} 88)`}>
+              <rect x="-7" y="-7" width="14" height="14" fill={paint('metal')} rx="2" />
+              <rect x="-7" y="-4" width="14" height="8" rx="1" fill="#31363a" />
+            </g>
+          ))}
+          {range(7).map(i => <circle cx={302+i*11} cy="235" r="3" fill="#d0ab73" />)}
+          <rect x="119" y="236" width="141" height="9" rx="2" fill="#c4dfdb" />
+          {range(14).map(i => <rect x={125+i*9} y="236" width={i%3+1} height="9" fill="#123044" />)}
+        </g>
+      )}
+    </g>
+  )}
+</svg>

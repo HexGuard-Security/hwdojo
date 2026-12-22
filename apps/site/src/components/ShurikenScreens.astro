@@ -1,0 +1,165 @@
+---
+import { t, type MessageKey } from '@hwdojo/shared';
+import { SHURIKEN_SCREENS } from '../lib/arsenal.ts';
+
+const screens = SHURIKEN_SCREENS.map(({ id, src }) => ({
+  id,
+  src,
+  name: t(`shuriken.preview.${id}` as MessageKey),
+  text: t(`shuriken.preview.${id}Text` as MessageKey),
+  alt: t(`shuriken.ui.${id}Alt` as MessageKey),
+}));
+---
+
+<section id="firmware" aria-labelledby="firmware-h">
+  <h2 id="firmware-h">{t('shuriken.preview.title')}</h2>
+  <p class="intro">{t('shuriken.preview.intro')}</p>
+  <fieldset>
+    <legend class="visually-hidden">{t('shuriken.preview.choose')}</legend>
+    <div class="viewer">
+      {screens.map((screen, index) => (
+        <div class="option">
+          <label data-firmware-choice={screen.id}>
+            <input
+              class="visually-hidden"
+              type="radio"
+              name="firmware-screen"
+              value={screen.id}
+              data-firmware-screen={screen.id}
+              aria-describedby={`screen-text-${screen.id}`}
+              checked={index === 0}
+            />
+            <img src={screen.src} width="56" height="56" alt="" loading="lazy" />
+            {screen.name}
+          </label>
+          <div class="stage" data-firmware-panel={screen.id}>
+            <div class="bezel">
+              <img src={screen.src} width="240" height="240" alt={screen.alt} loading="lazy" />
+            </div>
+            <span>{t('shuriken.preview.display')}</span>
+          </div>
+          <div class="caption">
+            <h3>{screen.name}</h3>
+            <p id={`screen-text-${screen.id}`}>{screen.text}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  </fieldset>
+</section>
+
+<style>
+  h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); line-height: 1.15; }
+  .intro { margin-top: .55rem; color: #c5bfb7; }
+  fieldset {
+    min-width: 0;
+    margin: 1.3rem 0 0;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    background: var(--surface);
+  }
+  .viewer {
+    --gold: #ebc254;
+    --gap: clamp(.6rem, 1vw, 1rem);
+    --pad: clamp(1.25rem, 2.6vw, 2.2rem);
+    display: grid;
+    grid-template-columns: minmax(19rem, 2fr) repeat(3, minmax(0, 1fr));
+    grid-template-rows: 1fr auto auto;
+    gap: var(--gap);
+    padding: var(--pad);
+  }
+  /* The active pair occupies the same two slots for every choice. Native radio
+     controls also handle touch and arrow keys when scripts are disabled. */
+  .option { display: contents; }
+  /* Reserve the height of the longest caption so controls stay put on selection. */
+  label:has(input:not(:checked)) ~ .stage { display: none; }
+  label:has(input:not(:checked)) ~ .caption { visibility: hidden; }
+  .stage {
+    grid-area: 1 / 1 / 4 / 2;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 1rem;
+    margin: calc(-1 * var(--pad)) calc(var(--pad) - var(--gap)) calc(-1 * var(--pad)) calc(-1 * var(--pad));
+    padding: 1.5rem 0;
+    border-right: 1px solid var(--line);
+    border-radius: var(--radius-l) 0 0 var(--radius-l);
+    background:
+      radial-gradient(circle, #ffffff10 1px, transparent 1.1px) center / 15px 15px,
+      radial-gradient(ellipse, #332c1b 0%, #151511 58%, #0a0a0a 86%);
+  }
+  .bezel {
+    padding: .9rem;
+    max-width: 96%;
+    border: 1px solid #474642;
+    border-radius: .8rem;
+    background: linear-gradient(145deg, #302f2c, #151515 45%, #1b1b1b);
+    box-shadow: inset 0 1px #ffffff30, inset 0 -3px #090909, 0 .8rem 1rem #0008;
+  }
+  .bezel img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    outline: 3px solid #080808;
+    image-rendering: pixelated;
+  }
+  .stage span {
+    font: 500 var(--text-xs) var(--font-mono);
+    letter-spacing: .12em;
+    color: #b9b0a1;
+  }
+  .caption { grid-area: 1 / 2 / 2 / -1; align-self: center; padding-block-end: .5rem; }
+  h3 { font-size: 1.6rem; line-height: 1.2; }
+  .caption p { color: #cbc5bb; margin-top: .45rem; max-width: 58ch; }
+  label {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: .6rem clamp(.5rem, 1.25vw, 1rem);
+    cursor: pointer;
+    min-height: 5.25rem;
+    padding: .85rem .5rem;
+    background: #0c0c0c;
+    border: 1px solid #45413c;
+    border-radius: var(--radius-l);
+    color: #d3cec6;
+    font-size: var(--text-s);
+    font-weight: 600;
+    transition: background-color .15s, border-color .15s;
+  }
+  label img { border-radius: .15rem; }
+  label:hover { background: #211e18; border-color: #8a7e60; }
+  label:has(:checked) {
+    color: var(--gold);
+    background: #282317;
+    border-color: currentColor;
+    box-shadow: inset 0 -2px var(--gold);
+  }
+  label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
+  @media (max-width: 62rem) {
+    label { flex-direction: column; }
+  }
+  @media (max-width: 46rem) {
+    .viewer { --pad: 1rem; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto; }
+    .stage {
+      grid-area: 1 / 1 / 2 / -1;
+      margin: -1rem -1rem .3rem;
+      padding: 1.15rem 0;
+      border-radius: var(--radius-l) var(--radius-l) 0 0;
+      border-right: none;
+      border-bottom: 1px solid var(--line);
+      gap: .65rem;
+    }
+    .caption { grid-area: 4 / 1 / 5 / -1; align-self: start; padding: .45rem 0 0; }
+    h3 { font-size: 1.35rem; }
+    .caption p { font-size: var(--text-s); }
+    label { padding: .6rem .25rem; gap: .4rem; }
+    label img { width: 44px; height: 44px; }
+  }
+  @media (forced-colors: active) {
+    label:has(:checked) { border: 3px solid Highlight; }
+  }
+</style>

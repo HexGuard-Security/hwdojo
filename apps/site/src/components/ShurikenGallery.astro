@@ -1,0 +1,168 @@
+---
+import { t } from '@hwdojo/shared';
+import { SHURIKEN_RENDERS } from '../lib/arsenal.ts';
+import Icon from './Icon.astro';
+
+const views = (['angle', 'front', 'back', 'backAngle', 'layout'] as const).map((id) => ({
+  id,
+  render: SHURIKEN_RENDERS[id],
+  name: t(id === 'angle' ? 'shuriken.img.angleView' : `shuriken.img.${id}`),
+  alt: t(id === 'angle' ? 'shuriken.img.angle' : `shuriken.img.${id}Alt`),
+}));
+---
+<div class="gallery" role="group" aria-label={t('shuriken.img.gallery')} data-board-gallery>
+  <div class="choices" role="group" aria-label={t('shuriken.img.view')} hidden>
+    {views.map((view, i) => (
+      <button type="button" aria-label={view.name} title={view.name} data-board-view={view.id} aria-pressed={i === 0}>
+        <img src={view.render.src.replace('-960.webp', '-480.webp')} alt="" width="48" height="48" decoding="async" />
+      </button>
+    ))}
+  </div>
+  <div class="stage">
+    {views.map(({id, alt, render, name}, i) => (
+      <picture data-view={id} data-label={name} hidden={i !== 0}>
+        <source type="image/avif" srcset={render.avif} sizes="(min-width: 52rem) 30rem, 80vw" />
+        <img src={render.src} srcset={render.webp} sizes="(min-width: 52rem) 30rem, 80vw"
+          width={render.width} height={render.height} alt={alt}
+          loading={i ? 'lazy' : 'eager'} fetchpriority={i ? 'auto' : 'high'} decoding="async" />
+      </picture>
+    ))}
+    <div class="caption" aria-live="polite">
+      <span class="number">01 / 05</span>
+      <span class="name">{views[0]!.name}</span>
+    </div>
+    <button type="button" hidden data-board-expand aria-haspopup="dialog" title={t('shuriken.img.expand')} aria-label={t('shuriken.img.expand')}>
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5M4 4l6 6m10 10-6-6M4 20l6-6M20 4l-6 6"/>
+      </svg>
+    </button>
+  </div>
+  <noscript>
+    {views.map((view) => <a href={view.render.src}>{view.name}</a>)}
+  </noscript>
+  <dialog data-board-dialog aria-label={t('shuriken.img.gallery')}>
+    <div class="viewer">
+      <div class="bar">
+        <strong aria-live="polite" data-view-name></strong>
+        <button type="button" data-zoom data-fit={t('shuriken.img.fit')} data-enlarge={t('shuriken.img.zoom')}>
+          <Icon name="search" size={16} /><span>{t('shuriken.img.zoom')}</span>
+        </button>
+        <button type="button" aria-label={t('shuriken.img.close')} data-close autofocus>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg>
+        </button>
+      </div>
+      <div class="canvas" role="region" aria-label={t('shuriken.img.gallery')} tabindex="0"></div>
+      <div class="pager">
+        <button type="button" data-previous aria-label={t('shuriken.img.previous')}><Icon name="arrow" /></button>
+        <span class="number"></span>
+        <button type="button" data-next-view aria-label={t('shuriken.img.next')}><Icon name="arrow" /></button>
+      </div>
+    </div>
+  </dialog>
+</div>
+<script>
+  import '../scripts/shuriken-gallery.ts';
+</script>
+<style>
+  .gallery {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-areas: "stage" "thumbnails";
+    align-items: center;
+    min-width: 0;
+    height: 100%;
+    padding: 1.05rem;
+    gap: .6rem;
+    background:
+      linear-gradient(#ffffff08 1px, transparent 1px) center / 26px 26px,
+      linear-gradient(90deg,#ffffff08 1px, transparent 1px) center / 26px 26px,
+      radial-gradient(ellipse at 47% 45%,#454749 0%,#262829 42%,#151617 80%);
+  }
+  .stage {
+    grid-area: stage;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: clamp(13rem,64vw,20rem);
+    isolation: isolate;
+  }
+  .stage picture { inset: .3rem 0 1.7rem; position: absolute; }
+  .stage img, .choices img { width: 100%; height: 100%; object-fit: contain; }
+  .stage img { filter: drop-shadow(0 13px 10px #000b); }
+  .caption {
+    position: absolute;
+    display: flex;
+    gap: .85rem;
+    left: .15rem;
+    bottom: .1rem;
+    align-items: center;
+    font-size: var(--text-s);
+    font-weight: 500;
+  }
+  .number { color: #d3cec6; font: 500 .76rem var(--font-mono); }
+  button {
+    display: inline-flex;
+    gap: .4rem;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0 .55rem;
+    border: 1px solid #555351;
+    border-radius: var(--radius-m);
+    background: #101010dc;
+    color: var(--fg);
+    font: 550 var(--text-s) var(--font-system);
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  .choices {
+    grid-area: thumbnails;
+    display: flex;
+    gap: .45rem;
+    justify-content: center;
+  }
+  .choices button { width: clamp(2.75rem,13vw,3.75rem); aspect-ratio: 1; padding: .38rem; background: #202224; }
+  .choices button[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: #393330; }
+  [data-board-expand] { position: absolute; inset: .1rem .1rem auto auto; }
+  .stage:has([data-board-expand]:not([hidden])) img { cursor: zoom-in; }
+  noscript { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+  noscript a { padding: .5rem; }
+  dialog {
+    padding: 0;
+    border: 1px solid #514f4d;
+    border-radius: var(--radius-l);
+    background: var(--surface);
+    color: var(--fg);
+    width: min(67rem, 96vw);
+    max-width: 96vw;
+    max-height: 96dvh;
+  }
+  dialog::backdrop { background: #000d; }
+  :global(html:has(dialog[data-board-dialog][open])) { overflow: hidden; }
+  .viewer { height: min(92dvh,70rem); display: grid; grid-template-rows: auto minmax(0,1fr) auto; }
+  .bar, .pager { display: flex; align-items: center; gap: .6rem; padding: .6rem .8rem; }
+  .bar strong { margin-right: auto; }
+  .pager { justify-content: center; gap: 1.5rem; }
+  [data-previous] :global(svg) { transform: rotate(180deg); }
+  .canvas { overflow: auto; background: #252728; cursor: zoom-in; }
+  .canvas:focus-visible { outline-offset: -3px; }
+  .canvas :global(img) { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .canvas.zoomed { cursor: zoom-out; }
+  .canvas.zoomed :global(img) { width: max(125%,960px); height: auto; max-width: none; }
+  @media (min-width: 52rem) {
+    .gallery {
+      grid-template-areas: "stage thumbnails";
+      grid-template-columns: minmax(0,1fr) auto;
+      min-height: clamp(23.75rem, 34vw, 27.75rem);
+      padding: 1.25rem;
+    }
+    .choices { flex-direction: column; gap: .6rem; }
+    .stage picture { inset: .35rem 0 1.85rem; }
+  }
+  @media (max-width: 23rem) {
+    .gallery { padding: .75rem; }
+    .bar { gap: .4rem; padding: .4rem; font-size: .9rem; }
+  }
+</style>
