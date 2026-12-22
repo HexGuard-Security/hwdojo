@@ -53,7 +53,7 @@ const decoded = frames.map((f) => ({
   svg {
     display: block;
     inline-size: 100%;
-    block-size: clamp(7rem, 18vw, 11rem);
+    block-size: var(--capture-height, clamp(7rem, 18vw, 11rem));
   }
   .grat {
     stroke: var(--scope-grid);

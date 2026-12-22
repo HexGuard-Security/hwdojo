@@ -94,6 +94,8 @@ export const en = {
 
   'landing.paths': 'The Paths',
   'landing.allPaths': 'All Paths',
+  'landing.featuredLabs': 'Featured Labs',
+  'landing.allLabs': '{count, plural, one {View # Lab} other {All # Labs}}',
   'landing.stat.paths': '{count, plural, one {# Path} other {# Paths}}',
   'landing.stat.lessons': '{count, plural, one {# Lesson} other {# Lessons}}',
   'landing.stat.labs': '{count, plural, one {# hands-on Lab} other {# hands-on Labs}}',
@@ -138,6 +140,8 @@ export const en = {
   'landing.benchLede': 'The tools a hardware hacker reaches for, wired to the board pad by pad, as on a real bench.',
   'landing.tool.uart-adapter': 'Read a device’s serial console and type into it.',
   'landing.tool.multimeter': 'Find ground, power and signals before you connect anything.',
+  'landing.tool.logic-probe': 'Check whether a pin is high, low or pulsing.',
+  'landing.tool.frequency-counter': 'Measure how many times a signal repeats each second.',
   'landing.tool.logic-analyzer': 'See the bits on a wire and work out the protocol.',
   'landing.tool.swd-probe': 'Halt the processor, read its memory and rewrite its flash.',
   'landing.tool.spi-programmer': 'Clip onto a flash chip and read the whole image out.',

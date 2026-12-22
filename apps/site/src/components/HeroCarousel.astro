@@ -18,6 +18,8 @@ export interface Slide {
   cta: string;
   href: string;
   image?: Render & { alt: string };
+  /** Reuse one of the board symbols drawn by the landing page. */
+  board?: string;
   icon?: IconName;
   /** Dark slides keep their colours in both appearances (they carry a board render on black). */
   tone?: 'dark' | 'tint' | 'brand';
@@ -37,7 +39,7 @@ const strings = {
     {
       slides.map((s, i) => (
         <div class:list={['slide', s.tone ?? 'tint']} role="group" aria-roledescription={t('carousel.slide')} aria-label={t('carousel.position', { n: i + 1, total: slides.length })} data-slide>
-          <a href={s.href} class:list={['card', { solo: !s.image && !s.icon }]}>
+          <a href={s.href} class:list={['card', { solo: !s.image && !s.icon && !s.board }]}>
             <div class="text">
               <p class="eyebrow">{s.eyebrow}</p>
               <h2 class="title" id={`slide-${s.id}-title`}>{s.title}</h2>
@@ -46,9 +48,13 @@ const strings = {
                 {s.cta} <span aria-hidden="true">›</span>
               </span>
             </div>
-            {(s.image || s.icon) && (
-              <div class="visual" aria-hidden={s.image ? undefined : 'true'}>
-                {s.image ? (
+            {(s.image || s.icon || s.board) && (
+              <div class="visual" aria-hidden={s.image ? undefined : 'true'} inert={!!s.board}>
+                {s.board ? (
+                  <svg class="board" viewBox="0 0 256 180" focusable="false">
+                    <use href={`#preview-${s.board}`} width="256" height="180" />
+                  </svg>
+                ) : s.image ? (
                   <picture>
                     <source type="image/avif" srcset={s.image.avif} sizes="14rem" />
                     <source type="image/webp" srcset={s.image.webp} sizes="14rem" />
@@ -199,6 +205,12 @@ const strings = {
     display: grid;
     place-items: center;
   }
+  .board {
+    width: 100%;
+    max-width: 14rem;
+    rotate: -9deg;
+    filter: drop-shadow(1px 9px 7px #000b);
+  }
   .visual img {
     inline-size: 100%;
     max-inline-size: 14rem;
@@ -223,7 +235,7 @@ const strings = {
       grid-row: 1;
       justify-items: start;
     }
-    .visual img {
+    .visual img, .board {
       max-inline-size: 9rem;
     }
     .glyph {
