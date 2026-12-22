@@ -1,6 +1,7 @@
 ---
 import { t, type MessageKey } from '@hwdojo/shared';
 import { SHURIKEN_SCREENS } from '../lib/arsenal.ts';
+import { splitTitle } from '../lib/covers.ts';
 
 const screens = SHURIKEN_SCREENS.map(({ id, src }) => ({
   id,
@@ -9,10 +10,11 @@ const screens = SHURIKEN_SCREENS.map(({ id, src }) => ({
   text: t(`shuriken.preview.${id}Text` as MessageKey),
   alt: t(`shuriken.ui.${id}Alt` as MessageKey),
 }));
+const [start, end] = splitTitle(t('shuriken.preview.title'));
 ---
 
 <section id="firmware" aria-labelledby="firmware-h">
-  <h2 id="firmware-h">{t('shuriken.preview.title')}</h2>
+  <h2 id="firmware-h" class="mag-heading">{start}<span>{end}</span></h2>
   <p class="intro">{t('shuriken.preview.intro')}</p>
   <fieldset>
     <legend class="visually-hidden">{t('shuriken.preview.choose')}</legend>
@@ -39,7 +41,7 @@ const screens = SHURIKEN_SCREENS.map(({ id, src }) => ({
             <span>{t('shuriken.preview.display')}</span>
           </div>
           <div class="caption">
-            <h3>{screen.name}</h3>
+            <h3 class="mag-heading">{screen.name}</h3>
             <p id={`screen-text-${screen.id}`}>{screen.text}</p>
           </div>
         </div>
@@ -49,18 +51,17 @@ const screens = SHURIKEN_SCREENS.map(({ id, src }) => ({
 </section>
 
 <style>
-  h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); line-height: 1.15; }
-  .intro { margin-top: .55rem; color: #c5bfb7; }
+  h2 { font-size: clamp(2.25rem, 4vw, 3.25rem); }
+  .intro { margin-top: .5rem; color: #d3cec6; }
   fieldset {
     min-width: 0;
     margin: 1.3rem 0 0;
     padding: 0;
     border: 1px solid var(--line);
     border-radius: var(--radius-l);
-    background: var(--surface);
+    background: #000;
   }
   .viewer {
-    --gold: #ebc254;
     --gap: clamp(.6rem, 1vw, 1rem);
     --pad: clamp(1.25rem, 2.6vw, 2.2rem);
     display: grid;
@@ -85,9 +86,7 @@ const screens = SHURIKEN_SCREENS.map(({ id, src }) => ({
     padding: 1.5rem 0;
     border-right: 1px solid var(--line);
     border-radius: var(--radius-l) 0 0 var(--radius-l);
-    background:
-      radial-gradient(circle, #ffffff10 1px, transparent 1.1px) center / 15px 15px,
-      radial-gradient(ellipse, #332c1b 0%, #151511 58%, #0a0a0a 86%);
+    background: radial-gradient(ellipse, color-mix(in srgb, var(--colour) 65%, #000), #000 76%);
   }
   .bezel {
     padding: .9rem;
@@ -105,12 +104,14 @@ const screens = SHURIKEN_SCREENS.map(({ id, src }) => ({
     image-rendering: pixelated;
   }
   .stage span {
+    padding: .2rem .5rem;
+    background: #000;
     font: 500 var(--text-xs) var(--font-mono);
     letter-spacing: .12em;
     color: #b9b0a1;
   }
   .caption { grid-area: 1 / 2 / 2 / -1; align-self: center; padding-block-end: .5rem; }
-  h3 { font-size: 1.6rem; line-height: 1.2; }
+  h3 { font-size: clamp(2.5rem, 4.4vw, 3.5rem); }
   .caption p { color: #cbc5bb; margin-top: .45rem; max-width: 58ch; }
   label {
     position: relative;
@@ -124,19 +125,18 @@ const screens = SHURIKEN_SCREENS.map(({ id, src }) => ({
     padding: .85rem .5rem;
     background: #0c0c0c;
     border: 1px solid #45413c;
-    border-radius: var(--radius-l);
+    border-radius: var(--radius-m);
     color: #d3cec6;
     font-size: var(--text-s);
     font-weight: 600;
     transition: background-color .15s, border-color .15s;
   }
   label img { border-radius: .15rem; }
-  label:hover { background: #211e18; border-color: #8a7e60; }
+  label:hover { border-color: var(--colour); }
   label:has(:checked) {
-    color: var(--gold);
-    background: #282317;
-    border-color: currentColor;
-    box-shadow: inset 0 -2px var(--gold);
+    color: #000;
+    background: var(--colour);
+    border-color: var(--colour);
   }
   label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
   @media (max-width: 62rem) {
@@ -154,7 +154,6 @@ const screens = SHURIKEN_SCREENS.map(({ id, src }) => ({
       gap: .65rem;
     }
     .caption { grid-area: 4 / 1 / 5 / -1; align-self: start; padding: .45rem 0 0; }
-    h3 { font-size: 1.35rem; }
     .caption p { font-size: var(--text-s); }
     label { padding: .6rem .25rem; gap: .4rem; }
     label img { width: 44px; height: 44px; }

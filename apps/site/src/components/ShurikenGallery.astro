@@ -74,10 +74,8 @@ const views = (['angle', 'front', 'back', 'backAngle', 'layout'] as const).map((
     height: 100%;
     padding: 1.05rem;
     gap: .6rem;
-    background:
-      linear-gradient(#ffffff08 1px, transparent 1px) center / 26px 26px,
-      linear-gradient(90deg,#ffffff08 1px, transparent 1px) center / 26px 26px,
-      radial-gradient(ellipse at 47% 45%,#454749 0%,#262829 42%,#151617 80%);
+    /* The board is black: light in the cover's colour behind it brings out its edge. */
+    background: radial-gradient(ellipse at 47% 47%, var(--colour) 0%, color-mix(in srgb, var(--colour) 72%, #000) 34%, #000 74%);
   }
   .stage {
     grid-area: stage;
@@ -87,15 +85,17 @@ const views = (['angle', 'front', 'back', 'backAngle', 'layout'] as const).map((
     min-height: clamp(13rem,64vw,20rem);
     isolation: isolate;
   }
-  .stage picture { inset: .3rem 0 1.7rem; position: absolute; }
+  .stage picture { inset: .3rem 0 2.1rem; position: absolute; }
   .stage img, .choices img { width: 100%; height: 100%; object-fit: contain; }
   .stage img { filter: drop-shadow(0 13px 10px #000b); }
   .caption {
     position: absolute;
     display: flex;
     gap: .85rem;
-    left: .15rem;
-    bottom: .1rem;
+    left: 0;
+    bottom: 0;
+    padding: .2rem .5rem;
+    background: #000;
     align-items: center;
     font-size: var(--text-s);
     font-weight: 500;
@@ -116,7 +116,7 @@ const views = (['angle', 'front', 'back', 'backAngle', 'layout'] as const).map((
     font: 550 var(--text-s) var(--font-system);
     cursor: pointer;
   }
-  button:hover { border-color: var(--accent); }
+  button:hover { border-color: var(--colour); }
   .choices {
     grid-area: thumbnails;
     display: flex;
@@ -124,7 +124,7 @@ const views = (['angle', 'front', 'back', 'backAngle', 'layout'] as const).map((
     justify-content: center;
   }
   .choices button { width: clamp(2.75rem,13vw,3.75rem); aspect-ratio: 1; padding: .38rem; background: #202224; }
-  .choices button[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: #393330; }
+  .choices button[aria-pressed=true] { border-color: var(--colour); box-shadow: inset 0 0 0 1px var(--colour); background: #3a3c3e; }
   [data-board-expand] { position: absolute; inset: .1rem .1rem auto auto; }
   .stage:has([data-board-expand]:not([hidden])) img { cursor: zoom-in; }
   noscript { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
@@ -155,11 +155,11 @@ const views = (['angle', 'front', 'back', 'backAngle', 'layout'] as const).map((
     .gallery {
       grid-template-areas: "stage thumbnails";
       grid-template-columns: minmax(0,1fr) auto;
-      min-height: clamp(23.75rem, 34vw, 27.75rem);
+      min-height: clamp(25rem, 42vw, 34rem);
       padding: 1.25rem;
     }
     .choices { flex-direction: column; gap: .6rem; }
-    .stage picture { inset: .35rem 0 1.85rem; }
+    .stage picture { inset: .35rem 0 2.1rem; }
   }
   @media (max-width: 23rem) {
     .gallery { padding: .75rem; }
