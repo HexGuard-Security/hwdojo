@@ -23,14 +23,14 @@ test.describe('the scope capture hero', () => {
     for (const text of ['Channel 1', 'TX, 3.3 V', 'UART 8N1', '115 200 baud']) await expect(page.getByText(text, { exact: true })).toBeVisible();
   });
 
-  test('comes before the headline and actions, followed by featured Labs, How it works, the Paths and the Bench', async ({ page }) => {
+  test('comes after the cover’s headline and actions, followed by featured Labs, How it works, the Paths and the Bench', async ({ page }) => {
     await page.goto('/');
     const captureBox = await page.getByRole('img', { name: /serial capture/ }).boundingBox();
     const h1Box = await page.getByRole('heading', { level: 1 }).boundingBox();
-    expect(captureBox!.y).toBeLessThan(h1Box!.y);
+    expect(captureBox!.y).toBeGreaterThan(h1Box!.y + h1Box!.height);
     const featuredBox = await page.locator('[data-featured-labs]').boundingBox();
     const howBox = await page.locator('#how-heading').boundingBox();
-    expect(featuredBox!.y).toBeGreaterThan(h1Box!.y);
+    expect(featuredBox!.y).toBeGreaterThan(captureBox!.y);
     expect(featuredBox!.y + featuredBox!.height).toBeLessThanOrEqual(howBox!.y);
     await expect(page.getByRole('link', { name: 'Try the First Lab' })).toHaveAttribute('href', '/labs/blink-serial');
     await expect(page.getByText('UART Console · Bench')).toHaveCount(0);
@@ -41,7 +41,7 @@ test.describe('the scope capture hero', () => {
   });
 });
 
-test('featured Labs show three distinct previews with one keyboard stop per Lab', async ({ page }) => {
+test('featured Labs show three distinct covers with one keyboard stop per Lab', async ({ page }) => {
   await page.goto('/');
   const section = page.locator('[data-featured-labs]');
   const cards = section.locator('a[data-featured-lab]');
@@ -61,11 +61,13 @@ test('featured Labs show three distinct previews with one keyboard stop per Lab'
     await expect(card.getByText(/\d+ min\b/)).toBeVisible();
     const art = card.locator('[data-lab-art]');
     await expect(art).toBeVisible();
-    // An SVG with a broken symbol reference can have a visible viewport but no drawing.
-    expect(await art.evaluate((root) => {
-      const svg = root instanceof SVGSVGElement ? root : root.querySelector('svg');
-      const box = svg?.getBBox();
-      return Boolean(root.closest('[inert]') && box && box.width > 0 && box.height > 0);
+    await art.scrollIntoViewIfNeeded();
+    // A cover's photo has loaded. Without one the board shows: an SVG with a broken symbol
+    // reference can have a visible viewport but no drawing.
+    await expect.poll(() => art.evaluate((root) => {
+      const photo = root.querySelector('img');
+      const box = root.querySelector('svg')?.getBBox();
+      return Boolean(root.closest('[inert]') && (photo ? photo.naturalWidth > 0 : box && box.width > 0 && box.height > 0));
     })).toBe(true);
   }
   await page.keyboard.press('Enter');
@@ -127,13 +129,13 @@ test('unknown URLs get the 404 page', async ({ page }) => {
 });
 
 test.describe('the hero carousel', () => {
-  test('sits beside the pitch on wide screens, and its controls move between slides', async ({ page }) => {
+  test('sits beside the scope capture on wide screens, and its controls move between slides', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     const carousel = page.getByRole('region', { name: 'What’s on hwdojo' });
-    const h1Box = await page.getByRole('heading', { level: 1 }).boundingBox();
+    const captureBox = await page.getByRole('img', { name: /serial capture/ }).boundingBox();
     const box = await carousel.boundingBox();
-    expect(box!.x).toBeGreaterThan(h1Box!.x + h1Box!.width - 1);
+    expect(box!.x).toBeGreaterThan(captureBox!.x + captureBox!.width - 1);
     await expect(carousel.getByRole('link', { name: 'Real firmware, running in your browser' })).toHaveAttribute('href', '/labs');
     await expect(carousel.getByRole('link', { name: /SHURIKEN/ })).toHaveCount(0);
     await carousel.getByRole('button', { name: 'Next slide' }).click();

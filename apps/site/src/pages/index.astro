@@ -11,19 +11,22 @@ import TopBar from '../components/TopBar.astro';
 import ScopeCapture from '../components/ScopeCapture.astro';
 import HeroCarousel, { type Slide } from '../components/HeroCarousel.astro';
 import { content, firstLab, labBySlug, listedArticles, listedTerms } from '../content.ts';
+import { labCover, pagePhoto, pathCover, splitTitle } from '../lib/covers.ts';
 import { siteSearch } from '../lib/site-search.ts';
 import { ORIGIN, organization } from '../lib/seo.ts';
 import { formatMoney, t, type MessageKey } from '@hwdojo/shared';
 import ArticleCard from '../components/ArticleCard.astro';
 import Icon from '../components/Icon.astro';
+import PageCover from '../components/PageCover.astro';
 import PathCard from '../components/PathCard.astro';
+import PhotoCredits from '../components/PhotoCredits.astro';
 import { ARSENAL_URL, SHURIKEN_RENDERS, SHURIKEN_URL } from '../lib/arsenal.ts';
-import '../styles/lists.css';
 
 const search = siteSearch('home');
-const catalogue = content.catalogue.filter((l) => l.paths.length > 0);
 const latest = listedArticles().slice(0, 3);
-const paths = catalogue.flatMap((l) => l.paths).filter((p) => p.status === 'published');
+// Numbered as on the Paths page.
+const numbered = content.catalogue.flatMap((l) => l.paths).map((path, i) => ({ path, number: i + 1 })).filter(({ path }) => path.status === 'published');
+const paths = numbered.map(({ path }) => path);
 const lessonCount = content.lessons.filter((l) => l.status === 'published').length;
 const labCount = content.labs.filter((l) => l.status === 'published').length;
 // Keep both free starting points, then one short Pass lab with a different device.
@@ -45,22 +48,24 @@ const steps = [
 ] as const;
 const hasGlossary = listedTerms().length > 0;
 const shuriken = SHURIKEN_RENDERS.angle;
-const slide = (id: string, href: string, extra: Partial<Slide>, vars: Record<string, string | number> = {}): Slide => ({
+const slide = (id: string, href: string, photo: string, vars: Record<string, string | number> = {}): Slide => ({
   id,
   href,
+  photo: pagePhoto(photo),
   eyebrow: t(`landing.slide.${id}.eyebrow` as MessageKey),
   title: t(`landing.slide.${id}.title` as MessageKey),
   text: t(`landing.slide.${id}.text` as MessageKey, vars),
   cta: t(`landing.slide.${id}.cta` as MessageKey),
-  ...extra,
 });
 const slides: Slide[] = [
-  slide('bench', '/labs', { board: consoleLab?.board.id ?? 'arduino-uno' }),
-  slide('paths', '/paths', { icon: 'paths' }, { paths: paths.length, lessons: lessonCount }),
-  slide('labs', '/labs', { board: passLab?.board.id ?? 'arduino-uno' }, { labs: labCount }),
-  ...(firstPath ? [slide('cert', firstPath.url, { icon: 'prove', tone: 'brand' })] : []),
-  slide('pass', '/pricing', { icon: 'read' }, { amount: fromMonthly }),
+  slide('bench', '/labs', 'my-dojo'),
+  slide('paths', '/paths', 'paths', { paths: paths.length, lessons: lessonCount }),
+  slide('labs', '/labs', 'labs', { labs: labCount }),
+  ...(firstPath ? [slide('cert', firstPath.url, 'arsenal')] : []),
+  slide('pass', '/pricing', 'pricing', { amount: fromMonthly }),
 ];
+const shownPaths = numbered.slice(0, 6);
+const credits = [...slides.map((s) => s.photo), ...featured.map(labCover), ...shownPaths.map(({ path }) => pathCover(path))];
 ---
 
 <Base
@@ -72,15 +77,9 @@ const slides: Slide[] = [
   <div class="shell">
   <TopBar />
 
-  <main id="main-content" tabindex="-1">
-    <section class="hero" aria-labelledby="hero-heading">
-      <div class="workbench">
-        <LabArtwork home devices={featured.map(({ board }) => board.id)} />
-        <ScopeCapture />
-      </div>
-      <div class="pitch">
-        <h1 id="hero-heading">{t('landing.heading')}</h1>
-        <p class="lede muted">{t('landing.lede')}</p>
+  <main id="main-content" tabindex="-1" data-colour="cyan">
+    <div class="front">
+      <PageCover title={t('landing.heading')} line={t('landing.lede')} tag={t('landing.bench')} photo={pagePhoto('home')} focus="50% 60%">
         <div class="ctas">
           <a class="button primary" data-home-lab href={firstLab?.url ?? '/labs'}>{t(firstLab ? 'landing.ctaLab' : 'landing.slide.labs.cta')}</a>
           <a class="button" href="/paths">{t('landing.ctaPaths')}</a>
@@ -92,14 +91,18 @@ const slides: Slide[] = [
           <li>{t('landing.stat.labs', { count: labCount })}</li>
           <li>{t('landing.stat.install')}</li>
         </ul>
+      </PageCover>
+      <div class="workbench">
+        <LabArtwork home devices={featured.map(({ board }) => board.id)} />
+        <ScopeCapture />
       </div>
       <HeroCarousel slides={slides} />
-    </section>
+    </div>
 
     {featured.length > 0 && (
       <section class="band" aria-labelledby="featured-heading" data-featured-labs>
         <div class="section-head">
-          <h2 id="featured-heading" class="section-title">{t('landing.featuredLabs')}</h2>
+          <h2 id="featured-heading" class="mag-heading">{splitTitle(t('landing.featuredLabs')).map((part, i) => i ? <span>{part}</span> : part)}</h2>
           <a class="all-labs" href="/labs">{t('landing.allLabs', { count: labCount })} <Icon name="arrow" size={19} /></a>
         </div>
         <FeaturedLabs labs={featured} />
@@ -109,14 +112,12 @@ const slides: Slide[] = [
     <MagazineFeature />
 
     <section class="band" aria-labelledby="how-heading">
-      <h2 id="how-heading" class="section-title">{t('landing.how')}</h2>
+      <h2 id="how-heading" class="mag-heading">{splitTitle(t('landing.how')).map((part, i) => i ? <span>{part}</span> : part)}</h2>
       <ol class="steps">
         {
           steps.map((s, i) => (
             <li class="step">
-              <span class="step-icon">
-                <Icon name={s.icon} size={22} />
-              </span>
+              <Icon name={s.icon} size={32} />
               <h3>
                 <span class="step-number">{i + 1}</span> {t(s.title)}
               </h3>
@@ -127,20 +128,20 @@ const slides: Slide[] = [
       </ol>
     </section>
 
-    <section class="arsenal" aria-labelledby="arsenal-heading">
+    <section class="arsenal" data-colour="pink" aria-labelledby="arsenal-heading">
       <picture class="arsenal-image">
         <source type="image/avif" srcset={shuriken.avif} sizes="(min-width: 56rem) 26rem, 100vw" />
         <source type="image/webp" srcset={shuriken.webp} sizes="(min-width: 56rem) 26rem, 100vw" />
         <img src={shuriken.src} width={shuriken.width} height={shuriken.height} alt={t('shuriken.img.angle')} loading="lazy" decoding="async" />
       </picture>
       <div class="arsenal-text">
-        <p class="eyebrow">{t('arsenal.home.eyebrow')}</p>
-        <h2 id="arsenal-heading">{t('arsenal.home.title')}</h2>
+        <p class="mag-tag">{t('arsenal.home.eyebrow')}</p>
+        <h2 id="arsenal-heading" class="mag-title">{splitTitle(t('arsenal.home.title'), 'the first tool in our Arsenal').map((part, i) => i ? <span>{part}</span> : part)}</h2>
         <p class="arsenal-lede">{t('arsenal.home.text')}</p>
         <p class="arsenal-bands">{t('shuriken.bands')}</p>
         <div class="ctas">
           <a class="button primary" href={SHURIKEN_URL}>{t('arsenal.home.cta')}</a>
-          <a class="button arsenal-secondary" href={ARSENAL_URL}>{t('arsenal.home.all')}</a>
+          <a class="button" href={ARSENAL_URL}>{t('arsenal.home.all')}</a>
         </div>
       </div>
     </section>
@@ -149,12 +150,12 @@ const slides: Slide[] = [
       paths.length > 0 && (
         <section class="band" aria-labelledby="paths-heading">
           <div class="section-head">
-            <h2 id="paths-heading" class="section-title">{t('landing.paths')}</h2>
+            <h2 id="paths-heading" class="mag-heading">{splitTitle(t('landing.paths')).map((part, i) => i ? <span>{part}</span> : part)}</h2>
             <a href="/paths">{t('landing.allPaths')}</a>
           </div>
           <div class="grid">
-            {paths.slice(0, 6).map((p) => (
-              <PathCard path={p} headingLevel="h3" />
+            {shownPaths.map(({ path, number }) => (
+              <PathCard path={path} number={number} headingLevel="h3" />
             ))}
           </div>
         </section>
@@ -162,15 +163,15 @@ const slides: Slide[] = [
     }
 
     <section class="band" aria-labelledby="bench-heading">
-      <h2 id="bench-heading" class="section-title">{t('landing.bench')}</h2>
+      <h2 id="bench-heading" class="mag-heading">{splitTitle(t('landing.bench')).map((part, i) => i ? <span>{part}</span> : part)}</h2>
       <p class="muted section-lede">{t('landing.benchLede')}</p>
       <HomeTools />
     </section>
 
-    <section class="cert" aria-labelledby="cert-heading">
+    <section class="cert" data-colour="lime" aria-labelledby="cert-heading">
       <div>
-        <p class="level-badge">{t('landing.cert')}</p>
-        <h2 id="cert-heading">{t('landing.certTitle')}</h2>
+        <p class="mag-tag small">{t('landing.cert')}</p>
+        <h2 id="cert-heading" class="mag-title">{splitTitle(t('landing.certTitle')).map((part, i) => i ? <span>{part}</span> : part)}</h2>
         <p class="muted">{t('landing.certText')}</p>
       </div>
       {firstPath && <a class="button primary" href={firstPath.url}>{t('landing.certCta')}</a>}
@@ -180,7 +181,7 @@ const slides: Slide[] = [
       latest.length > 0 && (
         <section class="band" aria-labelledby="articles-heading">
           <div class="section-head">
-            <h2 id="articles-heading" class="section-title">{t('landing.articles')}</h2>
+            <h2 id="articles-heading" class="mag-heading">{splitTitle(t('landing.articles')).map((part, i) => i ? <span>{part}</span> : part)}</h2>
             <span class="links">
               <a href="/articles">{t('landing.allArticles')}</a>
               {hasGlossary && <a href="/glossary">{t('landing.glossary')}</a>}
@@ -197,7 +198,7 @@ const slides: Slide[] = [
 
     <section class="price" aria-labelledby="price-heading">
       <div>
-        <h2 id="price-heading">{t('landing.priceTitle')}</h2>
+        <h2 id="price-heading" class="mag-title">{splitTitle(t('landing.priceTitle'), 'Get a Pass when you want more.').map((part, i) => i ? <span>{part}</span> : part)}</h2>
         <p class="muted">{t('landing.priceText', { amount: fromMonthly })}</p>
       </div>
       <div class="ctas">
@@ -205,6 +206,8 @@ const slides: Slide[] = [
         <a class="button" href="/pricing">{t('landing.priceCta')}</a>
       </div>
     </section>
+
+    <PhotoCredits covers={credits} />
   </main>
 
   <Footer />
@@ -230,14 +233,17 @@ const slides: Slide[] = [
   main:focus {
     outline: none;
   }
-  .hero {
+  .front {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 2.5rem;
-    padding-block: 2rem 0;
+    gap: 1.25rem;
+    padding-block-start: 1.25rem;
+  }
+  /* On the narrowest phones the photo's credit goes under the label, not over it. */
+  @media (max-width: 23rem) {
+    .front :global(.credit) { top: 2.75rem; }
   }
   .workbench {
-    grid-column: 1 / -1;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
     align-items: center;
@@ -247,7 +253,7 @@ const slides: Slide[] = [
     background:
       linear-gradient(#ffffff0a 1px, transparent 1px) center / 22px 22px,
       linear-gradient(90deg, #ffffff0a 1px, transparent 1px) center / 22px 22px,
-      radial-gradient(ellipse at 73% 46%, #2b3033, #0d0f11 78%);
+      radial-gradient(ellipse at 60% 40%, #1c2022, #000 75%);
   }
   .workbench :global(.scope) {
     grid-area: 1 / 1;
@@ -255,15 +261,6 @@ const slides: Slide[] = [
     margin: 1.25rem 0 1.25rem 1.25rem;
     --capture-height: clamp(5rem, 9vw, 8rem);
   }
-  .all-labs {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    color: var(--accent);
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .all-labs:hover { text-decoration: underline; }
   @media (max-width: 58rem) {
     .workbench :global(.readouts) {
       justify-content: space-between;
@@ -272,42 +269,24 @@ const slides: Slide[] = [
       font-size: var(--text-xs);
     }
   }
+  /* On phones, and beside the carousel on wide screens, the capture goes under the board. */
+  @media (max-width: 48rem), (min-width: 64rem) {
+    .workbench { grid-template-columns: minmax(0, 1fr); }
+    .workbench :global(.scene) { max-inline-size: 34rem; margin-inline: auto; }
+    .workbench :global(.scope) { grid-area: auto; margin: 0 1.25rem 1.25rem; }
+  }
   @media (max-width: 48rem) {
     main { gap: 2.5rem; }
-    .hero { gap: 1.5rem; padding-block-start: 1rem; }
-    .workbench { grid-template-columns: minmax(0,1fr); }
-    .workbench :global(.scene) { max-width: 28rem; margin-inline: auto; }
+    .front { gap: 0.875rem; padding-block-start: 0.875rem; }
     .workbench :global(.scope) {
-      grid-area: auto;
       margin: 0 0.625rem 0.625rem;
       padding: 0.625rem;
       --capture-height: 3.25rem;
     }
   }
   @media (min-width: 64rem) {
-    .hero {
-      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-      gap: 2.5rem 3rem;
-      align-items: center;
-    }
-  }
-  .pitch {
-    display: grid;
-    gap: 1.25rem;
-    max-inline-size: 48rem;
-  }
-  h1 {
-    font-size: clamp(2.75rem, 7vw, 4.75rem);
-    line-height: 0.98;
-  }
-  .lede {
-    font-size: 1.1875rem;
-    max-inline-size: 40rem;
-  }
-  @media (max-width: 32rem) {
-    h1 { font-size: clamp(2rem, 9.25vw, 2.75rem); }
-    .pitch { gap: 1rem; }
-    .lede { font-size: var(--text-m); }
+    .front { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .front > :global(.page-cover) { grid-column: 1 / -1; }
   }
   .ctas {
     display: flex;
@@ -317,18 +296,24 @@ const slides: Slide[] = [
   .stats {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.375rem 1.5rem;
     margin: 0.25rem 0 0;
     padding: 0;
+    overflow-x: clip;
     list-style: none;
-  }
-  .stats li {
-    padding: 0.25rem 0.75rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--surface);
+    color: #fff;
     font-size: var(--text-s);
     font-weight: 600;
+  }
+  /* A rule before each fact; at the start of a line it falls outside the list and is clipped. */
+  .stats li {
+    position: relative;
+  }
+  .stats li::before {
+    content: '';
+    position: absolute;
+    inset: 0.125rem auto 0.125rem -0.75rem;
+    border-inline-start: 1px solid #ffffff55;
   }
   .band {
     display: grid;
@@ -345,9 +330,16 @@ const slides: Slide[] = [
     display: flex;
     gap: 1rem;
   }
-  .section-title {
-    font-size: clamp(1.5rem, 3vw, 2rem);
-    letter-spacing: -0.015em;
+  .section-head a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--colour);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .section-head a:hover {
+    text-decoration: underline;
   }
   .section-lede {
     margin-block-start: -0.5rem;
@@ -356,62 +348,55 @@ const slides: Slide[] = [
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-    gap: 1rem;
+    gap: 1.25rem;
   }
   /* How it works: a real sequence, so it is numbered. */
   .steps {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-    gap: 1rem;
+    gap: 1.25rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
   .step {
+    position: relative;
     display: grid;
     align-content: start;
-    gap: 0.625rem;
-    padding: 1.5rem;
+    gap: 0.75rem;
+    padding: 1.25rem;
     border: 1px solid var(--line);
-    border-radius: var(--radius-l);
-    background: var(--surface);
+    border-block-start: 3px solid var(--colour);
+    background: #000;
   }
-  .step-icon {
-    display: grid;
-    place-items: center;
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
-    border-radius: var(--radius-l);
-    background: var(--tint);
-    color: var(--accent);
+  .step > :global(svg) {
+    position: absolute;
+    inset: 1.25rem 1.25rem auto auto;
+    color: var(--colour);
   }
   .step h3 {
     display: flex;
     align-items: baseline;
-    gap: 0.5rem;
-    font-size: var(--text-l);
+    gap: 0.75rem;
+    color: #fff;
+    font: 800 2.5rem / 1 var(--font-display);
+    text-transform: uppercase;
   }
   .step-number {
-    color: var(--accent);
-    font-variant-numeric: tabular-nums;
+    color: var(--colour);
+    font-size: 4.5rem;
+    line-height: 0.8;
   }
   .step p {
     font-size: var(--text-m);
   }
-  /* The Arsenal: dark in either appearance, to sit with the board renders (on black). */
   .arsenal {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     overflow: hidden;
+    border: 1px solid var(--line);
     border-radius: var(--radius-l);
     background: #000;
-    color: var(--bone);
-  }
-  @media (min-width: 56rem) {
-    .arsenal {
-      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-      align-items: center;
-    }
   }
   .arsenal-image {
     display: grid;
@@ -419,6 +404,10 @@ const slides: Slide[] = [
     padding: clamp(1.25rem, 4vw, 2.5rem) clamp(1.25rem, 4vw, 2.5rem) 0;
   }
   @media (min-width: 56rem) {
+    .arsenal {
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      align-items: center;
+    }
     .arsenal-image {
       padding-block-end: clamp(1.25rem, 4vw, 2.5rem);
     }
@@ -431,47 +420,22 @@ const slides: Slide[] = [
   .arsenal-text {
     display: grid;
     gap: 0.875rem;
-    padding: clamp(1.5rem, 4vw, 3rem);
-  }
-  .eyebrow {
-    color: var(--signal);
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-    font-weight: 500;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
+    padding: clamp(1.25rem, 4vw, 3rem);
   }
   .arsenal h2 {
-    font-family: var(--font-display);
-    font-size: clamp(2rem, 4.2vw, 3rem);
-    font-stretch: 75%;
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: 0.005em;
-    text-transform: uppercase;
+    font-size: clamp(2.5rem, 4.6vw, 3.75rem);
   }
   .arsenal-lede {
-    color: #cfc9bf;
-    font-size: var(--text-m);
+    color: #d7d3cb;
     max-inline-size: 36rem;
   }
   .arsenal-bands {
-    color: #a39c90;
+    color: var(--muted);
     font-size: var(--text-s);
     font-weight: 600;
   }
   .arsenal .ctas {
     margin-block-start: 0.5rem;
-  }
-  .arsenal .button.primary {
-    background: var(--signal);
-    border-color: var(--signal);
-    color: var(--ink);
-  }
-  .arsenal-secondary {
-    background: transparent;
-    border-color: #4d4840;
-    color: var(--bone);
   }
   .cert,
   .price {
@@ -480,31 +444,19 @@ const slides: Slide[] = [
     align-items: center;
     justify-content: space-between;
     gap: 1.25rem 2rem;
-    padding: clamp(1.5rem, 4vw, 2.5rem);
-    border-radius: var(--radius-l);
-  }
-  .cert {
-    border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
-    background: linear-gradient(135deg, var(--tint), var(--surface));
+    padding: clamp(1.25rem, 4vw, 2.5rem);
+    border: 1px solid var(--line);
+    border-block-start: 3px solid var(--colour);
+    background: #000;
   }
   .cert > div,
   .price > div:first-child {
     display: grid;
-    gap: 0.5rem;
+    gap: 0.75rem;
     max-inline-size: 44rem;
   }
   .cert h2,
   .price h2 {
-    font-size: clamp(1.375rem, 2.6vw, 1.75rem);
-    letter-spacing: -0.01em;
-  }
-  .price {
-    border: 1px solid var(--line);
-    background: var(--surface);
-  }
-  @media (min-width: 64rem) {
-    h1 {
-      font-size: clamp(2.25rem, 3.7vw, 3.25rem);
-    }
+    font-size: clamp(2.25rem, 4vw, 3.25rem);
   }
 </style>
