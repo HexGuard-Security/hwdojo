@@ -1,32 +1,10 @@
 ---
-import { BOARDS } from '@hwdojo/bench';
-import BoardCam from './bench/BoardCam.astro';
-import BoardDoor from './bench/BoardDoor.astro';
-import BoardDoorLock from './bench/BoardDoorLock.astro';
-import BoardKeypad from './bench/BoardKeypad.astro';
-import BoardNode from './bench/BoardNode.astro';
-import BoardPlug from './bench/BoardPlug.astro';
-import BoardRouter from './bench/BoardRouter.astro';
-import BoardSecureGate from './bench/BoardSecureGate.astro';
-import BoardThermostat from './bench/BoardThermostat.astro';
-import BoardUno from './bench/BoardUno.astro';
+import BoardModel from './BoardModel.astro';
 import Instrument from './bench/Instrument.astro';
 
 interface Props {
   devices: string[];
 }
-const previews: Record<string, typeof BoardUno> = {
-  'arduino-uno': BoardUno,
-  'hwdojo-cam': BoardCam,
-  'hwdojo-door': BoardDoor,
-  'hwdojo-doorlock': BoardDoorLock,
-  'hwdojo-keypad': BoardKeypad,
-  'hwdojo-node': BoardNode,
-  'hwdojo-plug': BoardPlug,
-  'hwdojo-router': BoardRouter,
-  'hwdojo-securegate': BoardSecureGate,
-  'hwdojo-thermostat': BoardThermostat,
-};
 const devices = new Set(['arduino-uno', ...Astro.props.devices]);
 ---
 
@@ -34,14 +12,11 @@ const devices = new Set(['arduino-uno', ...Astro.props.devices]);
 <div class="scene" aria-hidden="true" inert>
   <svg viewBox="0 0 680 288" focusable="false">
     <defs>
-      {Array.from(devices, (id) => {
-        const Board = previews[id];
-        return Board && (
-          <symbol id={`preview-${id}`}>
-            <Board pads={BOARDS[id]!.pads} />
-          </symbol>
-        );
-      })}
+      {Array.from(devices, (id) => (
+        <symbol id={`preview-${id}`}>
+          <BoardModel id={id} />
+        </symbol>
+      ))}
       <linearGradient id="usb-grip" x2="0" y2="1">
         <stop stop-color="#121619" /><stop offset=".25" stop-color="#464a51" />
         <stop offset=".82" stop-color="#171c20" /><stop offset="1" stop-color="#09090a" />

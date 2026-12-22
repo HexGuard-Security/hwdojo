@@ -1,0 +1,34 @@
+---
+/** Single source for the inert board previews on the catalog and Lab pages. */
+import { BOARDS } from '@hwdojo/bench';
+import BoardCam from './bench/BoardCam.astro';
+import BoardDoor from './bench/BoardDoor.astro';
+import BoardDoorLock from './bench/BoardDoorLock.astro';
+import BoardKeypad from './bench/BoardKeypad.astro';
+import BoardNode from './bench/BoardNode.astro';
+import BoardPlug from './bench/BoardPlug.astro';
+import BoardRouter from './bench/BoardRouter.astro';
+import BoardSecureGate from './bench/BoardSecureGate.astro';
+import BoardThermostat from './bench/BoardThermostat.astro';
+import BoardUno from './bench/BoardUno.astro';
+
+interface Props {
+  id: string;
+}
+const previews: Record<string, typeof BoardUno> = {
+  'arduino-uno': BoardUno,
+  'hwdojo-cam': BoardCam,
+  'hwdojo-door': BoardDoor,
+  'hwdojo-doorlock': BoardDoorLock,
+  'hwdojo-keypad': BoardKeypad,
+  'hwdojo-node': BoardNode,
+  'hwdojo-plug': BoardPlug,
+  'hwdojo-router': BoardRouter,
+  'hwdojo-securegate': BoardSecureGate,
+  'hwdojo-thermostat': BoardThermostat,
+};
+const Board = previews[Astro.props.id];
+const board = BOARDS[Astro.props.id];
+---
+
+{Board && board && <Board pads={board.pads} />}
