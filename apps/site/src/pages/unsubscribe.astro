@@ -4,12 +4,16 @@
  * It offers Resubscribe. A forged or altered link is refused. Never indexed.
  */
 import { t } from '@hwdojo/shared';
+import PageCover from '../components/PageCover.astro';
 import AppLayout from '../layouts/AppLayout.astro';
+import { pagePhoto } from '../lib/covers.ts';
+import '../styles/slim-cover.css';
+
 const strings = Object.fromEntries((['unsubscribe.working', 'unsubscribe.done', 'unsubscribe.resubscribed', 'unsubscribe.bad'] as const).map((k) => [k, t(k)]));
 ---
 
 <AppLayout title={`${t('unsubscribe.title')} · hwdojo`} crumbs={[{ label: t('unsubscribe.title') }]} noindex>
-  <h1 class="large-title">{t('unsubscribe.title')}</h1>
+  <PageCover title={t('unsubscribe.title')} photo={pagePhoto('goodbye')} size="slim" />
   <section class="card" aria-live="polite">
     <p data-unsub-status>{t('unsubscribe.working')}</p>
     <button class="button" type="button" data-resubscribe hidden>{t('unsubscribe.resubscribe')}</button>

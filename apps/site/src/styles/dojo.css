@@ -5,16 +5,13 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.dojo-state { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; min-height: 10rem; }
+.dojo-state { display: flex; flex-wrap: wrap; place-content: center; align-items: center; gap: 1rem; min-height: 26rem; padding: var(--pad); border: 1px solid var(--line); border-radius: var(--radius-l); background: #000; }
 .dojo-body, .dojo-split { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); }
 .dojo-body[data-checking] { visibility: hidden; }
 .dojo-split { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
-.dojo-split.top { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
-.dojo-heading, .dojo-row, .dojo-profile { display: flex; align-items: center; gap: .625rem; }
-.dojo-heading, .dojo-row { justify-content: space-between; }
-.dojo-row { flex-wrap: wrap; }
-.dojo-heading h1 { font-size: clamp(2rem, 4vw, 3.625rem); margin-top: .25rem; }
-.dojo-label { color: var(--accent); font: 600 var(--text-xs)/1.4 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; }
+.dojo-row, .dojo-profile { display: flex; align-items: center; gap: .625rem; }
+.dojo-row { flex-wrap: wrap; justify-content: space-between; }
+.dojo-label { color: var(--colour); font: 600 var(--text-xs)/1.4 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; }
 .dojo-profile a {
   text-decoration: none;
   display: grid;
@@ -29,41 +26,51 @@
   padding-inline: .875rem;
 }
 .dojo-profile .profile-link { padding: 0; width: 2.75rem; }
-.dojo-profile a:hover, .dojo .picks select:hover { border-color: var(--accent); color: var(--fg); }
+.dojo-profile a:hover, .dojo .picks select:hover { border-color: var(--colour); color: var(--fg); }
 .dojo-panel { min-width: 0; background: var(--surface); padding: var(--pad); border: 1px solid var(--line); border-radius: var(--radius-l); }
-.dojo-panel h2 { font-size: 1.4rem; line-height: 1.2; }
-.dojo-panel a { text-decoration: none; }
-.dojo-panel a:not(.button):hover { text-decoration: underline; text-underline-offset: .2em; }
+:is(.dojo-panel, .dojo .lead) a { text-decoration: none; }
+:is(.dojo-panel, .dojo .lead) a:not(.button):hover { text-decoration: underline; text-underline-offset: .2em; }
 .dojo-note { color: var(--soft); font-size: var(--text-s); line-height: 1.45; }
-.dojo-panel h2 + .dojo-note, .dojo-row + div > .dojo-note { margin-top: .375rem; }
-.dojo-panel .button:hover { filter: brightness(1.1); }
+.dojo-panel h2 + .dojo-note, .dojo-row + .dojo-note, .dojo-row + div > .dojo-note { margin-top: .375rem; }
+:is(.dojo-panel, .dojo .lead) .button:hover { filter: brightness(1.1); }
 
-/* Continue a single activity. The progress bar belongs to its path. */
-.dojo .lead {
+/* The learner's own cover: the welcome, then the one activity to continue. */
+.dojo-cover {
   position: relative;
   isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 0;
   overflow: hidden;
-  background: linear-gradient(120deg, #1e1916, #100f0e 85%);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: #000;
 }
-.dojo .lead .chip { z-index: -1; bottom: 2.5rem; }
-.dojo .lead-copy { padding: var(--pad); margin-block: auto; }
-.dojo .lead h2 {
-  width: 64%;
-  font: 750 clamp(1.7rem, 2.9vw, 2.65rem)/1.06 var(--font-display);
-  font-stretch: 79%;
-  margin-block: .625rem .8rem;
+.dojo-cover > img { position: absolute; z-index: -2; inset: 0 0 auto; width: 100%; height: 26rem; object-fit: cover; }
+.dojo-cover::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, #000a, #0000), linear-gradient(#0000 2rem, #000a 6rem, #000 22rem);
 }
+.dojo-heading .mag-title { padding: 5.5rem var(--pad) 0; white-space: pre-line; color: var(--colour); }
+.dojo-heading .mag-title::first-line { color: #fff; }
+@media (max-width: 47.99rem) { .dojo-heading .mag-title { font-size: clamp(2.5rem, 12vw, 2.75rem); } }
+.dojo-profile { position: absolute; top: .75rem; right: .75rem; }
+.dojo-cover .credit { position: absolute; right: .75rem; top: 4rem; padding: .25rem .375rem; background: #000a; color: #d6d1c8; font-size: var(--text-xs); text-decoration: none; }
+.dojo-cover .credit:hover { text-decoration: underline; }
+@media (min-width: 48rem) {
+  .dojo-cover > img { left: 34%; width: 66%; height: 100%; }
+  .dojo-cover::before { background: linear-gradient(90deg, #000 34%, #000b 52%, #0000 80%), linear-gradient(#0000 60%, #000c); }
+}
+/* The progress bar belongs to the activity's path. */
+.dojo .lead-copy { max-width: 42rem; padding: 1.5rem var(--pad) var(--pad); }
+.dojo .lead h2 { margin-block: .5rem .625rem; }
 .dojo .lead-meta { color: var(--soft); display: flex; align-items: center; gap: .75rem; font-size: var(--text-s); }
 .dojo .lead-meta span + span { padding-inline-start: .75rem; border-inline-start: 1px solid #64594f; line-height: 1; }
 .dojo .lead-links { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem 1.125rem; margin-top: 1.4rem; }
 .dojo .lead-links a + a, .dojo .lead .track { font-size: var(--text-s); }
 .dojo .lead-links a + a { padding-block: .55rem; }
 .dojo .lead .track {
-  background: #121110ef;
+  background: #000c;
   border-top: 1px solid var(--line);
   color: var(--soft);
   padding: 1rem var(--pad) 1.25rem;
@@ -72,14 +79,15 @@
 .dojo .lead .track span, .dojo [data-area] strong { font: 500 var(--text-xs)/1.2 var(--font-mono); white-space: nowrap; }
 .dojo progress { width: 100%; display: block; margin-top: .5rem; height: .375rem; border: 0; appearance: none; background: #35312d; border-radius: .375rem; overflow: hidden; }
 .dojo progress::-webkit-progress-bar { background: #35312d; }
-.dojo progress::-webkit-progress-value { background: var(--accent); }
-.dojo progress::-moz-progress-bar { background: var(--accent); }
-.dojo .chh { display: grid; gap: 1rem; align-content: space-between; }
-.dojo .chh-middle { display: grid; grid-template-columns: 27% 1fr; align-items: center; gap: 1rem; }
+.dojo progress::-webkit-progress-value { background: var(--colour); }
+.dojo progress::-moz-progress-bar { background: var(--colour); }
+.dojo .chh { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 1rem 2rem; }
+.dojo .chh h2, .dojo .chh > .dojo-note { grid-column: 1 / -1; }
+.dojo .chh-middle { display: grid; grid-template-columns: 6.5rem 1fr; align-items: center; gap: 1.125rem; }
 .dojo .score { display: grid; place-items: center; }
 .dojo .score > * { grid-area: 1/1; }
 .dojo .score svg { display: block; width: 100%; }
-.dojo .score strong { font: 800 clamp(1.4rem, 2.25vw, 2rem)/1 var(--font-display); font-stretch: 75%; }
+.dojo .score strong { font: 800 2rem/1 var(--font-display); }
 .dojo .chh-middle p:first-child { font-weight: 650; line-height: 1.25; font-size: 1.15rem; margin-bottom: .25rem; }
 .dojo .chh dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; }
 .dojo .chh dl > div { display: flex; flex-direction: column-reverse; gap: .1rem; }
@@ -92,11 +100,11 @@
 .dojo .skill-view { display: grid; grid-template-columns: minmax(0, .95fr) minmax(12rem, 1fr); align-items: center; gap: 1rem; margin: 1.1rem auto; }
 .dojo .radar { display: block; margin: auto; width: 100%; max-width: 14rem; overflow: visible; }
 .dojo .grid-ring, .dojo .radar path { fill: #ffffff04; stroke: #4a4845; }
-.dojo .radar-result { fill: #ff5a1f54; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.dojo .radar-result { fill: color-mix(in srgb, var(--colour) 33%, transparent); stroke: var(--colour); stroke-width: 2; stroke-linejoin: round; }
 .dojo .radar circle { fill: #302d29; }
 .dojo .radar text { fill: var(--fg); font: 500 .8rem/1 var(--font-mono); }
-.dojo .radar .selected circle, .dojo [aria-pressed="true"][data-area] span { fill: var(--accent); background: var(--accent); color: var(--accent-fg); }
-.dojo .radar .selected text { fill: var(--accent-fg); }
+.dojo .radar .selected circle, .dojo [aria-pressed="true"][data-area] span { fill: var(--colour); background: var(--colour); color: #000; }
+.dojo .radar .selected text { fill: #000; }
 .dojo [data-area] {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -125,8 +133,8 @@
 }
 .dojo [data-area] strong { color: var(--soft); }
 .dojo [data-area]:disabled { color: var(--muted); cursor: default; }
-.dojo [data-area]:enabled:hover { border-color: #685444; }
-.dojo [data-area][aria-pressed="true"] { background: #332119; }
+.dojo [data-area]:enabled:hover { border-color: var(--colour); }
+.dojo [data-area][aria-pressed="true"] { background: color-mix(in srgb, var(--colour) 14%, transparent); }
 .dojo .skill-more { padding-top: .85rem; border-top: 1px solid var(--line); font-size: var(--text-s); }
 .dojo .skill-more a, .dojo .challenge a, .dojo .shelf .dojo-row a {
   display: inline-flex;
@@ -135,7 +143,7 @@
   min-height: 1.6rem;
   font-size: var(--text-s);
   font-weight: 600;
-  color: var(--accent);
+  color: var(--colour);
 }
 .dojo-panel a > svg { flex: none; }
 
@@ -151,7 +159,7 @@
   cursor: pointer;
 }
 .dojo .picks [data-empty] { font-size: var(--text-s); padding-block: 1.75rem; }
-.dojo .picks [data-empty] a, .dojo [data-empty-shelf] a { color: var(--accent); }
+.dojo .picks [data-empty] a, .dojo [data-empty-shelf] a { color: var(--colour); }
 .dojo-panel [role="list"] { list-style: none; padding: 0; margin: 1rem 0 0; }
 .dojo-panel [role="list"] li { border-top: 1px solid var(--line); }
 .dojo-panel .pick, .dojo [data-earned] li {
@@ -164,8 +172,8 @@
 }
 .dojo-panel .pick strong { display: block; font-size: var(--text-m); font-weight: 620; line-height: 1.26; }
 .dojo-panel .pick small { display: block; margin-top: .2rem; font-size: var(--text-xs); color: var(--soft); }
-.dojo-panel .pick:hover { color: var(--accent); }
-.dojo-panel .pick-icon { width: 2.75rem; height: 2.75rem; border-radius: var(--radius-m); display: grid; place-items: center; background: #28231e; color: #ff915f; }
+.dojo-panel .pick:hover { color: var(--colour); }
+.dojo-panel .pick-icon { width: 2.75rem; height: 2.75rem; border-radius: var(--radius-m); display: grid; place-items: center; background: #1d1c1b; color: var(--colour); }
 .dojo .picks [data-kind="lab"] .pick-icon svg:first-child, .dojo .picks [data-kind="lesson"] .pick-icon svg:last-child { display: none; }
 .dojo .milestones { display: flex; flex-direction: column; }
 .dojo [data-earned] li { font-weight: 600; }
@@ -173,7 +181,7 @@
 .dojo [data-earned] time { font: 400 var(--text-xs)/1.4 var(--font-mono); color: var(--soft); }
 .dojo .rank { margin-top: auto; padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .dojo .rank h3 { font-size: 1.125rem; }
-.dojo [data-rank] { font: 600 1.2rem/1 var(--font-mono); color: var(--accent); }
+.dojo [data-rank] { font: 600 1.2rem/1 var(--font-mono); color: var(--colour); }
 .dojo [data-no-awards] { margin-bottom: 1.25rem; }
 .dojo .future-awards { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
 .dojo .future-awards li {
@@ -202,24 +210,19 @@
 }
 .dojo .challenge img { grid-area: 1/2/4/3; width: 98%; height: auto; transform: rotate(5deg); box-shadow: 0 .35rem 1.5rem #000a; }
 .dojo .challenge .dojo-label { color: #73e3ed; font-size: .76rem; letter-spacing: .09em; }
-.dojo .challenge h2 { font-size: clamp(1.6rem, 2.2vw, 2.25rem); margin-top: .4rem; }
+.dojo .challenge h2 { margin-top: .4rem; }
 .dojo .challenge > p { font-size: var(--text-s); color: #d7dbdb; }
 .dojo .challenge a { color: #bbf858; }
 
 @media (max-width: 61rem) {
-  .dojo-split, .dojo-split.top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dojo-split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dojo-split.insights, .dojo-split.reading { grid-template-columns: 100%; }
   .dojo .skill-view { max-width: 32rem; }
   .dojo .challenge { grid-template-columns: minmax(0, 1fr) minmax(6rem, 9rem); }
-  .dojo .lead h2 { width: 72%; }
-  .dojo .lead .chip { width: 47%; top: 0; bottom: auto; height: 11rem; opacity: .78; }
 }
 @media (max-width: 49rem) {
-  .dojo-split, .dojo-split.top { grid-template-columns: 100%; }
-  .dojo .lead h2 { width: 62%; }
-  .dojo .lead .chip { opacity: 1; }
-  .dojo .chh-middle { grid-template-columns: minmax(4.25rem, 6rem) 1fr; }
-  .dojo .chh { gap: .875rem; }
+  .dojo-split { grid-template-columns: 100%; }
+  .dojo .chh { grid-template-columns: 100%; }
   .dojo .lead-links { margin-top: 1.125rem; }
   .dojo .skill-view { gap: .5rem; }
   .dojo .challenge { grid-template-columns: minmax(0, 1fr) 27%; }
@@ -229,8 +232,6 @@
 }
 @media (max-width: 33rem) {
   .dojo-profile [data-plan] { display: none; }
-  .dojo .lead h2 { width: 65%; }
-  .dojo .lead .chip { width: 43%; height: 9rem; }
   .dojo .lead-links { gap: .25rem .75rem; }
   .dojo .lead-links .button { font-size: var(--text-s); }
   .dojo .skill-view { grid-template-columns: 1fr; }
@@ -238,5 +239,4 @@
   .dojo .challenge img { grid-area: 1/2; }
   .dojo .challenge > p, .dojo .challenge a { grid-column: 1/-1; }
   .dojo .challenge .dojo-label { letter-spacing: .035em; }
-  .dojo .chh-middle { grid-template-columns: 28% 1fr; }
 }

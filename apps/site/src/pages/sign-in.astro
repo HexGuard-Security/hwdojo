@@ -1,9 +1,12 @@
 ---
 import { t } from '@hwdojo/shared';
 import Footer from '../components/Footer.astro';
+import PageCover from '../components/PageCover.astro';
 import TabBar from '../components/TabBar.astro';
 import TopBar from '../components/TopBar.astro';
 import Base from '../layouts/Base.astro';
+import { pagePhoto } from '../lib/covers.ts';
+import '../styles/slim-cover.css';
 
 const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
 // Each one listed here needs its client ID and secret in the server's settings (docs/ops/launch.md).
@@ -37,67 +40,67 @@ const [ratherBefore, ratherAfter] = t('signIn.termsRather', { export: '\u0000' }
   <div class="shell">
   <TopBar />
   <main id="main-content" tabindex="-1" class="page">
-    <div class="card panel">
-      <h1>{t('signIn.title')}</h1>
-      <p class="muted">{t('signIn.lede')}</p>
+    <div class="front">
+      <PageCover title={t('signIn.title')} line={t('signIn.lede')} photo={pagePhoto('sign-in')} size="slim" />
+      <div class="panel">
+        <p class="status" role="status" aria-live="polite" data-status></p>
 
-      <p class="status" role="status" aria-live="polite" data-status></p>
+        {
+          providers.length > 0 && (
+            <div class="providers">
+              {providers.includes('google') && (
+                <button class="button" type="button" data-provider="google">
+                  {t('signIn.google')}
+                </button>
+              )}
+              {providers.includes('github') && (
+                <button class="button" type="button" data-provider="github">
+                  {t('signIn.github')}
+                </button>
+              )}
+            </div>
+            <p class="divider" aria-hidden="true"><span>{t('signIn.or')}</span></p>
+          )
+        }
 
-      {
-        providers.length > 0 && (
-          <div class="providers">
-            {providers.includes('google') && (
-              <button class="button" type="button" data-provider="google">
-                {t('signIn.google')}
-              </button>
-            )}
-            {providers.includes('github') && (
-              <button class="button" type="button" data-provider="github">
-                {t('signIn.github')}
-              </button>
-            )}
-          </div>
-          <p class="divider" aria-hidden="true"><span>{t('signIn.or')}</span></p>
-        )
-      }
+        <form data-step="email" novalidate>
+          <label for="email">{t('signIn.email')}</label>
+          <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required spellcheck="false" />
+          {siteKey && <div class="cf-turnstile" data-sitekey={siteKey} data-response-field="false"></div>}
+          <button class="button primary" type="submit">{t('signIn.sendCode')}</button>
+        </form>
 
-      <form data-step="email" novalidate>
-        <label for="email">{t('signIn.email')}</label>
-        <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required spellcheck="false" />
-        {siteKey && <div class="cf-turnstile" data-sitekey={siteKey} data-response-field="false"></div>}
-        <button class="button primary" type="submit">{t('signIn.sendCode')}</button>
-      </form>
+        <form data-step="code" hidden novalidate>
+          <p data-code-sent></p>
+          <label for="code">{t('signIn.code')}</label>
+          <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+          <button class="button primary" type="submit">{t('signIn.submit')}</button>
+          <button class="link-button" type="button" data-restart>{t('signIn.differentEmail')}</button>
+        </form>
 
-      <form data-step="code" hidden novalidate>
-        <p data-code-sent></p>
-        <label for="code">{t('signIn.code')}</label>
-        <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
-        <button class="button primary" type="submit">{t('signIn.submit')}</button>
-        <button class="link-button" type="button" data-restart>{t('signIn.differentEmail')}</button>
-      </form>
+        <form data-step="two-step" hidden novalidate>
+          <p>{t('signIn.twoStep')}</p>
+          <label for="two-step-code">{t('signIn.twoStepCode')}</label>
+          <input id="two-step-code" name="code" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20" required />
+          <button class="button primary" type="submit">{t('signIn.twoStepSubmit')}</button>
+          <button class="link-button" type="button" data-two-step-cancel>{t('signIn.twoStepCancel')}</button>
+        </form>
 
-      <form data-step="two-step" hidden novalidate>
-        <p>{t('signIn.twoStep')}</p>
-        <label for="two-step-code">{t('signIn.twoStepCode')}</label>
-        <input id="two-step-code" name="code" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20" required />
-        <button class="button primary" type="submit">{t('signIn.twoStepSubmit')}</button>
-        <button class="link-button" type="button" data-two-step-cancel>{t('signIn.twoStepCancel')}</button>
-      </form>
-
-      <form data-step="terms" hidden novalidate>
-        <p>{termsBefore}<a href="/legal/terms">{t('signIn.terms')}</a>{termsMiddle}<a href="/legal/privacy">{t('signIn.privacy')}</a>{termsAfter}</p>
-        <button class="button primary" type="submit">{t('signIn.termsAccept')}</button>
-        <button class="link-button" type="button" data-terms-cancel>{t('signIn.termsCancel')}</button>
-      </form>
-      <form data-step="terms-delete" hidden novalidate>
-        <p class="muted">{ratherBefore}<a href="/api/account/export" download>{t('signIn.termsExport')}</a>{ratherAfter}</p>
-        <label for="terms-delete-confirm">{t('account.deleteType')}</label>
-        <input id="terms-delete-confirm" name="confirm" autocomplete="off" autocapitalize="characters" spellcheck="false" />
-        <button class="button" type="submit">{t('account.deleteConfirm')}</button>
-      </form>
-      <p class="legal muted">
-        {agreeBefore}<a href="/legal/terms">{t('signIn.terms')}</a>{agreeMiddle}<a href="/legal/privacy">{t('signIn.privacy')}</a>{agreeAfter}
-      </p>
+        <form data-step="terms" hidden novalidate>
+          <p>{termsBefore}<a href="/legal/terms">{t('signIn.terms')}</a>{termsMiddle}<a href="/legal/privacy">{t('signIn.privacy')}</a>{termsAfter}</p>
+          <button class="button primary" type="submit">{t('signIn.termsAccept')}</button>
+          <button class="link-button" type="button" data-terms-cancel>{t('signIn.termsCancel')}</button>
+        </form>
+        <form data-step="terms-delete" hidden novalidate>
+          <p class="muted">{ratherBefore}<a href="/api/account/export" download>{t('signIn.termsExport')}</a>{ratherAfter}</p>
+          <label for="terms-delete-confirm">{t('account.deleteType')}</label>
+          <input id="terms-delete-confirm" name="confirm" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+          <button class="button" type="submit">{t('account.deleteConfirm')}</button>
+        </form>
+        <p class="legal muted">
+          {agreeBefore}<a href="/legal/terms">{t('signIn.terms')}</a>{agreeMiddle}<a href="/legal/privacy">{t('signIn.privacy')}</a>{agreeAfter}
+        </p>
+      </div>
     </div>
   </main>
   <Footer />
@@ -121,22 +124,46 @@ const [ratherBefore, ratherAfter] = t('signIn.termsRather', { export: '\u0000' }
   .page {
     flex: 1 0 auto;
     display: grid;
-    justify-items: center;
-    gap: 1.5rem;
+    grid-template-columns: minmax(0, 64rem);
+    justify-content: center;
     align-content: center;
     padding: 2rem max(1rem, env(safe-area-inset-left));
   }
   .page:focus {
     outline: none;
   }
+  /* One magazine page: the cover, and the form beside it (below it on a phone). */
+  .front {
+    display: grid;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    background: var(--surface);
+  }
+  .front :global(.page-cover) {
+    border: 0;
+    border-radius: 0;
+  }
   .panel {
     display: grid;
+    align-content: center;
     gap: 1rem;
-    inline-size: min(100%, 26rem);
-    padding: 1.5rem;
+    min-inline-size: 0;
+    padding: clamp(1.25rem, 3vw, 2rem);
   }
-  h1 {
-    font-size: 1.5rem;
+  @media (min-width: 56rem) {
+    .front {
+      grid-template-columns: minmax(0, 1fr) 26rem;
+      min-block-size: 36rem;
+    }
+    /* The cover is upright here, so the photo fills it and fades down to the words. */
+    .front :global(.page-cover img) {
+      inset-inline-start: 0;
+      inline-size: 100%;
+    }
+    .front :global(.page-cover::before) {
+      background: linear-gradient(#0000 25%, #000b 60%, #000 85%);
+    }
   }
   .status:empty {
     display: none;

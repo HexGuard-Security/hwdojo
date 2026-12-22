@@ -33,7 +33,7 @@ const labels = {
 <section class="workbench" data-dojo-workbench aria-labelledby="workbench-heading" hidden>
   <script type="application/json" data-kit set:html={JSON.stringify({ labs, labels }).replaceAll('<', '\\u003c')} />
   <div class="heading">
-    <h2 id="workbench-heading"><Icon name="labs" size={21} />{t('dojo.bench.title')}</h2>
+    <h2 class="mag-heading" id="workbench-heading"><Icon name="labs" size={21} />{t('dojo.bench.title')}</h2>
     <label>
       {t('dojo.bench.switch')}<Icon name="chevron" size={16} />
       <select data-bench-picker></select>
@@ -99,8 +99,8 @@ const labels = {
     padding: calc(var(--pad) - .5rem) var(--pad) .7rem;
     gap: .3rem .8rem;
   }
-  h2 { font-size: clamp(1.15rem, 1.65vw, 1.4rem); gap: .6rem; line-height: 1.25; }
-  h2 :global(svg), label :global(svg) { color: var(--accent); }
+  h2 { gap: .6rem; }
+  h2 :global(svg), label :global(svg) { color: var(--colour); }
   label {
     position: relative;
     color: #d3cfc8;
@@ -110,7 +110,7 @@ const labels = {
     min-height: 2.75rem;
   }
   select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font: inherit; }
-  label:hover, .actions a:last-child:hover { color: var(--accent); }
+  label:hover, .actions a:last-child:hover { color: var(--colour); }
   label:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
   figure {
     grid-area: art;
@@ -156,7 +156,7 @@ const labels = {
   .metrics > span { gap: .4rem; }
   .track { display: flex; gap: .3rem; }
   .track :global(i) { flex: 1; height: .32rem; border-radius: .08rem; background: #413e3a; }
-  .track :global(i.met) { background: var(--accent); }
+  .track :global(i.met) { background: var(--colour); }
   [data-complete] .track :global(i) { background: var(--ok); }
   [data-complete] [data-bench-progress] { color: var(--ok); }
   p { margin-top: .875rem; line-height: 1.5; color: #cbc6bf; font-size: var(--text-s); }
@@ -179,7 +179,6 @@ const labels = {
     .workbench { --pad: 1rem; }
     .actions { gap: .25rem 1rem; }
     .heading { gap: .2rem .45rem; }
-    h2 { font-size: 1.1rem; }
     label { font-size: .86rem; }
   }
 </style>

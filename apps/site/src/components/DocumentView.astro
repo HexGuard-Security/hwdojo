@@ -6,7 +6,10 @@
  */
 import { t } from '@hwdojo/shared';
 import type { Crumb } from './Breadcrumbs.astro';
+import PageCover from './PageCover.astro';
 import AppLayout from '../layouts/AppLayout.astro';
+import { pagePhoto } from '../lib/covers.ts';
+import '../styles/slim-cover.css';
 import '../styles/page.css';
 import '../styles/prose.css';
 
@@ -22,8 +25,10 @@ interface Props {
   noindex?: boolean;
   /** This page's address, marked current in the policy list. */
   current: string;
+  /** The cover's photo, from page-covers.json. */
+  cover?: string;
 }
-const { title, pageTitle, description, crumbs, html, meta, noindex = false, current } = Astro.props;
+const { title, pageTitle, description, crumbs, html, meta, noindex = false, current, cover = 'legal' } = Astro.props;
 const decode = (h: string) =>
   h
     .replace(/<[^>]+>/g, '')
@@ -45,8 +50,9 @@ const policies = [
 
 <AppLayout title={pageTitle} description={description} crumbs={crumbs} noindex={noindex} railOnPhone="hide">
   <Fragment slot="header">
-    <h1 class="large-title">{title}</h1>
-    {meta && <p class="page-meta">{meta}</p>}
+    <PageCover title={title} photo={pagePhoto(cover)} size="slim">
+      {meta && <p class="meta">{meta}</p>}
+    </PageCover>
     <slot name="notice" />
   </Fragment>
   <Fragment slot="rail">
@@ -90,6 +96,21 @@ const policies = [
 </script>
 
 <style>
+  .meta {
+    color: #d6d1c8;
+    font-size: var(--text-s);
+  }
+  /* page.css lays a header's h1 out as a row, for badges; a cover's is running text. */
+  :global(.page-header .page-cover h1) {
+    display: block;
+  }
+  /* A policy's tables fit a phone: long words break instead of pushing the page sideways. */
+  @media (max-width: 47.99rem) {
+    .document :global(:is(table, table code)) {
+      font-size: var(--text-xs);
+      overflow-wrap: anywhere;
+    }
+  }
   /* Wider than a Lesson's column: a policy is consulted more than read straight through. */
   .document :global(.prose) {
     max-inline-size: 84ch;

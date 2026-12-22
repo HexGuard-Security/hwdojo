@@ -13,7 +13,7 @@ import { t } from '@hwdojo/shared';
   aria-labelledby="activity-title"
 >
   <div class="heading">
-    <h2 id="activity-title">{t('dojo.activity.title')}</h2>
+    <h2 class="mag-heading" id="activity-title">{t('dojo.activity.title')}</h2>
     <p><strong data-active-days></strong> · {t('dojo.activity.window')}</p>
   </div>
   <p class="visually-hidden" id="activity-keys">{t('dojo.activity.keys')}</p>
@@ -45,10 +45,9 @@ import { t } from '@hwdojo/shared';
     font-size: var(--text-s);
     color: var(--muted);
   }
-  h2 { color: var(--fg); font-size: 1.4rem; line-height: 1.2; }
   .heading, .detail, .key, .key span { display: flex; align-items: center; }
   .heading, .detail { flex-wrap: wrap; justify-content: space-between; gap: .45rem .75rem; }
-  .heading strong { color: var(--accent); font-weight: 600; }
+  .heading strong { color: var(--colour); font-weight: 600; }
   .heading p, .detail p { font-variant-numeric: tabular-nums; }
   .weeks {
     display: grid;
@@ -63,10 +62,10 @@ import { t } from '@hwdojo/shared';
   .month { text-align: center; }
   .month::before { content: attr(data-month); }
   .activity :global([data-level="0"]) { --fill: #2b2927; }
-  .activity :global([data-level="1"]) { --fill: #9c4627; }
-  .activity :global([data-level="2"]) { --fill: #d34c1b; }
-  .activity :global([data-level="3"]) { --fill: var(--accent); }
-  .activity :global([data-level="4"]) { --fill: #ffac75; }
+  .activity :global([data-level="1"]) { --fill: #1c5a43; }
+  .activity :global([data-level="2"]) { --fill: #2a8f69; }
+  .activity :global([data-level="3"]) { --fill: var(--colour); }
+  .activity :global([data-level="4"]) { --fill: #c4ffe7; }
   .week :global(button) {
     cursor: pointer;
     min-width: 0;
