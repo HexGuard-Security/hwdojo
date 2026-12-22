@@ -27,7 +27,7 @@ declare global {
 }
 
 const params = new URLSearchParams(location.search);
-const next = safeNext(params.get('next'));
+const next = safeNext(params.get('next') ?? '/my-dojo');
 const status = document.querySelector<HTMLElement>('[data-status]');
 const emailForm = document.querySelector<HTMLFormElement>('form[data-step="email"]');
 const codeForm = document.querySelector<HTMLFormElement>('form[data-step="code"]');

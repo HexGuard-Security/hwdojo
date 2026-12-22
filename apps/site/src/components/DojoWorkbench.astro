@@ -1,0 +1,185 @@
+---
+import { BOARDS, TOOLS } from '@hwdojo/bench/registry';
+import { t } from '@hwdojo/shared';
+import { content } from '../content.ts';
+import { boardName } from '../lib/board-name.ts';
+import BoardModel from './BoardModel.astro';
+import Icon from './Icon.astro';
+import Instrument from './bench/Instrument.astro';
+import UsbMonitor from './bench/UsbMonitor.astro';
+
+// Only the public overview fields and inert art belong on the dashboard.
+const labs = content.labs.filter((lab) => lab.status === 'published').map((lab) => {
+  const tools = lab.tools.filter((id) => TOOLS[id]);
+  const usb = !!BOARDS[lab.board.id]?.usbSerial;
+  return {
+    slug: lab.slug, title: lab.title, url: lab.url, benchUrl: lab.benchUrl, access: lab.access,
+    board: lab.board.id, boardName: boardName(lab.board.name), mcu: lab.board.mcu,
+    minutes: lab.minutes, time: t('lab.minutes', { minutes: lab.minutes }),
+    steps: lab.steps, count: t('labs.steps', { count: lab.steps.length }),
+    tools, usb, equipment: [...(usb ? [t('bench.monitor')] : []), ...tools.map((id) => TOOLS[id]!.name)].join(' · '),
+  };
+});
+const boards = [...new Set(labs.map((lab) => lab.board))];
+const tools = [...new Set(labs.flatMap((lab) => lab.tools))];
+const labels = {
+  start: t('dojo.bench.start'), resume: t('labProgress.resume'), review: t('labProgress.review'),
+  first: t('dojo.bench.first'), next: t('dojo.bench.next'), finish: t('dojo.bench.finish'),
+  pending: t('labProgress.flag'), complete: t('labProgress.complete'), revisit: t('dojo.bench.review'),
+  met: t('bench.resumeCount', { n: '{n}', total: '{total}' }),
+};
+---
+
+<section class="workbench" data-dojo-workbench aria-labelledby="workbench-heading" hidden>
+  <script type="application/json" data-kit set:html={JSON.stringify({ labs, labels }).replaceAll('<', '\\u003c')} />
+  <div class="heading">
+    <h2 id="workbench-heading"><Icon name="labs" size={21} />{t('dojo.bench.title')}</h2>
+    <label>
+      {t('dojo.bench.switch')}<Icon name="chevron" size={16} />
+      <select data-bench-picker></select>
+    </label>
+  </div>
+  <figure>
+    <div class="mat" aria-hidden="true" inert>
+      {boards.map((id) => <div class="board" hidden data-model={id}><BoardModel id={id} /></div>)}
+      {labs.some((lab) => lab.usb) && <div class="usb" hidden data-monitor><UsbMonitor preview /></div>}
+      {tools.includes('multimeter') && (
+        <div class="meter" hidden data-instrument="multimeter">
+          <Instrument id="multimeter" instance="dojo-multimeter" leads={[...TOOLS.multimeter!.leads]} />
+        </div>
+      )}
+      <div class="tools">
+        {tools.filter((id) => id !== 'multimeter').map((id) => (
+          <div hidden data-instrument={id}>
+            <Instrument id={id.startsWith('multimeter') ? 'multimeter' : id} instance={`dojo-${id}`} leads={[...TOOLS[id]!.leads]} />
+          </div>
+        ))}
+      </div>
+    </div>
+    <figcaption>
+      <strong data-board-name></strong><span data-mcu></span>
+      <small data-equipment></small>
+    </figcaption>
+  </figure>
+  <div class="content">
+    <div aria-live="polite" aria-atomic="true">
+      <h3 data-bench-title></h3>
+      <div class="metrics">
+        <span><Icon name="clock" size={16} /><span data-time></span></span>
+        <span data-bench-progress></span>
+      </div>
+      <div class="track" data-segments aria-hidden="true"></div>
+      <p><strong data-step-label></strong> <span data-step-title></span></p>
+    </div>
+    <div class="actions">
+      <a class="button primary" data-bench-action><span></span><Icon name="arrow" size={18} /></a>
+      <a data-bench-overview>{t('labProgress.overview')}</a>
+    </div>
+  </div>
+</section>
+
+<style>
+  .workbench {
+    --pad: clamp(1.25rem, 2.65vw, 2.25rem);
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    grid-template-areas: "art heading" "art content";
+    background: linear-gradient(110deg, #15191c, var(--surface) 67%);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    overflow: hidden;
+  }
+  .heading, h2, label, .metrics, .metrics > span, .actions { display: flex; align-items: center; }
+  .heading {
+    grid-area: heading;
+    justify-content: space-between;
+    align-self: end;
+    flex-wrap: wrap;
+    padding: calc(var(--pad) - .5rem) var(--pad) .7rem;
+    gap: .3rem .8rem;
+  }
+  h2 { font-size: clamp(1.15rem, 1.65vw, 1.4rem); gap: .6rem; line-height: 1.25; }
+  h2 :global(svg), label :global(svg) { color: var(--accent); }
+  label {
+    position: relative;
+    color: #d3cfc8;
+    gap: .45rem;
+    font-weight: 550;
+    font-size: var(--text-s);
+    min-height: 2.75rem;
+  }
+  select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font: inherit; }
+  label:hover, .actions a:last-child:hover { color: var(--accent); }
+  label:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+  figure {
+    grid-area: art;
+    position: relative;
+    display: grid;
+    align-content: center;
+    padding: 1.8rem 0 1.35rem;
+    margin: 0;
+    gap: 1.6rem;
+    border-right: 1px solid var(--line);
+    background:
+      linear-gradient(#ffffff09 1px, transparent 1px) center / 24px 24px,
+      linear-gradient(90deg, #ffffff09 1px, transparent 1px) center / 24px 24px,
+      radial-gradient(ellipse at 50% 38%, #303535 0%, #191c1e 61%, #111213 100%);
+  }
+  .mat {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: min(92%, 33rem);
+    margin: auto;
+    aspect-ratio: 2.65;
+    gap: 4%;
+    pointer-events: none;
+  }
+  .board, .usb, .meter, .tools { min-width: 0; height: 100%; }
+  .board { width: 54%; rotate: -6deg; filter: drop-shadow(1px 9px 7px #000b); }
+  .board :global(svg[data-board]), [data-instrument] :global(svg.instrument) { width: 100%; block-size: 100%; }
+  .board :global(.power-led) { fill: #7dfa9a; filter: drop-shadow(0 0 5px #62e887); }
+  .usb { display: flex; align-items: center; rotate: 7deg; width: 37%; }
+  .usb :global(.monitor) { width: 100%; }
+  .meter { width: 20%; rotate: 6deg; }
+  .tools { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 5%; width: 27%; }
+  .tools:not(:has([data-instrument]:not([hidden]))) { display: none; }
+  .tools [data-instrument] { min-height: 0; rotate: -4deg; }
+  .tools [data-instrument]:nth-child(even) { rotate: 4deg; }
+  figcaption { padding-inline: .9rem; text-align: center; font-size: var(--text-s); overflow-wrap: anywhere; }
+  figcaption span { margin-left: .75rem; color: #c9c4bd; font: 500 var(--text-xs) var(--font-mono); }
+  figcaption small { display: block; color: #c0b9b0; margin-top: .2rem; font-size: var(--text-xs); }
+  .content { grid-area: content; padding: 0 var(--pad) var(--pad); overflow-wrap: anywhere; }
+  h3 { font-size: clamp(1.45rem, 2.4vw, 2rem); line-height: 1.15; }
+  .metrics { flex-wrap: wrap; gap: .35rem 1.1rem; margin: .7rem 0; font-size: var(--text-s); color: #c9c4bd; }
+  .metrics > span { gap: .4rem; }
+  .track { display: flex; gap: .3rem; }
+  .track :global(i) { flex: 1; height: .32rem; border-radius: .08rem; background: #413e3a; }
+  .track :global(i.met) { background: var(--accent); }
+  [data-complete] .track :global(i) { background: var(--ok); }
+  [data-complete] [data-bench-progress] { color: var(--ok); }
+  p { margin-top: .875rem; line-height: 1.5; color: #cbc6bf; font-size: var(--text-s); }
+  p strong { color: var(--fg); }
+  p strong:empty { display: none; }
+  p strong:not(:empty)::after { content: '·'; margin-inline: .45rem .25rem; color: var(--muted); }
+  .actions { gap: .45rem 1.3rem; margin-top: 1rem; flex-wrap: wrap; }
+  .actions a { font-size: var(--text-s); min-height: 2.75rem; display: inline-flex; align-items: center; }
+  .primary { gap: .7rem; }
+  .primary:hover { background: #ff7846; }
+  .actions a:last-child { text-decoration: none; font-weight: 600; }
+  @media (max-width: 50rem) {
+    .workbench { grid-template-columns: minmax(0, 1fr); grid-template-areas: "heading" "art" "content"; }
+    .heading { padding-block: .6rem; }
+    .content { padding-top: var(--pad); }
+    .mat { width: min(92%, 28rem); }
+    figure { padding-block: 1.3rem .9rem; gap: 1.15rem; border-right: 0; border-block: 1px solid var(--line); }
+  }
+  @media (max-width: 30rem) {
+    .workbench { --pad: 1rem; }
+    .actions { gap: .25rem 1rem; }
+    .heading { gap: .2rem .45rem; }
+    h2 { font-size: 1.1rem; }
+    label { font-size: .86rem; }
+  }
+</style>

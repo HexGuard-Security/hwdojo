@@ -8,7 +8,7 @@ test('the landing page is served by the server', async ({ page }) => {
     'Open a real board in your browser, and learn to take it apart.',
   );
   await expect(page.getByRole('link', { name: 'Browse Paths' })).toHaveAttribute('href', '/paths');
-  await expect(page.getByRole('link', { name: 'Sign In' })).toHaveAttribute('href', '/sign-in?next=%2F');
+  await expect(page.getByRole('link', { name: 'Sign In' })).toHaveAttribute('href', '/sign-in?next=%2Fmy-dojo');
 });
 
 test.describe('the scope capture hero', () => {

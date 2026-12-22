@@ -1,5 +1,5 @@
 ---
-/** The phone tab bar (spec #95): Home, Paths, Labs, Account, always visible, never hidden or disabled. */
+/** The phone tab bar (spec #95). Home becomes My Dojo for signed-in learners. */
 import { pagePath } from '../lib/preview.ts';
 import { t } from '@hwdojo/shared';
 import Icon from './Icon.astro';
@@ -11,7 +11,12 @@ const current = sectionOf(pagePath(Astro.locals, Astro.url));
 <nav class="tabbar glass" aria-label={t('nav.main')}>
   {
     tabSections.map((s) => (
-      <a href={s.href} aria-current={s.id === current ? 'page' : undefined} data-account-tab={s.id === 'account' ? '' : undefined}>
+      <a
+        href={s.href}
+        aria-current={s.id === current ? 'page' : undefined}
+        data-home-tab={s.id === 'home' ? t('dojo.title') : undefined}
+        data-account-tab={s.id === 'account' ? '' : undefined}
+      >
         <Icon name={s.icon} size={22} />
         <span>{t(s.label)}</span>
       </a>

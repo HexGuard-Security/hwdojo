@@ -1,0 +1,242 @@
+.dojo {
+  --pad: clamp(1.125rem, 2.2vw, 1.875rem);
+  --gap: clamp(1rem, 1.75vw, 1.5rem);
+  --soft: #bcb6ac;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dojo-state { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; min-height: 10rem; }
+.dojo-body, .dojo-split { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); }
+.dojo-body[data-checking] { visibility: hidden; }
+.dojo-split { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+.dojo-split.top { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.dojo-heading, .dojo-row, .dojo-profile { display: flex; align-items: center; gap: .625rem; }
+.dojo-heading, .dojo-row { justify-content: space-between; }
+.dojo-row { flex-wrap: wrap; }
+.dojo-heading h1 { font-size: clamp(2rem, 4vw, 3.625rem); margin-top: .25rem; }
+.dojo-label { color: var(--accent); font: 600 var(--text-xs)/1.4 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; }
+.dojo-profile a {
+  text-decoration: none;
+  display: grid;
+  place-items: center;
+  height: 2.75rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--radius-m);
+  color: var(--soft);
+  font-size: var(--text-s);
+  white-space: nowrap;
+  padding-inline: .875rem;
+}
+.dojo-profile .profile-link { padding: 0; width: 2.75rem; }
+.dojo-profile a:hover, .dojo .picks select:hover { border-color: var(--accent); color: var(--fg); }
+.dojo-panel { min-width: 0; background: var(--surface); padding: var(--pad); border: 1px solid var(--line); border-radius: var(--radius-l); }
+.dojo-panel h2 { font-size: 1.4rem; line-height: 1.2; }
+.dojo-panel a { text-decoration: none; }
+.dojo-panel a:not(.button):hover { text-decoration: underline; text-underline-offset: .2em; }
+.dojo-note { color: var(--soft); font-size: var(--text-s); line-height: 1.45; }
+.dojo-panel h2 + .dojo-note, .dojo-row + div > .dojo-note { margin-top: .375rem; }
+.dojo-panel .button:hover { filter: brightness(1.1); }
+
+/* Continue a single activity. The progress bar belongs to its path. */
+.dojo .lead {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0;
+  overflow: hidden;
+  background: linear-gradient(120deg, #1e1916, #100f0e 85%);
+}
+.dojo .lead .chip { z-index: -1; bottom: 2.5rem; }
+.dojo .lead-copy { padding: var(--pad); margin-block: auto; }
+.dojo .lead h2 {
+  width: 64%;
+  font: 750 clamp(1.7rem, 2.9vw, 2.65rem)/1.06 var(--font-display);
+  font-stretch: 79%;
+  margin-block: .625rem .8rem;
+}
+.dojo .lead-meta { color: var(--soft); display: flex; align-items: center; gap: .75rem; font-size: var(--text-s); }
+.dojo .lead-meta span + span { padding-inline-start: .75rem; border-inline-start: 1px solid #64594f; line-height: 1; }
+.dojo .lead-links { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem 1.125rem; margin-top: 1.4rem; }
+.dojo .lead-links a + a, .dojo .lead .track { font-size: var(--text-s); }
+.dojo .lead-links a + a { padding-block: .55rem; }
+.dojo .lead .track {
+  background: #121110ef;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+  padding: 1rem var(--pad) 1.25rem;
+}
+.dojo .lead .track div { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+.dojo .lead .track span, .dojo [data-area] strong { font: 500 var(--text-xs)/1.2 var(--font-mono); white-space: nowrap; }
+.dojo progress { width: 100%; display: block; margin-top: .5rem; height: .375rem; border: 0; appearance: none; background: #35312d; border-radius: .375rem; overflow: hidden; }
+.dojo progress::-webkit-progress-bar { background: #35312d; }
+.dojo progress::-webkit-progress-value { background: var(--accent); }
+.dojo progress::-moz-progress-bar { background: var(--accent); }
+.dojo .chh { display: grid; gap: 1rem; align-content: space-between; }
+.dojo .chh-middle { display: grid; grid-template-columns: 27% 1fr; align-items: center; gap: 1rem; }
+.dojo .score { display: grid; place-items: center; }
+.dojo .score > * { grid-area: 1/1; }
+.dojo .score svg { display: block; width: 100%; }
+.dojo .score strong { font: 800 clamp(1.4rem, 2.25vw, 2rem)/1 var(--font-display); font-stretch: 75%; }
+.dojo .chh-middle p:first-child { font-weight: 650; line-height: 1.25; font-size: 1.15rem; margin-bottom: .25rem; }
+.dojo .chh dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; }
+.dojo .chh dl > div { display: flex; flex-direction: column-reverse; gap: .1rem; }
+.dojo .chh dl > div + div { padding-left: 15%; border-left: 1px solid var(--line); }
+.dojo .chh dt { color: var(--soft); font-size: var(--text-xs); }
+.dojo .chh dd { margin: 0; font-weight: 650; font-size: clamp(1rem, 1.48vw, 1.26rem); font-variant-numeric: tabular-nums; }
+.dojo .chh > .dojo-note { padding-top: .8rem; border-top: 1px solid var(--line); font-size: var(--text-xs); }
+
+/* The chart and the accessible area controls use the same numbered axes. */
+.dojo .skill-view { display: grid; grid-template-columns: minmax(0, .95fr) minmax(12rem, 1fr); align-items: center; gap: 1rem; margin: 1.1rem auto; }
+.dojo .radar { display: block; margin: auto; width: 100%; max-width: 14rem; overflow: visible; }
+.dojo .grid-ring, .dojo .radar path { fill: #ffffff04; stroke: #4a4845; }
+.dojo .radar-result { fill: #ff5a1f54; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.dojo .radar circle { fill: #302d29; }
+.dojo .radar text { fill: var(--fg); font: 500 .8rem/1 var(--font-mono); }
+.dojo .radar .selected circle, .dojo [aria-pressed="true"][data-area] span { fill: var(--accent); background: var(--accent); color: var(--accent-fg); }
+.dojo .radar .selected text { fill: var(--accent-fg); }
+.dojo [data-area] {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: .5rem;
+  width: 100%;
+  min-height: 2.35rem;
+  padding: .3rem .5rem;
+  font: inherit;
+  font-size: var(--text-s);
+  align-items: center;
+  text-align: start;
+  border: 1px solid transparent;
+  border-radius: var(--radius-m);
+  color: var(--fg);
+  background: transparent;
+  cursor: pointer;
+}
+.dojo [data-area] span {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: #302d29;
+  border-radius: 50%;
+  font: 500 var(--text-xs)/1 var(--font-mono);
+}
+.dojo [data-area] strong { color: var(--soft); }
+.dojo [data-area]:disabled { color: var(--muted); cursor: default; }
+.dojo [data-area]:enabled:hover { border-color: #685444; }
+.dojo [data-area][aria-pressed="true"] { background: #332119; }
+.dojo .skill-more { padding-top: .85rem; border-top: 1px solid var(--line); font-size: var(--text-s); }
+.dojo .skill-more a, .dojo .challenge a, .dojo .shelf .dojo-row a {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 1.6rem;
+  font-size: var(--text-s);
+  font-weight: 600;
+  color: var(--accent);
+}
+.dojo-panel a > svg { flex: none; }
+
+/* Study goals, milestones and saved reading. */
+.dojo .picks select {
+  font: inherit;
+  font-size: var(--text-s);
+  color: var(--fg);
+  background: #1d1c1b;
+  border-radius: var(--radius-m);
+  border: 1px solid #4e4a45;
+  padding: .45rem .625rem;
+  cursor: pointer;
+}
+.dojo .picks [data-empty] { font-size: var(--text-s); padding-block: 1.75rem; }
+.dojo .picks [data-empty] a, .dojo [data-empty-shelf] a { color: var(--accent); }
+.dojo-panel [role="list"] { list-style: none; padding: 0; margin: 1rem 0 0; }
+.dojo-panel [role="list"] li { border-top: 1px solid var(--line); }
+.dojo-panel .pick, .dojo [data-earned] li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .875rem;
+  padding-block: .9rem;
+  font-size: var(--text-s);
+}
+.dojo-panel .pick strong { display: block; font-size: var(--text-m); font-weight: 620; line-height: 1.26; }
+.dojo-panel .pick small { display: block; margin-top: .2rem; font-size: var(--text-xs); color: var(--soft); }
+.dojo-panel .pick:hover { color: var(--accent); }
+.dojo-panel .pick-icon { width: 2.75rem; height: 2.75rem; border-radius: var(--radius-m); display: grid; place-items: center; background: #28231e; color: #ff915f; }
+.dojo .picks [data-kind="lab"] .pick-icon svg:first-child, .dojo .picks [data-kind="lesson"] .pick-icon svg:last-child { display: none; }
+.dojo .milestones { display: flex; flex-direction: column; }
+.dojo [data-earned] li { font-weight: 600; }
+.dojo [data-earned] svg { color: var(--ok); }
+.dojo [data-earned] time { font: 400 var(--text-xs)/1.4 var(--font-mono); color: var(--soft); }
+.dojo .rank { margin-top: auto; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.dojo .rank h3 { font-size: 1.125rem; }
+.dojo [data-rank] { font: 600 1.2rem/1 var(--font-mono); color: var(--accent); }
+.dojo [data-no-awards] { margin-bottom: 1.25rem; }
+.dojo .future-awards { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.dojo .future-awards li {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  justify-items: center;
+  gap: .625rem;
+  padding: 1rem .25rem;
+  border: 1px dashed #4a4641;
+  border-radius: var(--radius-m);
+  color: var(--soft);
+  text-align: center;
+  font-size: var(--text-xs);
+}
+.dojo .saved-art { display: block; width: 5.5rem; aspect-ratio: 1.6; overflow: hidden; border-radius: var(--radius-m); }
+.dojo .saved-art img, .dojo .saved-art svg { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dojo [data-empty-shelf] { display: grid; justify-items: start; gap: .6rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: var(--text-s); }
+.dojo [data-empty-shelf] > svg { color: var(--soft); }
+.dojo .challenge {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 29%;
+  align-content: center;
+  align-items: center;
+  gap: .875rem 1rem;
+  background: radial-gradient(ellipse at 88% 8%, #152f32, transparent 60%), #0c1213;
+}
+.dojo .challenge img { grid-area: 1/2/4/3; width: 98%; height: auto; transform: rotate(5deg); box-shadow: 0 .35rem 1.5rem #000a; }
+.dojo .challenge .dojo-label { color: #73e3ed; font-size: .76rem; letter-spacing: .09em; }
+.dojo .challenge h2 { font-size: clamp(1.6rem, 2.2vw, 2.25rem); margin-top: .4rem; }
+.dojo .challenge > p { font-size: var(--text-s); color: #d7dbdb; }
+.dojo .challenge a { color: #bbf858; }
+
+@media (max-width: 61rem) {
+  .dojo-split, .dojo-split.top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dojo-split.insights, .dojo-split.reading { grid-template-columns: 100%; }
+  .dojo .skill-view { max-width: 32rem; }
+  .dojo .challenge { grid-template-columns: minmax(0, 1fr) minmax(6rem, 9rem); }
+  .dojo .lead h2 { width: 72%; }
+  .dojo .lead .chip { width: 47%; top: 0; bottom: auto; height: 11rem; opacity: .78; }
+}
+@media (max-width: 49rem) {
+  .dojo-split, .dojo-split.top { grid-template-columns: 100%; }
+  .dojo .lead h2 { width: 62%; }
+  .dojo .lead .chip { opacity: 1; }
+  .dojo .chh-middle { grid-template-columns: minmax(4.25rem, 6rem) 1fr; }
+  .dojo .chh { gap: .875rem; }
+  .dojo .lead-links { margin-top: 1.125rem; }
+  .dojo .skill-view { gap: .5rem; }
+  .dojo .challenge { grid-template-columns: minmax(0, 1fr) 27%; }
+  .dojo .pick-icon { width: 2.125rem; height: 2.125rem; }
+  .dojo .pick { gap: .625rem; }
+  .dojo .saved-art { width: 4rem; }
+}
+@media (max-width: 33rem) {
+  .dojo-profile [data-plan] { display: none; }
+  .dojo .lead h2 { width: 65%; }
+  .dojo .lead .chip { width: 43%; height: 9rem; }
+  .dojo .lead-links { gap: .25rem .75rem; }
+  .dojo .lead-links .button { font-size: var(--text-s); }
+  .dojo .skill-view { grid-template-columns: 1fr; }
+  .dojo .radar { width: 11rem; }
+  .dojo .challenge img { grid-area: 1/2; }
+  .dojo .challenge > p, .dojo .challenge a { grid-column: 1/-1; }
+  .dojo .challenge .dojo-label { letter-spacing: .035em; }
+  .dojo .chh-middle { grid-template-columns: 28% 1fr; }
+}

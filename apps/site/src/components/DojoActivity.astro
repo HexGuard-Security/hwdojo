@@ -1,0 +1,113 @@
+---
+import { t } from '@hwdojo/shared';
+---
+<section
+  class="activity"
+  data-dojo-activity
+  data-one-day={t('dojo.activity.oneDay')}
+  data-days={t('dojo.activity.days', { n: '{n}' })}
+  data-none={t('dojo.activity.none')}
+  data-one-update={t('dojo.activity.oneUpdate')}
+  data-updates={t('dojo.activity.updates', { n: '{n}' })}
+  data-today={t('dojo.activity.today')}
+  aria-labelledby="activity-title"
+>
+  <div class="heading">
+    <h2 id="activity-title">{t('dojo.activity.title')}</h2>
+    <p><strong data-active-days></strong> · {t('dojo.activity.window')}</p>
+  </div>
+  <p class="visually-hidden" id="activity-keys">{t('dojo.activity.keys')}</p>
+  <div class="weeks" data-activity-weeks role="group" aria-labelledby="activity-title" aria-describedby="activity-keys">
+    <div class="week weekdays" aria-hidden="true">
+      <span></span>
+      {Array.from({ length: 7 }, () => <span data-weekday></span>)}
+    </div>
+    {Array.from({ length: 12 }, () => (
+      <div class="week" data-week>
+        <span class="month" aria-hidden="true"></span>
+      </div>
+    ))}
+  </div>
+  <div class="detail">
+    <p><strong data-activity-date></strong> · <span data-activity-count></span></p>
+    <div class="key" aria-hidden="true">
+      {t('dojo.activity.less')}
+      <span>{[0, 1, 2, 3, 4].map((level) => <i data-level={level}></i>)}</span>
+      {t('dojo.activity.more')}
+    </div>
+  </div>
+  <p class="note">{t('dojo.activity.note')}</p>
+</section>
+<style>
+  .activity {
+    min-width: 0;
+    container-type: inline-size;
+    font-size: var(--text-s);
+    color: var(--muted);
+  }
+  h2 { color: var(--fg); font-size: 1.4rem; line-height: 1.2; }
+  .heading, .detail, .key, .key span { display: flex; align-items: center; }
+  .heading, .detail { flex-wrap: wrap; justify-content: space-between; gap: .45rem .75rem; }
+  .heading strong { color: var(--accent); font-weight: 600; }
+  .heading p, .detail p { font-variant-numeric: tabular-nums; }
+  .weeks {
+    display: grid;
+    grid-template-columns: 2.45rem repeat(12, minmax(0,1fr));
+    margin-block: .9rem .8rem;
+    font: 400 var(--text-xs)/1.3 var(--font-mono);
+  }
+  .week { display: grid; grid-template-rows: repeat(8, 1.625rem); min-width: 0; }
+  .week span { align-self: center; }
+  .weekdays span::before { content: attr(data-long); }
+  .weekdays span:nth-child(odd)::before { visibility: hidden; }
+  .month { text-align: center; }
+  .month::before { content: attr(data-month); }
+  .activity :global([data-level="0"]) { --fill: #2b2927; }
+  .activity :global([data-level="1"]) { --fill: #9c4627; }
+  .activity :global([data-level="2"]) { --fill: #d34c1b; }
+  .activity :global([data-level="3"]) { --fill: var(--accent); }
+  .activity :global([data-level="4"]) { --fill: #ffac75; }
+  .week :global(button) {
+    cursor: pointer;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    color: var(--fg);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-m);
+    touch-action: manipulation;
+    outline-offset: -1px;
+  }
+  .week :global(button)::before {
+    content: '';
+    display: block;
+    margin: 2px;
+    height: calc(100% - 4px);
+    background: var(--fill);
+    border-radius: 3px;
+  }
+  .week :global(button:hover)::before { box-shadow: inset 0 0 0 1px var(--muted); }
+  .week :global(button[aria-pressed="true"])::before { box-shadow: inset 0 0 0 2px var(--fg); }
+  .detail strong { color: var(--fg); font-weight: 600; }
+  .key, .note { font-size: var(--text-xs); }
+  .key { gap: .45rem; }
+  .key span { gap: 3px; }
+  .key i { width: .75rem; height: .75rem; border-radius: var(--radius-s); background: var(--fill); }
+  .note { margin-top: .45rem; }
+  @container (max-width: 21rem) {
+    .heading p { font-size: var(--text-xs); }
+    .weeks { --stack-weeks: 1; grid-template-columns: minmax(0,1fr); margin-block: .6rem; }
+    .week { grid-template-columns: 3.5rem repeat(7, minmax(0,1fr)); grid-template-rows: 1.5rem; }
+    .weekdays span { text-align: center; }
+    .weekdays span::before { content: attr(data-short); }
+    .weekdays span:nth-child(odd)::before { visibility: visible; }
+    .month { text-align: left; }
+    .month::before { content: attr(data-start); }
+  }
+  @media (forced-colors: active) {
+    .week :global(button)::before { content: attr(data-count); border: 1px solid ButtonText; }
+    .week :global(button[aria-pressed="true"])::before { border: 2px solid Highlight; }
+    .key { display: none; }
+  }
+</style>

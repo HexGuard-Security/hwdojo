@@ -1,10 +1,11 @@
 import type { Clock } from '@hwdojo/shared';
 import type { ItemProgress, ServerManifest } from '@hwdojo/content';
 import { lessonKey } from '@hwdojo/content/model';
-import { and, desc, eq, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, or, sql } from 'drizzle-orm';
 import type { Db } from '../db.ts';
+import { TEST_EMAIL_DOMAIN } from '../email/mailer.ts';
 import type { Passes } from '../passes/service.ts';
-import { benchOpens, checkpointAnswers, itemProgress, stepProgress } from '../schema.ts';
+import { benchOpens, checkpointAnswers, itemProgress, stepProgress, users } from '../schema.ts';
 import { type Answer, fitsQuestion, type Grade, grade } from './grading.ts';
 
 export type ProgressState = 'in_progress' | 'complete';
@@ -76,10 +77,17 @@ export class Learning {
 
   /** Only the Learner's own progress. Older visits predate in-progress Lab items. */
   async labProgress(userId: string) {
+    const labs = await this.labActivity(userId, this.manifest.labs.filter((lab) => lab.status !== 'retired'));
+    const hasPass = labs.some((lab) => lab.access === 'paid') && (await this.passes.hasPass(userId));
+    return labs.map(({ slug, state, met, access }) => ({ slug, state, met, accessible: access === 'free' || hasPass }));
+  }
+
+  /** Use the same Step order, recency and verified completion rules on the dashboard and Lab pages. */
+  private async labActivity(userId: string, labs: ServerManifest['labs'], onEvent?: (at: Date) => void) {
     const [opens, items, steps] = await Promise.all([
       this.db.select({ lab: benchOpens.lab, at: benchOpens.firstOpenedAt }).from(benchOpens).where(eq(benchOpens.userId, userId)),
       this.db
-        .select({ lab: itemProgress.item, state: itemProgress.state, at: itemProgress.updatedAt })
+        .select({ lab: itemProgress.item, state: itemProgress.state, at: itemProgress.updatedAt, completedAt: itemProgress.completedAt })
         .from(itemProgress)
         .where(and(eq(itemProgress.userId, userId), eq(itemProgress.kind, 'lab'), eq(itemProgress.path, ''))),
       this.db
@@ -87,33 +95,112 @@ export class Learning {
         .from(stepProgress)
         .where(eq(stepProgress.userId, userId)),
     ]);
-    const labs = this.manifest.labs.filter((lab) => lab.status !== 'retired');
     const known = new Map(labs.map((lab) => [lab.slug, lab.steps]));
-    const activity = new Map<string, { latest: number; complete: boolean; met: Set<string> }>();
+    const activity = new Map<string, { latest: number; complete: boolean; completedAt: Date | null; met: Set<string> }>();
     function touch(slug: string, at: Date) {
-      const entry = activity.get(slug) ?? { latest: at.getTime(), complete: false, met: new Set<string>() };
+      const entry = activity.get(slug) ?? { latest: at.getTime(), complete: false, completedAt: null, met: new Set<string>() };
       entry.latest = Math.max(entry.latest, at.getTime());
       activity.set(slug, entry);
+      onEvent?.(at);
       return entry;
     }
-    for (const { lab, at } of opens) touch(lab, at);
-    for (const { lab, at, state } of items) touch(lab, at).complete = state === 'complete';
+    for (const { lab, at } of opens) if (known.has(lab)) touch(lab, at);
+    for (const { lab, at, state, completedAt } of items) {
+      if (!known.has(lab)) continue;
+      const entry = touch(lab, at);
+      entry.complete = state === 'complete';
+      if (entry.complete && completedAt) {
+        entry.completedAt = completedAt;
+        onEvent?.(completedAt);
+      }
+    }
     // Only current Steps count for recency. Their ticks never establish completion (ADR 0008).
     for (const { lab, step, at } of steps) {
       if (known.get(lab)?.some((s) => s.slug === step)) touch(lab, at).met.add(step);
     }
     const active = labs.filter((lab) => activity.has(lab.slug));
     active.sort((a, b) => activity.get(b.slug)!.latest - activity.get(a.slug)!.latest || a.slug.localeCompare(b.slug, 'en'));
-    const hasPass = active.some((lab) => lab.access === 'paid') && (await this.passes.hasPass(userId));
     return active.map(({ slug, steps, access }) => {
       const entry = activity.get(slug)!;
       return {
         slug,
         state: entry.complete ? ('complete' as const) : ('in-progress' as const),
         met: steps.filter((step) => entry.met.has(step.slug)).map((step) => step.slug),
-        accessible: access === 'free' || hasPass,
+        access,
+        updatedAt: new Date(entry.latest).toISOString(),
+        completedAt: entry.completedAt?.toISOString() ?? null,
       };
     });
+  }
+
+  /** Rank only server-verified Labs. The primary key allows one row per Learner and Lab at path ''.
+   * Compute the rank in Postgres so no other Learner's identity or result leaves the database. */
+  private async labStanding(userId: string, published: string[]) {
+    const ranked = this.db
+      .select({
+        id: itemProgress.userId,
+        rank: sql<number>`rank() over (order by count(*) desc)`.mapWith(Number).as('position'),
+        total: sql<number>`count(*) over ()`.mapWith(Number).as('total'),
+      })
+      .from(itemProgress)
+      .innerJoin(users, eq(users.id, itemProgress.userId))
+      .where(and(
+        eq(itemProgress.kind, 'lab'), eq(itemProgress.path, ''), eq(itemProgress.state, 'complete'), inArray(itemProgress.item, published),
+        sql`${users.banned} is not true and ${users.email} not like ${`%@${TEST_EMAIL_DOMAIN}`}`,
+      ))
+      .groupBy(itemProgress.userId)
+      .as('ranked');
+    const [own] = await this.db
+      .select({ rank: ranked.rank, total: ranked.total })
+      .from(ranked)
+      .where(and(eq(ranked.id, userId), gte(ranked.total, 5)));
+    return own ?? null;
+  }
+
+  /** My Dojo uses the current published curriculum and all published Labs, including standalone ones.
+   * Keep UTC instants so the browser can group them into local days. Saved progress preserves the
+   * latest touch, first completion, first Bench opens and saved Steps and Checkpoint responses. */
+  async dojo(userId: string) {
+    const dates = new Set<number>();
+    const cutoff = this.clock.now().getTime() - 85 * 86_400_000; // Twelve weeks plus a day for local calendar boundaries.
+    function note(at: Date) {
+      if (at.getTime() >= cutoff) dates.add(at.getTime());
+    }
+    const published = this.manifest.labs.filter((lab) => lab.status === 'published');
+    const [hasPass, labs, lessons, answers] = await Promise.all([
+      this.passes.hasPass(userId),
+      this.labActivity(userId, published, note),
+      this.db
+        .select({ path: itemProgress.path, slug: itemProgress.item, state: itemProgress.state, at: itemProgress.updatedAt, completedAt: itemProgress.completedAt })
+        .from(itemProgress)
+        .where(and(eq(itemProgress.userId, userId), eq(itemProgress.kind, 'lesson'))),
+      this.db
+        .select({ path: checkpointAnswers.path, slug: checkpointAnswers.lesson, question: checkpointAnswers.questionId, at: checkpointAnswers.answeredAt })
+        .from(checkpointAnswers)
+        .where(and(eq(checkpointAnswers.userId, userId), gte(checkpointAnswers.answeredAt, new Date(cutoff)))),
+    ]);
+    const items = [
+      ...labs.map(({ access, ...lab }) => ({ ...lab, kind: 'lab' as const, path: '', accessible: access === 'free' || hasPass })),
+      ...lessons.filter(({ path, slug }) => this.roadmapLessons.has(lessonKey(path, slug))).map(({ path, slug, state, at, completedAt }) => {
+        note(at);
+        if (completedAt) note(completedAt);
+        return {
+          kind: 'lesson' as const,
+          path, slug, accessible: true, met: [],
+          state: state === 'complete' ? ('complete' as const) : ('in-progress' as const),
+          updatedAt: at.toISOString(),
+          completedAt: completedAt?.toISOString() ?? null,
+        };
+      }),
+    ];
+    for (const { path, slug, question, at } of answers) {
+      const key = lessonKey(path, slug);
+      if (this.roadmapLessons.has(key) && this.manifest.checkpoints[key]?.questions.some((q) => q.id === question)) note(at);
+    }
+    items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.path.localeCompare(b.path) || a.slug.localeCompare(b.slug));
+    const events = [...dates].sort((a, b) => a - b).map((at) => new Date(at).toISOString());
+    const cohort = labs.some((lab) => lab.state === 'complete') ? await this.labStanding(userId, published.map((lab) => lab.slug)) : null;
+    return { hasPass, items, events, cohort };
   }
 
   /** This Path's Lessons, plus every Lab (a Lab can be in several Paths; its Progress is its own). */

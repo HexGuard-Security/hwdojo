@@ -1,12 +1,4 @@
-/** Save only article slugs, on this browser. Articles and their links work without scripts or storage. */
-const key = 'hwdojo.articles.saved.v1';
-function savedSlugs() {
-  try {
-    const data: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
-    if (Array.isArray(data)) return new Set(data.filter((s): s is string => typeof s === 'string'));
-  } catch { /* Private storage can be unavailable. */ }
-  return new Set<string>();
-}
+import { savedArticlesKey as key, savedSlugs } from './saved-articles.ts';
 
 const buttons = document.querySelectorAll<HTMLButtonElement>('[data-save-article]');
 const message = document.querySelector<HTMLElement>('[data-save-message]');
