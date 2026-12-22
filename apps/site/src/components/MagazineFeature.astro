@@ -18,12 +18,12 @@ const [first, second] = t('magazine.name').split(' ');
     </div>
   </Art>
   <div class="head">
-    <p class="kicker">{t('magazine.type')}</p>
-    <Heading id="magazine-name">{first}{' '}<span>{second}</span></Heading>
+    <p class="mag-tag small">{t('magazine.type')}</p>
+    <Heading id="magazine-name" class="mag-title">{first}{' '}<span>{second}</span></Heading>
     <p class="meta"><span>{t('magazine.edition')}</span><span>{t('magazine.month')}</span><span>{t('magazine.pages')}</span></p>
   </div>
   <div class="story">
-    <p class="headline">{t('magazine.camera.title')}</p>
+    <p class="headline mag-heading">{t('magazine.camera.title')}</p>
     <p class="summary">{t(issue ? 'magazine.intro' : 'magazine.homeIntro')}</p>
     <p class="offer"><Icon name="read" size={19} />{t('magazine.offer')}</p>
     {issue ? <slot /> : (
@@ -33,48 +33,29 @@ const [first, second] = t('magazine.name').split(' ');
 </section>
 <style>
   .feature {
-    --lime: #deff1c;
-    --cyan: #54ebff;
+    --colour: #dcff24;
+    --cyan: #39e0fb;
     --pad: clamp(1.7rem, 3.3vw, 3.15rem);
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
     grid-template-areas: "head art" "story art";
-    border: 1px solid #384347;
+    border: 1px solid var(--line);
     border-radius: var(--radius-l);
-    background: linear-gradient(110deg, #0c1012 34%, #121a1f);
+    background: #000;
     overflow: hidden;
     min-width: 0;
   }
   .issue { grid-template-columns: minmax(0, .94fr) minmax(0, 1.3fr); grid-template-areas: "art head" "art story"; }
   .head { grid-area: head; padding: var(--pad) var(--pad) 0; align-self: end; }
-  .kicker, .meta {
-    display: flex;
-    gap: .85rem;
-    align-items: center;
-    text-transform: uppercase;
-    color: var(--cyan);
-    letter-spacing: .12em;
-    font: 600 .82rem/1.4 var(--font-mono);
-  }
-  .kicker::before { content: ''; display: block; width: 2.4rem; height: 2px; background: currentColor; }
-  h1,h2 {
-    margin: .65rem 0 .85rem;
-    color: #fff;
-    font: 800 clamp(2.5rem,5.5vw,4.85rem)/1 var(--font-display);
-    font-stretch: 75%;
-    text-transform: uppercase;
-    letter-spacing: -.025em;
-    word-spacing: .055em;
-  }
-  h1 span, h2 span { color: var(--lime); }
-  .meta { color: #dcdde1; letter-spacing: .045em; gap: 0; flex-wrap: wrap; font-weight: 500; }
+  h1, h2 { margin: .875rem 0; }
+  .meta { display: flex; flex-wrap: wrap; color: #d7d9d9; font-size: var(--text-s); font-weight: 600; }
   .meta span + span::before { content: '/'; color: #7e9197; padding: 0 .8rem; }
   .story { grid-area: story; padding: 1.35rem var(--pad) var(--pad); }
-  .headline { font-size: clamp(1.3rem, 2.05vw, 1.85rem); line-height: 1.2; font-weight: 700; text-wrap: balance; }
+  .headline { text-wrap: balance; }
   .summary { color: #c5c8cd; max-width: 53ch; margin-top: .6rem; line-height: 1.55; }
   .offer { display: flex; align-items: center; gap: .6rem; margin: 1.25rem 0 .9rem; font-size: var(--text-s); font-weight: 600; }
-  .offer :global(svg) { color: var(--lime); }
+  .offer :global(svg) { color: var(--colour); }
   .explore, .story :global(.read-issue) {
     text-decoration: none;
     display: inline-flex;
@@ -83,13 +64,13 @@ const [first, second] = t('magazine.name').split(' ');
     gap: .8rem;
     border: 1px solid transparent;
     border-radius: var(--radius-m);
-    background: var(--lime);
-    color: #0d1104;
+    background: var(--accent);
+    color: var(--accent-fg);
     font-weight: 700;
     padding: .62rem 1.1rem;
     min-height: 2.9rem;
   }
-  .explore:hover, .story :global(.read-issue:hover) { background: #f0ff94; }
+  .explore:hover, .story :global(.read-issue:hover) { background: #ff794a; }
   .art {
     grid-area: art;
     position: relative;
@@ -121,7 +102,6 @@ const [first, second] = t('magazine.name').split(' ');
   }
   @media (max-width: 52rem) {
     .feature { --pad: 1.4rem; }
-    .meta { font-size: .76rem; }
     .meta span + span::before { padding: 0 .4rem; }
   }
   @media (max-width: 45rem) {
@@ -129,18 +109,17 @@ const [first, second] = t('magazine.name').split(' ');
       --pad: clamp(1rem,4vw,1.4rem);
       grid-template-columns: minmax(0, .77fr) minmax(0,1fr);
       grid-template-areas: "art head" "story story";
-      background: radial-gradient(ellipse at top left, #11343c, transparent 70%), #0c1012;
+      background: radial-gradient(ellipse at top left, #11343c, transparent 70%), #000;
     }
     .art, .issue .art { background: none; padding: 1.65rem .2rem 1.5rem 1.1rem; }
     .cover, .issue .cover { width: min(88%, 12rem); transform: rotate(-5deg); }
     .head { padding: var(--pad) .85rem var(--pad) var(--pad); align-self: center; }
-    h1,h2 { margin: .6rem 0; font-size: clamp(2.2rem, 10vw, 3.8rem); line-height: .94; }
+    h1, h2 { margin: .6rem 0; font-size: clamp(2.2rem, 11vw, 4rem); }
     h1 span, h2 span { display: block; }
-    .kicker { font-size: .69rem; letter-spacing: .05em; max-width: 19ch; }
-    .kicker::before { display: none; }
-    .meta { display: grid; gap: .15rem; font-size: .76rem; }
+    .mag-tag { font-size: .9375rem; }
+    .meta { display: grid; gap: .15rem; }
     .meta span + span::before { display: none; }
-    .story { padding-top: .95rem; margin-inline: var(--pad); padding-inline: 0; border-top: 1px solid #354348; }
+    .story { padding-top: .95rem; margin-inline: var(--pad); padding-inline: 0; border-top: 1px solid var(--line); }
     .summary { font-size: 1rem; }
     .offer { font-size: .88rem; margin: 1rem 0 .75rem; }
     .explore { width: 100%; }
