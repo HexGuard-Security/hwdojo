@@ -1,6 +1,7 @@
 import type { ServerManifest } from '@hwdojo/content';
 import { describe, expect, it } from 'vitest';
-import { Browser, authApp } from './auth-harness.ts';
+import { itemProgress } from '../src/schema.ts';
+import { Browser, NOW, authApp } from './auth-harness.ts';
 import { useTestDatabase } from './test-database.ts';
 
 const database = useTestDatabase();
@@ -27,9 +28,9 @@ const manifest: ServerManifest = {
 };
 
 let n = 0;
-async function learner() {
+async function learner(content = manifest) {
   n += 1;
-  const { app } = await authApp(database.current, { manifest });
+  const { app } = await authApp(database.current, { manifest: content });
   const browser = new Browser(app, `203.0.113.${100 + n}`);
   await browser.signInWithCode(database.current, `learning-${n}-${Date.now()}@test.hwdojo.com`);
   return browser;
@@ -75,6 +76,56 @@ describe('Progress', () => {
     expect((await post(b, '/lessons/p/nope/done')).status).toBe(404);
     const crossSite = await b.fetch('/api/learning/lessons/p/intro/done', { method: 'POST', headers: { origin: 'https://evil.example' } });
     expect(crossSite.status).toBe(403);
+  });
+});
+
+describe('Learning roadmap', () => {
+  const url = '/api/learning/roadmap';
+  const shared = { kind: 'lab', slug: 'shared', title: 'Shared lab', optional: false } as const;
+  const catalogue: ServerManifest = {
+    ...manifest,
+    paths: [
+      { slug: 'p', title: 'First', status: 'published', items: [{ kind: 'lesson', slug: 'intro', title: 'Intro', optional: false }, shared] },
+      { slug: 'q', title: 'Second', status: 'published', items: [{ kind: 'lesson', slug: 'start', title: 'Start', optional: false }, shared] },
+    ],
+    labs: [{
+      slug: shared.slug, status: 'published', access: 'free', board: 'test', firmware: '', steps: [], checksJs: '',
+      flag: { word: 'test', length: 4, encoding: 'test', version: 1 },
+    }],
+  };
+
+  it('requires sign-in and never caches a response', async () => {
+    const { app } = await authApp(database.current, { manifest: catalogue });
+    const response = await new Browser(app).fetch(url);
+    expect(response.status).toBe(401);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('isolates learners and counts a shared Lab once without changing the most recent published Lesson path', async () => {
+    const b = await learner(catalogue);
+    const userId = (await b.session())!.user.id as string;
+    await post(b, '/lessons/p/intro/done');
+    const later = (ms: number) => new Date(NOW.getTime() + ms);
+    await database.current.db.insert(itemProgress).values([
+      { userId, kind: 'lesson', path: 'q', item: 'start', state: 'in_progress', updatedAt: later(1000) },
+      { userId, kind: 'lab', path: '', item: shared.slug, state: 'complete', updatedAt: later(2000) },
+      // This published Lesson was removed from the Path. Older records can also outlive a Lab.
+      { userId, kind: 'lesson', path: 'p', item: 'uart', state: 'in_progress', updatedAt: later(3000) },
+      { userId, kind: 'lab', path: '', item: 'old', state: 'complete', updatedAt: later(4000) },
+    ]);
+    const response = await b.fetch(url);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toEqual({
+      recent: 'q',
+      items: [
+        { kind: 'lab', path: '', slug: shared.slug, state: 'complete' },
+        { kind: 'lesson', path: 'q', slug: 'start', state: 'in-progress' },
+        { kind: 'lesson', path: 'p', slug: 'intro', state: 'complete' },
+      ],
+    });
+    const other = await learner(catalogue);
+    expect(await (await other.fetch(url)).json()).toEqual({ items: [], recent: null });
   });
 });
 

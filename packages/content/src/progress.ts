@@ -26,7 +26,7 @@ export interface PathProgress extends Tally {
  * Module and Path completion are always derived from Item Progress, never stored.
  * Optional Items never count. Order is a suggestion: nothing here gates anything.
  */
-export function deriveProgress(path: PathPage, progress: ItemProgress[]): PathProgress {
+export function deriveProgress(path: Pick<PathPage, 'modules'>, progress: ItemProgress[]): PathProgress {
   const key = (kind: string, slug: string) => `${kind}:${slug}`;
   const states = new Map(progress.map((p) => [key(p.kind, p.slug), p.state]));
   const stateOf = (item: ItemSummary): ItemState => states.get(key(item.kind, item.slug)) ?? 'not-started';
