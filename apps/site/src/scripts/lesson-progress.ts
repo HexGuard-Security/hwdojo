@@ -128,7 +128,7 @@ if (root) {
       };
       const restoreDone = async () => {
         const result = await withPlaceholder(() => learningApi.progress(path));
-        if (result?.items.some((i) => i.slug === lesson && i.state === 'complete')) showDone();
+        if (result?.items.some((i) => i.kind === 'lesson' && i.slug === lesson && i.state === 'complete')) showDone();
       };
       root.querySelector('[data-progress-retry]')?.addEventListener('click', () => void restoreDone());
       void restoreDone();

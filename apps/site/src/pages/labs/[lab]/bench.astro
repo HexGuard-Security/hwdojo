@@ -43,6 +43,8 @@ const keys: MessageKey[] = [
   'pass.needed',
   'bench.stepMet',
   'bench.met',
+  'bench.resumeCount',
+  'progress.complete',
   'bench.saved',
   'bench.saving',
   'bench.saveRetry',
@@ -123,6 +125,11 @@ const flagMessages = Object.fromEntries(
       <div class="steps-head">
         <h2 id="steps-heading">{t('bench.steps')}</h2>
         <p class="saved muted" role="status" data-saved></p>
+      </div>
+      <div class="step-progress" data-step-progress hidden>
+        <strong data-step-count></strong>
+        <p class="muted" data-resume-note hidden>{t('bench.resumeNote')}</p>
+        <button class="link-button" type="button" data-step-flag hidden>{t('bench.resumeFlag')}</button>
       </div>
       <ol>{lab.steps.map((s) => <li data-step={s.slug}>{s.title}</li>)}</ol>
       <a class="back" href={lab.url}>‹ {t('bench.backToLab')}</a>
@@ -394,13 +401,22 @@ const flagMessages = Object.fromEntries(
   .saved {
     font-size: var(--text-xs);
   }
+  .step-progress {
+    display: grid;
+    gap: 0.25rem;
+    margin-bottom: 0.75rem;
+    font-size: var(--text-xs);
+    line-height: 1.4;
+  }
+  .step-progress strong { font-family: var(--font-mono); }
+  .step-progress[data-complete='true'] strong { color: var(--ok); }
   .steps > ol {
     display: grid;
     gap: 0.5rem;
     margin: 0 0 1rem;
     padding-inline-start: 1.25rem;
   }
-  .steps > ol:has(.step) {
+  .step-progress:not([hidden]) + ol {
     padding: 0;
     list-style: none;
   }
@@ -412,6 +428,14 @@ const flagMessages = Object.fromEntries(
     background: var(--surface);
     box-shadow: inset 0 0 0 1px var(--line);
     font-size: var(--text-s);
+  }
+  .steps :global(.step[aria-current='step']) {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .steps :global(.step[aria-current='step'] .tick) {
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .steps :global(.step h3) {
     display: flex;
@@ -488,7 +512,14 @@ const flagMessages = Object.fromEntries(
   @media (min-width: 64rem) {
     .bench[data-hide-steps] { --steps-width: 0px; }
     .bench[data-hide-steps] .steps { display: none; }
-    .steps { grid-column: 1; }
+    .steps { grid-column: 1; display: flex; flex-direction: column; }
+    /* Only the list scrolls. The saved count, save state and return link stay in reach. */
+    .step-progress:not([hidden]) + ol {
+      min-block-size: 6rem;
+      overflow: auto;
+      align-content: start;
+      padding: 2px;
+    }
     .stage { grid-column: 2; }
   }
   .stage {

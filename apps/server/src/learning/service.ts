@@ -2,7 +2,8 @@ import type { Clock } from '@hwdojo/shared';
 import type { ServerManifest } from '@hwdojo/content';
 import { and, desc, eq, or, sql } from 'drizzle-orm';
 import type { Db } from '../db.ts';
-import { checkpointAnswers, itemProgress } from '../schema.ts';
+import type { Passes } from '../passes/service.ts';
+import { benchOpens, checkpointAnswers, itemProgress, stepProgress } from '../schema.ts';
 import { type Answer, fitsQuestion, type Grade, grade } from './grading.ts';
 
 export type ProgressState = 'in_progress' | 'complete';
@@ -15,11 +16,13 @@ export class Learning {
   private db: Db;
   private manifest: ServerManifest;
   private clock: Clock;
+  private passes: Pick<Passes, 'hasPass'>;
 
-  constructor(db: Db, manifest: ServerManifest, clock: Clock) {
+  constructor(db: Db, manifest: ServerManifest, clock: Clock, passes: Pick<Passes, 'hasPass'>) {
     this.db = db;
     this.manifest = manifest;
     this.clock = clock;
+    this.passes = passes;
   }
 
   lesson(path: string, lesson: string) {
@@ -40,6 +43,61 @@ export class Learning {
           updatedAt: now,
         },
       });
+  }
+
+  /** A Bench open only touches recency on conflict, even if a concurrent submission completed the Lab. */
+  async recordLabOpen(userId: string, lab: string): Promise<boolean> {
+    const [item] = await this.db
+      .insert(itemProgress)
+      .values({ userId, kind: 'lab', path: '', item: lab, state: 'in_progress', updatedAt: this.clock.now() })
+      .onConflictDoUpdate({
+        target: [itemProgress.userId, itemProgress.kind, itemProgress.path, itemProgress.item],
+        set: { updatedAt: sql`greatest(${itemProgress.updatedAt}, excluded.updated_at)` },
+      })
+      .returning({ state: itemProgress.state });
+    return item?.state === 'complete';
+  }
+
+  /** Only the Learner's own progress. Older visits predate in-progress Lab items. */
+  async labProgress(userId: string) {
+    const [opens, items, steps] = await Promise.all([
+      this.db.select({ lab: benchOpens.lab, at: benchOpens.firstOpenedAt }).from(benchOpens).where(eq(benchOpens.userId, userId)),
+      this.db
+        .select({ lab: itemProgress.item, state: itemProgress.state, at: itemProgress.updatedAt })
+        .from(itemProgress)
+        .where(and(eq(itemProgress.userId, userId), eq(itemProgress.kind, 'lab'), eq(itemProgress.path, ''))),
+      this.db
+        .select({ lab: stepProgress.lab, step: stepProgress.step, at: stepProgress.metAt })
+        .from(stepProgress)
+        .where(eq(stepProgress.userId, userId)),
+    ]);
+    const labs = this.manifest.labs.filter((lab) => lab.status !== 'retired');
+    const known = new Map(labs.map((lab) => [lab.slug, lab.steps]));
+    const activity = new Map<string, { latest: number; complete: boolean; met: Set<string> }>();
+    function touch(slug: string, at: Date) {
+      const entry = activity.get(slug) ?? { latest: at.getTime(), complete: false, met: new Set<string>() };
+      entry.latest = Math.max(entry.latest, at.getTime());
+      activity.set(slug, entry);
+      return entry;
+    }
+    for (const { lab, at } of opens) touch(lab, at);
+    for (const { lab, at, state } of items) touch(lab, at).complete = state === 'complete';
+    // Only current Steps count for recency. Their ticks never establish completion (ADR 0008).
+    for (const { lab, step, at } of steps) {
+      if (known.get(lab)?.some((s) => s.slug === step)) touch(lab, at).met.add(step);
+    }
+    const active = labs.filter((lab) => activity.has(lab.slug));
+    active.sort((a, b) => activity.get(b.slug)!.latest - activity.get(a.slug)!.latest || a.slug.localeCompare(b.slug, 'en'));
+    const hasPass = active.some((lab) => lab.access === 'paid') && (await this.passes.hasPass(userId));
+    return active.map(({ slug, steps, access }) => {
+      const entry = activity.get(slug)!;
+      return {
+        slug,
+        state: entry.complete ? ('complete' as const) : ('in-progress' as const),
+        met: steps.filter((step) => entry.met.has(step.slug)).map((step) => step.slug),
+        accessible: access === 'free' || hasPass,
+      };
+    });
   }
 
   /** This Path's Lessons, plus every Lab (a Lab can be in several Paths; its Progress is its own). */

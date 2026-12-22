@@ -2,6 +2,7 @@
 /** A Lab's page: the built route and the admin's Exact preview (#152) render the same component. */
 import { t } from '@hwdojo/shared';
 import Icon from './Icon.astro';
+import LabProgress from './LabProgress.astro';
 import LabEquipment from './LabEquipment.astro';
 import RetiredBanner from './RetiredBanner.astro';
 import StatusBadge from './StatusBadge.astro';
@@ -42,7 +43,7 @@ const learningResource = {
   structuredData={[learningResource]}
   actionInContentOnPhone
 >
-  <a slot="actions" class="button primary desktop" href={lab.benchUrl}>{t('lab.open')} <Icon name="arrow" /></a>
+  <a slot="actions" class="button primary desktop" href={lab.benchUrl} data-lab-action><span>{t('lab.open')}</span> <Icon name="arrow" /></a>
   {lab.status === 'retired' && <RetiredBanner kind="lesson" />}
 
   <div class="overview">
@@ -58,8 +59,14 @@ const learningResource = {
       </div>
       <h1>{lab.title}</h1>
       <p data-lab-objective>{lab.summary}</p>
+      <div data-overview-progress hidden>
+        <p data-progress-label></p>
+        <progress aria-label={t('labProgress.saved')} max={Math.max(1, lab.steps.length)}></progress>
+        <p class="note" data-progress-note></p>
+      </div>
       {lab.access === 'paid' && <p class="pass-note">{t('lab.needsPass')}</p>}
-      <a class="button primary mobile" href={lab.benchUrl}>{t('lab.open')} <Icon name="arrow" /></a>
+      <a class="button primary mobile" href={lab.benchUrl} data-lab-action><span>{t('lab.open')}</span> <Icon name="arrow" /></a>
+      {!preview && lab.status !== 'retired' && <LabProgress surface="overview" lab={lab} />}
     </div>
     <LabEquipment lab={lab} />
   </div>
@@ -81,7 +88,7 @@ const learningResource = {
     <section class="steps" aria-labelledby="steps">
       <h2 id="steps">{t('lab.steps')}</h2>
       <ol role="list">
-        {lab.steps.map((step) => <li>{step.title}</li>)}
+        {lab.steps.map((step) => <li data-lab-step={step.slug}><span>{step.title}</span><small hidden data-next-label={t('labProgress.next')}></small></li>)}
       </ol>
       <p class="note">{t('lab.stepsNote')}</p>
     </section>
@@ -159,6 +166,16 @@ const learningResource = {
     font: 500 var(--text-s) var(--font-mono);
     color: var(--accent);
   }
+  [data-overview-progress] { display: grid; gap: 0.5rem; }
+  [data-progress-label] { font-weight: 600; font-size: var(--text-s); }
+  [data-overview-progress][data-complete='true'] [data-progress-label] { color: var(--ok); }
+  progress { width: 100%; height: 0.375rem; background: var(--line); border: 0; appearance: none; }
+  progress::-webkit-progress-bar { background: var(--line); }
+  progress::-webkit-progress-value { background: var(--accent); }
+  progress::-moz-progress-bar { background: var(--accent); }
+  ol li[data-met='true']::before { content: '✓'; font-weight: 600; color: var(--ok); }
+  ol li[aria-current] { grid-template-columns: auto minmax(0, 1fr) auto; }
+  ol li small { color: var(--accent); font: 500 var(--text-xs) var(--font-mono); }
   .steps .note { margin-top: 1rem; }
   @media (max-width: 58rem) {
     .desktop { padding-inline: 0.625rem; }

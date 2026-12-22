@@ -5,6 +5,7 @@ function enableFilters(catalog: HTMLElement) {
   const query = controls.querySelector<HTMLInputElement>('input')!;
   const device = controls.querySelector<HTMLSelectElement>('[name="device"]')!;
   const time = controls.querySelector<HTMLSelectElement>('[name="time"]')!;
+  const progress = controls.querySelector<HTMLSelectElement>('[name="progress"]')!;
   const clear = catalog.querySelector<HTMLButtonElement>('[data-clear]')!;
   const status = catalog.querySelector<HTMLElement>('[role="status"]')!;
   const counts = JSON.parse(status.dataset.counts!) as string[];
@@ -16,10 +17,12 @@ function enableFilters(catalog: HTMLElement) {
 
   function filter() {
     const words = query.value.trim().toLowerCase().split(/\s+/);
+    const state = progress.disabled ? '' : progress.value;
     let matches = 0;
     for (const { item, terms, minutes } of labs) {
       item.hidden = Boolean(
         (access && item.dataset.access !== access) ||
+        (state && (item.dataset.progress ?? 'not-started') !== state) ||
         (device.value && item.dataset.board !== device.value) ||
         (time.value && minutes > Number(time.value)) ||
         !words.every((word) => terms.includes(word))
@@ -28,14 +31,14 @@ function enableFilters(catalog: HTMLElement) {
     }
     for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.filter === access));
     empty.hidden = matches > 0;
-    clear.hidden = !(access || device.value || time.value || query.value);
+    clear.hidden = !(state || access || device.value || time.value || query.value);
     status.textContent = clear.hidden ? '' : counts[matches]!;
   }
 
   function update() {
     filter();
     const url = new URL(location.href);
-    for (const [key, value] of Object.entries({ access, device: device.value, time: time.value, q: query.value })) {
+    for (const [key, value] of Object.entries({ access, progress: progress.disabled ? '' : progress.value, device: device.value, time: time.value, q: query.value })) {
       if (value) url.searchParams.set(key, value);
       else url.searchParams.delete(key);
     }
@@ -46,7 +49,7 @@ function enableFilters(catalog: HTMLElement) {
     const params = new URLSearchParams(location.search);
     query.value = (params.get('q') ?? '').slice(0, query.maxLength);
     access = buttons.find((b) => b.dataset.filter === params.get('access'))?.dataset.filter ?? '';
-    for (const select of [device, time]) {
+    for (const select of [device, time, progress]) {
       select.value = params.get(select.name) ?? '';
       if (select.selectedIndex < 0) select.selectedIndex = 0;
     }
@@ -60,8 +63,9 @@ function enableFilters(catalog: HTMLElement) {
     });
   }
   controls.addEventListener('input', update);
+  progress.addEventListener('progressready', filter);
   clear.addEventListener('click', () => {
-    access = query.value = device.value = time.value = '';
+    access = progress.value = query.value = device.value = time.value = '';
     update();
     query.focus();
   });

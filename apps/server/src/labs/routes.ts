@@ -6,6 +6,7 @@ import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { Db } from '../db.ts';
 import type { Flags } from '../flags/service.ts';
+import type { Learning } from '../learning/service.ts';
 import type { Passes } from '../passes/service.ts';
 import { loadHex } from '@hwdojo/bench';
 import type { Counting } from '../metrics/counting.ts';
@@ -28,6 +29,7 @@ export function labRoutes(
     db: Db;
     clock: Clock;
     flags: Flags;
+    learning: Pick<Learning, 'recordLabOpen'>;
     passes: Passes;
     contentDir: string;
     origin: string;
@@ -69,14 +71,14 @@ export function labRoutes(
   app.get('/:lab/bench', async (c) => {
     const lab = labOf(c.req.param('lab'))!;
     const userId = c.get('userId');
-    await opts.flags.recordBenchOpen(userId, lab.slug);
     // This Learner's own Flag, patched into the firmware: it never travels on its own (ADR 0003).
     const patched = opts.flags.patchedImage(image(lab.firmware), userId, lab);
+    await opts.flags.recordBenchOpen(userId, lab.slug);
     await opts.counting?.increment('bench_open', lab.slug);
     return c.json({
       lab: lab.slug,
       board: lab.board,
-      complete: await opts.flags.isComplete(userId, lab.slug),
+      complete: await opts.learning.recordLabOpen(userId, lab.slug),
       firmware: { format: 'bin' as const, data: Buffer.from(patched).toString('base64') },
     });
   });

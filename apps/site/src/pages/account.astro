@@ -1,6 +1,7 @@
 ---
 import { t } from '@hwdojo/shared';
 import { en } from '@hwdojo/shared/messages/en';
+import LabProgress from '../components/LabProgress.astro';
 import AppLayout from '../layouts/AppLayout.astro';
 import { content } from '../content.ts';
 
@@ -30,6 +31,12 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
         <h2 id="learning-h">{t('account.learning')}</h2>
         <p data-learning-line><span class="ph wide" aria-hidden="true"></span></p>
         <div data-learning-action><span class="ph button-ph" aria-hidden="true"></span></div>
+        <div data-account-lab hidden>
+          <a href="/labs" class="muted" data-total></a>
+          <strong data-resume-title></strong>
+          <div><a class="button" data-continue-lab><span></span></a></div>
+        </div>
+        <LabProgress surface="account" />
       </section>
       <section class="card pass" aria-labelledby="pass-heading" data-account>
         <h2 id="pass-heading">{t('pass.title')}</h2>
@@ -304,6 +311,8 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
   }
 
   /* Two columns on wide screens: what you have (learning, Pass, sessions), then what you change. */
+  [data-account-lab] { display: grid; gap: 0.625rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  [data-account-lab] .muted { font-size: var(--text-s); text-underline-offset: 0.2rem; }
   .columns {
     display: grid;
     gap: 1rem;
