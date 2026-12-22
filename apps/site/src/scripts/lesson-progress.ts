@@ -64,6 +64,16 @@ if (root) {
       const count = form.querySelector<HTMLElement>('[data-answered]');
       const meter = form.querySelector<HTMLProgressElement>('[data-answered-meter]');
       const edited = new Set<string>();
+      /** Questions edited since the last submission; its verdicts no longer describe their answers. */
+      const editedSinceSubmit = new Set<string>();
+      const resultFor = (id: string) => form.querySelector<HTMLElement>(`[data-result-for="${CSS.escape(id)}"]`);
+      const clearResult = (id: string) => {
+        const el = resultFor(id);
+        if (!el) return;
+        el.hidden = true;
+        el.textContent = '';
+        delete el.dataset.correct;
+      };
       const showCount = () => {
         const answered = questions.filter((question) => question.dataset.kind === 'short'
           ? question.querySelector<HTMLInputElement>('input')?.value.trim()
@@ -74,6 +84,8 @@ if (root) {
       form.addEventListener('input', (event) => {
         if (!(event.target instanceof HTMLInputElement)) return;
         edited.add(event.target.name);
+        editedSinceSubmit.add(event.target.name);
+        clearResult(event.target.name);
         showCount();
       });
       const restore = async () => {
@@ -117,10 +129,13 @@ if (root) {
         const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
         if (button) button.disabled = true;
         say(t('checkpoint.checking'));
+        editedSinceSubmit.clear();
         try {
           const result = await learningApi.submit(path, lesson, answers);
           for (const r of result.results) {
-            const el = form.querySelector<HTMLElement>(`[data-result-for="${CSS.escape(r.id)}"]`);
+            // A slow response must not label an answer the learner changed after submitting.
+            if (editedSinceSubmit.has(r.id)) continue;
+            const el = resultFor(r.id);
             if (!el) continue;
             el.hidden = false;
             el.dataset.correct = String(r.correct);

@@ -1,7 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { needsDatabase, signIn } from './helpers.ts';
 
 const CHECKPOINT_LESSON = '/paths/fixture-firmware/spi-flash-basics';
+const resultFor = (page: Page, id: string) => page.locator(`[data-result-for="${id}"]`);
 
 test('Visitors see a sign-in prompt in place of the Checkpoint, but can read the questions in the page source', async ({ page }) => {
   await page.goto(CHECKPOINT_LESSON);
@@ -26,12 +27,23 @@ test.describe('signed in', () => {
     await expect(checkpoint.getByText(/Not quite\. Command 0x9F returns/)).toBeVisible();
     await expect(checkpoint.getByText(/Correct\. Pulling chip select low/)).toBeVisible();
 
-    // Unlimited attempts: fix the answers and pass.
+    // Unlimited attempts: fix the answers and pass. Each edit clears only that question's verdict.
     await checkpoint.getByLabel('Your answer').fill(' 0x9f ');
+    await expect(resultFor(page, 'jedec-command')).toBeHidden();
+    await expect(resultFor(page, 'jedec-command')).toBeEmpty();
+    await expect(resultFor(page, 'jedec-command')).not.toHaveAttribute('data-correct');
+    await expect(resultFor(page, 'chip-select')).toContainText('Correct. Pulling chip select low');
+    await expect(resultFor(page, 'data-lines')).toContainText('Not quite. DI carries data');
     await checkpoint.getByRole('checkbox', { name: 'DI' }).check();
+    await expect(resultFor(page, 'data-lines')).toBeHidden();
+    await expect(resultFor(page, 'chip-select')).toBeVisible();
     await checkpoint.getByRole('checkbox', { name: 'DO' }).check();
     await checkpoint.getByRole('button', { name: 'Check Answers' }).click();
     await expect(page.getByText('Checkpoint passed. This Lesson is complete.')).toBeVisible();
+    for (const id of ['jedec-command', 'chip-select', 'data-lines']) {
+      await expect(resultFor(page, id)).toBeVisible();
+      await expect(resultFor(page, id)).toHaveAttribute('data-correct', 'true');
+    }
 
     // Answers are remembered.
     await page.reload();
@@ -49,5 +61,37 @@ test.describe('signed in', () => {
     await expect(page.getByRole('link', { name: /SPI flash basics/ })).toContainText('Complete');
     await expect(page.getByText('2 of 4 required Items complete')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/paths/fixture-firmware/reading-a-datasheet');
+  });
+
+  test('an answer edited during a slow submission does not get the old verdict', async ({ page }) => {
+    await signIn(page, CHECKPOINT_LESSON);
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    await page.route('**/api/learning/checkpoints/**', async (route) => {
+      if (route.request().method() === 'POST') await held;
+      await route.continue();
+    });
+
+    const checkpoint = page.getByRole('region', { name: 'Checkpoint' });
+    const check = checkpoint.getByRole('button', { name: 'Check Answers' });
+    await checkpoint.getByLabel('Your answer').fill('0x9F');
+    await checkpoint.getByRole('radio', { name: 'CS' }).check();
+    await check.click();
+    await expect(check).toBeDisabled();
+    await checkpoint.getByLabel('Your answer').fill('0x03');
+    release();
+
+    // The response is for the old answer, so only the untouched questions get verdicts.
+    await expect(resultFor(page, 'chip-select')).toContainText('Correct. Pulling chip select low');
+    await expect(resultFor(page, 'data-lines')).toContainText('Not quite. DI carries data');
+    await expect(check).toBeEnabled();
+    await expect(resultFor(page, 'jedec-command')).toBeHidden();
+    await expect(resultFor(page, 'jedec-command')).not.toHaveAttribute('data-correct');
+    await expect(checkpoint.getByLabel('Your answer')).toHaveValue('0x03');
+
+    // The next submission checks the new answer.
+    await check.click();
+    await expect(resultFor(page, 'jedec-command')).toContainText('Not quite. Command 0x9F returns');
+    await expect(resultFor(page, 'jedec-command')).toHaveAttribute('data-correct', 'false');
   });
 });
