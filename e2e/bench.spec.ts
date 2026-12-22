@@ -54,6 +54,49 @@ test.describe('signed in', () => {
     await expect(stepsPane.locator('[data-step="read-the-serial-console"]')).toHaveAttribute('data-met', 'true');
   });
 
+  test('returning with the Back button loads a fresh, working Bench; a first load is left alone', async ({ page }) => {
+    await signIn(page, BENCH);
+    const terminal = page.getByRole('tabpanel', { name: 'USB serial' }).locator('[data-terminal]');
+    const count = async (text: string) => ((await terminal.textContent()) ?? '').split(text).length - 1;
+    const step = page.getByRole('region', { name: 'Steps' }).locator('[data-step="watch-the-led"]');
+    await expect(terminal).toContainText('hello from hwdojo');
+    await expect(step).toHaveAttribute('data-met', 'true', { timeout: 10_000 });
+    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+
+    let loads = 0;
+    page.on('request', (r) => {
+      if (r.isNavigationRequest() && r.frame() === page.mainFrame()) loads++;
+    });
+
+    // Not restored from the browser's cache: the same Bench keeps running.
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false })));
+    const before = await count('hello from hwdojo');
+    await expect.poll(() => count('hello from hwdojo'), { timeout: 10_000 }).toBeGreaterThan(before);
+    expect(loads).toBe(0);
+
+    // Restored: the events are dispatched by hand, so this doesn't depend on the test browser's cache.
+    const stepsLoaded = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/labs/blink-serial/steps');
+    const benchLoaded = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/labs/blink-serial/bench');
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+    // Access and saved Steps are asked for again.
+    expect((await stepsLoaded).ok()).toBe(true);
+    expect((await benchLoaded).ok()).toBe(true);
+    await expect.poll(() => count('hwdojo blink-serial v2')).toBe(1);
+    await expect.poll(() => count('hello from hwdojo'), { timeout: 10_000 }).toBeGreaterThan(1);
+    await expect(step).toHaveAttribute('data-met', 'true');
+
+    // The controls reach the new Worker, and the page loaded only once.
+    const running = await count('hello from hwdojo');
+    await page.getByRole('button', { name: 'Reset Bench' }).click();
+    await page.getByRole('dialog', { name: 'Reset the Bench?' }).getByRole('button', { name: 'Reset Bench' }).click();
+    await expect.poll(() => count('hello from hwdojo')).toBeLessThan(running);
+    await expect.poll(() => count('hwdojo blink-serial v2')).toBe(1);
+    expect(loads).toBe(1);
+  });
+
   test('keyboard only: read the Flag from the console, submit it, and complete blink-serial', async ({ page }) => {
     await signIn(page, BENCH);
     const terminal = page.getByRole('region', { name: 'USB serial: Console' });
