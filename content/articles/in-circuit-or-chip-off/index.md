@@ -1,6 +1,6 @@
 ---
-title: "In-circuit or chip-off? Choosing how to read a flash chip"
-summary: When a test clip is enough, when the chip has to come off the board, and how to tell a good dump from a bad one either way.
+title: "Two matching flash reads. Is the backup complete?"
+summary: "Two matching files can still be half the expected size. Work through a repair ticket before deciding whether to remove the chip."
 status: draft
 cover: ./cover.svg
 coverAlt: Two ways to read an 8-pin flash chip. Left, a test clip on the chip while it stays on the board. Right, the chip removed and seated in an adapter on its own.
@@ -11,66 +11,53 @@ related:
   - term:soic-clip
   - term:flashrom
 ---
-You've found the [SPI flash](term:spi-flash) chip on a board and you want its contents. There are two ways to read it: **in-circuit**, with a test clip while the chip stays soldered down, or **chip-off**, by removing it and reading it on its own. Both work. Choosing well saves time, and saves boards.
+A repair lab has one working classroom controller and three days before the next class. Its owner wants a verified backup before approving a repair. A technician comes back with two files. Both read operations reported success. The files match byte for byte.
 
-## In-circuit: quick, but the board joins in
+Then someone opens the service manual. The board carries a 128 Mbit flash part. Each file is exactly 8,388,608 bytes.
 
-A [SOIC test clip](term:soic-clip) grips the chip's eight pins, and a [flash programmer](term:flash-programmer) does the rest. Nothing is desoldered, the device still works afterwards, and on a good day the whole read takes a minute.
+Should the technician take the chip off the board?
 
-The catch is that the chip isn't alone. To talk to it, the programmer powers its supply pin, and that pin is joined to the rest of the board. That's [back-powering](term:back-powering): the board gets power too, and very often the processor wakes up, tries to boot from the very chip you're reading, and drives the same SPI lines as your programmer. The result is a read that looks fine and is quietly wrong.
+## Start with the units
 
-### Signs it's working
+The part on this fictional ticket stores 128 megabits, with the capacity expressed in binary multiples as in the flash family's data sheet. Each byte holds eight bits. The full main array therefore holds 16 MiB, or 16,777,216 bytes. Each file accounts for **half** the expected capacity.
 
-- The programmer identifies the chip correctly, with the right [JEDEC ID](term:jedec-id) and size.
-- **Two reads give identical hashes.** This is the test that matters.
-- The dump looks like firmware: text near the start, recognisable signatures, empty space as `FF`.
-
-### Signs the board is interfering
-
-- The chip is detected on one try and not the next.
-- Two reads differ, often in scattered small patches.
-- The board's LEDs light up, or it gets warm, while you read.
-- The ID comes back as `00 00 00` or `FF FF FF`.
-
-### Fixes, in order of effort
-
-1. **Hold the processor in reset.** If the board has a reset button or a reset test pad, holding it down keeps the processor off the bus. Some people tie the reset line to ground with a clip lead for the duration.
-2. **Power the board itself instead.** On some boards the processor's flash interface releases the bus after boot, or before it starts. Trying the read with the board powered from its own supply, and the programmer's power disconnected, sometimes works. Match ground and voltage carefully.
-3. **Lift the supply pin.** Heating just the chip's VCC pin and lifting it off its pad cuts the board out of the circuit. It's a small soldering job, and a halfway step before taking the whole chip off.
-
-## Chip-off: slower, cleaner
-
-When in-circuit reading won't settle, take the chip off. With hot air, an 8-pin SOIC chip comes off in under a minute. Seat it in a SOIC adapter or socket and read it with nothing else on the bus. Chip-off reads are the most reliable you'll get.
-
-The costs:
-
-- **Risk.** Too much heat, or prying before the solder melts, can lift pads or damage the chip. Practise on a scrap board first.
-- **Time.** Removing, reading and re-soldering takes longer than a clip.
-- **Putting it back.** If you want the device to work again, the chip goes back on, aligned correctly, with no bridges between pins.
-
-Larger packages, such as **WSON** (pads underneath, no legs) or BGA chips, can't be clipped at all. For those, chip-off, or a socketed adapter after removal, is the only option.
-
-## Choosing
-
-| Situation | Start with |
+| Evidence | What it establishes |
 | --- | --- |
-| A SOIC-8 chip and a board you can hold in reset | In-circuit |
-| Reads that won't match twice after trying reset | Chip-off, or lift VCC |
-| A WSON, BGA or other leadless package | Chip-off |
-| A board you must not modify | In-circuit, with care |
-| A board you'll sacrifice anyway | Chip-off: it's the cleanest read |
+| The files match | The lab reproduced the same bytes twice. |
+| Each file is 8 MiB | Each file contains 8 MiB of data. |
+| The main array holds 16 MiB | A complete, uncompressed copy of that array needs 16 MiB. |
+| The job calls for a full backup | The current evidence falls short of the request. |
 
-## Check every dump the same way
+The missing detail is the scope of the export. An 8 MiB file could be a perfectly good backup of one partition. It could also be an incomplete backup of the main array. A third identical file would leave that question open.
 
-However you read it:
+The [Winbond serial flash selection guide](https://www.winbond.com/export/sites/winbond/product/files/SerialFlashProductSelectionGuide012517.pdf) illustrates why the full part number matters. Similar family names span several densities, packages and supply requirements. Use the exact part and board revision when looking up the service information.
 
-1. **Read twice, compare hashes.** `sha256sum dump1.bin dump2.bin` must print the same value twice.
-2. **Check the size** against the chip: exactly 16 MiB for a 128 Mbit part.
-3. **Look inside.** `strings -n 8 dump1.bin | head` should show a bootloader banner or other recognisable text, and a quick `binwalk dump1.bin` should find a kernel and a filesystem. A dump that is all `FF` or all `00` is a failed read, not an empty chip, until proven otherwise.
-4. **Keep the original.** Work on copies, and note the chip, the method and the hash.
+## What the two methods change
 
-## And check the voltage
+An **in-circuit** read leaves the memory soldered to the board. A service fixture can be a good fit when the manufacturer has documented that arrangement. The other electronics remain connected, which means the board's power distribution and shared signals still matter. A compatible-looking clip tells you about mechanical fit alone.
 
-Before either method, read the chip's datasheet for its supply voltage. Many newer parts run at **1.8 V**, and a programmer set for 3.3 V, or one that leaks 5 V onto its data lines, can damage them. A low-cost 1.8 V adapter between the programmer and the clip is cheap insurance.
+A **chip-off** read places the removed part in a separate fixture. That removes the rest of the board from the measurement. It also turns a backup request into a rework job. The lab becomes responsible for the chip, the pads beneath it and the condition of the board after reassembly.
 
-The [SPI and flash chips](lesson:wired-interfaces/spi-flash) Lesson covers the commands behind all of this, and the [flashrom](term:flashrom) entry has the read command.
+For a one-of-a-kind controller, the second method has a substantial cost even if the lab owns every tool it needs. The owner may be willing to postpone the repair rather than risk losing the only device that runs the class.
+
+## Three decisions for a repair desk
+
+**The service procedure covers this exact revision.** Ask for the fixture profile, the export range and the log from the approved process. Determine whether the file contains a partition, the entire main array or a packaged export. Compare like with like.
+
+**The board behaves unexpectedly during service.** Stop and record the observation. A power indicator coming on unexpectedly is a reason to suspend the job. Shared supply rails can energise other circuitry. A qualified technician needs to review the board documentation and the approved setup before continuing.
+
+**An isolated measurement is genuinely required.** Put the reason in writing. Ask whether the owner has authorised removal, whether a spare is available and what functional checks the lab will run afterward. If nobody can answer those questions, leave the board intact.
+
+## The detail that changed the ticket
+
+In our classroom example the export log says “Application slot A, 8 MiB.” Both files are the size the profile promised. Removing the chip would have introduced physical risk to resolve a misunderstanding about a menu selection.
+
+The lab revises the handover note.
+
+> Controller C, revision 2. Two matching 8 MiB copies of application slot A. The owner requested the full 16 MiB main array. That request remains open. No component was removed.
+
+## What counts as finished?
+
+For a backup job, agree on the acceptance test before the equipment comes out. Record the exact unit, the requested region, expected byte count, observed byte count and the result of an independent comparison. Keep any private device data under the owner's handling rules.
+
+If the owner needs a recovery guarantee, put a restore rehearsal on a suitable spare in the work order. A repeatable read answers one question. A successful recovery on the spare answers the question the classroom actually cares about.

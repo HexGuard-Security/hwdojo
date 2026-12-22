@@ -1,40 +1,158 @@
 ---
-/** /articles (spec #139, ticket #155): Published Articles, newest first. Drafts and Retired ones are never listed. */
 import { t } from '@hwdojo/shared';
 import { listedArticles } from '../../content.ts';
 import AppLayout from '../../layouts/AppLayout.astro';
 import { siteSearch } from '../../lib/site-search.ts';
+import { articleTopic, topics, topicName } from '../../lib/article-library.ts';
 import ArticleCard from '../../components/ArticleCard.astro';
+import Icon from '../../components/Icon.astro';
 
 const articles = listedArticles();
 const search = siteSearch('articles');
+const pick = articles.find((a) => a.slug === 'first-hour-with-a-board') ?? articles[0];
+const available = topics.filter((topic) => articles.some((a) => articleTopic(a) === topic));
+const counts = articles.map((_,i) => t('articles.count', { count: i + 1 }));
 ---
-
-<AppLayout title={search.title} description={search.description} crumbs={[{ label: t('articles.title') }]} noindex={articles.length === 0}>
-  <Fragment slot="header">
-    <h1 class="large-title">{t('articles.title')}</h1>
-    <p class="muted lead">{t('articles.lede')}</p>
-  </Fragment>
-  {
-    articles.length === 0 ? (
-      <p class="card muted">{t('articles.none')}</p>
-    ) : (
-      <div class="articles">
-        {articles.map((a, i) => (
-          <ArticleCard article={a} featured={i === 0} />
-        ))}
+<AppLayout title={search.title} description={search.description} crumbs={[{ label: t('articles.title') }]} noindex={!articles.length}>
+  <div class="library" data-article-library>
+    <header class="masthead">
+      <div>
+        <h1>{t('articles.title')}</h1>
+        <p>{t('articles.lede')}</p>
       </div>
-    )
-  }
+      {articles.length > 0 && (
+        <div class="find" hidden data-library-controls>
+          <label>
+            <Icon name="search" size={20} />
+            <input type="search" aria-label={t('articles.search')} placeholder={t('articles.search')} data-article-search maxlength="100" />
+          </label>
+          <button class="button" data-saved-filter aria-pressed="false" title={t('articles.savedHere')}>
+            <Icon name="bookmark" size={17} />{t('articles.saved')} <span data-saved-count>0</span>
+          </button>
+        </div>
+      )}
+    </header>
+    <p role="alert" data-save-message hidden></p>
+    {!pick ? <p class="card muted">{t('articles.none')}</p> : (
+      <div class="rack">
+        <div class="controls" data-library-controls hidden>
+          <div role="group" class="topics" aria-label={t('articles.filter')}>
+            <button type="button" data-topic-filter="" aria-pressed="true">{t('articles.all')} <span>{articles.length}</span></button>
+            {available.map((key) => <button type="button" data-topic-filter={key} aria-pressed="false">{topicName(key)}</button>)}
+          </div>
+          <select aria-label={t('articles.filter')} data-topic-select>
+            <option value="">{t('articles.all')} ({articles.length})</option>
+            {available.map((key) => <option value={key}>{topicName(key)}</option>)}
+          </select>
+          <select aria-label={t('articles.sort')} data-article-sort>
+            <option value="newest">{t('articles.newest')}</option>
+            <option value="shortest">{t('articles.shortest')}</option>
+          </select>
+          <span class="visually-hidden" data-counts={JSON.stringify(counts)} role="status"></span>
+        </div>
+        <div class="empty" data-article-empty hidden>
+          <h2 data-nothing>{t('articles.noMatches')}</h2>
+          <div data-no-saves><h2>{t('articles.noSaved')}</h2><p>{t('articles.saveHint')}</p></div>
+          <button type="button" class="button" data-article-reset>{t('articles.reset')}</button>
+        </div>
+        {articles.map((a) => <ArticleCard article={a} featured={a === pick} save />)}
+      </div>
+    )}
+  </div>
 </AppLayout>
-
 <style>
-  .articles {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-    gap: 1.25rem;
+  .library { min-width: 0; display: grid; gap: 1.6rem; }
+  .masthead, .find, .controls, .topics, .find label { display: flex; align-items: center; }
+  .masthead, .controls { justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+  .masthead h1 { font-size: clamp(2.35rem, 3.7vw, 3.15rem); }
+  .masthead p { color: #bbb5ab; margin-top: .42rem; line-height: 1.4; }
+  .find { gap: .65rem; }
+  .find label {
+    border-radius: var(--radius-m);
+    border: 1px solid #494540;
+    background: #101010;
+    padding-inline: .85rem;
+    gap: .6rem;
+    color: var(--muted);
+    flex: 1;
+    min-width: 0;
   }
-  .articles > :global(.featured) {
-    grid-column: 1 / -1;
+  .find label :global(svg) { flex-shrink: 0; }
+  .find input {
+    outline: none;
+    width: 100%;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    color: var(--fg);
+    font: inherit;
+    height: 2.75rem;
+  }
+  .find input::placeholder { color: #b6afa5; }
+  .find label:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button,select { cursor: pointer; }
+  .find button { gap: .5rem; font-weight: 600; }
+  .find button:hover, .find button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+  .find button[aria-pressed=true] :global(svg) { fill: currentColor; }
+  button span { font: 500 var(--text-xs) var(--font-mono); color: var(--muted); }
+  .rack {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.35rem;
+    min-width: 0;
+  }
+  .rack > :global(.featured), .controls, .empty { grid-column: 1 / -1; }
+  .rack > :global(.featured) { order: -2; }
+  .controls { order: -1; border-bottom: 1px solid var(--line); min-width: 0; }
+  .topics { gap: clamp(.75rem, 2vw, 1.75rem); }
+  .topics button {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    min-height: 3.25rem;
+    font: 550 var(--text-m) var(--font-system);
+    color: #bcb6ac;
+    padding: .25rem .1rem;
+    white-space: nowrap;
+  }
+  .topics button:hover { color: var(--fg); }
+  .topics button[aria-pressed=true] { color: var(--accent); border-color: currentColor; }
+  .topics button[aria-pressed=true] span { color: inherit; }
+  select { font: 550 var(--text-s) var(--font-system); color: var(--fg); background: var(--bg); border: 0; padding: .5rem; min-height: 2.75rem; }
+  [data-topic-select] { display: none; }
+  .empty {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+    text-align: center;
+    padding: 4.5rem 1rem;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: var(--radius-l);
+  }
+  .empty p { color: #bbb5ab; margin-top: .5rem; }
+  .empty button { color: var(--accent); }
+  @media (max-width: 64rem) {
+    .rack { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .find { flex: 1; min-width: min(100%,23rem); }
+  }
+  @media (max-width: 55rem) {
+    .controls { gap: .5rem; flex-wrap: nowrap; }
+    .topics { display: none; }
+    select { min-width: 0; padding-inline: 0; }
+    [data-topic-select] { display: block; font-size: 1rem; color: var(--accent); max-width: 55%; }
+  }
+  @media (max-width: 42rem) {
+    .rack { grid-template-columns: minmax(0,1fr); gap: 1.05rem; }
+    .library { gap: 1.2rem; }
+    .find label { padding-inline: .6rem; gap: .4rem; }
+    .find button { padding-inline: .6rem; }
+  }
+  @media (max-width: 23rem) {
+    .find button { padding-inline: .5rem; }
+    .find button :global(svg) { display: none; }
   }
 </style>

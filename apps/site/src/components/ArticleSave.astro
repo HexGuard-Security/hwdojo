@@ -1,0 +1,44 @@
+---
+import type { ArticlePage } from '@hwdojo/content';
+import { t } from '@hwdojo/shared';
+import Icon from './Icon.astro';
+interface Props { article: ArticlePage; compact?: boolean }
+const { article, compact } = Astro.props;
+const label = t('articles.saveTitle', { title: article.title });
+---
+<button hidden data-save-article={article.slug} class:list={['save-article', { compact }]} type="button" aria-label={compact ? label : undefined} title={compact ? label : undefined} aria-pressed="false" data-save-error={t('articles.saveFail')}>
+  <Icon name="bookmark" size={19} />
+  {!compact && <><span class="off">{t('articles.save')}</span><span class="on">{t('articles.savedHere')}</span></>}
+</button>
+<style>
+  .save-article {
+    display: inline-flex;
+    gap: .5rem;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: .4rem .8rem;
+    font: 600 var(--text-s) var(--font-system);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--fg);
+    border-radius: var(--radius-m);
+    cursor: pointer;
+  }
+  .compact {
+    position: absolute;
+    z-index: 2;
+    top: .75rem;
+    right: .75rem;
+    padding: 0;
+    background: rgb(0 0 0 / .78);
+    border-color: #ffffff45;
+  }
+  .save-article:hover, .save-article[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+  [aria-pressed=true] :global(svg) { fill: currentColor; }
+  [aria-pressed=false] .on, [aria-pressed=true] .off { display: none; }
+</style>
+<script>
+  import '../scripts/article-library.ts';
+</script>

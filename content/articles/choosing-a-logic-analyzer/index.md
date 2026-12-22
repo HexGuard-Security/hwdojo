@@ -1,6 +1,6 @@
 ---
-title: Choosing your first logic analyzer
-summary: What a logic analyzer's specifications mean for hardware hacking, how much you need to spend, and the settings that make captures trustworthy.
+title: How to choose your first logic analyzer
+summary: A 40 ns pulse can disappear between samples. Work out the speed, channel count and recording time your project needs.
 status: draft
 cover: ./cover.svg
 coverAlt: Two digital traces, one sampled fast enough to show every edge and one sampled too slowly, where pulses are missed
@@ -11,58 +11,56 @@ related:
   - term:i2c
   - term:spi
 ---
-A [logic analyzer](term:logic-analyzer) is the tool that turns a mystery pad into a known signal. It records several digital lines at once and decodes what they carry: a [UART](term:uart) console, an [I2C](term:i2c) bus, an [SPI](term:spi) flash read. You don't need an expensive one to start. You do need to understand three numbers on its box, and a couple of settings that decide whether a capture can be trusted.
+Imagine a classroom pulse generator that sends one short pulse every millisecond. A [logic analyzer](term:logic-analyzer) takes 20 million samples per second, so you get 20,000 samples in each period. Plenty, surely?
 
-## The three numbers that matter
+The screen shows a flat line.
 
-### Sample rate
+There’s a missing detail in the shopping list. Each pulse lasts just 40 nanoseconds. The gap between samples is 50 nanoseconds. If the timing lines up just wrong and stays that way, every pulse can fall in a gap.
 
-The analyzer looks at each line at regular intervals and records whether it's high or low. The **sample rate** is how often: 24 MHz means 24 million looks per second, one every 41.7 nanoseconds.
+## Put the samples on paper
 
-Anything shorter than the gap between samples can be missed or mis-timed. A practical rule is to sample **at least four times faster** than the fastest signal you want to see, and ten times if you need accurate timing:
+Draw a line from 0 to 100 nanoseconds. Make it high from 5 ns to 45 ns and low everywhere else. That’s one pulse. Now put a dot on the line every time the analyzer checks the input.
 
-| Signal | Fastest edges | Comfortable sample rate |
+| Sample rate | Gap between dots | Dots inside the pulse |
 | --- | --- | --- |
-| UART at 115200 baud | One bit every 8.7 µs | 1 MHz and up |
-| I2C at 400 kHz | Clock period 2.5 µs | 4 MHz and up |
-| SPI flash at 10 MHz | Clock period 100 ns | 50–100 MHz |
-| SPI flash at 50 MHz | Clock period 20 ns | 200 MHz and up |
+| 20 MS/s | 50 ns | None |
+| 50 MS/s | 20 ns | 20 and 40 ns |
+| 100 MS/s | 10 ns | 10, 20, 30 and 40 ns |
 
-Consoles and I2C are easy for almost anything. Fast SPI is where cheap analyzers run out. You can often slow the bus down, by reading the flash with your own programmer at a low clock instead of sniffing the device's own fast reads.
+MS/s means millions of samples per second. Divide 1,000 by the number of MS/s to get the gap in nanoseconds. The table assumes the first dot lands at zero and the input changes instantly.
 
-### Channels
+Try moving the 20 MS/s dots ten nanoseconds to the right. You catch the pulse at 10 ns, then see a low at 60 ns. The waveform on screen might now show a 50 ns pulse. The generator hasn’t changed at all.
 
-Each **channel** records one line. UART needs one per direction, I2C two, SPI four. Eight channels cover nearly everything at this level, with room to watch a reset line or a chip select next to the data. Sixteen is a luxury until you work on parallel buses.
+This is [asynchronous sampling](https://www.saleae.com/support/specifications-hardware/electrical-characteristics/what-is-asynchronous-sampling). The instrument checks the signal on its own schedule. For this exercise, four samples across the shortest pulse is a useful starting target. If you need to distinguish 40 ns from 43 ns, a 10 ns gap leaves too much uncertainty.
 
-### Logic thresholds and voltage
+## Count the channels you’ll actually use
 
-The analyzer decides "high" or "low" by comparing each line to a **threshold**. A tool built for 5 V or 3.3 V signals may misread a 1.8 V board, seeing everything as low. Check:
+Say your training board has four outputs. You want to see a pulse, an enable signal, a clock and a status light changing together. Your shopping list now says **100 MS/s with four digital channels enabled**.
 
-- which [logic levels](term:logic-level) the analyzer supports, or whether its threshold is adjustable;
-- its **maximum input voltage**, so you don't damage it on a 5 V board.
+That last part can change what you buy. The [Saleae Logic 8 datasheet](https://downloads.saleae.com/specs/logic_8_data_sheet.pdf) lists eight channels and a maximum digital rate of 100 MS/s. The footnote on the electrical characteristics page puts that rate at up to three channels. With four active, the maximum falls to 50 MS/s. The two headline numbers describe different configurations.
 
-## Budget, mid-range, professional
+For a slower project, do the same arithmetic again. A training board sending one bit every 10 microseconds gives you ten samples per bit at just 1 MS/s. If that’s all you plan to record, you may already have enough speed in a borrowed instrument.
 
-**Budget (the price of a takeaway meal).** The common 8-channel, 24 MHz USB analyzers, usually based on a Cypress FX2 chip and sold under many names, work with the open-source **sigrok** project and its **PulseView** interface. They are genuinely enough for consoles, I2C and slow SPI, which is most of a beginner's work. Their weaknesses: no adjustable threshold, little input protection, and an unsteady sample rate at the top of their range when the USB connection is busy.
+## Check what the input can see
 
-**Mid-range.** Analyzers in the 100–500 MHz class add adjustable thresholds, better input protection and deeper buffers. They make fast SPI and accurate timing practical, and they're the natural upgrade once you hit the budget tool's limits.
+A digital input turns a voltage into a high or a low. Compare the board’s guaranteed high and low output levels with the analyzer’s input thresholds. Check the permitted operating voltage separately. Both should be documented for your setup before you connect anything.
 
-**Professional.** Commercial analyzers with polished software, analog channels and very deep memory are excellent and expensive. Buy one when your work needs it, not to start.
+Then look for a minimum pulse width or a digital bandwidth specification. An input circuit can miss a narrow pulse before the sampling stage ever sees it. A faster setting in software can’t recover that pulse.
 
-Whatever you buy, check that its software (or sigrok) has **protocol decoders** for UART, I2C and SPI. Decoding by eye is a fine exercise once, and miserable after that.
+If your question is why a signal takes so long to rise or how far it overshoots, you’ll want an oscilloscope or a suitable analog channel. The digital trace alone loses that detail.
 
-## Settings that make captures trustworthy
+## Find out how long you can record
 
-- **Ground first.** Connect the analyzer's ground to the board's ground before any channel. Without a shared ground the captures are nonsense, and you risk damage.
-- **Sample fast enough.** Use the rule above. If a decoder shows framing errors or impossible values, try a higher sample rate before doubting the device.
-- **Capture long enough.** Boot sequences take seconds. Set a capture length that covers the whole boot, then zoom in.
-- **Use a trigger.** Start capturing on a falling edge of a chip-select or a UART line, so you don't have to time the power-on by hand.
-- **Short leads.** Long flying leads pick up noise and ring on fast edges. Keep them short for SPI.
+Imagine an instrument with room for 10 million samples **per channel** at your chosen settings. At 100 MS/s that buys you a tenth of a second. If a button press starts the experiment and the pulse comes half a second later, a recording that starts at the button press will end too early.
 
-## What it won't do
+An edge trigger on the pulse, with a little history saved before the trigger, can put the useful part in the middle of the recording. If you need the whole half second too, allow at least 50 million samples per channel at that rate, plus room for whatever happens next. Streaming and compressed recorders can have different limits. Check their recording time with signals as busy as yours.
 
-A logic analyzer only shows highs and lows. It can't show you a line that sits at half a volt because of a missing pull-up, ringing on a long trace, or a power rail dipping. When a decoded capture looks impossible, that is the moment for a [multimeter](term:multimeter), or an oscilloscope if you have one.
+## Make the shop demonstrate one capture
 
-## Start small
+Ask to see a saved recording made with your channel count and rate. Try opening it on the computer you’ll use. Can you label the channels, place two timing cursors, zoom out to see the whole run and export the result? If you’ll read serial data, check that the software includes the decoder you need.
 
-If you're deciding today: an inexpensive 8-channel analyzer with sigrok support is the right first buy. Learn to find a console's transmit line, measure its [baud rate](term:baud-rate) and decode an I2C read. The [Logic analyzers and serial adapters](lesson:getting-started/logic-analyzers-and-adapters) Lesson walks through all three, and the Bench lets you practise on emulated boards before you plug into a real one.
+Keep this sentence in your notes and fill it in before comparing prices.
+
+> I need to see pulses as short as `___` on `___` lines at once. The board uses `___` V logic. I need `___` seconds of history around `___`, with a sample interval of `___` or less.
+
+That gives you a quick way to rule a model in or out, even when the product page puts its biggest numbers in very large type.
