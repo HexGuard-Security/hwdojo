@@ -4,6 +4,7 @@ import { BenchState, type Checks, newlyMet } from '@hwdojo/bench/view';
 import { type StepDto, StepsPane } from './bench-steps.ts';
 import { setUpDesk } from './bench-desk.ts';
 import { setUpDebug } from './bench-debug.ts';
+import { writeLines } from './bench-terminal.ts';
 import { setUpTools } from './bench-tools.ts';
 import { setUpFlagForms } from './flag-form.ts';
 import { fill, messages } from './session.ts';
@@ -114,8 +115,6 @@ if (root && wide) {
     const port = el.dataset.terminal ?? '';
     terminals.set(port, { el, partial: '', newLines: [], label: (el.getAttribute('aria-label') ?? port).split(':')[0] ?? port });
   }
-  /** A character followed by a backspace (how a console erases what you typed). */
-  const BACKSPACED = new RegExp(`.${String.fromCharCode(8)}`, 'g');
   /** After the Learner sends a command, its response is read out in full (not summarised). */
   let respondingUntil = 0;
   let response: string[] = [];
@@ -124,29 +123,11 @@ if (root && wide) {
     if (!term) return;
     const { el } = term;
     const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
-    // eslint-disable-next-line no-control-regex -- strips ANSI escape sequences (ESC [ … letter) from UART output
-    const clean = (term.partial + text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')).replace(/\r/g, '');
-    const chunks = clean.split('\n');
-    term.partial = chunks.pop() ?? '';
-    const last = el.lastElementChild as HTMLElement | null;
-    const open = last?.dataset.open === 'true' ? last : null;
-    for (const line of chunks) {
-      const div = open && line === chunks[0] ? open : document.createElement('div');
-      div.dataset.open = 'false';
-      div.textContent = line.replace(BACKSPACED, '') || '\u00a0';
-      if (div !== open) el.append(div);
+    const { lines, partial } = writeLines(el, term.partial, text);
+    term.partial = partial;
+    for (const line of lines) {
       if (performance.now() < respondingUntil) response.push(line);
       else term.newLines.push(line);
-    }
-    // The unfinished line (a prompt such as "login: ") is shown as it arrives.
-    if (term.partial) {
-      let tail = el.lastElementChild as HTMLElement | null;
-      if (tail?.dataset.open !== 'true') {
-        tail = document.createElement('div');
-        tail.dataset.open = 'true';
-        el.append(tail);
-      }
-      tail.textContent = term.partial;
     }
     while (el.childElementCount > MAX_LINES) el.firstElementChild?.remove();
     if (atBottom) el.scrollTop = el.scrollHeight;
