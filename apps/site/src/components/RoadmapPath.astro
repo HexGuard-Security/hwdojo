@@ -1,6 +1,7 @@
 ---
 import type { PathPage } from '@hwdojo/content';
 import { t } from '@hwdojo/shared';
+import type { pathCover } from '../lib/covers.ts';
 import Icon from './Icon.astro';
 import PathIcon from './PathIcon.astro';
 import StatusBadge from './StatusBadge.astro';
@@ -8,9 +9,10 @@ import StatusBadge from './StatusBadge.astro';
 interface Props {
   path: PathPage;
   number: number;
+  cover: ReturnType<typeof pathCover>;
   board: string | undefined;
 }
-const { path, number, board } = Astro.props;
+const { path, number, cover, board } = Astro.props;
 const items = path.modules.flatMap((m) => m.items);
 const labs = items.filter((item) => item.kind === 'lab');
 const paid = labs.filter((lab) => lab.access === 'paid').length;
@@ -19,26 +21,36 @@ const duration = (minutes: number) => minutes >= 60 && minutes % 60 !== 0
   : t('roadmap.time', { minutes });
 ---
 
-<article data-roadmap-path={path.slug} aria-labelledby={`heading-${path.slug}`}>
-  <header>
+<article data-roadmap-path={path.slug} data-colour={cover?.colour} aria-labelledby={`heading-${path.slug}`}>
+  <header class:list={{ covered: cover }}>
+    {cover && (
+      <img
+        class="cover"
+        src={`/images/paths/${path.slug}-640.webp`}
+        srcset={`/images/paths/${path.slug}-640.webp 640w, /images/paths/${path.slug}-1280.webp 1280w`}
+        sizes="(min-width: 80rem) 38rem, (min-width: 60.01rem) 48vw, 100vw"
+        width="640" height="427" alt="" decoding="async" loading={number < 3 ? 'eager' : 'lazy'}
+      />
+    )}
     <div class="info">
       <p class="label hg-label">
-        <span class="terminal" aria-hidden="true"></span>{t('roadmap.path', { number: String(number).padStart(2, '0') })}
+        {!cover && <span class="terminal" aria-hidden="true"></span>}
+        <span class="number">{t('roadmap.path', { number: String(number).padStart(2, '0') })}</span>
         <StatusBadge status={path.status} />
       </p>
-      <h2 id={`heading-${path.slug}`}><a href={path.url}>{path.title} <Icon name="arrow" size={22} /></a></h2>
+      <h2 id={`heading-${path.slug}`}><a href={path.url}>{cover ? <>{cover.title[0]}<span>{cover.title[1]}</span></> : <>{path.title} <Icon name="arrow" size={22} /></>}</a></h2>
       <div class="stats">
         <span><Icon name="read" size={16} />{t('roadmap.lessons', { count: items.length - labs.length })}</span>
         {labs.length > 0 && <span><Icon name="labs" size={16} />{t('roadmap.labs', { count: labs.length })}</span>}
       </div>
     </div>
-    <div class="device" aria-hidden="true" inert>
+    {!cover && <div class="device" aria-hidden="true" inert>
       {board ? (
         <svg viewBox="0 0 256 178" focusable="false">
           <use href={`#preview-${board}`} width="256" height="178" />
         </svg>
       ) : <PathIcon icon={path.icon} size={68} />}
-    </div>
+    </div>}
   </header>
   <p class="description">{path.summary}</p>
   <div class="metrics">
@@ -112,8 +124,8 @@ const duration = (minutes: number) => minutes >= 60 && minutes % 60 !== 0
 <style>
   article {
     --pad: clamp(1rem, 2vw, 1.875rem);
-    --trace: #805137;
-    --led: var(--accent);
+    --trace: color-mix(in srgb, var(--colour) 45%, #000);
+    --led: var(--colour);
     position: relative;
     min-width: 0;
     background: var(--surface);
@@ -121,6 +133,7 @@ const duration = (minutes: number) => minutes >= 60 && minutes % 60 !== 0
     border-radius: var(--radius-l);
     overflow-wrap: anywhere;
   }
+  article:not([data-colour]) { --colour: var(--accent); --trace: #805137; }
   article[data-state='complete'], details[data-state='complete'] { --led: var(--ok); }
   header {
     display: grid;
@@ -146,7 +159,7 @@ const duration = (minutes: number) => minutes >= 60 && minutes % 60 !== 0
   h2 { margin: .5rem 0 .875rem; font-size: clamp(1.625rem, 2.5vw, 2.0625rem); line-height: 1.12; }
   h2 a, footer a { text-decoration: none; }
   h2 a :global(svg) { color: var(--led); transform: rotate(-45deg); vertical-align: middle; }
-  h2 a:hover, footer a:hover { color: var(--accent); text-decoration: underline; }
+  h2 a:hover, footer a:hover { color: var(--colour); text-decoration: underline; }
   .stats, .access, small { color: #bdb6ab; font-size: var(--text-s); }
   .stats { flex-wrap: wrap; gap: .375rem 1rem; }
   .stats span { gap: .375rem; }
@@ -169,6 +182,51 @@ const duration = (minutes: number) => minutes >= 60 && minutes % 60 !== 0
   article:nth-child(even) .device > svg { transform: rotate(9deg); }
   @media (hover: hover) {
     article:has(header a:hover) .device > svg { transform: rotate(0) scale(1.03); }
+  }
+  /* The top of the card is a small Silicon Breach cover. The whole of it opens the path. */
+  .covered {
+    position: relative;
+    isolation: isolate;
+    display: block;
+    overflow: hidden;
+    border-radius: var(--radius-l) var(--radius-l) 0 0;
+    background: #000;
+  }
+  .cover { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .covered::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(#0008, #0000 30%, #0000 36%, #000c 72%, #000);
+  }
+  .covered .info {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 21rem;
+    padding: 0 var(--pad) 1.125rem;
+  }
+  .covered .label { margin: 0 0 6rem calc(-1 * var(--pad)); letter-spacing: 0; color: #fff; }
+  .covered .number { padding: .5rem .875rem; background: var(--led); color: #000; font: 800 1.625rem/1 'Barlow Condensed', var(--font-display); text-transform: uppercase; }
+  .covered h2 {
+    margin: auto 0 .75rem;
+    font: 800 clamp(2.625rem, 4vw, 3.25rem) / .96 'Barlow Condensed', var(--font-display);
+    letter-spacing: -.01em;
+    text-transform: uppercase;
+    text-wrap: balance;
+    color: #fff;
+  }
+  .covered h2 span { display: inline-block; color: var(--colour); }
+  .covered h2 a:hover { color: inherit; text-decoration: none; }
+  .covered h2 a::after { content: ''; position: absolute; inset: 0; }
+  .covered h2 a:focus-visible { outline: none; }
+  .covered:has(h2 a:focus-visible) { outline: 2px solid var(--colour); outline-offset: 2px; }
+  .covered .stats { color: #fff; font-weight: 600; }
+  @media (prefers-reduced-motion: no-preference) {
+    .cover { transition: scale 400ms ease; }
+    .covered:hover .cover { scale: 1.04; }
   }
   .description { margin: 1rem var(--pad) .625rem; color: #ccc6bd; font-size: 1rem; }
   .metrics { margin: 0 var(--pad) .875rem; color: var(--muted); font-size: var(--text-xs); }
@@ -206,7 +264,7 @@ const duration = (minutes: number) => minutes >= 60 && minutes % 60 !== 0
     width: 1rem;
     height: 1rem;
     background: var(--surface);
-    border: 2px solid #a67a5e;
+    border: 2px solid color-mix(in srgb, var(--colour) 60%, #333);
     box-shadow: 0 0 0 4px var(--surface);
     border-radius: 50%;
   }
@@ -235,7 +293,7 @@ const duration = (minutes: number) => minutes >= 60 && minutes % 60 !== 0
   }
   details[data-state='complete'] .port svg { display: block; }
   details:not([data-state='complete']) .done, details:not([data-next]) .next, [data-item-status]:empty { display: none; }
-  .next { display: inline-block; margin-inline-start: .375rem; color: var(--accent); font-size: var(--text-xs); }
+  .next { display: inline-block; margin-inline-start: .375rem; color: var(--colour); font-size: var(--text-xs); }
   ul { list-style: none; margin: 0 0 .875rem 1.75rem; padding: 0; }
   [data-roadmap-item] {
     display: grid;
@@ -252,10 +310,10 @@ const duration = (minutes: number) => minutes >= 60 && minutes % 60 !== 0
   small { flex-wrap: wrap; gap: .125rem .625rem; }
   small, small .access { font-size: var(--text-xs); }
   .access { gap: .25rem; }
-  [data-item-status] { color: var(--accent); }
+  [data-item-status] { color: var(--colour); }
   [data-state='complete'] > span > small [data-item-status] { color: var(--ok); }
   footer { justify-content: space-between; margin: .5rem var(--pad); }
-  footer a { min-height: 2.75rem; color: var(--accent); font-weight: 600; margin-left: auto; }
+  footer a { min-height: 2.75rem; color: var(--colour); font-weight: 600; margin-left: auto; }
   /* Line up paired headings, summaries and meters. Opening a module only expands its own outline. */
   @supports (grid-template-rows: subgrid) {
     @media (min-width: 60.01rem) {
@@ -272,7 +330,7 @@ const duration = (minutes: number) => minutes >= 60 && minutes % 60 !== 0
       width: calc(2rem + 2px);
       height: 9px;
       border-block: 2px solid var(--trace);
-      background: linear-gradient(var(--accent), var(--accent)) center / 100% 1px no-repeat;
+      background: linear-gradient(var(--colour), var(--colour)) center / 100% 1px no-repeat;
     }
   }
   @media (max-width: 60rem) {
@@ -288,6 +346,8 @@ const duration = (minutes: number) => minutes >= 60 && minutes % 60 !== 0
   }
   @media (max-width: 31rem) {
     .info { padding-block: 1.125rem; }
+    .covered .info { min-height: 18rem; padding-block: 0 1rem; }
+    .covered .label { margin-bottom: 5rem; }
     .stats { gap: .375rem .75rem; }
     .stats, footer .access { font-size: var(--text-xs); }
     .description { font-size: var(--text-s); }

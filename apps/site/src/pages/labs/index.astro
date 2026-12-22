@@ -4,18 +4,19 @@ import { t } from '@hwdojo/shared';
 import Icon from '../../components/Icon.astro';
 import LabProgress from '../../components/LabProgress.astro';
 import LabArtwork from '../../components/LabArtwork.astro';
+import PhotoCredits from '../../components/PhotoCredits.astro';
 import StatusBadge from '../../components/StatusBadge.astro';
 import { content, firstLab } from '../../content.ts';
 import AppLayout from '../../layouts/AppLayout.astro';
 import { boardName } from '../../lib/board-name.ts';
-import { labCover } from '../../lib/lab-covers.ts';
+import { labCover } from '../../lib/covers.ts';
 import { siteSearch } from '../../lib/site-search.ts';
+import '../../styles/covers.css';
 
 const labs = content.labs.filter((lab) => lab.status !== 'retired').sort((a, b) =>
   Number(a.access === 'paid') - Number(b.access === 'paid') || a.minutes - b.minutes || a.title.localeCompare(b.title, 'en')
 );
 const cards = labs.map((lab) => ({ lab, cover: labCover(lab) }));
-const credits = [...new Map(cards.flatMap(({ cover }) => cover ? [[cover.link, cover.by] as const] : []))];
 const search = siteSearch('labs');
 const devices = new Map(labs.map(({ board }) => [board.id, boardName(board.name)]));
 const access = [
@@ -143,12 +144,7 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
           </li>
         ))}
       </ul>
-      {credits.length > 0 && (
-        <details class="credits">
-          <summary>{t('labs.photos')}</summary>
-          <p>{credits.map(([link, by], index) => <>{index > 0 && ', '}<a href={link} rel="external">{by}</a></>)}</p>
-        </details>
-      )}
+      <PhotoCredits covers={cards.map(({ cover }) => cover)} />
     </div>
   )}
 </AppLayout>
@@ -158,13 +154,6 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
 </script>
 
 <style>
-  /* The magazine's headline face (Barlow Condensed ExtraBold), cut down to Latin. */
-  @font-face {
-    font-family: 'Barlow Condensed';
-    src: url('/fonts/barlow-condensed.woff2') format('woff2');
-    font-weight: 800;
-    font-display: swap;
-  }
   .intro {
     position: relative;
     overflow: hidden;
@@ -303,7 +292,6 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
   }
   /* Each Lab is a small Silicon Breach cover: a photo that fades to black, a headline, one colour. */
   .grid li {
-    --colour: var(--accent);
     position: relative;
     isolation: isolate;
     display: flex;
@@ -314,11 +302,8 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
     overflow: hidden;
     background: #000;
   }
+  .grid li:not([data-colour]) { --colour: var(--accent); }
   .grid li[hidden] { display: none; }
-  .grid [data-colour="lime"] { --colour: #dcff24; }
-  .grid [data-colour="cyan"] { --colour: #39e0fb; }
-  .grid [data-colour="pink"] { --colour: #ff559b; }
-  .grid [data-colour="green"] { --colour: #45efb0; }
   .grid li:hover, .grid li:focus-within { outline: 2px solid var(--colour); outline-offset: 2px; }
   /* Square and at the top, so the subject stays clear of the headline. */
   .cover { position: absolute; z-index: -2; inset: 0 0 auto; width: 100%; height: auto; aspect-ratio: 1; max-height: 100%; object-fit: cover; }
@@ -373,9 +358,6 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
   .meta .time { color: inherit; }
   .steps { border-left: 1px solid #ffffff55; padding-left: 0.75rem; }
   .meta > :global(svg) { margin-left: auto; color: var(--colour); }
-  .credits { margin-top: 1.5rem; color: var(--muted); font-size: var(--text-s); }
-  .credits summary { width: fit-content; padding-block: 0.5rem; cursor: pointer; }
-  .credits a { color: inherit; }
   @media (max-width: 62rem) {
     .filters { grid-template-columns: 1fr 1fr; }
     .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

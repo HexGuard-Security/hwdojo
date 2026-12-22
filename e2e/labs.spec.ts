@@ -135,6 +135,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/labs');
     await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('li[data-lab]').first()).toBeVisible();
     const spills = await page.locator('li[data-lab]').evaluateAll((items) => items.filter((item) => {
       const card = item.getBoundingClientRect(), top = item.querySelector('.labels')!.getBoundingClientRect();
       const info = item.querySelector('.info')!, box = info.getBoundingClientRect();
