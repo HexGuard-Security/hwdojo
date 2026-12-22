@@ -1,236 +1,223 @@
 ---
-/**
- * The Arsenal: hardware designed by hwdojo. SHURIKEN Mk.I is featured and links to its own page;
- * the tools and practice targets after it are Coming soon: shown, but not links, because there is
- * nothing behind them yet.
- */
-import { t, type MessageKey } from '@hwdojo/shared';
+import { t } from '@hwdojo/shared';
+import { labBySlug } from '../../content.ts';
 import AppLayout from '../../layouts/AppLayout.astro';
-import { COMING_SOON_TOOLS, PRACTICE_TARGETS, SHURIKEN_RENDERS, SHURIKEN_URL } from '../../lib/arsenal.ts';
-import '../../styles/lists.css';
+import ShurikenShowcase from '../../components/ShurikenShowcase.astro';
+import ArsenalConcept from '../../components/ArsenalConcept.astro';
+import BoardModel from '../../components/BoardModel.astro';
+import Icon from '../../components/Icon.astro';
+import { COMING_SOON_TOOLS, PRACTICE_TARGETS } from '../../lib/arsenal.ts';
 
-const hero = SHURIKEN_RENDERS.angle;
-const facts = ['mcu', 'size', 'radios'] as const;
+const targets = PRACTICE_TARGETS.map(({ id, labs }) => ({
+  id,
+  labs: labs.flatMap((slug) => {
+    const lab = labBySlug(slug);
+    return lab?.status === 'published' && lab.board.id === id ? [lab] : [];
+  }).sort((a, b) => Number(a.access === 'paid') - Number(b.access === 'paid') || a.minutes - b.minutes),
+})).map((target) => ({
+  ...target,
+  free: target.labs.filter((lab) => lab.access === 'free').length,
+})).sort((a, b) => b.free - a.free || b.labs.length - a.labs.length);
+const virtual = targets.filter((target) => target.labs.length > 0).length;
+const filters = { all: targets.length, virtual, planned: targets.length - virtual };
 ---
-
 <AppLayout title={`${t('arsenal.title')} · hwdojo`} description={t('arsenal.description')} crumbs={[{ label: t('arsenal.title') }]}>
-  <Fragment slot="header">
-    <h1 class="large-title">{t('arsenal.title')}</h1>
-    <p class="muted lead">{t('arsenal.lede')}</p>
-  </Fragment>
-
-  <section class="featured" aria-labelledby="shuriken-h">
-    <a class="feature-card" href={SHURIKEN_URL}>
-      <picture class="feature-image">
-        <source type="image/avif" srcset={hero.avif} sizes="(min-width: 56rem) 28rem, 100vw" />
-        <source type="image/webp" srcset={hero.webp} sizes="(min-width: 56rem) 28rem, 100vw" />
-        <img src={hero.src} width={hero.width} height={hero.height} alt={t('shuriken.img.angle')} fetchpriority="high" />
-      </picture>
-      <div class="feature-text">
-        <p class="badges">
-          <span class="level-badge">{t('arsenal.featured')}</span>
-          <span class="status-pill">{t('arsenal.inDevelopment')}</span>
-        </p>
-        <h2 id="shuriken-h">{t('shuriken.title')}</h2>
-        <p class="tagline">{t('shuriken.tagline')}</p>
-        <p class="muted bands">{t('shuriken.bands')}</p>
-        <dl class="facts">
-          {
-            facts.map((f) => (
-              <div>
-                <dt>{t(`shuriken.fact.${f}` as MessageKey)}</dt>
-                <dd>{t(`shuriken.fact.${f}Value` as MessageKey)}</dd>
-              </div>
-            ))
-          }
-        </dl>
-        <span class="button primary">{t('arsenal.learnMore')}</span>
-      </div>
-    </a>
-  </section>
-
-  <section class="next" aria-labelledby="targets-h">
+  <header class="masthead">
     <div>
-      <h2 id="targets-h" class="section-title">{t('arsenal.targets')}</h2>
-      <p class="muted">{t('arsenal.targetsLede')}</p>
+      <h1>{t('arsenal.title')}</h1>
+      <p>{t('arsenal.lede')}</p>
     </div>
-    <ul class="soon">
-      {
-        PRACTICE_TARGETS.map(({ id, labs }) => (
-          <li>
-            <p class="badges">
-              <span class="soon-badge">{t('arsenal.comingSoon')}</span>
-              <span class="labs">{labs.length ? t('arsenal.targetLabs', { n: labs.length }) : t('arsenal.targetLabsSoon')}</span>
-            </p>
-            <h3>{t(`arsenal.target.${id}` as MessageKey)}</h3>
-            <p class="muted">{t(`arsenal.target.${id}.text` as MessageKey)}</p>
-          </li>
-        ))
-      }
+    <nav aria-label={t('arsenal.jump')}>
+      <a href="#targets"><Icon name="labs" />{t('arsenal.targets')}</a>
+      <a href="#tools"><Icon name="practise" />{t('arsenal.toolsTag')}</a>
+    </nav>
+  </header>
+  <ShurikenShowcase />
+  <section class="collection" id="targets" aria-labelledby="targets-h">
+    <div class="header">
+      <div>
+        <h2 id="targets-h">{t('arsenal.targets')}</h2>
+        <p>{t('arsenal.targetsLede')}</p>
+      </div>
+      <div role="group" aria-label={t('arsenal.targetFilters')} hidden data-target-filters>
+        {(['all', 'virtual', 'planned'] as const).map((key) => (
+          <button type="button" data-target-filter={key} data-result={t('arsenal.result', { n: filters[key] })} aria-pressed={key === 'all'}>
+            {t(`arsenal.filter.${key}`)} <span>{filters[key]}</span>
+          </button>
+        ))}
+        <span class="visually-hidden" role="status"></span>
+      </div>
+    </div>
+    <ul role="list" class="cards">
+      {targets.map(({id, labs, free}) => (
+        <li class="target" data-target={id} data-availability={labs.length ? 'virtual' : 'planned'}>
+          <div class="model" aria-hidden="true" inert>
+            {id === 'glitch-target' || id === 'pcb-re-board' ? <ArsenalConcept id={id} /> : <BoardModel id={id} />}
+          </div>
+          <div class="copy">
+            <p class="kind">{t(labs.length ? 'arsenal.model' : 'arsenal.concept')}</p>
+            <h3>{t(`arsenal.target.${id}`)}</h3>
+            <p class="summary">{t(`arsenal.target.${id}.text`)}</p>
+          </div>
+          {labs.length ? (
+            <details>
+              <summary>
+                {t('arsenal.targetLabs', { n: labs.length })}
+                <span class="visually-hidden">{t('arsenal.targetContext', { board: t(`arsenal.target.${id}`) })}</span>
+                <span class:list={['access', { free: free > 0 }]}>
+                  {free === 0 ? t('labs.paid') : free === labs.length ? t('labs.free') : t('arsenal.freeLabs', { n: free })}
+                </span>
+                <Icon name="chevron" />
+              </summary>
+              <ul role="list" class="labs">
+                {labs.map((lab) => (
+                  <li>
+                    <a href={lab.url}>
+                      <span>
+                        {lab.title}
+                        <small>{t(lab.access === 'paid' ? 'labs.paid' : 'labs.free')} · {t('lab.minutes', { minutes: lab.minutes })}</small>
+                      </span>
+                      <Icon name="arrow" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : <p class="pending">{t('arsenal.targetLabsSoon')}</p>}
+        </li>
+      ))}
     </ul>
   </section>
-
-  <section class="next" aria-labelledby="next-h">
-    <div>
-      <h2 id="next-h" class="section-title">{t('arsenal.next')}</h2>
-      <p class="muted">{t('arsenal.nextLede')}</p>
+  <section class="collection" id="tools" aria-labelledby="tools-h">
+    <div class="header">
+      <div>
+        <h2 id="tools-h">{t('arsenal.next')}</h2>
+        <p>{t('arsenal.nextLede')}</p>
+      </div>
     </div>
-    <ul class="soon">
-      {
-        COMING_SOON_TOOLS.map((id) => (
-          <li>
-            <span class="soon-badge">{t('arsenal.comingSoon')}</span>
-            <h3>{t(`arsenal.tool.${id}` as MessageKey)}</h3>
-            <p class="muted">{t(`arsenal.tool.${id}.text` as MessageKey)}</p>
-          </li>
-        ))
-      }
+    <ul class="tools" role="list">
+      {COMING_SOON_TOOLS.map((id) => (
+        <li>
+          <div class="model" aria-hidden="true"><ArsenalConcept id={id} /></div>
+          <div class="copy">
+            <p class="kind">{t('arsenal.concept')}</p>
+            <h3>{t(`arsenal.tool.${id}`)}</h3>
+            <p class="summary">{t(`arsenal.tool.${id}.text`)}</p>
+          </div>
+        </li>
+      ))}
     </ul>
   </section>
 </AppLayout>
-
+<script>
+  const filters = document.querySelector<HTMLElement>('[data-target-filters]')!;
+  const buttons = filters.querySelectorAll<HTMLButtonElement>('[data-target-filter]');
+  const items = document.querySelectorAll<HTMLElement>('[data-target]');
+  for (const button of buttons) button.addEventListener('click', () => {
+    for (const peer of buttons) peer.setAttribute('aria-pressed', String(peer === button));
+    for (const item of items) item.hidden = button.dataset.targetFilter !== 'all' && item.dataset.availability !== button.dataset.targetFilter;
+    filters.querySelector('[role=status]')!.textContent = button.dataset.result!;
+  });
+  filters.hidden = false;
+</script>
 <style>
-  .lead {
-    max-inline-size: 44rem;
-    font-size: var(--text-m);
+  .masthead, .header, nav, nav a, [role=group], button, summary, .labs a { display: flex; align-items: center; }
+  .masthead, .header { gap: 1rem; flex-wrap: wrap; justify-content: space-between; }
+  h1 { font-size: clamp(2.35rem,3.7vw,3.15rem); }
+  .masthead p, .header p, .summary { color: #c5bfb7; line-height: 1.45; margin-top: .45rem; }
+  nav { gap: .75rem 1.6rem; flex-wrap: wrap; }
+  nav a { gap: .55rem; color: var(--fg); text-decoration: none; font-size: var(--text-s); font-weight: 600; min-height: 2.75rem; }
+  nav a:hover, nav :global(svg) { color: var(--accent); }
+  .collection { display: grid; min-width: 0; gap: 1.35rem; margin-top: 1.1rem; }
+  .header { align-items: end; }
+  .header p { max-width: 68ch; }
+  h2 { font-size: clamp(1.65rem,2.6vw,2.05rem); line-height: 1.1; }
+  [role=group] { border: 1px solid var(--line); border-radius: var(--radius-m); padding: 3px; background: #101010; gap: 2px; }
+  button {
+    padding: .5rem .85rem;
+    min-height: 2.7rem;
+    justify-content: center;
+    gap: .5rem;
+    border: none;
+    background: none;
+    border-radius: var(--radius-s);
+    font: 600 var(--text-s) var(--font-system);
+    color: #c4bdb4;
+    cursor: pointer;
   }
-  .feature-card {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    overflow: hidden;
+  button span { font: 500 var(--text-xs) var(--font-mono); }
+  button:hover { color: var(--fg); }
+  button[aria-pressed=true] { background: var(--tint); color: var(--accent); box-shadow: inset 0 0 0 1px #89442a; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  .cards, .tools { display: grid; gap: 1.2rem; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; }
+  .target, .tools li {
+    display: flex;
+    flex-direction: column;
     border: 1px solid var(--line);
     border-radius: var(--radius-l);
     background: var(--surface);
-    color: inherit;
-    text-decoration: none;
-    transition: box-shadow 0.2s ease, transform 0.2s ease;
+    overflow: hidden;
   }
-  .feature-card:hover {
-    box-shadow: var(--shadow-window);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .feature-card:hover {
-      transform: translateY(-2px);
-    }
-  }
-  .feature-card:focus-visible {
-    outline: 3px solid var(--accent);
-    outline-offset: 3px;
-  }
-  @media (min-width: 56rem) {
-    .feature-card {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    }
-  }
-  /* The renders are on black; the panel matches them in either appearance. */
-  .feature-image {
+  .model {
+    width: 100%;
+    height: clamp(12rem,16vw,14.25rem);
     display: grid;
+    grid-template-columns: 100%;
+    grid-template-rows: 100%;
     place-items: center;
-    padding: clamp(1rem, 3vw, 2rem);
-    background: #000;
+    padding: 1.35rem 1rem;
+    background:
+      radial-gradient(#ffffff16 1px, transparent 1px) center / 14px 14px,
+      radial-gradient(ellipse, #343638, #191a1b 86%);
+    border-bottom: 1px solid var(--line);
   }
-  .feature-image img {
-    inline-size: 100%;
-    max-inline-size: 28rem;
-    block-size: auto;
-  }
-  .feature-text {
-    display: grid;
-    align-content: center;
-    gap: 0.875rem;
-    padding: clamp(1.5rem, 4vw, 2.5rem);
-  }
-  .feature-text h2 {
-    font-size: clamp(1.75rem, 3.5vw, 2.5rem);
-    letter-spacing: -0.02em;
-  }
-  .badges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-  .status-pill,
-  .soon-badge {
-    padding: 0.125rem 0.5rem;
-    border: 1px solid var(--line);
-    border-radius: 0.375rem;
-    color: var(--muted);
-    font-size: var(--text-xs);
-    font-weight: 600;
-  }
-  .tagline {
-    font-size: var(--text-m);
-  }
-  .bands {
-    font-size: var(--text-s);
-  }
-  .facts {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-    gap: 0.75rem;
-    margin: 0.25rem 0;
-  }
-  .facts div {
-    display: grid;
-    gap: 0.125rem;
-  }
-  .facts dt {
-    color: var(--muted);
-    font-size: var(--text-xs);
-    font-weight: 600;
-  }
-  .facts dd {
-    margin: 0;
-    font-size: var(--text-s);
-    font-weight: 600;
-  }
-  .feature-text .button {
-    justify-self: start;
-  }
-  .next {
-    display: grid;
-    gap: 1.25rem;
-    margin-block-start: 1.5rem;
-  }
-  .next > div {
-    display: grid;
-    gap: 0.375rem;
-    max-inline-size: 44rem;
-  }
-  .section-title {
-    font-size: clamp(1.375rem, 2.6vw, 1.75rem);
-    letter-spacing: -0.01em;
-  }
-  .soon {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-    gap: 1rem;
-    margin: 0;
-    padding: 0;
+  .model :global(svg) { width: 100%; height: 100%; block-size: 100%; filter: drop-shadow(0 9px 7px #000c); }
+  .copy { padding: 1.2rem 1.25rem; }
+  .kind { font: 550 .74rem/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: .11em; color: var(--accent); }
+  .tools .kind, [data-availability=planned] .kind { color: #dcc08c; }
+  h3 { font-size: clamp(1.35rem,1.8vw,1.55rem); margin-top: .35rem; line-height: 1.18; }
+  .target .summary { min-height: 4.35em; }
+  details, .pending { border-top: 1px solid var(--line); }
+  summary, .pending {
     list-style: none;
-  }
-  .soon li {
-    display: grid;
-    align-content: start;
-    gap: 0.5rem;
-    padding: 1.25rem;
-    border: 1px dashed var(--line);
-    border-radius: var(--radius-l);
-    background: color-mix(in srgb, var(--surface) 55%, transparent);
-  }
-  .soon-badge {
-    justify-self: start;
-  }
-  .labs {
-    color: var(--muted);
-    font-size: var(--text-xs);
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    min-height: 3.35rem;
+    padding: .65rem 1.25rem;
+    color: var(--accent);
+    font-size: .96rem;
     font-weight: 600;
-    align-self: center;
   }
-  .soon h3 {
-    font-size: var(--text-l);
+  .pending { color: #aaa398; }
+  summary { cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+  summary:hover, .labs a:hover { background: #211c19; }
+  summary :global(svg) { margin-left: auto; }
+  details[open] summary :global(svg) { transform: rotate(180deg); }
+  .access { font-size: var(--text-xs); color: #d3cec6; border: 1px solid #514d47; padding: .06rem .38rem; border-radius: .2rem; }
+  .access.free { color: var(--ok); border-color: #2c5a3c; }
+  .labs a { justify-content: space-between; gap: .6rem; padding: .8rem 1.25rem; text-decoration: none; font-weight: 600; border-top: 1px solid var(--line); }
+  .labs small { display: block; margin-top: .2rem; color: #beb7ad; font-size: var(--text-s); font-weight: 400; }
+  .labs :global(svg) { color: var(--accent); }
+  summary:focus-visible, .labs a:focus-visible { outline-offset: -3px; }
+  .tools { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: stretch; }
+  .tools li { display: grid; grid-template-columns: 42% 1fr; align-items: center; }
+  .tools .model { padding: .45rem; border: 0; height: 100%; min-height: 11rem; }
+  @media (max-width: 65rem) {
+    .header { align-items: start; flex-direction: column; }
+    .cards { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .tools li { display: flex; }
+    .tools .model { height: 12rem; }
   }
-  .soon p {
-    font-size: var(--text-s);
+  @media (max-width: 42rem) {
+    .cards,.tools { grid-template-columns: minmax(0,1fr); }
+    .collection { gap: 1rem; margin-top: .25rem; }
+    .masthead { gap: .45rem; }
+    .target .summary { min-height: auto; }
+    [role=group] { width: 100%; display: grid; grid-template-columns: repeat(3,1fr); }
+    button { gap: .3rem; padding-inline: .15rem; font-size: .85rem; }
+    .model { height: clamp(12rem,52vw,15rem); }
+    nav { gap: 1rem; }
   }
 </style>

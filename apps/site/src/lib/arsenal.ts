@@ -1,10 +1,10 @@
 /**
- * The Arsenal: hardware hwdojo designs and will sell. SHURIKEN Mk.I is the first and has its own
- * page; the rest are announced as Coming soon, with no page and no link. Copy lives in the message
- * catalogue (arsenal.*, shuriken.*); the images are in public/images/arsenal.
+ * Only SHURIKEN has a product page. The virtual boards link to published Lab overviews.
+ * The physical versions and extra tools are concepts.
  */
 export const ARSENAL_URL = '/arsenal';
 export const SHURIKEN_URL = '/arsenal/shuriken-mk1';
+export const SHURIKEN_SOURCE = 'https://github.com/seedon198/Shuriken-MKI';
 
 /** Tools not yet available, in the order the Arsenal lists them (arsenal.tool.<id> and .text). */
 export const COMING_SOON_TOOLS = ['dojo-probe', 'glitcher'] as const;
