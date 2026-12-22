@@ -716,6 +716,7 @@ export const en = {
   'tools.dumpPrev': 'Previous Page',
   'tools.dumpNext': 'Next Page',
   'tools.dumpStrings': 'Strings (4 or more readable characters)',
+  'tools.dumpStringsCut': 'Showing the first {count} strings. Use Search the dump to look through the whole file.',
   'tools.dumpNoStrings': 'No readable strings in this dump.',
   'tools.dumpShowing': 'Showing {start} to {end} of {name}.',
   'pricing.title': 'Pricing',

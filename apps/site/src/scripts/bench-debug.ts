@@ -52,7 +52,7 @@ export function benchFileName(name: string): string {
 }
 
 /** Runs of 4+ printable ASCII characters, with where they start. */
-export function strings(data: Uint8Array, base: number, max = 300): { address: number; text: string }[] {
+export function strings(data: Uint8Array, base: number, max = Infinity): { address: number; text: string }[] {
   const out: { address: number; text: string }[] = [];
   let start = -1;
   for (let i = 0; i <= data.length; i++) {
@@ -66,6 +66,12 @@ export function strings(data: Uint8Array, base: number, max = 300): { address: n
     }
   }
   return out;
+}
+
+/** The first `max` strings, and whether the data holds more than those. */
+export function firstStrings(data: Uint8Array, base: number, max = 300): { found: { address: number; text: string }[]; more: boolean } {
+  const found = strings(data, base, max + 1);
+  return { found: found.slice(0, max), more: found.length > max };
 }
 
 /** A search of a dump and where it matched (-1: nowhere). */
@@ -172,6 +178,7 @@ export function setUpDebug(opts: {
   const hexView = $<HTMLElement>('[data-dump-hex]');
   const viewStatus = $<HTMLElement>('[data-dump-status]');
   const stringList = $<HTMLElement>('[data-dump-strings]');
+  const stringsNote = $<HTMLElement>('[data-dump-strings-note]');
   let current: Dump | null = null;
   let offset = 0;
   /** XOR key for the text column, strings and search (0: none), to read obfuscated data. */
@@ -216,8 +223,13 @@ export function setUpDebug(opts: {
     }
   };
   const renderStrings = () => {
+    if (stringsNote) stringsNote.hidden = true;
     if (!current || !stringList) return;
-    const found = strings(xorKey ? current.data.map((b) => b ^ xorKey) : current.data, current.address);
+    const { found, more } = firstStrings(xorKey ? current.data.map((b) => b ^ xorKey) : current.data, current.address);
+    if (stringsNote && more) {
+      stringsNote.textContent = t('tools.dumpStringsCut', { count: String(found.length) });
+      stringsNote.hidden = false;
+    }
     stringList.replaceChildren(
       ...(found.length
         ? found.map((s) => {
