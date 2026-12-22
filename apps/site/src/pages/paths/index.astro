@@ -2,13 +2,14 @@
 import { t } from '@hwdojo/shared';
 import BoardModel from '../../components/BoardModel.astro';
 import Icon from '../../components/Icon.astro';
+import PageCover from '../../components/PageCover.astro';
 import PhotoCredits from '../../components/PhotoCredits.astro';
-import RoadmapChip from '../../components/RoadmapChip.astro';
 import RoadmapPath from '../../components/RoadmapPath.astro';
 import { content, labBySlug, pathBySlug } from '../../content.ts';
 import AppLayout from '../../layouts/AppLayout.astro';
-import { pathCover } from '../../lib/covers.ts';
+import { pagePhoto, pathCover } from '../../lib/covers.ts';
 import { siteSearch } from '../../lib/site-search.ts';
+import '../../styles/path-covers.css';
 
 const search = siteSearch('paths');
 // Use the published catalogue's order. Each new path brings its own modules and first lab board.
@@ -35,20 +36,14 @@ const counts = Array.from({ length: paths.length + 1 }, (_, count) => t('roadmap
 
 <AppLayout title={search.title} description={search.description} section="paths" crumbs={[{ label: t('paths.title') }]}>
   <div data-roadmap data-state="idle">
-    <header class="hero">
-      <RoadmapChip />
-      <div class="copy">
-        <p class="hg-label">{t('paths.level.CHH')}</p>
-        <h1>{t('roadmap.title')}</h1>
-        <p class="lede">{t('paths.lede')}</p>
-        {first && (
-          <a data-resume href={first.url}>
-            <span class="button primary"><span data-resume-action>{t('roadmap.start')}</span><Icon name="arrow" size={20} /></span>
-            <span data-resume-title>{first.title}</span>
-          </a>
-        )}
-      </div>
-    </header>
+    <PageCover title={t('roadmap.title')} tag={t('paths.level.CHH')} line={t('paths.lede')} photo={pagePhoto('paths')}>
+      {first && (
+        <a data-resume href={first.url}>
+          <span class="button primary"><span data-resume-action>{t('roadmap.start')}</span><Icon name="arrow" size={20} /></span>
+          <span data-resume-title>{first.title}</span>
+        </a>
+      )}
+    </PageCover>
 
     {paths.length ? (
       <section aria-label={t('paths.title')}>
@@ -104,24 +99,12 @@ const counts = Array.from({ length: paths.length + 1 }, (_, count) => t('roadmap
 </script>
 
 <style>
-  .hero {
-    position: relative;
-    overflow: hidden;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-l);
-    padding: clamp(1.5rem, 2.45vw, 2rem) clamp(1.5rem, 3.2vw, 2.625rem);
-  }
-  .copy { position: relative; width: 55%; }
-  .hg-label { color: var(--accent); letter-spacing: .13em; font-weight: 600; }
-  h1 { margin: .625rem 0 .75rem; font-size: clamp(2.75rem, 5.3vw, 4.625rem); }
-  .lede { max-width: 50ch; font-size: clamp(1rem, 1.32vw, 1.125rem); color: #ccc6bd; }
   [data-resume] {
     display: inline-flex;
     align-items: center;
     gap: 1rem;
     max-width: 100%;
-    margin-top: 1.5rem;
+    margin-top: .5rem;
     text-decoration: none;
   }
   [data-resume] .button { flex: none; gap: .875rem; padding: .6875rem 1.125rem; }
@@ -173,15 +156,11 @@ const counts = Array.from({ length: paths.length + 1 }, (_, count) => t('roadmap
 
   @media (max-width: 60rem) {
     .paths { grid-template-columns: 100%; gap: 1.5rem; }
-    .lede { max-width: 43ch; }
   }
   @media (max-width: 47rem) {
-    .hero { padding: 1.25rem; }
-    .copy { width: 100%; }
-    .hg-label { max-width: min(60%, 20ch); letter-spacing: .06em; }
-    h1 { max-width: min(60%, 7em); font-size: clamp(1.875rem, 9vw, 3.25rem); margin: .5rem 0 1rem; }
-    .lede { max-width: 100%; }
-    [data-resume] { margin-top: 1rem; flex-wrap: wrap; gap: .625rem 1rem; }
+    /* Room for a two-line title, so nothing moves when Progress names another lesson. */
+    [data-resume] { flex-direction: column; align-items: flex-start; gap: .625rem; }
+    [data-resume-title] { min-height: 2.7em; }
     .tools { margin: 1rem 0 .5rem; gap: .25rem; }
     .find { flex-basis: 100%; max-width: none; }
   }

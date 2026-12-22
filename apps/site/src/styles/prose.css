@@ -27,7 +27,7 @@
 }
 
 .prose a {
-  color: var(--accent);
+  color: var(--colour);
 }
 
 .prose :not(pre) > code {
@@ -116,7 +116,7 @@
   gap: 0.375rem;
   padding: 0.875rem 1rem;
   border: 1px solid var(--line);
-  border-inline-start: 4px solid var(--accent);
+  border-inline-start: 4px solid var(--colour);
   border-radius: var(--radius-m);
   background: var(--surface);
   font-size: var(--text-m);

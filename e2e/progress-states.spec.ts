@@ -69,7 +69,7 @@ test('a Visitor sees a sign-in line in the meter and a Start action on the first
   await page.goto(PATH);
   await expect(meter(page)).toHaveAttribute('data-state', 'visitor');
   await expect(meter(page).getByRole('link', { name: 'Sign in to track your Progress.' })).toBeVisible();
-  await expect(page.getByRole('banner').getByRole('link', { name: 'Start' })).toHaveAttribute('href', '/paths/getting-started/what-is-hardware-hacking');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Start', exact: true })).toHaveAttribute('href', '/paths/getting-started/what-is-hardware-hacking');
 });
 
 test('a Lesson whose saved answers fail to load still lets the Learner answer the Checkpoint', async ({ page }) => {

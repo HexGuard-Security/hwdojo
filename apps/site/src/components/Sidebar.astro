@@ -11,6 +11,8 @@ import StatusBadge from './StatusBadge.astro';
 export interface Outline {
   back: { href: string; label: string };
   label: string;
+  /** The Path's colour. */
+  colour?: string | undefined;
   modules: { title: string; items: { kind: 'lesson' | 'lab'; title: string; url: string; current: boolean; status: Status }[] }[];
 }
 
@@ -20,7 +22,7 @@ interface Props {
 const { outline } = Astro.props;
 ---
 
-<aside class="sidebar">
+<aside class="sidebar" data-colour={outline.colour}>
   <nav aria-label={outline.label}>
     <a class="back" href={outline.back.href}>
       <Icon name="arrow" size={16} /> {outline.back.label}
@@ -85,13 +87,13 @@ const { outline } = Astro.props;
   }
   a[aria-current='page'] {
     background: var(--tint);
-    color: var(--accent);
-    box-shadow: inset 3px 0 var(--accent);
+    color: var(--colour);
+    box-shadow: inset 3px 0 var(--colour);
     font-weight: 600;
   }
   a[aria-current='page'] :global(.icon),
   a[aria-current='page'] :global(.status) {
-    color: var(--accent);
+    color: var(--colour);
   }
   .label {
     flex: 1;
@@ -102,21 +104,20 @@ const { outline } = Astro.props;
     font-weight: 600;
     font-size: var(--text-m);
   }
-  .back :global(svg) { transform: rotate(180deg); color: var(--accent); }
+  .back :global(svg) { transform: rotate(180deg); color: var(--colour); }
   .group {
     display: grid;
     gap: .25rem;
-    padding: 1.375rem .5rem .5rem;
-    color: var(--fg);
-    font-size: var(--text-s);
-    line-height: 1.3;
-    font-weight: 600;
+    padding: 1.5rem .5rem .5rem;
+    color: #fff;
+    font: 800 1.3125rem/1 var(--font-display);
+    text-transform: uppercase;
   }
   .group span {
     font: 500 var(--text-xs) var(--font-mono);
     text-transform: uppercase;
     letter-spacing: .08em;
-    color: var(--muted);
+    color: var(--colour);
   }
   @media (max-width: 53.75rem) {
     .sidebar {

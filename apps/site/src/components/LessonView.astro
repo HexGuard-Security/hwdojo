@@ -9,6 +9,7 @@ import RetiredBanner from './RetiredBanner.astro';
 import StatusBadge from './StatusBadge.astro';
 import type { LessonPage, PathPage } from '@hwdojo/content';
 import AppLayout from '../layouts/AppLayout.astro';
+import { pathPhoto, splitTitle } from '../lib/covers.ts';
 import { ogUrl } from '../lib/og.ts';
 import { absolute, organization } from '../lib/seo.ts';
 import { labBySlug, levelNames } from '../content.ts';
@@ -38,7 +39,11 @@ const learningResource = {
   isPartOf: { '@type': 'Course', name: lesson.pathTitle, url: absolute(`/paths/${lesson.pathSlug}`) },
   ...(lesson.updatedAt ? { dateModified: lesson.updatedAt } : {}),
 };
+const photo = pathPhoto(lesson.pathSlug);
+const colour = photo?.colour;
+const [start, end] = splitTitle(lesson.title);
 const outline = path && {
+  colour,
   label: path.title,
   back: { href: path.url, label: path.title },
   modules: path.modules.map((m) => ({
@@ -87,36 +92,45 @@ sections.push(lesson.checkpoint ? { id: 'checkpoint-heading', title: t('checkpoi
   structuredData={[learningResource]}
 >
   <Fragment slot="reader-tools">
-    <button type="button" hidden data-focus-mode aria-pressed="false">
+    <button type="button" hidden data-colour={colour} data-focus-mode aria-pressed="false">
       <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
         <path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5M6 8h8m-8 4h6" />
       </svg>
       {t('reader.focus')}
     </button>
-    <progress hidden data-reading-progress max="100" value="0" aria-label={t('reader.reading')}></progress>
+    <progress hidden data-colour={colour} data-reading-progress max="100" value="0" aria-label={t('reader.reading')}></progress>
   </Fragment>
   <Fragment slot="header">
     {lesson.status === 'retired' && <RetiredBanner kind="lesson" />}
-    <div class:list={['lesson-hero', { 'with-chip': !board && !meter }]}>
+    <div class="lesson-hero" data-colour={colour}>
+      {/* The path's photo, where a lesson has no board or meter of its own to show. */}
+      {photo && !board && !meter && (
+        <div class="photo">
+          <img src={photo.src} alt="" loading="lazy" decoding="async" />
+          <a href={photo.link} rel="external">{t('covers.by', { name: photo.by })}</a>
+        </div>
+      )}
+      <p class="mag-tag small">{lesson.pathTitle}</p>
       <div class="hero-copy">
         <p class="lesson-index">
           <span>{index >= 0 ? t('reader.lesson', { number: String(index + 1).padStart(2, '0'), total: String(lessons.length).padStart(2, '0') }) : t('item.lesson')}</span>
           <span><Icon name="clock" size={15} />{t('lesson.reading', { minutes: lesson.readingMinutes })}</span>
           <StatusBadge status={lesson.status} />
         </p>
-        <h1>{lesson.title}</h1>
+        {/* The whole title is the h1's first child: the admin's preview reads it there. */}
+        <h1><span class="mag-title">{start}<span>{end}</span></span></h1>
         <p class="lesson-summary">{lesson.summary}</p>
       </div>
       <LessonHardware board={board} tour={tour} meter={meter} />
     </div>
   </Fragment>
-  <nav slot="rail" class="reader-toc" aria-labelledby="on-this-page" data-toc>
+  <nav slot="rail" class="reader-toc" data-colour={colour} aria-labelledby="on-this-page" data-toc>
     <h2 id="on-this-page">{t('lesson.onThisPage')}</h2>
     <ol>
       {sections.map((s) => <li><a href={`#${s.id}`}>{s.title}</a></li>)}
     </ol>
   </nav>
-  <article class="lesson" data-reader>
+  <article class="lesson" data-colour={colour} data-reader>
     <details data-section-menu>
       <summary>{t('lesson.onThisPage')} <Icon name="chevron" /></summary>
       <ol>
@@ -151,7 +165,7 @@ sections.push(lesson.checkpoint ? { id: 'checkpoint-heading', title: t('checkpoi
     </nav>
   </article>
   {lesson.html.includes('<figure') && (
-    <dialog data-figure-dialog aria-labelledby="figure-title" data-figure-label={t('reader.figure', { number: '{number}' })}>
+    <dialog data-colour={colour} data-figure-dialog aria-labelledby="figure-title" data-figure-label={t('reader.figure', { number: '{number}' })}>
       <div class="figure-tools">
         <strong id="figure-title"></strong>
         <button type="button" data-zoom-out aria-label={t('reader.zoomOut')}>−</button>
