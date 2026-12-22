@@ -1,6 +1,6 @@
 ---
-title: Finding a firmware image's load address
-summary: A raw image loaded at the wrong address is unreadable. Three ways to find the right one, from the vector table to matching string pointers, worked through on one image.
+title: "Where does byte zero go?"
+summary: "A linker map, a flat binary and one calibration value explain why a file offset and a memory address can both be right."
 status: draft
 cover: ./cover.svg
 coverAlt: A firmware image drawn as a strip, with arrows from pointers in the code to strings in the image, lining up only when the image is shifted to the right base address
@@ -11,43 +11,49 @@ related:
   - term:literal-pool
   - term:svd-file
 ---
-A raw firmware image is just bytes: it doesn't say where in memory it expects to run. Load it at the wrong address and every pointer points to the wrong place. Strings aren't referenced, calls land mid-function, and Ghidra's analysis produces nonsense. The right **load address** (or base address) fixes all of that at once.
+The release engineer says the display brightness lives at `0x20000004`. The factory team says it ships at `0x08005204`. The person comparing two builds has the strongest evidence of all. The brightness changed at byte `0x1204` in a file that is barely five kilobytes long.
 
-Here's one image, `app.bin`, 96 KB, from a Cortex-M device, and three ways to find its base.
+All three are looking at the same four bytes.
 
-## Method 1: the vector table
+Imagine a small desk clock we build ourselves. The factory loads the clock's application into flash. At startup, the application copies a handful of settings into RAM so it can change them while the clock runs. We have the build's linker map and its flat binary. That's enough to account for every number above.
 
-A Cortex-M image that starts at the beginning of flash begins with its [vector table](term:vector-table): the initial stack pointer, then the reset handler's address, then the other handlers.
+## The map that came with the build
 
-```
-$ xxd -l 16 app.bin
-00000000: 0050 0020 c540 0108 2d41 0108 2d41 0108
-```
+Here is a simplified linker map for this fictional clock. Each row describes a section, a group of bytes the linker places together. Sizes and addresses are hexadecimal.
 
-Read as little-endian 32-bit words: `0x20005000` (stack pointer, in RAM, plausible), then `0x080140C5`, `0x0801412D`, `0x0801412D`. The handlers all sit just above `0x08014000`, with the low bit set for Thumb. On this chip family flash starts at `0x08000000`, so if the image were at the start of flash the handlers would be near `0x08000000`. They're 80 KB in.
+| Section | Size | Load address | Run address |
+| --- | --- | --- | --- |
+| `.text` | `0x1200` | `0x08004000` | `0x08004000` |
+| `.data` | `0x0040` | `0x08005200` | `0x20000000` |
 
-That tells us something useful: `app.bin` isn't at the start of flash. It's an application loaded after a bootloader, at **`0x08014000`**, with its handlers a little way in. Check: the reset handler at `0x080140C5` is offset `0xC4` in the file, which should be the start of a function, and is (`push {r4, lr}` in the disassembly).
+The clock runs its code directly from flash, so the two addresses for `.text` agree. The initial values for `.data` also ship in flash. A startup routine copies them into RAM before the clock starts displaying the time.
 
-## Method 2: string pointers
+The linker's **load memory address** (LMA) tells us where a section's initial bytes are stored in this build. Its **virtual memory address** (VMA) tells us where the program expects that section at run time. The [GNU linker manual](https://sourceware.org/binutils/docs/ld/Basic-Script-Concepts.html) explains the two names. The word “virtual” can appear in a map even on a tiny controller with no virtual memory hardware.
 
-When there's no vector table, or to confirm one, use the pointers to strings. Code refers to a string by its absolute address, stored in a [literal pool](term:literal-pool) near the code. So:
+## Follow the brightness value
 
-1. List the offsets of strings in the file (`strings -t x app.bin`): say `"config: bad crc"` is at offset `0x12A40`.
-2. List the 32-bit values in the image that look like flash pointers (`0x08xxxxxx`).
-3. For a candidate base *B*, count how many pointers equal *B* + a string's offset.
+Brightness starts four bytes into `.data`. Pick the column that answers the question in front of you.
 
-The right base makes many pointers land exactly on the start of strings; every wrong one makes almost none. Here, `0x08014000 + 0x12A40 = 0x08026A40`, and that value appears in a literal pool next to a call to the logging function. Tools such as **rbasefind** automate the search over every candidate base and print the best scores.
+- **Where is the factory default in flash?** Add four to the load address of `.data`. That gives `0x08005204`.
+- **Where does the running clock keep brightness?** Add four to the run address instead. That gives `0x20000004`.
+- **Where is the default in the factory file?** The file begins with `.text`. Skip its `0x1200` bytes, then four more. The offset is `0x1204`, or 4,612 bytes from the start.
 
-## Method 3: the chip and the bootloader
+That last answer depends on how the factory file was made. In this example GNU objcopy wrote a raw binary containing just those two contiguous sections. [Its binary output](https://sourceware.org/binutils/docs/binutils/objcopy.html) begins at the lowest load address among the sections copied. Our build record therefore says **file byte zero corresponds to `0x08004000`**. The file itself carries no label saying so.
 
-If you have the whole flash dump rather than just the app, the bootloader itself usually reveals the address it jumps to: look for a load of the application's vector table address followed by setting the stack pointer and branching. Device documentation, linker scripts in a vendor's SDK and update file headers often give the address directly too.
+As a cross-check, the two sizes add up to `0x1240`, or 4,672 bytes. A four-byte value starting at byte 4,612 fits entirely within that file.
 
-## Confirming it
+## What changes when packaging changes?
 
-Load `app.bin` into Ghidra at `0x08014000` (using the [chip's memory map](lesson:advanced-firmware-reverse-engineering/peripherals-and-memory-maps) for RAM and peripherals), and check:
+Now the factory adds a 64-byte product header before the very same payload. The new file is 4,736 bytes. Where would you expect the initial brightness?
 
-- Strings now show cross-references from code.
-- Function calls land on function starts.
-- The reset handler copies data to RAM and calls `main`.
+The payload starts at offset `0x40`, so the answer is `0x1244`. Neither address in the linker map has moved. The installer consumes the header separately and stores the same payload at the same flash address.
 
-If two of these hold, you've got it. If none do, the image may be compressed or encrypted rather than misplaced: check its [entropy](term:entropy) before trying more bases.
+A difference of exactly 64 bytes between two reports can be a clue about the packaging. The product's format description is what settles it. Compression, omitted sections or multiple payloads would need a different explanation.
+
+## What to ship with the binary
+
+For our clock, one short note would have saved three people a meeting.
+
+> Clock display build 17. The factory file has a 64-byte header. The application payload begins at file offset 0x40 and loads at 0x08004000. The linked data section is copied to RAM at startup. Keep the build 17 linker map with this package.
+
+Next time an address appears in a bug report, ask which file, which build and which moment in the clock's life it describes. The answers usually matter more than the number of digits in the address.

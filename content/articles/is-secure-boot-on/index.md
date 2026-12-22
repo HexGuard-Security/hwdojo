@@ -1,6 +1,6 @@
 ---
-title: Is secure boot actually on? Five checks
-summary: A chip that supports secure boot isn't necessarily using it. Five quick checks tell you whether a device really verifies its firmware, and where the check might be weak.
+title: Is secure boot on for these tablets?
+summary: Three tablets share the same spec sheet. Read their Android Verified Boot reports and decide which ones meet a fleet policy.
 status: draft
 cover: ./cover.svg
 coverAlt: A boot chain drawn as three boxes, Boot ROM, bootloader and application, joined by arrows labelled verify, with a question mark over the first arrow
@@ -11,37 +11,52 @@ related:
   - term:efuse
   - term:readout-protection
 ---
-Datasheets love the phrase "supports [secure boot](term:secure-boot)". It's true of most modern chips, and it tells you almost nothing about the product in your hands. Turning secure boot on usually means programming keys and blowing [fuses](term:efuse) on the production line, and plenty of manufacturers skip that step. Before you plan an attack around a signature check, find out whether there is one.
+A school orders thirty Android tablets. The purchase order requires each one to start with software approved by the manufacturer. The supplier returns a spreadsheet with thirty identical green ticks under “Secure boot supported”.
 
-## 1. Change one harmless byte
+The IT team needs to know **which tablets actually started with the approved software**.
 
-The most direct test. Dump the firmware, change something that can't break it, such as a letter in a version string or a log message, write it back and power up.
+Three sample records show why that question belongs to the individual tablet. The records and the school's policy are fictional. The descriptions of Android Verified Boot use the Android Open Source Project's documentation.
 
-- **It boots and shows your change:** nothing verified the image. You're done with this list.
-- **It refuses, resets, or drops into a recovery mode:** something checks. Keep going to learn what.
+## What the spec sheet covers
 
-Keep the original dump. If the check is real, you'll need it to recover.
+[Secure boot](term:secure-boot) lets a device check whether startup software is authorised before handing control to it. The important detail for the school is who gets to authorise the software.
 
-## 2. Read the boot log
+On Android, a hardware-protected starting point establishes which software the device trusts. Verification continues through the bootloader and the operating system partitions covered by [Android Verified Boot](https://source.android.com/docs/security/features/verifiedboot). Each stage relies on checks made earlier in the startup process.
 
-Connect to the console and watch a normal boot. Bootloaders that verify images usually say so: lines about signatures, hashes, "verified", "authenticated", key IDs. Just as useful is what you see when check 1 fails: a message naming the failed stage tells you which link in the chain does the checking.
+The model's spec sheet tells us the design supports this feature. The school also needs evidence of the state of each unit and the software release it ran.
 
-## 3. Look for the key in the image
+## Three records from the same delivery
 
-A verifying bootloader needs a public key, or a hash of one, to check against. Look in the bootloader for a block of high-entropy bytes of the right size (for example 32 bytes for a key hash, 256 for an RSA-2048 modulus) next to calls into crypto code. A bootloader with no key and no crypto routines isn't verifying anything.
+The school uses a fleet service that checks hardware-backed reports on a separate server. For the exercise, assume the service has validated each report and matched it to the correct tablet at enrolment. Two fields come from the Android [key attestation record](https://source.android.com/docs/security/features/keystore/attestation). The release number comes from the school's inventory.
 
-## 4. Check the fuses or option bytes
+| Tablet | Device locked | Verified Boot state | Release |
+| --- | --- | --- | --- |
+| Library 01 | Yes | Verified | 24.6 |
+| Library 02 | Yes | SelfSigned | 24.6 |
+| Library 03 | Yes | Verified | 24.3 |
 
-On microcontrollers, secure boot and [readout protection](term:readout-protection) settings live in fuses or option bytes that a debug probe can often read even when flash is protected. The reference manual says which bits mean what. Unblown secure-boot fuses on a production unit mean the boot ROM isn't enforcing anything, whatever the later stages do.
+The lock here refers to the bootloader. A screen PIN controls who can use the tablet.
 
-## 5. Try the side doors
+Android calls the first state `Verified` or green. The system reports a chain of trust rooted in the manufacturer's embedded authority. In the `SelfSigned` or yellow state, the device uses a user-configured trust root. Both can appear on locked devices. The [Android boot flow guide](https://source.android.com/docs/security/features/verifiedboot/boot-flow) explains the colour labels.
 
-Even with verification on, ask how else code gets onto the device:
+## Which devices go into the classroom?
 
-- An **update mode** (USB, serial or network) that writes images: does it check them the same way?
-- A **debug port** that still answers: if you can halt the core after boot, you don't need to get past the signature check.
-- **Older firmware versions**: if a validly signed old image with a known bug installs, there's no rollback protection.
+The school requires a locked bootloader, the manufacturer's trust root and release 24.6. Apply those requirements to the three rows before reading on.
 
-## What the answers tell you
+**Library 01** meets all three requirements at enrolment. Its record belongs with the inventory entry and the time the service checked it.
 
-If check 1 boots your change, secure boot is off. If it doesn't, checks 2 to 4 tell you who verifies and with what, and check 5 tells you whether you need to beat the check at all. Often the cheapest path isn't through the signature check but around it.
+**Library 02** has the approved release number and a locked bootloader. A custom trust root might be deliberate on a developer's tablet. The school requires the manufacturer's authority, so this unit goes back to the supplier for clarification. The report gives no reason to claim someone tampered with it.
+
+**Library 03** passes the trust requirement and runs an earlier release. The school can request the approved update and a fresh report before issuing it. A verified build can be older than the one an organisation wants to deploy.
+
+## An older release raises a separate question
+
+Rollback protection is a policy about the oldest versions a device will accept. Android's [description of rollback protection](https://source.android.com/docs/security/features/verifiedboot/verified-boot) explains how the platform keeps track of acceptable versions. The school's release list is its own operational decision. A tablet still on 24.3 might simply have been sitting in a warehouse since it was built.
+
+None of the three records gives a history of earlier installations. A review should leave that history open unless the supplier provides it.
+
+## A record worth keeping
+
+A screenshot of a green badge omits the identity of the tablet, the time of the check and the source of the result. Android's [attestation guidance](https://developer.android.com/privacy-and-security/security-key-attestation) recommends verifying the evidence on a trusted server separate from the device.
+
+For each unit, keep the inventory ID, report time, source, boot state, release and decision together. The school can now give the supplier a precise answer. One sampled tablet met the policy, one used a different trust root and one needed a newer release. The other twenty-seven still need their own records.

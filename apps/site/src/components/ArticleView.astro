@@ -3,13 +3,18 @@
 import { t } from '@hwdojo/shared';
 import { formatDate } from '@hwdojo/shared/format';
 import type { ArticlePage } from '@hwdojo/content';
+import ArticleImage from './ArticleImage.astro';
+import ArticleSave from './ArticleSave.astro';
+import ArticleCard from './ArticleCard.astro';
+import Icon from './Icon.astro';
+import { listedArticles } from '../content.ts';
+import { articlePhoto, articleTopic, topicName } from '../lib/article-library.ts';
 import RetiredBanner from './RetiredBanner.astro';
 import StatusBadge from './StatusBadge.astro';
 import AppLayout from '../layouts/AppLayout.astro';
 import { ogUrl } from '../lib/og.ts';
 import { absolute, organization } from '../lib/seo.ts';
 import '../styles/prose.css';
-import '../styles/lists.css';
 import '../styles/page.css';
 
 interface Props {
@@ -18,6 +23,10 @@ interface Props {
   preview?: boolean;
 }
 const { article, preview = false } = Astro.props;
+const photo = articlePhoto(article);
+const topic = articleTopic(article);
+const next = listedArticles().filter((item) => item.slug !== article.slug)
+  .sort((a, b) => Number(articleTopic(b) === topic) - Number(articleTopic(a) === topic)).slice(0, 3);
 const techArticle = {
   '@type': 'TechArticle',
   headline: article.title,
@@ -55,112 +64,228 @@ const updated = article.updatedAt && article.publishedAt && article.updatedAt.sl
   structuredData={[techArticle]}
   railOnPhone="hide"
 >
-  <Fragment slot="header">
-    {article.status === 'retired' && <RetiredBanner kind="article" />}
-    <span class="level-badge">{t('articles.badge')}</span>
-    <h1 class="large-title">{article.title} <StatusBadge status={article.status} /></h1>
-    <p class="muted lead">{article.summary}</p>
-    <p class="byline">
-      <span class="author">{t('articles.by', { author: article.author })}</span>
-      {article.publishedAt && <span><time datetime={article.publishedAt}>{formatDate(new Date(article.publishedAt))}</time></span>}
-      {updated && <span>{t('content.updated', { date: formatDate(new Date(updated)) })}</span>}
-      <span>{t('articles.reading', { minutes: article.readingMinutes })}</span>
-    </p>
-  </Fragment>
-  {
-    sections.length > 1 && (
-      <nav slot="rail" class="rail-card" aria-labelledby="on-this-page" data-toc>
-        <h2 id="on-this-page">{t('lesson.onThisPage')}</h2>
-        <ul class="rail-links">
-          {sections.map((s) => (
-            <li>
-              <a href={`#${s.id}`}>{s.title}</a>
-            </li>
-          ))}
-        </ul>
+  {article.status === 'retired' && <RetiredBanner kind="article" />}
+  <progress hidden data-story-progress max="100" value="0" aria-label={t('articles.progress')}></progress>
+  <header class:list={['story-header', { illustrated: article.coverHtml }]}>
+    <div class="headline">
+      <div class="kicker">
+        <span>{topic === 'general' ? t('articles.badge') : topicName(topic)}</span>
+        <span><Icon name="clock" size={15} />{t('articles.reading', { minutes: article.readingMinutes })}</span>
+        <StatusBadge status={article.status} />
+      </div>
+      <h1>{article.title}</h1>
+      <p class="description">{article.summary}</p>
+      <div class="details">
+        <div class="byline">
+          <span class="author">{t('articles.by', { author: article.author })}</span>
+          {article.publishedAt && <time datetime={article.publishedAt}>{formatDate(new Date(article.publishedAt))}</time>}
+          {updated && <span>{t('content.updated', { date: formatDate(new Date(updated)) })}</span>}
+        </div>
+        <ArticleSave article={article} />
+      </div>
+      <span role="alert" data-save-message hidden></span>
+    </div>
+    {article.coverHtml && (
+      <figure class:list={['art', { photo }]}>
+        <ArticleImage article={article} placement="reader" />
+        {photo && <figcaption><a href={photo.link} rel="external">{t('articles.photo', { name: photo.by })}</a></figcaption>}
+      </figure>
+    )}
+  </header>
+  <div class="story">
+    {sections.length > 1 && (
+      <nav class="guide" aria-labelledby="sections" data-toc>
+        <h2 id="sections">{t('articles.sections')}</h2>
+        <ol class="rail-links">
+          {sections.map((s) => <li><a href={`#${s.id}`}>{s.title}</a></li>)}
+        </ol>
       </nav>
-    )
-  }
-  <article class="content-card article">
-    {article.coverHtml && <div class="cover" set:html={article.coverHtml} />}
-    <div class="prose" set:html={article.html} />
-  </article>
-  {
-    article.related.length > 0 && (
-      <section class="related" aria-labelledby="related-h">
-        <h2 id="related-h" class="group-heading">{t('articles.related')}</h2>
-        <ul class="grouped">
-          {article.related.map((r) => (
-            <li>
-              <a class="related-row" href={r.url}>
+    )}
+    <article class="story-body">
+      {sections.length > 1 && (
+        <details data-article-menu>
+          <summary>{t('articles.sections')}</summary>
+          <ol>{sections.map((s) => <li><a href={`#${s.id}`}>{s.title}</a></li>)}</ol>
+        </details>
+      )}
+      <div class="prose" data-story set:html={article.html} />
+      {article.related.length > 0 && (
+        <section class="related" aria-labelledby="related-h">
+          <h2 id="related-h">{t('articles.related')}</h2>
+          <ul>
+            {article.related.map((r) => (
+              <li><a href={r.url}>
                 <span class="kind">{t(`articles.kind.${r.kind}`)}</span>
-                <span class="related-title">{r.title}</span>
-                <span aria-hidden="true">›</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
-    )
-  }
+                <span>{r.title}</span>
+                <Icon name="arrow" size={17} />
+              </a></li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </article>
+  </div>
+  {next.length > 0 && (
+    <section class="next" aria-labelledby="read-next">
+      <h2 id="read-next">{t('articles.more')}</h2>
+      <div>{next.map((item) => <ArticleCard article={item} headingLevel="h3" />)}</div>
+    </section>
+  )}
 </AppLayout>
 
 <script>
   import '../scripts/on-this-page.ts';
+  const story = document.querySelector<HTMLElement>('[data-story]')!;
+  const progress = document.querySelector<HTMLProgressElement>('[data-story-progress]')!;
+  const menu = document.querySelector<HTMLDetailsElement>('[data-article-menu]');
+  for (const a of menu?.querySelectorAll('a') ?? []) a.addEventListener('click', (event) => {
+    if (!menu || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const destination = document.getElementById(decodeURIComponent(a.hash.slice(1)));
+    if (!destination) return;
+    menu.open = false;
+    destination.tabIndex = -1;
+    destination.focus({ preventScroll: true });
+  });
+  const update = () => {
+    const box = story.getBoundingClientRect();
+    progress.value = window.scrollY === 0 ? 0 : Math.max(0, Math.min(100, 100 * (innerHeight - box.top) / Math.max(1, box.height)));
+  };
+  new ResizeObserver(() => {
+    for (const item of story.querySelectorAll<HTMLElement>('pre, table')) {
+      if (item.scrollWidth > item.clientWidth) item.tabIndex = 0;
+      else item.removeAttribute('tabindex');
+    }
+    update();
+  }).observe(story);
+  progress.hidden = false;
+  addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', update);
+  update();
 </script>
-
 <style>
-  .byline {
+  progress {
+    position: fixed;
+    inset: 3.5rem 0 auto;
+    margin: 0;
+    width: 100%;
+    height: 3px;
+    appearance: none;
+    border: none;
+    background: transparent;
+    z-index: 12;
+    pointer-events: none;
+  }
+  progress::-webkit-progress-bar { background: transparent; }
+  progress::-webkit-progress-value { background: var(--accent); }
+  progress::-moz-progress-bar { background: var(--accent); }
+  .story-header {
+    display: grid;
+    align-items: center;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    background: var(--surface);
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .headline {
+    display: grid;
+    min-width: 0;
+    gap: 1rem;
+    padding: clamp(1.3rem, 3vw, 2.8rem);
+  }
+  .headline h1 { font-size: clamp(2rem, 3.5vw, 3.2rem); }
+  .description { color: #d0c9bf; font-size: clamp(1rem, 1.4vw, 1.18rem); line-height: 1.48; }
+  .kicker, .kicker span, .byline, .details {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 1rem;
-    margin: 0;
-    color: var(--muted);
-    font-size: var(--text-s);
-  }
-  .author {
-    color: var(--fg);
-    font-weight: 600;
-  }
-  .article {
-    display: grid;
-    gap: 1.5rem;
-  }
-  /* The cover runs edge to edge across the top of the card. */
-  .cover {
-    margin: calc(-1 * clamp(1.25rem, 3vw, 2.25rem)) calc(-1 * clamp(1.25rem, 3vw, 2.25rem)) 0;
-    overflow: hidden;
-    border-start-start-radius: var(--radius-l);
-    border-start-end-radius: var(--radius-l);
-    border-block-end: 1px solid var(--line);
-  }
-  .cover :global(img) {
-    display: block;
-    inline-size: 100%;
-    block-size: auto;
-    max-block-size: 26rem;
-    object-fit: cover;
-  }
-  .article :global(.prose) {
-    max-inline-size: 84ch;
-    font-size: var(--text-l);
-    line-height: 1.65;
-  }
-  .related-row {
-    display: flex;
+    gap: .5rem 1rem;
     align-items: center;
-    gap: 0.75rem;
-    min-block-size: 3rem;
-    padding: 0.625rem 0.875rem;
-    text-decoration: none;
-  }
-  li + li .related-row {
-    border-block-start: 1px solid var(--line);
-  }
-  .kind {
-    flex: none;
-    min-inline-size: 4rem;
-    color: var(--muted);
     font-size: var(--text-s);
+    color: #c4bdb4;
+  }
+  .kicker span { gap: .4rem; }
+  .kicker span:first-child, .guide h2, .kind {
+    text-transform: uppercase;
+    font: 600 .8rem/1.4 var(--font-mono);
+    letter-spacing: .09em;
+    color: var(--accent);
+  }
+  .details { justify-content: space-between; gap: 1rem; }
+  .author { color: var(--fg); font-weight: 600; }
+  .art { margin: 0; position: relative; height: 100%; min-height: 13rem; }
+  .art :global(img), .art :global(picture) { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .photo :global(img) { position: absolute; inset: 0; object-fit: cover; }
+  figcaption {
+    position: absolute;
+    right: .5rem;
+    bottom: .5rem;
+    background: rgb(0 0 0 / .78);
+    font-size: .75rem;
+    color: #f5f2ea;
+    border-radius: .25rem;
+  }
+  figcaption a { display: block; padding: .4rem .6rem; text-decoration: none; }
+  figcaption a:hover { text-decoration: underline; }
+  .story { display: grid; align-items: start; justify-content: center; grid-template-columns: minmax(0, 49rem); }
+  .story-body { min-width: 0; overflow-wrap: anywhere; }
+  .guide {
+    display: none;
+    position: sticky;
+    top: 5rem;
+    max-height: calc(100dvh - 6rem);
+    overflow: auto;
+    grid-column: 2;
+    grid-row: 1;
+    gap: 1rem;
+  }
+  .guide .rail-links a { font-size: 1rem; line-height: 1.38; color: #beb7ae; padding: .55rem .875rem; }
+  .guide .rail-links a[aria-current=true], .guide .rail-links a:hover { color: var(--accent); }
+  details { padding: .75rem 1rem; border-radius: var(--radius-m); border: 1px solid var(--line); margin: 0 0 1.25rem; background: #111; }
+  summary { cursor: pointer; font-weight: 600; }
+  details ol { padding-left: 1.3rem; margin-bottom: 0; }
+  details a { display: block; padding: .55rem 0; }
+  .prose {
+    grid-template-columns: minmax(0,1fr);
+    font-size: clamp(1.03rem, 1.42vw, 1.175rem);
+    line-height: 1.67;
+    gap: 1.17rem;
+    color: #ded9d1;
+    background: var(--bg);
+  }
+  .prose :global(p:first-child) { font-size: 1.115em; color: var(--fg); }
+  .prose :global(h2) { margin-top: 1.1rem; color: var(--fg); font-size: clamp(1.5rem, 2.12vw, 1.96rem); line-height: 1.16; }
+  .prose :global(li + li) { margin-top: .65rem; }
+  .prose :global(a) { text-underline-offset: .18em; }
+  .prose :global(blockquote) {
+    margin: .5rem 0;
+    border-left: 3px solid var(--accent);
+    background: var(--surface);
+    padding: 1rem 1.25rem;
+  }
+  .prose :global(table) { display: block; overflow: auto; background: var(--surface); border-radius: var(--radius-m); }
+  .prose :global(th), .prose :global(td) { min-width: 7rem; padding: .85rem 1rem; overflow-wrap: normal; }
+  .prose :global(th) { color: var(--fg); background: #242321; }
+  .prose :global(td:last-child) { width: 100%; }
+  .related { margin-top: 2.5rem; }
+  .related ul { list-style: none; padding: 0; margin: 1rem 0 0; }
+  .related a { padding: .85rem 0; display: grid; gap: 1rem; grid-template-columns: 6rem 1fr auto; align-items: center; border-top: 1px solid var(--line); text-decoration: none; }
+  .related a:hover { color: var(--accent); }
+  .next { border-top: 1px solid var(--line); padding-top: 1.75rem; }
+  .next h2, .related h2 { font-size: 1.65rem; }
+  .next > div { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem), 1fr)); gap: 1.25rem; margin-top: 1rem; }
+  @media (min-width: 52rem) {
+    .illustrated { grid-template-columns: 1.12fr 1fr; }
+  }
+  @media (min-width: 64rem) {
+    .story { grid-template-columns: minmax(0, 49rem) minmax(13rem, 17rem); gap: clamp(2rem, 5vw, 5rem); margin-top: 1rem; }
+    .guide { display: grid; }
+    details { display: none; }
+  }
+  @media (max-width: 51.99rem) {
+    .art { min-height: 0; aspect-ratio: 2.12; height: auto; width: 100%; }
+    .headline { padding: 1.3rem; gap: .82rem; }
+    .details { gap: .85rem; }
+    .byline { gap: .25rem .65rem; }
+    .related a { grid-template-columns: 5rem 1fr auto; gap: .65rem; }
   }
 </style>

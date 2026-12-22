@@ -1,6 +1,6 @@
 ---
-title: How to write a hardware finding a vendor will fix
-summary: The same vulnerability can be fixed in a week or ignored for a year depending on how it's written up. A worked example, before and after.
+title: Write a hardware finding a vendor can verify
+summary: Turn a vague privacy concern into a reproducible report with one test device, a made-up room name and a clear retest.
 status: draft
 cover: ./cover.svg
 coverAlt: Two cards side by side; the left one has a vague title and a single line, the right one has a specific title, a severity label and numbered steps
@@ -10,38 +10,56 @@ related:
   - term:coordinated-disclosure
   - term:threat-model
 ---
-Engineers fix what they understand and can reproduce. Managers schedule what they believe matters. A good finding does both jobs in less than a page.
+> The sensor leaks private information. Please fix the firmware.
 
-## Before
+Imagine receiving that message on a Monday morning. You make three sensors, each with a display, a phone app and a support tool. Which team should you call?
 
-> **SPI flash issue.** The flash can be read and contains secrets. This is critical. Recommend securing the flash.
+Now change the subject line.
 
-It's true and nearly useless. Which secrets? Read how? Critical for whom? Secure it how?
+> Classroom sensor B2 includes the room name in support exports when “Remove location details” is on.
 
-## After
+The engineer responsible for the export has a place to start. The person answering support requests has a reason to care. And the reporter has made a claim someone can check.
 
-> **Cloud API key shared by all units is readable from the external SPI flash**
->
-> **Severity: high.** Needs brief physical access to one unit and a £10 clip, then gives write access to every customer's device settings through the cloud API.
->
-> **Description.** The 8 MB SPI flash (U4, a 25-series part) is not encrypted. At offset 0x7F000 the configuration block holds the API key used by every unit to authenticate to the vendor's cloud. Comparing two units shows the key is identical.
->
-> **Steps to reproduce.**
-> 1. Remove the four case screws; U4 is next to the processor.
-> 2. Hold the processor in reset by bridging TP3 to ground.
-> 3. Clip onto U4 and read it with flashrom at 3.3 V.
-> 4. Run `strings -n 32` on the dump; the key follows `api_key=`. Its first characters are `pk_live_9f…` (redacted).
->
-> **Evidence.** Photos of the clip setup; SHA-256 of both dumps; the two redacted keys, matching.
->
-> **Recommendation.** Give each unit its own credential, provisioned at manufacture and stored in the secure element already on the board (U7). Rotate the current shared key, and revoke it once all units are updated.
+## Give the reader a promise to test
 
-## What changed
+This example uses a fictional classroom sensor, a made-up setting and synthetic data. The sensor shows temperature and humidity on a small screen. Its owner can name a room in the companion app and export a diagnostic file for support. The export screen promises that selecting **Remove location details** will omit the room name from the file.
 
-- **The title states the problem** and its reach.
-- **Severity has a reason**, naming access, equipment and impact, so readers can disagree with specifics, not feelings.
-- **The steps are exact**: designators, test points, voltage, commands.
-- **The secret is proved, not published.**
-- **The recommendation is specific and possible**, using a part already on the board, and says what to do about units in the field.
+That last sentence matters. Without it, the two teams might spend a week discussing which fields belong in a support file. With it, they can agree on what the user was told.
 
-Write every finding like the second one, and the [disclosure](term:coordinated-disclosure) conversation that follows gets much shorter.
+## Write the report in a page
+
+**Product and scope.** Classroom sensor, hardware revision B2, firmware 2.4.1, companion app 3.8.0. I tested one unit in my own training setup. I haven’t checked other revisions.
+
+**Expected result.** The room name is absent from a support export when I select **Remove location details**.
+
+**Observed result.** The preview hides the room name. The file I save still contains `Room = PAPER-KITE-27`. I used that invented label so I could share the relevant line without revealing a person’s location.
+
+**How to repeat the observation**
+
+1. Assign the test sensor the room name `PAPER-KITE-27` in the app.
+2. Create a support export with **Remove location details** off. Save it locally as `A.txt`.
+3. Turn the setting on. Leave the sensor and room name unchanged. Create a fresh export and save it as `B.txt`.
+4. Compare the preview and saved file for each run. Record whether the test name appears in each.
+
+| Export | Name in preview | Name in saved file |
+| --- | --- | --- |
+| A · setting off | Yes | Yes |
+| B · setting on | No | Yes |
+
+**Impact.** An owner who trusts the preview and sends file B to support also sends the room name. In a school, a room label might identify a particular class or a counselling office. I kept both files local. Whether the app sends any data automatically remains untested.
+
+**Evidence.** I’ve included a cropped image of the setting and two short excerpts showing the same field. The excerpts contain only the invented room label. I can repeat the comparison on a candidate build.
+
+## Explain why you kept file A
+
+File A is the control. It shows that the sensor saved the room name and that it reached the export. Otherwise, a blank field in file B might simply mean that the app never received the name.
+
+The two previews also tell the team something useful. The setting changes what the owner sees. The saved file behaves differently. That narrows the next conversation without guessing which line of code is responsible. It’s worth leaving “firmware bug” out of the title until someone has established where the file is built.
+
+## Tell the team how you’ll check a fix
+
+Choose a new marker, such as `BLUE-FINCH-83`, and repeat both exports on the proposed build. A fresh marker helps catch a stale export. In this fictional product, the name should appear in both places for A and in neither place for B. If it vanishes from A too, find out whether the feature changed or the control failed.
+
+Send the report through the vendor’s published reporting channel. Use their form when they provide one, and share the smallest amount of evidence that makes the observation clear. [Microsoft’s report guidance](https://www.microsoft.com/en-us/msrc/requirements-for-complete-vulnerability-reports) is one example of what a vendor asks for. [CERT/CC explains its coordination role](https://www.kb.cert.org/vuls/report/) when reaching a vendor proves difficult.
+
+Before sending, read the report once as the person who will retest it. Can you tell what to change, what to hold steady and exactly what you expect to see?

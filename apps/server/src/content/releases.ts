@@ -311,7 +311,7 @@ export class Releases {
       finishedAt: r.finishedAt?.toISOString() ?? null,
       items: carried
         .filter((c) => c.releaseId === r.id)
-        .map((c) => ({ kind: c.kind, url: c.kind === 'path' ? `/paths/${c.slug}` : `/paths/${c.pathSlug}/${c.slug}`, title: String((c.fields as { title?: unknown }).title ?? c.slug) })),
+        .map((c) => ({ kind: c.kind, url: urlOf(c), title: String((c.fields as { title?: unknown }).title ?? c.slug) })),
       canRollBack: r.id === latestLive?.id && rows.some((o) => o.status === 'replaced'),
     }));
   }

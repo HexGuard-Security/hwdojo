@@ -1,6 +1,6 @@
 ---
-title: Watching a device phone home
-summary: Set up your own network so you can see every host a smart device contacts, what it sends, and whether its TLS holds up. A one-evening setup with a spare Wi-Fi adapter.
+title: What did the smart plug send at switch-off?
+summary: A smart plug logs a click, a cloud sync and an update check. Work out which records support a claim about your data.
 status: draft
 cover: ./cover.svg
 coverAlt: A smart plug connected to a laptop acting as its Wi-Fi access point, with arrows from the laptop to three cloud hostnames, one marked as plain text
@@ -11,50 +11,61 @@ related:
   - term:tls
   - term:mqtt
 ---
-The first question about any connected device is "who does it talk to, and what does it say?" The answer maps the cloud side of the product and often finds the first issue. All you need is to put a machine you control between the device and the internet.
+At 22:14 someone presses the button on a smart plug. The desk lamp goes dark. A second later the plug's activity report shows a cloud connection.
 
-## The setup
+Did the service learn when the lamp went off? Did it also get the room name or the amount of electricity the lamp used? Those sound like versions of the same question. They require different evidence.
 
-Use a Linux laptop (or a small single-board computer) with two network connections: one to the internet (Ethernet or your normal Wi-Fi) and a second Wi-Fi adapter that can act as an access point.
+## A minute in the life of a smart plug
 
-1. Create an access point on the second adapter with `hostapd` (or your distribution's hotspot feature), with its own network name and password.
-2. Run a DHCP and DNS server on it (`dnsmasq` does both) and enable forwarding with NAT to the internet connection.
-3. Provision the device onto this network with its normal app.
-
-Now every packet the device sends passes through your machine. Nothing about the vendor's systems changes: you're only watching your own device's traffic.
-
-## Step 1: names
-
-`dnsmasq` can log every DNS query. Power-cycle the device and use it for a few minutes: press buttons, use every app feature, trigger an update check. The log becomes a list of hostnames:
+The following records come from a fictional plug and its companion app. All times are in UTC. The owner has enabled remote control and switched off optional usage analytics.
 
 ```
-query[A] time.example-ntp.org from 192.168.50.23
-query[A] mqtt.eu.vendor-cloud.example from 192.168.50.23
-query[A] ota.vendor-cloud.example from 192.168.50.23
-query[A] logs.vendor-cloud.example from 192.168.50.23
+22:13:58  DNS query    updates.plug.example
+22:14:00  Button       relay OFF
+22:14:01  TLS session  sync.plug.example
+22:14:02  App          Desk lamp OFF
+22:14:32  Device       update check complete
 ```
 
-Each name is a part of the system: time, device connection, updates, telemetry.
+The first line records a request to look up a name. A [DNS query](https://www.rfc-editor.org/rfc/rfc1034.html) can be part of preparing a connection. By itself, that line leaves open whether any connection followed. Even the name `updates` is a hint about the service's purpose.
 
-## Step 2: connections
+The second line records a local event. The relay is the switch inside the plug. The name “Desk lamp” appears only on the app's screen. The app might keep that label on the phone and look it up every time it displays a change.
 
-Capture on the access point interface with Wireshark or `tcpdump -i wlan1 -w device.pcap`. In Wireshark, **Statistics → Conversations** lists every host and port the device used and how much it sent. Look for:
+Then there's the [TLS](term:tls) session. TLS protects the contents of a connection between its endpoints. A record of the connection can still reveal timing and sizes. The [TLS 1.3 specification](https://www.rfc-editor.org/rfc/rfc8446.html#section-1) explains why an observer can see lengths even when the contents are confidential. A count of bytes would tell us very little about the fields inside.
 
-- **Plain protocols:** HTTP on port 80, MQTT on 1883, raw TCP or UDP. Follow the stream and read it.
-- **TLS** on 443 or 8883: the handshake shows the server name (SNI) and protocol version even though the content is encrypted.
-- **Odd ports and peer-to-peer traffic**, common in cameras.
-- **What's sent at boot** versus when you use the device.
+So far, the timeline supports the claim that a connection followed the button press. We still need an account of what reached the service.
 
-## Step 3: does TLS hold?
+## What the service recorded
 
-Redirect one hostname to your own machine (a `dnsmasq` `address=` line) and run an intercepting proxy there with a certificate the device shouldn't trust. Watch the device:
+The owner requests an export from the account's activity history. The service describes this file as a list of the state changes it received. Here is the matching entry, with a made-up device identifier.
 
-- It keeps working and the proxy shows the content: **it doesn't verify certificates**.
-- It fails but retries over plain HTTP: **it falls back**.
-- It refuses and keeps refusing: good. Note whether it eventually gives up, retries forever, or reboots.
+```
+received_utc  22:14:01
+device        plug-7
+event         state_changed
+on            false
+```
 
-Change one hostname at a time, so you know which connection behaves which way. Updates (`ota.…`) are the most important to check.
+Now we can say the service recorded an off event associated with this plug at that time. A single on/off value can keep a second phone's controls in sync. For a real example of how a smart home platform models that field, see the [Google Home OnOff schema](https://developers.home.google.com/cloud-to-cloud/traits/onoff).
 
-## Writing it down
+The export has no lamp label, power reading or reason for the change. All three fields could be absent from the service, filtered out of this export or recorded elsewhere. There is also no evidence about how long the service keeps its history.
 
-End with a table: hostname, port, protocol, encrypted or not, certificate verified or not, what's sent. It's the first page of an assessment's system map and the basis of the next Lessons on the cloud, the app and updates.
+## What would change your privacy decision?
+
+Suppose you're choosing a plug for a lamp in a shared workshop. People want to check whether they left it on. They have little reason to keep a permanent record of the hours someone worked late. A history of switch events might suggest a routine, although a timer or a remote user could produce exactly the same pattern.
+
+For this workshop, keep three entries in the product review.
+
+| Data | Evidence | Open question |
+| --- | --- | --- |
+| Current state | App shows off | Can this work locally? |
+| Past events | Time and device ID in export | How long are events kept? |
+| Lamp label | Visible on phone | Is the label ever synced? |
+
+The analytics setting deserves its own line in the review. The owner switched off optional analytics and kept remote control enabled. The history entry alone cannot tell us whether anyone used it for analytics.
+
+## Ask for the smallest useful history
+
+A specific product request follows from the workshop's needs. “Can the service keep the latest switch state for remote control and discard the previous events? If we delete the history, when do those events disappear from the account export?”
+
+That question gives the product team a decision it can explain and the owner a result they can check. It also answers the original puzzle with the right degree of confidence. The service recorded an off event one second after the button press. The export gives us no basis for saying it knew which lamp was attached.

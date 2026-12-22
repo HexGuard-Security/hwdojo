@@ -1,0 +1,90 @@
+[
+  {
+    "slug": "first-hour-with-a-board",
+    "topic": "bench",
+    "source": "fb34bde89948",
+    "alt": "The markings and indicator LEDs on a blue Arduino board.",
+    "by": "Daniel Andrade",
+    "link": "https://unsplash.com/photos/blue-circuit-board-0IZC2kYhYIo"
+  },
+  {
+    "slug": "first-week-checklist",
+    "topic": "bench",
+    "source": "b6dc4e04bf13",
+    "alt": "An electronics workbook, breadboard and microcontroller on a workbench.",
+    "by": "Spencer",
+    "link": "https://unsplash.com/photos/photo-of-yellow-cable-lbqLxgvLt0U"
+  },
+  {
+    "slug": "choosing-a-logic-analyzer",
+    "topic": "instruments",
+    "source": "07a39f38ab4f",
+    "alt": "A square wave on an oscilloscope, showing the pulses a logic analyzer would sample.",
+    "by": "Doug Baney",
+    "link": "https://unsplash.com/photos/black-and-white-audio-mixer-daADC54moaU"
+  },
+  {
+    "slug": "writing-a-finding",
+    "topic": "reporting",
+    "source": "1be0bd412510",
+    "alt": "A reviewer writes notes beside a laptop.",
+    "by": "Christin Hume",
+    "link": "https://unsplash.com/photos/person-using-macbook-hBuwVLcYTnA"
+  },
+  {
+    "slug": "watching-a-device-phone-home",
+    "topic": "devices",
+    "source": "98e946f0791e",
+    "alt": "Ethernet cables connected to a network switch.",
+    "by": "Jonathan",
+    "link": "https://unsplash.com/photos/white-and-gray-cable-SwVkmowt7qA"
+  },
+  {
+    "slug": "reading-usb-descriptors",
+    "topic": "devices",
+    "source": "51602fcc8732",
+    "alt": "A USB webcam mounted on the edge of a monitor.",
+    "by": "Rebekah Yip",
+    "link": "https://unsplash.com/photos/black-and-silver-camera-on-black-background-VIdQW-1-fI4"
+  },
+  {
+    "slug": "is-secure-boot-on",
+    "topic": "firmware",
+    "source": "a8a2cc006787",
+    "alt": "An illuminated handheld device against defocused lights.",
+    "by": "Rodion Kutsaiev",
+    "link": "https://unsplash.com/photos/person-holding-smartphone-0VGG7cqTwCo"
+  },
+  {
+    "slug": "reading-a-boot-log",
+    "topic": "firmware",
+    "source": "aeefcaaeceaa",
+    "alt": "A development board wired to a breadboard with jumper leads.",
+    "by": "Vishnu Mohanan",
+    "link": "https://unsplash.com/photos/a-close-up-of-a-board-with-wires-attached-to-it-vtg8tAdoWVQ"
+  },
+  {
+    "slug": "in-circuit-or-chip-off",
+    "topic": "instruments",
+    "source": "16861ffb95bf",
+    "alt": "An eight-pin chip and its neighbours on a populated circuit board.",
+    "by": "Nicolas Thomas",
+    "link": "https://unsplash.com/photos/focus-photo-of-gray-and-black-circuit-board-CBydtQDjaJc"
+  },
+  {
+    "slug": "reading-binwalk-output",
+    "topic": "firmware",
+    "source": "ae33c301928b",
+    "alt": "An array of repeating dies on a silicon wafer.",
+    "by": "Laura Ockel",
+    "link": "https://unsplash.com/photos/silicon-wafer-with-iridescent-microchip-grid-qOx9KsvpqcM"
+  },
+  {
+    "slug": "finding-a-firmware-load-address",
+    "topic": "firmware",
+    "source": "cda3e77c069d",
+    "alt": "Surface-mount components, copper traces and an integrated circuit on a blue board.",
+    "by": "Anne Nygård",
+    "link": "https://unsplash.com/photos/a-close-up-of-a-circuit-board-6BCgNl-UY6A"
+  }
+]

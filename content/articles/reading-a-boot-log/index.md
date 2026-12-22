@@ -1,6 +1,6 @@
 ---
-title: What a boot log tells you
-summary: Read a device's serial console boot log line by line, and learn its processor, memory, flash layout and software before typing a single command.
+title: Where did six seconds go? Read the boot log
+summary: A training board starts slowly after an update. Compare two short logs to find the delay and write a useful bug report.
 status: draft
 cover: ./cover.svg
 coverAlt: A serial console showing a bootloader banner, a kernel version line and a table of flash partitions, with the flash chip, the kernel command line and the config partition highlighted
@@ -11,92 +11,62 @@ related:
   - term:u-boot
   - lesson:firmware-analysis/getting-the-image
 ---
-The first time you get a [UART](term:uart) console working, the device greets you with a wall of text. It scrolls past in a second or two, and it's tempting to wait for the prompt at the end. Don't. That boot log is the best map of the device you'll get without opening its firmware, and every line was written by an engineer who expected nobody but themselves to read it.
+The temperature display used to show a reading about four seconds after power came on. This morning, after a software update, it takes ten. Someone spots a warning near the top of the boot log and opens a ticket against the kernel.
 
-Here is a typical log from a small Linux-based device, shortened, and what each part tells you.
+Before assigning the ticket, look for the last event that happened on time.
 
-## The bootloader banner
+## One clock for the whole boot
 
-```
-U-Boot 2016.11 (Mar 03 2021 - 10:12:47 +0800)
-
-DRAM:  64 MiB
-SF: Detected w25q128 with page size 256 Bytes, erase size 64 KiB, total 16 MiB
-Hit any key to stop autoboot:  1
-```
-
-Four lines, four facts:
-
-- **The bootloader and its version.** [U-Boot](term:u-boot) is the most common one, and a version from years before the product shipped is normal.
-- **The RAM size.** 64 MiB tells you this is a small Linux system rather than a microcontroller.
-- **The flash chip.** "SF: Detected w25q128" names an [SPI flash](term:spi-flash) chip of 16 MiB. You now know which chip to look for on the board, and how big a full dump should be.
-- **An autoboot countdown.** "Hit any key" means the bootloader will stop and give you its own prompt if you press a key in time. A prompt at this stage can usually read memory and flash, which is a way to get the firmware without touching the chip. If the countdown is 0, try pressing a key repeatedly as you power on anyway; some builds still listen.
-
-## The kernel's first words
+Here is a shortened, simulated [UART](term:uart) log from a Linux training board. A test fixture added the time at the left of each line, in seconds since it applied power. It uses the same clock throughout.
 
 ```
-Starting kernel ...
-
-Linux version 4.9.84 (builder@buildhost) (gcc version 6.3.0) #1 PREEMPT Tue Mar 2 18:40:11 CST 2021
-CPU: ARMv7 Processor [410fc075] revision 5 (ARMv7), cr=10c5387d
-Machine model: Vendor IPC Board
-Kernel command line: console=ttyS0,115200 root=/dev/mtdblock2 rootfstype=squashfs init=/linuxrc
+ 0.28  U-Boot, training board B
+ 0.41  Warning: RTC battery low
+ 0.96  Starting kernel ...
+ 1.18  Linux version 6.6.0
+ 1.24  Kernel command line: console=ttyS0,115200 rootfstype=squashfs
+ 2.10  VFS: Mounted root (squashfs filesystem) readonly
+ 2.22  Run /sbin/init as init process
+ 2.68  display: starting
+ 2.91  sensor: waiting for first sample
+ 9.80  sensor: sample valid
+ 9.96  display: first reading drawn
 ```
 
-- **The kernel version and build date.** Compare the version with what's current: an old kernel is one more thing worth checking against public vulnerability databases, as a lead rather than a conclusion.
-- **The processor.** ARMv7 here. You'll need it later, when you look at the device's programs.
-- **The kernel command line** is the richest line in the log. It names the **console** (ttyS0 at 115200 baud, which you already found), the **root filesystem** (MTD partition 2, the third one, counting from 0; SquashFS) and the **first program** to run (`/linuxrc`). It tells you exactly where in flash the files live.
+The origin of those timestamps matters. The bootloader, kernel and display application could each have their own idea of time zero. A timestamp added by the fixture tells us when it received a message. Buffering can delay that message, so the log gives us a useful estimate of timing.
 
-## The partition table
+## Who wrote each line?
 
-```
-Creating 5 MTD partitions on "spi0.0":
-0x000000000000-0x000000050000 : "boot"
-0x000000050000-0x000000250000 : "kernel"
-0x000000250000-0x000000c50000 : "rootfs"
-0x000000c50000-0x000000f50000 : "app"
-0x000000f50000-0x000001000000 : "config"
-```
+[U-Boot](term:u-boot) is the bootloader in this example. Its last message announces the handover to Linux. The Linux version line gives us a second, independent sign that the kernel has started running.
 
-This is a gift. It gives you each partition's name, start and end, so when you have a dump you can cut it into pieces without guessing. It also tells you what's worth reading first: a partition called **config** is where the device keeps its own settings, and often the passwords its owner set.
+The next two messages are easy to confuse. The [kernel command line](https://www.kernel.org/doc/html/latest/admin-guide/kernel-parameters.html) tells us what Linux was asked to do. The `console` option requests a [serial console](https://docs.kernel.org/admin-guide/serial-console.html) at 115200 baud. The `rootfstype` option requests SquashFS for the root filesystem.
 
-## The services starting
+The later message from the virtual filesystem layer, labelled `VFS`, reports that the mount succeeded. A read-only mount is expected for [SquashFS](https://docs.kernel.org/filesystems/squashfs.html). That word “readonly” can look alarming if you're used to a writable desktop filesystem.
 
-```
-Mounting root filesystem...
-Starting syslogd: OK
-Starting telnetd: OK
-Starting httpd on port 80: OK
-Starting ipc_main...
-```
+After Linux starts `init`, the application messages begin. The product team treats the first reading drawn on the display as the end of startup. That choice matters. The display process starts at 2.68 seconds, well before anyone sees a temperature.
 
-Every "Starting" line is a program that runs on the device. **telnetd** means a remote shell is listening on the network. **httpd** is the web interface. **ipc_main** is not a standard tool, so it's probably the vendor's own application, and the most interesting program on the device. When you get the firmware, these are the names to look for in its start-up scripts.
+## Put the previous release beside it
 
-## The end of the log
+The team kept a log of the same board running the old release. Here are the matching events, in seconds from power on.
 
-```
-Please press Enter to activate this console.
-```
+| Event | Previous | Current |
+| --- | --- | --- |
+| RTC battery warning | 0.41 | 0.41 |
+| Root mounted | 2.09 | 2.10 |
+| Waiting for sample | 2.90 | 2.91 |
+| Sample valid | 3.80 | 9.80 |
+| First reading drawn | 3.96 | 9.96 |
 
-or
+In the previous release, the time between waiting for a sample and receiving a valid one was `3.80 − 2.90 = 0.90` seconds. In the current release it is `9.80 − 2.91 = 6.89` seconds. That interval grew by **5.99 seconds**. Drawing the reading after the sample arrived took 0.16 seconds in both runs.
 
-```
-(none) login:
-```
+The battery warning appeared at the same time in both logs. It deserves a maintenance note. The clearest lead for the delay is the much longer wait for a valid sample.
 
-A message asking you to press Enter often means a shell with no password at all. A login prompt means you need credentials: try the defaults from the product's manual, and note the prompt for later, when you can look for the password hash in the firmware.
+## What goes in the ticket?
 
-## Debug noise is a feature
+“On training board B, the first reading moved from 3.96 to 9.96 seconds after power on. The wait for a valid sensor sample increased by 5.99 seconds. Both measurements use the fixture clock. We have one run per release.”
 
-Between those parts you'll see lines that look like noise: driver messages, warnings, a stack trace from something that failed. Read them anyway. Developers print what they need to debug, and occasionally that includes file paths, internal host names, Wi-Fi credentials being applied, or a key being loaded. A log saved to a file and searched later is far easier to read than one scrolling past, so capture it with your terminal's logging option every time.
+That report gives the sensor and application teams a specific interval to examine. Either the sensor took longer to produce data or the software took longer to accept or report it. These logs cannot distinguish those possibilities.
 
-## Make it a habit
+For the next run, the team can record when the sensor first produces a value and when the display application accepts it. Repeating the comparison on the same board will also show whether the delay is consistent.
 
-Before you type anything into a new console:
-
-1. Save the whole boot log to a file.
-2. Note the bootloader, RAM, flash chip and size.
-3. Copy the kernel command line and the partition table into your notes.
-4. List the services that start, and mark the ones you don't recognise.
-
-Ten minutes with the log saves hours later. If you haven't tried it yet, the [UART console Lab](lab:uart-console) lets you find a console on a board and read its boot log on the Bench.
+In the [UART console Lab](lab:uart-console), try marking each line by who printed it. Pick one line that announces an action and another that confirms its outcome. The gap between them is often the most useful part of the log.

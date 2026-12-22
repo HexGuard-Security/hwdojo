@@ -1,6 +1,6 @@
 ---
-title: What a device's USB descriptors give away
-summary: Before you open a device, plug it in and read its descriptors. Five things to look for in lsusb -v, and what each one tells you.
+title: Why a USB webcam lists the same endpoint twice
+summary: Four interface descriptors describe just two interfaces. Read a sample USB configuration to see which settings can run together.
 status: draft
 cover: ./cover.svg
 coverAlt: A USB plug on the left and, on the right, a list of descriptor lines with three of them highlighted, a serial interface, a DFU interface and a vendor interface
@@ -10,28 +10,47 @@ related:
   - term:usb-descriptor
   - term:dfu
 ---
-The cheapest test in hardware hacking takes ten seconds: plug the device into a Linux machine and run `lsusb -v`. The host has already asked the device to describe itself in detail, and the [descriptors](term:usb-descriptor) it got back often say more than the manual.
+The camera team says its new webcam has two USB interfaces. The test report lists four interface descriptors. The engineer reviewing the report has circled a second copy of endpoint `0x81` in red.
 
-## 1. The vendor and product IDs
+Everyone has counted correctly. The catch is that each row describes **one setting of one interface**. The two rows that mention `0x81` can never be active together.
 
-The first lines give `idVendor` and `idProduct`. Search them. They often identify the actual chip inside (a USB-to-serial bridge, a microcontroller's built-in bootloader) rather than the brand on the box, and sometimes reveal that the product is a rebadged reference design with public documentation.
+## Read the configuration first
 
-## 2. How many interfaces it has
+A [USB descriptor](term:usb-descriptor) is a structured record the device supplies to the host. The device descriptor describes the product as a whole. A configuration descriptor groups the interfaces available in one configuration. The field that settles the team's first question is `bNumInterfaces`.
 
-Count the interface descriptors. A simple gadget that shows three interfaces is doing more than it says. Each extra one is something to investigate.
+Here is a condensed, fictional report for a camera with one configuration. The header says `bConfigurationValue = 1` and `bNumInterfaces = 2`. The rows below combine each interface descriptor with the endpoint information that follows it.
 
-## 3. A serial interface
+| Interface | Setting | Role | Endpoint |
+| --- | --- | --- | --- |
+| 0 | 0 | Control | 0x82 IN |
+| 1 | 0 | Video idle | None |
+| 1 | 1 | Video stream | 0x81 IN |
+| 1 | 2 | Video stream | 0x81 IN |
 
-An interface with class CDC (Communications) or a known USB-serial chip means the host gets a serial port. Open it at common baud rates: a console, a debug menu or a factory command shell may be waiting there, without opening the case.
+The role names come from the camera team's design notes. The team's full report also includes class codes, packet sizes and transfer types. Microsoft's [guide to USB configuration descriptors](https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/usb-configuration-descriptors) shows how the individual records fit together.
 
-## 4. DFU or a vendor update interface
+## Fold the rows by interface number
 
-Interface class `0xFE`, subclass `0x01` is [DFU](term:dfu): the device can take new firmware over USB. Tools such as dfu-util can list its memory regions and sometimes upload (read) them. A vendor-specific interface (class `0xFF`) is often the factory programming tool's channel.
+Put a finger on the first column. There are two distinct values of `bInterfaceNumber`, 0 and 1. Interface 0 appears once. Interface 1 appears three times, each with a different value of `bAlternateSetting`.
 
-## 5. The strings
+The host selects one setting at a time for each interface. For this camera, that leaves three possible combinations.
 
-Manufacturer, product and serial strings sometimes contain internal project names, build dates or firmware versions. A serial number that follows a simple pattern may matter if it's used to derive keys.
+- With the camera idle, interface 0 uses setting 0 and interface 1 uses setting 0.
+- In the first streaming mode, interface 0 stays on setting 0 and interface 1 moves to setting 1.
+- In the second streaming mode, interface 0 still uses setting 0 and interface 1 moves to setting 2.
 
-## Then capture
+Both streaming modes can use endpoint `0x81` because they are alternatives. The camera might offer different amounts of bandwidth in each mode. The abbreviated report omits the values needed to compare them. The [USB device layout diagrams](https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/usb-device-layout) illustrate this pattern.
 
-If anything looks interesting, run the vendor's own app or tool while capturing USB traffic (usbmon and Wireshark on Linux). Watching what the official tool sends to a vendor interface is usually the fastest way to learn its protocol.
+## What the address tells you
+
+USB directions use the host's point of view. An **IN** endpoint sends data towards the host. For the endpoints here, the high bit of the address indicates direction and the low four bits give the endpoint number. So `0x81` is endpoint 1 IN and `0x82` is endpoint 2 IN.
+
+The word “None” in the idle row often starts a second argument. How can the host ask for a stream if the interface has no endpoints? USB reserves endpoint zero for the device's default control transfers. The [interface's endpoint count](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/usbspec/ns-usbspec-_usb_interface_descriptor) excludes it. The control path remains available while the video stream is idle.
+
+## Can you tell whether the camera was recording?
+
+The table would look the same with a video call in progress or with the camera app closed. It lists the choices the camera advertises. A claim about recording would need evidence of what the application actually did with the frames.
+
+For the review, replace the circled address with a precise description. “Configuration 1 offers two interfaces. Interface 1 has an idle setting and two streaming settings that share an endpoint address. The report does not show which setting was active.”
+
+Now imagine a second firmware release adds a fifth row, interface 1, setting 3. Would you change the interface count? Keep it at two. Update the number of choices for interface 1 to four.
