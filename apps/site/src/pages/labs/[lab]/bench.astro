@@ -23,6 +23,7 @@ import ToolPanels from '../../../components/bench/ToolPanels.astro';
 import { en } from '@hwdojo/shared/messages/en';
 import FlagForm from '../../../components/bench/FlagForm.astro';
 import { content } from '../../../content.ts';
+import { labCover } from '../../../lib/covers.ts';
 import Base from '../../../layouts/Base.astro';
 
 export function getStaticPaths() {
@@ -121,7 +122,7 @@ const flagMessages = Object.fromEntries(
   </header>
 
   <div class="bench" data-bench data-lab={lab.slug} data-board={lab.board.id}>
-    <section id="bench-steps" class="pane steps" aria-labelledby="steps-heading" data-steps>
+    <section id="bench-steps" class="pane steps" aria-labelledby="steps-heading" data-colour={labCover(lab)?.colour} data-steps>
       <div class="steps-head">
         <h2 id="steps-heading">{t('bench.steps')}</h2>
         <p class="saved muted" role="status" data-saved></p>
@@ -388,6 +389,12 @@ const flagMessages = Object.fromEntries(
     color: var(--muted);
     margin-block-end: 0.5rem;
   }
+  /* The title's line stays as tall as it was, so the list below keeps its place. */
+  .pane #steps-heading {
+    color: #fff;
+    font: 800 1.375rem / calc(var(--text-s) * 1.5) var(--font-display);
+    text-transform: uppercase;
+  }
   .steps {
     border-inline-end: 1px solid var(--line);
     background: var(--side);
@@ -430,12 +437,12 @@ const flagMessages = Object.fromEntries(
     font-size: var(--text-s);
   }
   .steps :global(.step[aria-current='step']) {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--colour);
     outline-offset: -2px;
   }
   .steps :global(.step[aria-current='step'] .tick) {
-    border-color: var(--accent);
-    color: var(--accent);
+    border-color: var(--colour);
+    color: var(--colour);
   }
   .steps :global(.step h3) {
     display: flex;
