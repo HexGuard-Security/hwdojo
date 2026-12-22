@@ -68,6 +68,27 @@ export function strings(data: Uint8Array, base: number, max = 300): { address: n
   return out;
 }
 
+/** A search of a dump and where it matched (-1: nowhere). */
+export interface DumpSearch {
+  data: Uint8Array;
+  needle: string;
+  xorKey: number;
+  at: number;
+}
+
+/** The match after `last` (then the first again) when the same bytes, text and key are searched again; otherwise the first match. */
+export function findNext(data: Uint8Array, text: string, xorKey: number, last: DumpSearch | null): DumpSearch {
+  const needle = text.toLowerCase();
+  let haystack = '';
+  for (let i = 0; i < data.length; i += 8192) haystack += String.fromCharCode(...data.subarray(i, i + 8192).map((b) => b ^ xorKey));
+  haystack = haystack.toLowerCase();
+  // Compare the bytes by identity: a replacement dump can have the same name.
+  const repeated = last?.data === data && last.needle === needle && last.xorKey === xorKey;
+  let at = haystack.indexOf(needle, repeated ? last.at + 1 : 0);
+  if (at < 0) at = haystack.indexOf(needle);
+  return { data, needle, xorKey, at };
+}
+
 export function setUpDebug(opts: {
   send(command: BenchCommand): void;
   announce(text: string): void;
@@ -253,18 +274,14 @@ export function setUpDebug(opts: {
     mark = { from: rel, to: rel + 1 };
     renderHex();
   });
-  let lastFind = -1;
+  let lastFind: DumpSearch | null = null;
   $<HTMLFormElement>('[data-dump-search]')?.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!current) return;
-    const needle = ($<HTMLInputElement>('#dump-search')?.value ?? '').toLowerCase();
+    const needle = $<HTMLInputElement>('#dump-search')?.value ?? '';
     if (!needle) return;
-    let haystack = '';
-    for (let i = 0; i < current.data.length; i += 8192) haystack += String.fromCharCode(...current.data.subarray(i, i + 8192).map((b) => b ^ xorKey));
-    haystack = haystack.toLowerCase();
-    let at = haystack.indexOf(needle, lastFind + 1);
-    if (at < 0) at = haystack.indexOf(needle);
-    lastFind = at;
+    lastFind = findNext(current.data, needle, xorKey, lastFind);
+    const { at } = lastFind;
     const text = at < 0 ? t('tools.dumpNotFound') : t('tools.dumpFound', { address: hex(current.address + at) });
     if (at >= 0) {
       offset = at;
