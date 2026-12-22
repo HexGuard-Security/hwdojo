@@ -73,7 +73,10 @@ if (viewer && Number.isSafeInteger(id) && id > 0) {
     }
     const meta = (sel: string) => doc.querySelector<HTMLMetaElement>(sel)?.content ?? '';
     const title = doc.title;
-    const heading = doc.querySelector('h1')?.firstChild?.textContent?.trim() || title;
+    // A headline may be split over spans to colour its ending; the status badge in it isn't part of the title.
+    const h1 = doc.querySelector('h1');
+    for (const badge of h1?.querySelectorAll('.status') ?? []) badge.remove();
+    const heading = h1?.textContent?.replace(/\s+/g, ' ').trim() || title;
     $('[data-heading]').textContent = `${t('admin.preview.page')}: ${heading}`;
     for (const frame of document.querySelectorAll<HTMLIFrameElement>('[data-frame]')) frame.src = `${base}?v=${v}`;
     const canonical = doc.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href ?? '';
