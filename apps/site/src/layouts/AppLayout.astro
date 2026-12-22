@@ -34,6 +34,8 @@ interface Props {
   structuredData?: object[];
   /** The admin: a wider frame for its tables. */
   wide?: boolean;
+  /** This page places its own phone action next to the content it acts on. */
+  actionInContentOnPhone?: boolean;
   /** The rail repeats the page (a table of contents, a summary): left out on narrow screens. */
   railOnPhone?: 'show' | 'hide';
 }
@@ -43,7 +45,7 @@ const hasRail = Astro.slots.has('rail');
 // BreadcrumbList everywhere (ADR 0005), from the same crumbs the page shows.
 const data = [breadcrumbs(crumbs, canonicalPath(pagePath(Astro.locals, Astro.url))), ...structuredData];
 // On phones the page's own action moves out of the bar, under the breadcrumbs.
-const phoneActions = Astro.slots.has('actions') ? await Astro.slots.render('actions') : '';
+const phoneActions = !Astro.props.actionInContentOnPhone && Astro.slots.has('actions') ? await Astro.slots.render('actions') : '';
 ---
 
 <Base title={title} noindex={noindex} structuredData={data} {...description ? { description } : {}} {...ogImage ? { ogImage } : {}} {...ogType ? { ogType } : {}}>

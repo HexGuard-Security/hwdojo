@@ -1,6 +1,8 @@
 ---
 /** A Lab's page: the built route and the admin's Exact preview (#152) render the same component. */
 import { t } from '@hwdojo/shared';
+import Icon from './Icon.astro';
+import LabEquipment from './LabEquipment.astro';
 import RetiredBanner from './RetiredBanner.astro';
 import StatusBadge from './StatusBadge.astro';
 import type { LabPage } from '@hwdojo/content';
@@ -8,9 +10,7 @@ import AppLayout from '../layouts/AppLayout.astro';
 import { ogUrl } from '../lib/og.ts';
 import { absolute, organization } from '../lib/seo.ts';
 import { formatDate } from '@hwdojo/shared/format';
-import '../styles/lists.css';
 import '../styles/prose.css';
-import '../styles/page.css';
 
 interface Props {
   lab: LabPage;
@@ -40,80 +40,141 @@ const learningResource = {
   ogImage={ogUrl(lab.url)}
   ogType="article"
   structuredData={[learningResource]}
+  actionInContentOnPhone
 >
-  <a slot="actions" class="button primary" href={lab.benchUrl}>{t('lab.open')}</a>
-  <Fragment slot="header">
-    {lab.status === 'retired' && <RetiredBanner kind="lesson" />}
-    <span class="level-badge">{t(lab.access === 'free' ? 'labs.free' : 'labs.paid')}</span>
-    <h1 class="large-title">{lab.title} <StatusBadge status={lab.status} /></h1>
-    {lab.updatedAt && <p class="page-meta">{t('content.updated', { date: formatDate(new Date(lab.updatedAt)) })}</p>}
-  </Fragment>
-  <section slot="rail" class="rail-card" aria-labelledby="bench">
-    <h2 id="bench">{t('lab.bench')}</h2>
-    <dl class="rail-facts">
-      <div>
-        <dt>{t('lab.board')}</dt>
-        <dd>{lab.board.name} ({lab.board.mcu})</dd>
-      </div>
-      <div>
-        <dt>{t('lab.tools')}</dt>
-        <dd>{lab.tools.length ? lab.tools.join(', ') : t('lab.noTools')}</dd>
-      </div>
-      <div>
-        <dt>{t('lab.time')}</dt>
-        <dd>{t('lab.minutes', { minutes: lab.minutes })}</dd>
-      </div>
-      <div>
-        <dt>{t('lab.access')}</dt>
-        <dd>{t(lab.access === 'free' ? 'labs.free' : 'labs.paid')}</dd>
-      </div>
-    </dl>
-    <a class="button primary" href={lab.benchUrl}>{t('lab.open')}</a>
-    {lab.access === 'paid' && <p class="rail-note">{t('lab.needsPass')}</p>}
-  </section>
+  <a slot="actions" class="button primary desktop" href={lab.benchUrl}>{t('lab.open')} <Icon name="arrow" /></a>
+  {lab.status === 'retired' && <RetiredBanner kind="lesson" />}
 
-  <div class="content-card intro">
-    <div class="prose reading" set:html={lab.introHtml} />
+  <div class="overview">
+    <div class="objective">
+      <div class="facts">
+        <span class:list={['access', { free: lab.access === 'free' }]}>
+          {lab.access === 'paid' && <Icon name="lock" size={14} />}
+          {t(lab.access === 'free' ? 'labs.free' : 'labs.paid')}
+        </span>
+        <span><Icon name="clock" size={16} /> {t('lab.minutes', { minutes: lab.minutes })}</span>
+        <span><Icon name="paths" size={16} /> {t('labs.steps', { count: lab.steps.length })}</span>
+        <StatusBadge status={lab.status} />
+      </div>
+      <h1>{lab.title}</h1>
+      <p data-lab-objective>{lab.summary}</p>
+      {lab.access === 'paid' && <p class="pass-note">{t('lab.needsPass')}</p>}
+      <a class="button primary mobile" href={lab.benchUrl}>{t('lab.open')} <Icon name="arrow" /></a>
+    </div>
+    <LabEquipment lab={lab} />
   </div>
 
-  <section aria-labelledby="learn">
-    <h2 class="group-heading" id="learn">{t('lab.learn')}</h2>
-    <ul class="card learn">{lab.learn.map((l) => <li>{l}</li>)}</ul>
-  </section>
-
-  <section aria-labelledby="steps">
-    <h2 class="group-heading" id="steps">{t('lab.steps')}</h2>
-    <ol class="grouped steps">{lab.steps.map((s) => <li>{s.title}</li>)}</ol>
-    <p class="muted note">{t('lab.stepsNote')}</p>
-  </section>
+  <div class="details">
+    <div class="about">
+      <section aria-labelledby="learn">
+        <h2 id="learn">{t('lab.learn')}</h2>
+        <ul class="outcomes" role="list">
+          {lab.learn.map((outcome) => <li>{outcome}</li>)}
+        </ul>
+      </section>
+      <section aria-labelledby="brief">
+        <h2 id="brief">{t('lab.brief')}</h2>
+        <div class="prose reading" set:html={lab.introHtml} />
+      </section>
+      {lab.updatedAt && <p class="note">{t('content.updated', { date: formatDate(new Date(lab.updatedAt)) })}</p>}
+    </div>
+    <section class="steps" aria-labelledby="steps">
+      <h2 id="steps">{t('lab.steps')}</h2>
+      <ol role="list">
+        {lab.steps.map((step) => <li>{step.title}</li>)}
+      </ol>
+      <p class="note">{t('lab.stepsNote')}</p>
+    </section>
+  </div>
 </AppLayout>
 
 <style>
-  .intro :global(.prose.reading) {
-    max-inline-size: none;
-  }
-  .intro,
-  section {
-    max-inline-size: 48rem;
-  }
-  .learn {
+  .overview, .details {
     display: grid;
-    gap: 0.375rem;
-    margin: 0;
-    padding-inline-start: 2.25rem;
+    grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .overview {
+    background: var(--surface);
+    border-radius: var(--radius-l);
+    border: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .objective {
+    display: grid;
+    align-content: center;
+    gap: 1rem;
+    padding: clamp(1.5rem, 3vw, 2.75rem);
+    padding-right: 0.75rem;
+  }
+  .facts, .facts span { display: flex; align-items: center; gap: 0.375rem; }
+  .facts { gap: 0.75rem 1.125rem; flex-wrap: wrap; font-size: var(--text-s); color: var(--muted); }
+  .facts .access {
+    background: var(--bg);
+    color: var(--fg);
+    padding: 0.1875rem 0.5rem;
+    border-radius: var(--radius-m);
+    border: 1px solid var(--line);
+    font: 500 var(--text-xs) var(--font-mono);
+  }
+  .facts .free { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  h1 { font-size: clamp(2.5rem, 4.5vw, 3.875rem); }
+  [data-lab-objective] { max-width: 55ch; font-size: clamp(1rem, 1.3vw, 1.125rem); color: #d1ccc4; }
+  .mobile { display: none; }
+  .pass-note, .note { font-size: var(--text-s); color: var(--muted); }
+  .details { gap: clamp(1.5rem, 4vw, 3.75rem); align-items: start; }
+  .about { display: grid; gap: 1.75rem; padding-block: 0.5rem; }
+  h2 { font-size: 1.625rem; line-height: 1.15; margin-bottom: 1rem; }
+  ul, ol { list-style: none; margin: 0; padding: 0; }
+  .outcomes { display: grid; gap: 0.75rem; }
+  .outcomes li { display: flex; gap: 0.875rem; }
+  .outcomes li::before {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-top: 0.5625rem;
+    flex: none;
+    background: var(--accent);
   }
   .steps {
-    padding-inline-start: 0;
-    list-style: decimal inside;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    padding: clamp(1.125rem, 2vw, 1.75rem);
+    background: var(--surface);
   }
-  .steps li {
-    padding: 0.75rem 0.875rem;
+  .steps h2 { margin-bottom: 0.5rem; }
+  ol { counter-reset: step; }
+  ol li {
+    counter-increment: step;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1rem;
+    align-items: baseline;
+    padding-block: 0.875rem;
+    border-bottom: 1px solid var(--line);
   }
-  .steps li + li {
-    border-block-start: 1px solid var(--line);
+  ol li::before {
+    content: counter(step, decimal-leading-zero);
+    font: 500 var(--text-s) var(--font-mono);
+    color: var(--accent);
   }
-  .note {
-    margin-block-start: 0.5rem;
-    font-size: var(--text-s);
+  .steps .note { margin-top: 1rem; }
+  @media (max-width: 58rem) {
+    .desktop { padding-inline: 0.625rem; }
+    .desktop :global(svg) { display: none; }
+  }
+  @media (max-width: 53.75rem) {
+    .mobile { display: inline-flex; gap: 0.75rem; justify-self: start; }
+    .details { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 45rem) {
+    .overview { grid-template-columns: minmax(0, 1fr); }
+    .objective { padding: 1.25rem; gap: 0.875rem; }
+    .mobile { justify-self: stretch; }
+    h1 { font-size: clamp(2rem, 9vw, 2.75rem); }
+    .facts { column-gap: 0.875rem; }
+    .about { padding: 0; gap: 1.5rem; }
+    h2 { font-size: 1.4375rem; }
   }
 </style>

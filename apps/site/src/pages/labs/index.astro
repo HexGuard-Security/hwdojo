@@ -6,16 +6,14 @@ import LabArtwork from '../../components/LabArtwork.astro';
 import StatusBadge from '../../components/StatusBadge.astro';
 import { content, firstLab } from '../../content.ts';
 import AppLayout from '../../layouts/AppLayout.astro';
+import { boardName } from '../../lib/board-name.ts';
 import { siteSearch } from '../../lib/site-search.ts';
 
 const labs = content.labs.filter((lab) => lab.status !== 'retired').sort((a, b) =>
   Number(a.access === 'paid') - Number(b.access === 'paid') || a.minutes - b.minutes || a.title.localeCompare(b.title, 'en')
 );
 const search = siteSearch('labs');
-const devices = new Map(labs.map(({ board }) => {
-  const name = board.name.replace(/^hwdojo-\S+ /, '');
-  return [board.id, name.charAt(0).toUpperCase() + name.slice(1)];
-}));
+const devices = new Map(labs.map(({ board }) => [board.id, boardName(board.name)]));
 const access = [
   { value: '', label: t('labs.all') },
   { value: 'free', label: t('labs.free') },
