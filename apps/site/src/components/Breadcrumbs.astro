@@ -34,14 +34,22 @@ const trail = Astro.props.crumbs.slice(0, -1).filter((c) => c.href);
     margin: 0;
     padding: 0;
     list-style: none;
-    font-size: var(--text-s);
+    /* The line height the small text had, so nothing below moves. */
+    font: 800 1.0625rem / 1.40625rem var(--font-display);
+    text-transform: uppercase;
     color: var(--muted);
   }
   li + li::before {
     content: '›';
     margin-inline-end: 0.5rem;
+    color: var(--accent);
   }
   a {
     color: inherit;
+    text-decoration: none;
+  }
+  a:hover {
+    color: var(--fg);
+    text-decoration: underline;
   }
 </style>
