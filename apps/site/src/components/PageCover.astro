@@ -1,0 +1,77 @@
+---
+/**
+ * The top of a page as a Silicon Breach cover: a photo that fades to black, a coloured label, a
+ * two-colour headline and one line. The default slot holds what the page adds: buttons, facts, notes.
+ * It holds the page's h1. Without a photo it is the same block on plain black.
+ */
+import { t } from '@hwdojo/shared';
+import { splitTitle, type CoverPhoto } from '../lib/covers.ts';
+
+interface Props {
+  title: string;
+  /** The title's coloured ending; worked out from the title when left out. */
+  accent?: string | undefined;
+  /** The label in the corner: the kind of page. */
+  tag?: string | undefined;
+  line?: string | undefined;
+  photo?: CoverPhoto | undefined;
+  /** Only needed without a photo, which brings its own. */
+  colour?: string | undefined;
+  /** `slim` for pages people come to read or fill in; `tall` for pages that open a section. */
+  size?: 'tall' | 'slim';
+  /** Where the photo's subject is, as CSS object-position. */
+  focus?: string;
+}
+const { title, accent, tag, line, photo, colour = photo?.colour, size = 'tall', focus = '50% 40%' } = Astro.props;
+const [start, end] = splitTitle(title, accent);
+---
+
+<div class:list={['page-cover', size]} data-colour={colour}>
+  {photo && <img src={photo.src} srcset={photo.srcset} sizes="(min-width: 80rem) 78rem, 100vw" alt="" fetchpriority="high" decoding="async" style={`object-position: ${focus}`} />}
+  {tag && <p class="mag-tag">{tag}</p>}
+  <div class="words">
+    <h1 class="mag-title">{start}<span>{end}</span></h1>
+    {line && <p class="line">{line}</p>}
+    <slot />
+  </div>
+  {photo && <a class="credit" href={photo.link} rel="external">{t('covers.by', { name: photo.by })}</a>}
+</div>
+
+<style>
+  .page-cover {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 2.5rem;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    background: #000;
+  }
+  .tall { min-height: clamp(22rem, 36vw, 30rem); }
+  .slim { min-height: clamp(15rem, 22vw, 18rem); gap: 1.5rem; }
+  img { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .page-cover::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(#0006, #0000 30%, #000a 68%, #000), linear-gradient(90deg, #000b, #0000 70%);
+  }
+  .words { margin-top: auto; display: grid; justify-items: start; gap: .875rem; width: 100%; min-width: 0; padding: 0 clamp(1.125rem, 3vw, 2.5rem) clamp(1.5rem, 3vw, 2.25rem); }
+  .page-cover:not(:has(> .mag-tag)) .words { padding-top: 3.25rem; }
+  h1 { max-width: 18ch; }
+  .slim h1 { max-width: 24ch; font-size: clamp(2.75rem, 5.2vw, 4.25rem); }
+  .line { max-width: 52ch; color: #f1eee8; font-size: clamp(1.0625rem, 1.4vw, 1.25rem); text-wrap: pretty; }
+  /* On wide screens the photo keeps to the right, clear of the words. */
+  @media (min-width: 48rem) {
+    img { left: 34%; width: 66%; }
+    .page-cover::before { background: linear-gradient(90deg, #000 34%, #000b 48%, #0000 74%), linear-gradient(#0000 55%, #000b); }
+  }
+  .credit { position: absolute; right: .75rem; top: .625rem; padding: .25rem .375rem; background: #000a; color: #d6d1c8; font-size: var(--text-xs); text-decoration: none; }
+  .credit:hover { text-decoration: underline; }
+</style>

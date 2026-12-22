@@ -3,6 +3,7 @@ import { pagePath } from '../lib/preview.ts';
 import { t } from '@hwdojo/shared';
 import '../styles/tokens.css';
 import '../styles/base.css';
+import '../styles/covers.css';
 
 import { absolute, canonicalPath, jsonLd } from '../lib/seo.ts';
 import { ogUrl } from '../lib/og.ts';
@@ -42,6 +43,7 @@ const consentMessages = Object.fromEntries((['consent.title', 'consent.text', 'c
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#000000" />
     <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/barlow-condensed.woff2" as="font" type="font/woff2" crossorigin />
     {description && <meta name="description" content={description} />}
     {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} />
