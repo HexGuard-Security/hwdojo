@@ -57,5 +57,7 @@ const current = sectionOf(pagePath(Astro.locals, Astro.url));
   }
   a[aria-current='page'] {
     color: var(--accent);
+    /* In the bar's own padding, flush with its top edge. */
+    box-shadow: 0 -0.25rem 0 var(--accent);
   }
 </style>

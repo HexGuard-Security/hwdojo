@@ -191,9 +191,6 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   .scroll :global(td) {
     white-space: nowrap;
   }
-  .large-title {
-    font-size: var(--text-xl);
-  }
   .admin {
     display: grid;
     gap: 1rem;
@@ -202,7 +199,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     display: grid;
     gap: 0.75rem;
   }
-  h2 {
+  [data-account-email] {
     font-size: var(--text-l);
   }
   h3 {
