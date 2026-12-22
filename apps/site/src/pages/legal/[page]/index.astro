@@ -23,8 +23,8 @@ const [current, ...earlier] = page.versions;
 >
   {
     earlier.length > 0 && (
-      <section class="card earlier" aria-labelledby="earlier-h">
-        <h2 id="earlier-h">{t('legal.earlier')}</h2>
+      <section class="card" aria-labelledby="earlier-h">
+        <h2 id="earlier-h" class="mag-heading">{t('legal.earlier')}</h2>
         <ul>
           {earlier.map((v) => (
             <li>
@@ -36,9 +36,3 @@ const [current, ...earlier] = page.versions;
     )
   }
 </DocumentView>
-
-<style>
-  .earlier h2 {
-    font-size: var(--text-l);
-  }
-</style>

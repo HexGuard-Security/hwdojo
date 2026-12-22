@@ -1,0 +1,5 @@
+/* A slim cover's headline sits high on a phone, over the brightest part of its photo: the photo fades
+   sooner there, so the words keep their contrast. */
+@media (max-width: 47.99rem) {
+  div.page-cover.slim::before { background: linear-gradient(#0003, #000b 4.5rem, #000 17rem); }
+}
