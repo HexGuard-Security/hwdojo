@@ -21,7 +21,7 @@ const parts = [
   <div class="hardware">
     <div class:list={['preview', { meter }]} inert aria-hidden="true">
       {meter ? (
-        <Instrument id="multimeter" instance="lesson-cover" leads={['COM', 'V']} initialReading="2.50 V" />
+        <Instrument id="multimeter" instance="cover-1" leads={['COM', 'V']} initialReading="2.50 V" />
       ) : (
         <svg viewBox="0 0 480 330" focusable="false">
           <defs><symbol id="reader-device"><BoardModel id={board!} /></symbol></defs>

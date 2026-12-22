@@ -143,6 +143,7 @@ test.describe('phone reader', () => {
 
   test('changing the circuit updates the meter and a reset restores the original reading', async ({ page }) => {
     await page.goto(meter);
+    await expect(page.locator('.lesson-hero svg text').filter({ hasText: 'DMM' })).toHaveText('DMM–01');
     const practice = page.locator('[data-lesson-meter]');
     const reading = practice.locator('[data-meter-reading]');
     await expect(reading).toHaveText('2.50 V');
