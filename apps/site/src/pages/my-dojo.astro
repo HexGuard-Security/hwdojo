@@ -22,7 +22,7 @@ const paths = content.catalogue.flatMap((level) => level.paths)
       .map(({kind, slug, title, url, minutes, optional}) => ({kind, slug, title, url, minutes, optional})),
   }));
 const catalog: DojoCatalog = { paths, labs };
-const strings = Object.fromEntries(Object.entries(en).filter(([key]) => key.startsWith('dojo.')));
+const strings: Record<string, string> = Object.fromEntries(Object.entries(en).filter(([key]) => key.startsWith('dojo.')));
 // The welcome is a cover's headline: its coloured ending (the name) goes on a line of its own.
 for (const key of ['dojo.welcome', 'dojo.back', 'dojo.greeting']) strings[key] = splitTitle(strings[key]!).join('\n');
 const photo = pagePhoto('my-dojo');

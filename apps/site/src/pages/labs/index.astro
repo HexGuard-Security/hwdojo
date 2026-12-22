@@ -31,7 +31,7 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
   <header class="intro" data-labs-hero>
     <PageCover title={t('labs.heading')} line={t('labs.intro')} photo={pagePhoto('labs')} size="slim">
       {/* Each board is defined once: the resumed Lab and the cards without a cover draw it from here. */}
-      <svg class="resume-art" viewBox="0 0 330 220" focusable="false" aria-hidden="true" inert>
+      <svg class="resume-art" viewBox="0 0 330 220" focusable="false" aria-hidden="true" {...{ inert: true }}>
         {[...devices.keys()].map((id) => <symbol id={`preview-${id}`}><BoardModel id={id} /></symbol>)}
         <use data-resume-board width="330" height="220" />
       </svg>
