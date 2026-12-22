@@ -49,5 +49,5 @@ test('the open-source notices are cards, searchable by name and licence, each op
   await dialog.getByRole('button', { name: 'Close' }).click();
   await page.getByPlaceholder('Search components').fill('');
   await page.getByText('OFL-1.1', { exact: false }).first().click();
-  await expect(cards).toHaveCount(2);
+  await expect(cards).toHaveCount(3);
 });

@@ -88,6 +88,7 @@ function byHand(): { notice: Notice; text: string }[] {
   const boot = readFileSync(join(site, 'notices', 'rp2040-bootrom.txt'), 'utf8');
   const fonts = [
     { slug: 'archivo', name: 'Archivo', file: 'OFL-archivo.txt', homepage: 'https://github.com/Omnibus-Type/Archivo' },
+    { slug: 'barlow-condensed', name: 'Barlow Condensed', file: 'OFL-barlow-condensed.txt', homepage: 'https://github.com/jpt/barlow' },
     { slug: 'ibm-plex-mono', name: 'IBM Plex Mono', file: 'OFL-ibm-plex-mono.txt', homepage: 'https://github.com/IBM/plex' },
   ];
   return [

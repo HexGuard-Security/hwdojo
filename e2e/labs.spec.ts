@@ -112,3 +112,41 @@ test.describe('without JavaScript', () => {
     await expect(page).toHaveURL('/labs/swd-dump');
   });
 });
+
+test('every Lab has its own cover, and the title still names the link', async ({ page }) => {
+  await page.goto('/labs');
+  // The fixture Lab has no cover, as a new Lab won't: it shows its board instead.
+  await expect(page.locator('[data-lab="fixture-paid-lab"] .model use')).toHaveAttribute('href', '#preview-hwdojo-cam');
+  const cards = page.locator('li[data-lab]:not([data-lab="fixture-paid-lab"])');
+  const sources = await cards.evaluateAll((items) => items.map((item) => item.querySelector('img.cover')?.getAttribute('src')));
+  expect(sources.length).toBeGreaterThan(0);
+  expect(sources).not.toContain(undefined);
+  expect(new Set(sources).size).toBe(sources.length);
+  // A cover is decoration: the link's name is the Lab's title and nothing else.
+  await expect(page.getByRole('link', { name: 'Find and talk to a UART console', exact: true })).toBeVisible();
+  for (const card of await cards.all()) {
+    await card.scrollIntoViewIfNeeded();
+    await expect.poll(() => card.locator('img.cover').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  }
+});
+
+for (const width of [320, 390, 768, 1024, 1440]) {
+  test(`cover text stays inside its card at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/labs');
+    await page.evaluate(() => document.fonts.ready);
+    const spills = await page.locator('li[data-lab]').evaluateAll((items) => items.filter((item) => {
+      const card = item.getBoundingClientRect(), top = item.querySelector('.labels')!.getBoundingClientRect();
+      const info = item.querySelector('.info')!, box = info.getBoundingClientRect();
+      return box.top < top.bottom || box.bottom > card.bottom + 1 || info.scrollWidth > info.clientWidth + 1;
+    }).map((item) => (item as HTMLElement).dataset.lab));
+    expect(spills).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+
+test('the page credits the photographers', async ({ page }) => {
+  await page.goto('/labs');
+  await page.getByText('Photo credits', { exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Daniel Andrade' })).toHaveAttribute('href', /unsplash\.com\/photos\//);
+});
