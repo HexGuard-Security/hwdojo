@@ -30,6 +30,7 @@ const templates = [
   '/sign-in',
   '/unsubscribe',
   '/pricing',
+  '/silicon-breach',
   '/arsenal',
   '/arsenal/shuriken-mk1',
   '/admin',

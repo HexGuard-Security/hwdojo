@@ -16,6 +16,7 @@ import type { Database } from './db.ts';
 import { contactRoutes } from './contact/routes.ts';
 import { inviteRoutes } from './hw101/invite.ts';
 import { communityRoutes } from './community/routes.ts';
+import { magazineRoutes } from './magazine.ts';
 import { Community, loadCommunityInfo } from './community/service.ts';
 import { Forum } from './community/forum.ts';
 import { ForumPages } from './community/forum-pages.ts';
@@ -176,6 +177,7 @@ export async function createServices(
       ),
     },
     learning: learningRoutes(learning, { userIdOf, origin: config.baseUrl }),
+    magazine: magazineRoutes(config.hw101.january2027Dir, sessionOf),
     labs: labRoutes(manifest, {
       db: database.db,
       clock,
@@ -244,7 +246,7 @@ export async function createServices(
       },
       reviews: new ContentReviews(database.db, clock, mailer, config.baseUrl),
       // Live addresses besides content items: the site's own pages and the Labs (#158).
-      redirects: new RedirectsAdmin(database.db, clock, new Releases(database.db, clock), ['/', '/paths', '/labs', '/articles', '/glossary', '/arsenal', '/arsenal/shuriken-mk1', '/pricing', '/contact', ...manifest.urls.filter((u) => u.startsWith('/labs/'))]),
+      redirects: new RedirectsAdmin(database.db, clock, new Releases(database.db, clock), ['/', '/paths', '/labs', '/articles', '/glossary', '/arsenal', '/arsenal/shuriken-mk1', '/silicon-breach', '/pricing', '/contact', ...manifest.urls.filter((u) => u.startsWith('/labs/'))]),
       locks: new ContentLocks(database.db, clock, { quietMs: config.lockQuietMs }),
       // Exact preview (#146): the site's server bundle, built next to the static pages; framed by the admin only.
       preview: previewRenderer(

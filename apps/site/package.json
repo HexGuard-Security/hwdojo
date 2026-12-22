@@ -15,7 +15,8 @@
     "@hwdojo/shared": "workspace:*",
     "@sentry/browser": "11.14.0",
     "astro": "7.4.13",
-    "better-auth": "1.7.29"
+    "better-auth": "1.7.29",
+    "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",

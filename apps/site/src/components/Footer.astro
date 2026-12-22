@@ -10,6 +10,7 @@ const year = String(new Date().getFullYear());
 <footer class="footer">
   <div class="inner">
     {listedArticles().length > 0 && <a class="articles" href="/articles">{t('footer.articles')}</a>}
+    <a href="/silicon-breach">{t('magazine.name')}</a>
     {listedTerms().length > 0 && <a class="glossary" href="/glossary">{t('footer.glossary')}</a>}
     <LegalLinks label={t('legal.footer')} />
     <span>{t('footer.copyright', { year })}</span>

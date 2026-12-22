@@ -84,6 +84,11 @@ const current = sectionOf(pagePath(Astro.locals, Astro.url));
   .topbar :global(.button) {
     white-space: nowrap;
   }
+  @media (min-width: 53.751rem) and (max-width: 67rem) {
+    .inner { gap: .55rem; }
+    .sections a { padding-inline: .4rem; font-size: var(--text-s); }
+    ul { gap: .1rem; }
+  }
   @media (max-width: 53.75rem) {
     .sections,
     .actions {

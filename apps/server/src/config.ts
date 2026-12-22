@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { january2027Directory } from './community/magazine.ts';
+import { january2027Directory } from './magazine.ts';
 import { mediaDirFor } from './content/media.ts';
 
 export type AppEnv = 'production' | 'staging' | 'test' | 'development';

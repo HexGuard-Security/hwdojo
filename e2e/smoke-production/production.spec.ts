@@ -12,7 +12,7 @@ const manifest = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../bui
   urls: string[];
 };
 /** Pages that aren't content but are public and indexable. */
-const SITE_PAGES = ['/', '/paths', '/labs', '/arsenal', '/arsenal/shuriken-mk1', '/pricing', '/contact', '/legal/terms', '/legal/privacy', '/legal/refunds', '/accessibility'];
+const SITE_PAGES = ['/', '/paths', '/labs', '/arsenal', '/arsenal/shuriken-mk1', '/silicon-breach', '/pricing', '/contact', '/legal/terms', '/legal/privacy', '/legal/refunds', '/accessibility'];
 /** The Articles and Glossary indexes are pages once there's something Published in them. */
 const INDEXES = (['/articles', '/glossary'] as const).filter((index) => manifest.urls.some((u) => u.startsWith(`${index}/`)));
 const published = new Set([...SITE_PAGES, ...INDEXES, ...manifest.urls]);
@@ -67,6 +67,15 @@ test('the Bench API refuses a Visitor', async ({ request }) => {
   const lab = manifest.urls.find((u) => u.startsWith('/labs/'))!.slice('/labs/'.length);
   const res = await request.get(`/api/labs/${lab}/bench`);
   expect(res.status()).toBe(401);
+});
+
+test('the January issue stays private on HWDOJO', async ({ request }) => {
+  const res = await request.head('/api/magazine/2027-01/issue.pdf');
+  // A withdrawn issue is unavailable even to members.
+  expect([401, 404]).toContain(res.status());
+  expect(res.headers()['cache-control']).toContain('no-store');
+  expect(res.headers()['content-disposition']).toBeUndefined();
+  expect((await request.head('/Silicon-Breach-2027-01.pdf')).status()).toBe(404);
 });
 
 test('the test mail sink does not exist', async ({ request }) => {

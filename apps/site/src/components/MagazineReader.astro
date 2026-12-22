@@ -1,0 +1,227 @@
+---
+import { t } from '@hwdojo/shared';
+import Icon from './Icon.astro';
+
+interface Props {
+  chapters: { page: number; title: string }[];
+}
+const { chapters } = Astro.props;
+---
+<dialog
+  id="magazine-reader"
+  aria-label={t('magazine.reader.title')}
+  data-opening={t('magazine.reader.opening')}
+  data-loading={t('magazine.reader.loading')}
+  data-failure={t('magazine.reader.failure')}
+  data-page={t('magazine.reader.page', { n: '{n}' })}
+  data-pages={t('magazine.reader.pages', { first: '{first}', last: '{last}' })}
+>
+  <div class="toolbar">
+    <button type="button" data-contents aria-controls="magazine-chapters" aria-expanded="false" aria-label={t('magazine.reader.contents')}>
+      <Icon name="paths" size={19} /><span>{t('magazine.reader.contents')}</span>
+    </button>
+    <strong class="hg-display">{t('magazine.reader.brand')}</strong>
+    <small>{t('magazine.reader.edition')}</small>
+    <button type="button" data-zoom aria-pressed="false" aria-label={t('magazine.reader.zoom')} disabled>2×</button>
+    <button type="button" data-close aria-label={t('magazine.reader.close')} autofocus>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="m5 5 14 14M19 5 5 19"/>
+      </svg>
+    </button>
+  </div>
+  <div class="workspace">
+    <nav id="magazine-chapters" aria-label={t('magazine.reader.contents')} hidden>
+      {chapters.map(({ page, title }) => (
+        <button type="button" value={page}>
+          <span>{String(page).padStart(2, '0')}</span>{title}
+        </button>
+      ))}
+    </nav>
+    <div class="viewer">
+      <div class="stage" role="region" aria-label={t('magazine.reader.title')} tabindex="0">
+        <div class="book"></div>
+        <div class="visually-hidden" data-transcript></div>
+      </div>
+      <div class="notice" hidden>
+        <p role="status"></p>
+        <button type="button" data-retry hidden>{t('magazine.reader.retry')}</button>
+      </div>
+      <span class="visually-hidden" role="status" data-position></span>
+    </div>
+  </div>
+  <div class="controls">
+    <button type="button" data-prev aria-label={t('magazine.reader.prev')} disabled><Icon name="arrow" size={20} /></button>
+    <form>
+      <input type="number" min="1" max="96" value="1" inputmode="numeric" enterkeyhint="go" aria-label={t('magazine.reader.input')} required disabled />
+      <span>/ <span data-total>96</span></span>
+    </form>
+    <button type="button" data-next aria-label={t('magazine.reader.next')} disabled><Icon name="arrow" size={20} /></button>
+    <select aria-label={t('magazine.reader.layout')} disabled>
+      <option value="1">{t('magazine.reader.single')}</option>
+      <option value="2">{t('magazine.reader.spread')}</option>
+    </select>
+  </div>
+</dialog>
+<script>
+  import '../scripts/magazine-reader.ts';
+</script>
+<style>
+  :global(html:has(#magazine-reader[open])) { overflow: hidden; }
+  dialog {
+    --lime: #deff36;
+    --cyan: #52e7ff;
+    --rule: #383c3e;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: #0d0f10;
+    color: var(--fg);
+    font-size: var(--text-s);
+  }
+  dialog[open] { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .toolbar, .controls, form {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+  }
+  .toolbar, .controls {
+    padding: .6rem max(1rem,env(safe-area-inset-right)) .6rem max(1rem,env(safe-area-inset-left));
+    background: #131617;
+  }
+  .toolbar {
+    border-bottom: 1px solid var(--rule);
+    padding-top: max(.6rem, env(safe-area-inset-top));
+  }
+  strong { font-size: clamp(1.1rem, 3vw, 1.4rem); margin-left: .5rem; color: var(--lime); }
+  small {
+    color: #b7bfc0;
+    font: 500 var(--text-xs) var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+  }
+  [data-zoom] { margin-left: auto; font: 600 1rem var(--font-mono); }
+  button, select, input {
+    font: 550 var(--text-s) var(--font-system);
+    background: #202425;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0 .65rem;
+    border: 1px solid #54595a;
+    border-radius: var(--radius-m);
+    color: inherit;
+    cursor: pointer;
+  }
+  button { display: flex; align-items: center; justify-content: center; gap: .55rem; }
+  button:hover:enabled, button[aria-pressed=true], button[aria-expanded=true], select:hover:enabled {
+    color: var(--lime);
+    border-color: var(--lime);
+  }
+  :is(button, select, input, .stage):focus-visible { outline-color: var(--cyan); }
+  :disabled { cursor: default; opacity: .45; }
+  .workspace { display: flex; position: relative; min-height: 0; }
+  nav {
+    background: #131617;
+    border-right: 1px solid var(--rule);
+    flex: 0 0 clamp(15rem, 20vw, 20rem);
+    padding: .6rem 1rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: #565c5d transparent;
+  }
+  nav button {
+    width: 100%;
+    justify-content: flex-start;
+    text-align: left;
+    padding: 1rem .5rem;
+    gap: 1rem;
+    border-radius: 0;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    background: transparent;
+    line-height: 1.35;
+  }
+  nav span { color: var(--cyan); font: 500 .9rem var(--font-mono); }
+  nav button[aria-current], nav button[aria-current] span { color: var(--lime); }
+  nav button[aria-current] { background: #deff360b; box-shadow: -.16rem 0 var(--lime); }
+  .viewer { flex: 1; position: relative; min-width: 0; }
+  .stage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    overflow: auto;
+    overscroll-behavior: contain;
+    outline-offset: -3px;
+    background: radial-gradient(#ffffff0b 1px, transparent 1px) center / 18px 18px,
+      radial-gradient(ellipse at 50% 30%, #303536, #101213 85%);
+  }
+  .stage.zoomed { cursor: grab; }
+  .stage.zoomed:active { cursor: grabbing; }
+  .book {
+    flex: none;
+    display: flex;
+    position: relative;
+    margin: auto;
+    background: #000;
+    box-shadow: 0 .8rem 2.3rem #000b;
+    perspective: 100rem;
+    user-select: none;
+  }
+  .book :global(canvas) { height: 100%; min-width: 0; flex: 1 1 0; }
+  .book.spread::after {
+    content: '';
+    position: absolute;
+    inset: 0 48%;
+    background: linear-gradient(90deg, transparent, #0005 48%, #0008 50%, transparent);
+    pointer-events: none;
+  }
+  .notice {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    width: max-content;
+    max-width: min(90%, 24rem);
+    text-align: center;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-m);
+    background: #131617;
+    padding: .8rem 1.2rem;
+    box-shadow: 0 .5rem 1.4rem #0009;
+    color: var(--fg);
+  }
+  [data-retry] { margin: 1rem auto 0; color: var(--lime); }
+  .controls {
+    justify-content: center;
+    padding-bottom: max(.6rem, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--rule);
+    flex-wrap: wrap;
+  }
+  [data-prev] :global(svg) { transform: rotate(180deg); }
+  form { font: 500 .9rem var(--font-mono); color: #c1caca; }
+  input {
+    cursor: text;
+    width: 3rem;
+    padding: 0 .2rem;
+    text-align: center;
+    appearance: textfield;
+    font: 600 1rem var(--font-mono);
+    color: var(--fg);
+  }
+  input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+  select { margin-left: .75rem; }
+  @media (max-width: 52rem) {
+    nav { position: absolute; inset: 0 auto 0 0; z-index: 1; width: min(20rem, 92%); box-shadow: 1rem 0 3rem #000b; }
+    .toolbar, .controls { padding-inline: .5rem; gap: .5rem; }
+    [data-contents] span, small { display: none; }
+    strong { margin-left: .2rem; }
+  }
+  @media (max-width: 24rem) {
+    .toolbar, .controls, form { gap: .35rem; }
+    select { margin-left: 0; padding-inline: .25rem; font-size: .85rem; }
+  }
+</style>
