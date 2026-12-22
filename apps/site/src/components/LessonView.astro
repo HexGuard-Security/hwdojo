@@ -1,6 +1,9 @@
 ---
 /** A Lesson's page: the built route and the admin's Exact preview render the same component. */
 import { t } from '@hwdojo/shared';
+import LessonHardware from './LessonHardware.astro';
+import LessonMeter from './LessonMeter.astro';
+import Icon from './Icon.astro';
 import LessonProgress from './LessonProgress.astro';
 import RetiredBanner from './RetiredBanner.astro';
 import StatusBadge from './StatusBadge.astro';
@@ -8,11 +11,11 @@ import type { LessonPage, PathPage } from '@hwdojo/content';
 import AppLayout from '../layouts/AppLayout.astro';
 import { ogUrl } from '../lib/og.ts';
 import { absolute, organization } from '../lib/seo.ts';
-import { levelNames } from '../content.ts';
+import { labBySlug, levelNames } from '../content.ts';
 import { formatDate } from '@hwdojo/shared/format';
-import '../styles/lists.css';
 import '../styles/prose.css';
 import '../styles/page.css';
+import '../styles/lesson-reader.css';
 
 interface Props {
   lesson: LessonPage;
@@ -40,7 +43,7 @@ const outline = path && {
   back: { href: path.url, label: path.title },
   modules: path.modules.map((m) => ({
     title: m.title,
-    items: m.items.map((i) => ({ title: i.title, url: i.url, status: i.status, current: i.slug === lesson.slug })),
+    items: m.items.map((i) => ({ kind: i.kind, title: i.title, url: i.url, status: i.status, current: i.kind === 'lesson' && i.slug === lesson.slug })),
   })),
 };
 // "On this page": the Lesson's sections (rehype-slug gives every heading an id), then its Checkpoint.
@@ -54,10 +57,17 @@ const decode = (h: string) =>
     .replace(/&#39;|&#x27;/g, "'")
     .trim();
 const sections = [...lesson.html.matchAll(/<h2 id="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => ({ id: m[1]!, title: decode(m[2]!) }));
-if (lesson.checkpoint) sections.push({ id: 'checkpoint-heading', title: t('checkpoint.title') });
-const moduleIndex = path ? path.modules.findIndex((m) => m.items.some((i) => i.slug === lesson.slug)) : -1;
-const badge =
-  path && moduleIndex >= 0 ? t('path.module', { number: String(moduleIndex + 1), title: path.modules[moduleIndex]!.title }) : t('lesson.inPath', { path: lesson.pathTitle });
+const items = path?.modules.flatMap((m) => m.items) ?? [];
+const lessons = items.filter((item) => item.kind === 'lesson');
+const index = lessons.findIndex((item) => item.slug === lesson.slug);
+const nextLab = items.find((item) => item.kind === 'lab' && item.url === lesson.next?.url);
+const lab = nextLab ?? items.find((item) => item.kind === 'lab');
+const meter = ['getting-started/measuring-with-a-multimeter', 'electronics/voltage-current-and-resistance'].includes(`${lesson.pathSlug}/${lesson.slug}`);
+const tour = ['getting-started/what-is-hardware-hacking', 'getting-started/essential-tools', 'getting-started/how-labs-work',
+  'electronics/components-on-a-board', 'pcb-reverse-engineering/reading-a-board', 'pcb-reverse-engineering/identifying-components'].includes(`${lesson.pathSlug}/${lesson.slug}`);
+const board = tour ? 'arduino-uno' : lab && labBySlug(lab.slug)?.board.id;
+if (meter) sections.push({ id: 'lesson-meter-heading', title: t('lessonMeter.title') });
+sections.push(lesson.checkpoint ? { id: 'checkpoint-heading', title: t('checkpoint.title') } : { id: 'lesson-finish', title: t('reader.finish') });
 ---
 
 <AppLayout
@@ -76,97 +86,90 @@ const badge =
   ogType="article"
   structuredData={[learningResource]}
 >
+  <Fragment slot="reader-tools">
+    <button type="button" hidden data-focus-mode aria-pressed="false">
+      <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5M6 8h8m-8 4h6" />
+      </svg>
+      {t('reader.focus')}
+    </button>
+    <progress hidden data-reading-progress max="100" value="0" aria-label={t('reader.reading')}></progress>
+  </Fragment>
   <Fragment slot="header">
     {lesson.status === 'retired' && <RetiredBanner kind="lesson" />}
-    <span class="level-badge">{badge}</span>
-    <h1 class="large-title">{lesson.title} <StatusBadge status={lesson.status} /></h1>
-    <p class="page-meta">
-      {t('lesson.reading', { minutes: lesson.readingMinutes })}{lesson.updatedAt && <> · {t('content.updated', { date: formatDate(new Date(lesson.updatedAt)) })}</>}
-    </p>
-  </Fragment>
-  {
-    sections.length > 1 && (
-      <nav slot="rail" class="rail-card" aria-labelledby="on-this-page" data-toc>
-        <h2 id="on-this-page">{t('lesson.onThisPage')}</h2>
-        <ul class="rail-links">
-          {sections.map((s) => (
-            <li>
-              <a href={`#${s.id}`}>{s.title}</a>
-            </li>
-          ))}
-        </ul>
-      </nav>
-    )
-  }
-  <article class="lesson">
-    <div class="content-card">
-      <div class="prose reading" set:html={lesson.html} />
+    <div class:list={['lesson-hero', { 'with-chip': !board && !meter }]}>
+      <div class="hero-copy">
+        <p class="lesson-index">
+          <span>{index >= 0 ? t('reader.lesson', { number: String(index + 1).padStart(2, '0'), total: String(lessons.length).padStart(2, '0') }) : t('item.lesson')}</span>
+          <span><Icon name="clock" size={15} />{t('lesson.reading', { minutes: lesson.readingMinutes })}</span>
+          <StatusBadge status={lesson.status} />
+        </p>
+        <h1>{lesson.title}</h1>
+        <p class="lesson-summary">{lesson.summary}</p>
+      </div>
+      <LessonHardware board={board} tour={tour} meter={meter} />
     </div>
+  </Fragment>
+  <nav slot="rail" class="reader-toc" aria-labelledby="on-this-page" data-toc>
+    <h2 id="on-this-page">{t('lesson.onThisPage')}</h2>
+    <ol>
+      {sections.map((s) => <li><a href={`#${s.id}`}>{s.title}</a></li>)}
+    </ol>
+  </nav>
+  <article class="lesson" data-reader>
+    <details data-section-menu>
+      <summary>{t('lesson.onThisPage')} <Icon name="chevron" /></summary>
+      <ol>
+        {sections.map((s) => <li><a href={`#${s.id}`}>{s.title}</a></li>)}
+      </ol>
+    </details>
+    <div class="reader-paper">
+      <div class="prose reading" set:html={lesson.html} />
+      {lesson.updatedAt && <p class="reader-date">{t('content.updated', { date: formatDate(new Date(lesson.updatedAt)) })}</p>}
+    </div>
+    {meter && <LessonMeter />}
     <LessonProgress lesson={lesson} />
-    {
-      (lesson.previous || lesson.next) && (
-        <nav class="pager" aria-label={t('lesson.pager')}>
-          {lesson.previous ? (
-            <a class="pager-card" href={lesson.previous.url} rel="prev">
-              <span class="pager-label">{t('lesson.previous')}</span><span class="pager-title">{lesson.previous.title}</span>
-            </a>
-          ) : (
-            <span />
+    <nav class="reader-pager" aria-label={t('lesson.pager')}>
+      {lesson.previous && (
+        <a href={lesson.previous.url} rel="prev">
+          <span><Icon name="arrow" />{t('lesson.previous')}</span>{lesson.previous.title}
+        </a>
+      )}
+      {lesson.next ? (
+        <a href={lesson.next.url} rel="next" data-related-lab={nextLab ? '' : undefined}>
+          <span>{nextLab ? t('reader.labNext') : t('lesson.next')}<Icon name="arrow" /></span>
+          {lesson.next.title}
+          {nextLab && nextLab.kind === 'lab' && (
+            <small>{t(nextLab.access === 'free' ? 'labs.free' : 'labs.paid')} · {t('lab.minutes', { minutes: nextLab.minutes })}</small>
           )}
-          {lesson.next ? (
-            <a class="pager-card next" href={lesson.next.url} rel="next">
-              <span class="pager-label">{t('lesson.next')}</span><span class="pager-title">{lesson.next.title}</span>
-            </a>
-          ) : (
-            <span />
-          )}
-        </nav>
-      )
-    }
+        </a>
+      ) : (
+        <a href={`/paths/${lesson.pathSlug}`}>
+          <span>{t('reader.overview')}<Icon name="paths" /></span>{lesson.pathTitle}
+        </a>
+      )}
+    </nav>
   </article>
+  {lesson.html.includes('<figure') && (
+    <dialog data-figure-dialog aria-labelledby="figure-title" data-figure-label={t('reader.figure', { number: '{number}' })}>
+      <div class="figure-tools">
+        <strong id="figure-title"></strong>
+        <button type="button" data-zoom-out aria-label={t('reader.zoomOut')}>−</button>
+        <button type="button" data-zoom-fit>{t('reader.fit')}</button>
+        <button type="button" data-zoom-in aria-label={t('reader.zoomIn')}>+</button>
+        <button type="button" data-close-figure>{t('reader.close')}</button>
+      </div>
+      <div class="figure-canvas" tabindex="0" role="region" aria-labelledby="figure-title"></div>
+      <p data-figure-caption></p>
+    </dialog>
+    <template id="enlarge-button">
+      <button type="button" data-zoom-figure aria-haspopup="dialog" aria-label={t('reader.enlarge', { number: '{number}' })}>
+        <Icon name="search" size={17} />
+      </button>
+    </template>
+  )}
 </AppLayout>
 
 <script>
-  import '../scripts/on-this-page.ts';
+  import '../scripts/lesson-reader.ts';
 </script>
-
-<style>
-  /* The card is the reading column: about 75 characters of text, never a wide empty card. */
-  .lesson {
-    display: grid;
-    gap: 1.75rem;
-    max-inline-size: 48rem;
-  }
-  .content-card :global(.prose.reading) {
-    max-inline-size: none;
-  }
-  .pager {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-    gap: 0.75rem;
-  }
-  .pager-card {
-    display: grid;
-    gap: 0.25rem;
-    padding: 0.875rem 1rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-l);
-    background: var(--surface);
-    color: var(--fg);
-    text-decoration: none;
-  }
-  .pager-card:hover {
-    border-color: var(--accent);
-  }
-  .pager-card.next {
-    text-align: end;
-  }
-  .pager-label {
-    color: var(--muted);
-    font-size: var(--text-s);
-  }
-  .pager-title {
-    color: var(--accent);
-    font-weight: 600;
-  }
-</style>

@@ -1,0 +1,208 @@
+---
+import { t } from '@hwdojo/shared';
+import Instrument from './bench/Instrument.astro';
+
+const choices = [
+  { name: 'meter-supply', title: t('lessonMeter.supply'), values: ['3.3', '5'], unit: ' V', initial: '5' },
+  { name: 'meter-r2', title: t('lessonMeter.resistor'), values: ['1', '2', '3'], unit: ' kΩ', initial: '1' },
+  { name: 'meter-probe', title: t('lessonMeter.probe'), values: ['IN', 'OUT', 'GND'], unit: '', initial: 'OUT' },
+];
+const placeholders = { volts: '{volts}', ohms: '{ohms}', total: '{total}' };
+---
+
+<section id="lesson-meter" data-lesson-meter aria-labelledby="lesson-meter-heading">
+  <div class="copy">
+    <span class="hg-label">{t('lessonMeter.tag')}</span>
+    <h2 id="lesson-meter-heading">{t('lessonMeter.title')}</h2>
+    <p>{t('lessonMeter.intro')}</p>
+  </div>
+
+  <div class="mat" aria-hidden="true" inert>
+    <svg viewBox="0 0 574 342" focusable="false">
+      <defs>
+        <linearGradient id="lesson-mask" x2=".6" y2="1">
+          <stop stop-color="#21776c" /><stop offset=".48" stop-color="#0b524b" /><stop offset="1" stop-color="#083936" />
+        </linearGradient>
+        <linearGradient id="lesson-metal" x2="1" y2=".25">
+          <stop stop-color="#898e8b" /><stop offset=".37" stop-color="#fffdf6" /><stop offset=".7" stop-color="#b8bfc1" /><stop offset="1" stop-color="#686e73" />
+        </linearGradient>
+        <g id="lesson-pad">
+          <circle r="15" fill="#d8a656" stroke="#f9dd88" stroke-width="2" />
+          <circle r="9" fill="#102323" stroke="#926728" stroke-width="3" />
+          <circle r="6" fill="#050606" />
+        </g>
+        <g id="lesson-resistor">
+          <rect x="-17" y="-28" width="34" height="56" rx="4" fill="url(#lesson-metal)" stroke="#333c3a" />
+          <rect x="-17" y="-18" width="34" height="36" rx="2" fill="#17191b" stroke="#3e4445" />
+        </g>
+        <path id="lesson-red" d="M493 265C493 351 329 337 329 263V168Q329 144 308 144" />
+        <path id="lesson-com" d="M413 265C413 340 138 362 138 284V232" />
+      </defs>
+
+      <g>
+        <rect x="16" y="27" width="272" height="246" rx="16" fill="#061d1e" stroke="#080c0e" stroke-width="3" />
+        <rect x="16" y="21" width="272" height="246" rx="16" fill="url(#lesson-mask)" stroke="#418a7d" stroke-width="2" />
+        <rect x="24" y="29" width="256" height="230" rx="10" fill="none" stroke="#a7d5c3" />
+        <path d="M138 57V232H251M138 57H251M138 144H251" fill="none" stroke="#206e5b" stroke-width="14" />
+        <path d="M138 57V232H251M138 57H251M138 144H251" fill="none" stroke="#66d0a8" stroke-width="5" />
+        {[57, 144, 232].map((y) => <use href="#lesson-pad" x="251" y={y} />)}
+        <use href="#lesson-pad" x="138" y="232" />
+        <circle cx="138" cy="57" r="6" fill="#bde2bc" />
+        <circle cx="138" cy="144" r="6" fill="#bde2bc" />
+        <use href="#lesson-resistor" x="138" y="100" />
+        <use href="#lesson-resistor" x="138" y="188" />
+        <g fill="#ecf8ee" font-size="23" font-weight="600">
+          <text x="42" y="65">IN</text><text x="42" y="152">OUT</text><text x="42" y="240">GND</text>
+          <text x="78" y="64" font-size="17" data-supply-label>5 V</text>
+          <text x="78" y="108">R1</text><text x="78" y="196">R2</text>
+          <text x="174" y="108">1 kΩ</text><text x="174" y="196" data-r2-label>1 kΩ</text>
+          <text x="138" y="105" font-size="14" text-anchor="middle">102</text>
+          <text x="138" y="193" font-size="14" text-anchor="middle" data-r2-code>102</text>
+        </g>
+      </g>
+      <svg x="348" width="210" height="300">
+        <Instrument id="multimeter" instance="lesson-1" leads={['COM', 'V']} initialReading="2.50 V" />
+      </svg>
+      <g fill="none" stroke-linecap="round">
+        <use href="#lesson-red" stroke="#8d1b19" stroke-width="11" />
+        <use href="#lesson-red" stroke="#e3372b" stroke-width="8" />
+        <use href="#lesson-red" stroke="#ff9d86" x="-1" stroke-width="2" />
+        <use href="#lesson-com" stroke="#080a0c" stroke-width="12" />
+        <use href="#lesson-com" stroke="#343a3e" stroke-width="8" />
+        <use href="#lesson-com" stroke="#808489" x="-1" stroke-width="2" />
+        <path d="M138 232v24" stroke="#b4bdc0" stroke-width="7" />
+        <path d="M136 232v24" stroke="#eef1f1" stroke-width="2" />
+        <path d="M138 254v39M413 265v16" stroke="#191d24" stroke-width="16" />
+        <path d="M135 256v32M410 265v15" stroke="#55595c" stroke-width="3" />
+        <path d="M493 265v16" stroke="#c32a20" stroke-width="16" />
+        <g data-red-tip transform="translate(251 144)">
+          <path d="M0 0H26" stroke="#b4bdc0" stroke-width="7" />
+          <path d="M0 -2H24" stroke="#eef1f1" stroke-width="2" />
+          <path d="M24 0H58" stroke="#ab251d" stroke-width="17" />
+          <path d="M24 0H58" stroke="#ef3e32" stroke-width="13" />
+          <path d="M22 -3H54" stroke="#ffafa2" stroke-width="3" />
+        </g>
+      </g>
+    </svg>
+  </div>
+  <div class="readout">
+    <span>{t('lessonMeter.reading')}</span>
+    <output aria-label={t('lessonMeter.reading')} data-meter-reading>2.50 V</output>
+    <button type="button" data-meter-reset hidden>{t('lessonMeter.reset')}</button>
+  </div>
+  <div class="inputs" data-meter-controls hidden>
+    {choices.map((group) => (
+      <div role="radiogroup" aria-labelledby={group.name}>
+        <span id={group.name}>{group.title}</span>
+        <div class="switches">
+          {group.values.map((value) => (
+            <label>
+              <input type="radio" name={group.name} value={value} checked={value === group.initial} />
+              {value}{group.unit}
+            </label>
+          ))}
+        </div>
+      </div>
+    ))}
+  </div>
+  <p class="rule">{t('lessonMeter.rule')}</p>
+  <div
+    class="predict" data-meter-predict hidden
+    data-question-text={t('lessonMeter.question', placeholders)}
+    data-right-text={t('lessonMeter.right', placeholders)}
+    data-retry-text={t('lessonMeter.retry', placeholders)}
+  >
+    <p id="meter-question" data-meter-question></p>
+    <div class="switches" role="group" aria-labelledby="meter-question">
+      {choices[1]!.values.map((value) => <button type="button" data-meter-guess={value}></button>)}
+    </div>
+    <p role="status" data-meter-feedback></p>
+  </div>
+</section>
+
+<script>
+  import '../scripts/lesson-meter.ts';
+</script>
+
+<style>
+  section {
+    --gutter: clamp(.875rem, 2.25vw, 1.5rem);
+    min-inline-size: 0;
+    container-type: inline-size;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    background: var(--surface);
+  }
+  .copy { padding: var(--gutter); }
+  .hg-label { color: var(--accent); letter-spacing: .12em; }
+  h2 { margin: .25rem 0 .5rem; font-size: clamp(1.375rem, 5cqi, 1.75rem); line-height: 1.16; }
+  p { font-size: var(--text-s); }
+  .copy p, .rule { color: #cec9c0; }
+  .mat {
+    padding: .875rem .375rem .25rem;
+    background: radial-gradient(circle, #ffffff16 1px, transparent 1.4px) center / 14px 14px,
+      radial-gradient(ellipse, #24282b, #090909);
+    border-block: 1px solid var(--line);
+  }
+  .mat > svg { display: block; inline-size: min(100%, 32rem); margin-inline: auto; font-family: var(--font-mono); }
+  .mat :global(.instrument) { block-size: 100%; }
+  .readout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .875rem;
+    padding: .375rem var(--gutter);
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: var(--text-s);
+  }
+  output { font: 600 1.25rem var(--font-mono); color: var(--fg); }
+  button, label { font: inherit; cursor: pointer; min-height: 2.75rem; }
+  .readout button {
+    margin-inline-start: auto;
+    padding: 0;
+    border: 0;
+    color: var(--accent);
+    background: none;
+  }
+  .readout button:hover { text-decoration: underline; }
+  .inputs { display: grid; padding: var(--gutter) var(--gutter) 0; gap: .875rem; }
+  .inputs span { display: block; margin-bottom: .375rem; font-size: var(--text-s); font-weight: 600; }
+  .switches { display: flex; gap: .25rem; }
+  label, .switches button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: 1;
+    border: 1px solid #67645f;
+    background: #0b0b0b;
+    color: var(--fg);
+    border-radius: var(--radius-m);
+    padding: .25rem;
+    font: 500 var(--text-xs) var(--font-mono);
+  }
+  input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+  label:hover, .switches button:hover { border-color: var(--accent); }
+  label:has(:checked) { border-color: var(--accent); color: var(--accent); background: var(--tint); box-shadow: inset 0 -2px var(--accent); }
+  .rule { padding: 1rem var(--gutter); }
+  .predict { border-top: 1px solid var(--line); padding: var(--gutter); }
+  .predict .switches { margin-top: .625rem; }
+  .predict .switches button { font-size: var(--text-s); }
+  [data-meter-feedback]:not(:empty) { margin-top: .625rem; }
+  [data-correct='true'] { color: var(--ok); }
+  @container (min-width: 35rem) {
+    .inputs { grid-template-columns: .8fr 1.2fr 1fr; }
+  }
+  @container (min-width: 22rem) and (max-width: 34.99rem) {
+    [role='radiogroup'] { display: grid; grid-template-columns: 9rem auto; align-items: center; }
+    .inputs span { margin-bottom: 0; }
+  }
+  @container (max-width: 20rem) {
+    .readout span { display: none; }
+    .predict .switches button { font-size: var(--text-xs); }
+  }
+  @media (forced-colors: active) {
+    input { position: static; opacity: 1; width: 1rem; height: 1rem; }
+  }
+</style>
