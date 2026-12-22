@@ -76,6 +76,7 @@ test('the avatar opens account shortcuts in place and closes on a second click o
   await expect(panel).toBeVisible();
   await expect(panel).toContainText(email);
   for (const [name, href] of [
+    ['My Dojo', '/my-dojo'],
     ['My account', '/account'],
     ['Your learning', '/account#learning'],
     ['Your Pass', '/account#pass'],
@@ -99,6 +100,8 @@ test('keyboard users can open the shortcuts and return focus to the avatar with 
   await signIn(page, '/labs');
   const button = avatar(page);
   await button.press('ArrowDown');
+  await expect(menu(page).getByRole('link', { name: 'My Dojo' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(menu(page).getByRole('link', { name: 'My account' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(menu(page).getByRole('link', { name: 'Your learning' })).toBeFocused();

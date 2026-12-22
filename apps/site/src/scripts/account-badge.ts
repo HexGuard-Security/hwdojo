@@ -93,15 +93,25 @@ function attachMenu(slot: HTMLElement, user: SessionUser) {
 // Unknown (after one retry) keeps the placeholder. Never guess that the Learner is signed out.
 const slots = document.querySelectorAll<HTMLElement>('[data-account-slot]');
 const tabs = document.querySelectorAll<HTMLAnchorElement>('[data-account-tab]');
-if (slots.length || tabs.length) {
+const home = document.querySelector<HTMLAnchorElement>('[data-home-tab]');
+if (slots.length || tabs.length || home) {
   const state = await sessionState();
-  if (state.kind === 'signed-in') void import('./consent-ask.ts').then((m) => m.askOnce());
-  const here = location.pathname + location.search;
+  if (state.kind === 'signed-in') {
+    void import('./consent-ask.ts').then((m) => m.askOnce());
+    if (home) {
+      home.href = '/my-dojo';
+      home.querySelector('span')!.textContent = home.dataset.homeTab!;
+      if (location.pathname.replace(/\/+$/, '') === home.pathname) home.setAttribute('aria-current', 'page');
+      else home.removeAttribute('aria-current');
+    }
+  }
+  const here = location.pathname + location.search + location.hash;
+  const next = here === '/' ? '/my-dojo' : here;
   for (const slot of slots) {
     if (state.kind === 'signed-in') attachMenu(slot, state.user);
     else if (state.kind !== 'unknown') {
       const link = document.createElement('a');
-      link.href = `/sign-in?next=${encodeURIComponent(here)}`;
+      link.href = location.pathname === '/sign-in' ? here : `/sign-in?next=${encodeURIComponent(next)}`;
       link.className = 'button';
       link.textContent = slot.dataset.signIn ?? 'Sign In';
       slot.replaceChildren(link);

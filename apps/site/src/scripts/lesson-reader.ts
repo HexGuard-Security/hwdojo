@@ -1,3 +1,6 @@
+import { saveSection } from './lesson-place.ts';
+import { currentUser } from './session.ts';
+
 /** Local reading controls only. Lesson completion stays with the saved checkpoint or Mark as Done. */
 function readerControls(article: HTMLElement) {
   const shell = article.closest<HTMLElement>('.reader-shell')!;
@@ -10,6 +13,14 @@ function readerControls(article: HTMLElement) {
   }));
   const end = article.querySelector<HTMLElement>('[data-lesson-progress]')!;
   let active: HTMLAnchorElement | undefined;
+  if (location.pathname.startsWith('/paths/') && sections.length) {
+    void currentUser().then((user) => {
+      if (!user) return;
+      const remember = () => saveSection(user.id, location.pathname, window.scrollY > 80 ? active?.hash : undefined);
+      window.addEventListener('pagehide', remember);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); });
+    });
+  }
   let railWidth = 0;
   let frame = 0;
   function update() {

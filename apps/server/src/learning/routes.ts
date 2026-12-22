@@ -31,6 +31,8 @@ export function learningRoutes(learning: Learning, opts: { userIdOf(request: Req
 
   app.get('/labs', async (c) => c.json({ items: await learning.labProgress(c.get('userId')) }));
 
+  app.get('/dojo', async (c) => c.json(await learning.dojo(c.get('userId'))));
+
   app.get('/roadmap', async (c) => c.json(await learning.roadmap(c.get('userId'))));
 
   // Where this Learner left off: the Path of their most recent Lesson, or null for a new Learner.
