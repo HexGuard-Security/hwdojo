@@ -1,5 +1,0 @@
-@astrojs/compiler-binding-linux-x64-gnu 0.5.3
-Licence: MIT
-https://astro.build
-
-This package ships no licence file. It is published under MIT by Astro contributors; the licence's standard text is at https://spdx.org/licenses/MIT.html

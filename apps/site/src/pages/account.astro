@@ -7,7 +7,6 @@ import PageCover from '../components/PageCover.astro';
 import AppLayout from '../layouts/AppLayout.astro';
 import { content } from '../content.ts';
 import { pagePhoto } from '../lib/covers.ts';
-import '../styles/slim-cover.css';
 
 // "Your learning": the first Path in the catalogue is where a new Learner starts (Getting started).
 const paths = content.paths.filter((p) => p.status === 'published').map((p) => ({ slug: p.slug, title: p.title, url: p.url }));
