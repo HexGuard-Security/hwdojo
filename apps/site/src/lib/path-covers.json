@@ -1,0 +1,142 @@
+[
+  {
+    "slug": "getting-started",
+    "colour": "cyan",
+    "accent": "started",
+    "by": "ThisisEngineering",
+    "link": "https://unsplash.com/photos/person-holding-black-coated-wire-Q-UJHElsKOc"
+  },
+  {
+    "slug": "electronics",
+    "colour": "cyan",
+    "accent": "hardware hackers",
+    "by": "Vishnu Mohanan",
+    "link": "https://unsplash.com/photos/a-close-up-of-a-board-with-wires-attached-to-it-vtg8tAdoWVQ"
+  },
+  {
+    "slug": "wired-interfaces",
+    "colour": "cyan",
+    "accent": "interfaces",
+    "by": "Doug Baney",
+    "link": "https://unsplash.com/photos/black-and-white-audio-mixer-daADC54moaU"
+  },
+  {
+    "slug": "pcb-reverse-engineering",
+    "colour": "cyan",
+    "accent": "reverse engineering",
+    "by": "Akshat Sharma",
+    "link": "https://unsplash.com/photos/close-up-of-a-green-circuit-board-with-components-mrTVz_fosMY"
+  },
+  {
+    "slug": "memory-chips",
+    "colour": "cyan",
+    "accent": "EEPROM to eMMC",
+    "by": "Maxence Pira",
+    "link": "https://unsplash.com/photos/a-close-up-of-a-pattern-of-small-squares-7hR3FrFs4Q0"
+  },
+  {
+    "slug": "firmware-analysis",
+    "colour": "pink",
+    "accent": "analysis",
+    "by": "Bernard Hermant",
+    "link": "https://unsplash.com/photos/a-close-up-of-a-blue-and-yellow-background-k4KZVfAXvSg"
+  },
+  {
+    "slug": "embedded-linux",
+    "colour": "pink",
+    "accent": "on devices",
+    "by": "Paul Hanaoka",
+    "link": "https://unsplash.com/photos/a-long-hallway-with-glass-doors-leading-to-another-room-s0XabTAKvak"
+  },
+  {
+    "slug": "firmware-reverse-engineering",
+    "colour": "pink",
+    "accent": "reverse engineering",
+    "by": "Ales Nesetril",
+    "link": "https://unsplash.com/photos/gray-and-black-laptop-computer-on-surface-Im7lZjxeLhg"
+  },
+  {
+    "slug": "debugging-firmware",
+    "colour": "pink",
+    "accent": "OpenOCD and GDB",
+    "by": "ThisisEngineering",
+    "link": "https://unsplash.com/photos/person-holding-green-and-silver-hand-tool-RfYU06eTL0s"
+  },
+  {
+    "slug": "advanced-firmware-reverse-engineering",
+    "colour": "pink",
+    "accent": "reverse engineering",
+    "by": "Agence Olloweb",
+    "link": "https://unsplash.com/photos/a-close-up-of-a-lens-with-a-blurry-background-9wYdW55NbnY"
+  },
+  {
+    "slug": "microcontroller-security",
+    "colour": "lime",
+    "accent": "their protections",
+    "by": "Bermix Studio",
+    "link": "https://unsplash.com/photos/a-close-up-of-a-computer-chip-on-a-printed-circuit-board-tTurhPw9bwQ"
+  },
+  {
+    "slug": "embedded-security",
+    "colour": "lime",
+    "accent": "defend themselves",
+    "by": "Jennifer Bourn",
+    "link": "https://wordpress.org/photos/photo/57861f322d/"
+  },
+  {
+    "slug": "wireless-basics",
+    "colour": "green",
+    "accent": "basics",
+    "by": "Stephen Phillips - Hostreviews.co.uk",
+    "link": "https://unsplash.com/photos/white-modem-outer-is-turned-on-LR_wX_klOPM"
+  },
+  {
+    "slug": "bluetooth-low-energy",
+    "colour": "green",
+    "accent": "in depth",
+    "by": "Barnaby Woodrow",
+    "link": "https://unsplash.com/photos/close-up-of-a-person-wearing-a-smartwatch-CbZhp2P_-lI"
+  },
+  {
+    "slug": "smart-home-radios",
+    "colour": "green",
+    "accent": "secure links",
+    "by": "Michael Soledad",
+    "link": "https://unsplash.com/photos/a-speaker-sitting-on-top-of-a-wooden-table-eqKBsh9qgrQ"
+  },
+  {
+    "slug": "rfid-and-access-control",
+    "colour": "green",
+    "accent": "access control",
+    "by": "Sharankrishna VP",
+    "link": "https://wordpress.org/photos/photo/604654db5e/"
+  },
+  {
+    "slug": "usb-ethernet-and-can",
+    "colour": "green",
+    "accent": "CAN",
+    "by": "Sandisk",
+    "link": "https://unsplash.com/photos/two-hands-holding-a-sandisk-usb-flash-drive-_waiLulg3M8"
+  },
+  {
+    "slug": "physical-access-and-supply-chain",
+    "colour": "lime",
+    "accent": "the supply chain",
+    "by": "Samsung Memory",
+    "link": "https://unsplash.com/photos/a-person-is-working-on-a-piece-of-electronics-fxKvHGDICcQ"
+  },
+  {
+    "slug": "device-ecosystems",
+    "colour": "lime",
+    "accent": "ecosystems",
+    "by": "Lianhao Qu",
+    "link": "https://unsplash.com/photos/assorted-color-security-cameras-LfaN1gswV5c"
+  },
+  {
+    "slug": "assessing-a-device",
+    "colour": "lime",
+    "accent": "end to end",
+    "by": "Gabriel Cox",
+    "link": "https://unsplash.com/photos/an-open-notebook-with-a-pen-on-a-wooden-desk-6e7F96dBlAA"
+  }
+]

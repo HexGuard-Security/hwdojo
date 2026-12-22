@@ -157,3 +157,37 @@ test.describe('signed-in roadmap', () => {
     await expect(resume(page)).toHaveAttribute('href', '/paths/wired-interfaces/uart-consoles');
   });
 });
+
+test('every published path has its own cover, and its whole cover opens the path', async ({ page }) => {
+  await page.goto('/paths');
+  // Fixture paths have no cover, as a new path won't: they show their board or icon instead.
+  await expect(page.locator('[data-roadmap-path="fixture-firmware"] .device')).toBeVisible();
+  const cards = page.locator('[data-roadmap-path]:not([data-roadmap-path^="fixture-"])');
+  const sources = await cards.evaluateAll((items) => items.map((item) => item.querySelector('img.cover')?.getAttribute('src')));
+  expect(sources.length).toBeGreaterThan(0);
+  expect(sources).not.toContain(undefined);
+  expect(new Set(sources).size).toBe(sources.length);
+  for (const card of await cards.all()) {
+    await card.scrollIntoViewIfNeeded();
+    await expect.poll(() => card.locator('img.cover').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  }
+  await expect(page.getByRole('link', { name: 'Getting started', exact: true })).toHaveAttribute('href', '/paths/getting-started');
+  await start(page).locator('header').click({ position: { x: 200, y: 120 } });
+  await expect(page).toHaveURL('/paths/getting-started');
+});
+
+for (const width of [320, 390, 768, 1024, 1440]) {
+  test(`path cover text stays inside its cover at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/paths');
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('header.covered').first()).toBeVisible();
+    const spills = await page.locator('header.covered').evaluateAll((items) => items.filter((item) => {
+      const cover = item.getBoundingClientRect(), title = item.querySelector('h2')!, box = title.getBoundingClientRect();
+      return box.top < item.querySelector('.number')!.getBoundingClientRect().bottom || title.scrollWidth > title.clientWidth + 1
+        || item.querySelector('.stats')!.getBoundingClientRect().bottom > cover.bottom;
+    }).map((item) => item.closest<HTMLElement>('[data-roadmap-path]')!.dataset.roadmapPath));
+    expect(spills).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}

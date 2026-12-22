@@ -1,0 +1,21 @@
+---
+import { t } from '@hwdojo/shared';
+
+interface Props {
+  covers: ({ by: string; link: string } | undefined)[];
+}
+const credits = [...new Map(Astro.props.covers.flatMap((cover) => cover ? [[cover.link, cover.by] as const] : []))];
+---
+
+{credits.length > 0 && (
+  <details>
+    <summary>{t('covers.photos')}</summary>
+    <p>{credits.map(([link, by], index) => <>{index > 0 && ', '}<a href={link} rel="external">{by}</a></>)}</p>
+  </details>
+)}
+
+<style>
+  details { margin-top: 1.5rem; color: var(--muted); font-size: var(--text-s); }
+  summary { width: fit-content; padding-block: 0.5rem; cursor: pointer; }
+  a { color: inherit; }
+</style>

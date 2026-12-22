@@ -1,0 +1,12 @@
+/* Shared by the magazine-style covers on the Labs and Paths pages. */
+/* The magazine's headline face (Barlow Condensed ExtraBold), cut down to Latin. */
+@font-face {
+  font-family: 'Barlow Condensed';
+  src: url('/fonts/barlow-condensed.woff2') format('woff2');
+  font-weight: 800;
+  font-display: swap;
+}
+[data-colour='lime'] { --colour: #dcff24; }
+[data-colour='cyan'] { --colour: #39e0fb; }
+[data-colour='pink'] { --colour: #ff559b; }
+[data-colour='green'] { --colour: #45efb0; }
