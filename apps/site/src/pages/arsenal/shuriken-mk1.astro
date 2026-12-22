@@ -5,6 +5,7 @@ import ShurikenShowcase from '../../components/ShurikenShowcase.astro';
 import ShurikenScreens from '../../components/ShurikenScreens.astro';
 import Icon from '../../components/Icon.astro';
 import { ARSENAL_URL, SHURIKEN_FEATURES, SHURIKEN_STEPS } from '../../lib/arsenal.ts';
+import { splitTitle } from '../../lib/covers.ts';
 
 const done = SHURIKEN_STEPS.filter((s) => s.done).length;
 const modules = [
@@ -18,6 +19,12 @@ const sections = [
   ['arch-h', t('shuriken.architecture')],
   ['progress', t('shuriken.progress')],
 ];
+const heading = {
+  specs: splitTitle(t('shuriken.specs')),
+  architecture: splitTitle(t('shuriken.architecture')),
+  progress: splitTitle(t('shuriken.progress')),
+  responsible: splitTitle(t('shuriken.responsible')),
+};
 ---
 <AppLayout
   title={`${t('shuriken.title')} · hwdojo`}
@@ -25,19 +32,19 @@ const sections = [
   crumbs={[{ label: t('arsenal.title'), href: ARSENAL_URL }, { label: t('shuriken.title') }]}
 >
   <ShurikenShowcase detail />
-  <nav aria-label={t('shuriken.jump')}>
+  <nav data-colour="lime" aria-label={t('shuriken.jump')}>
     {sections.map(([id, text]) => <a href={`#${id}`}>{text}<Icon name="chevron" size={15} /></a>)}
   </nav>
-  <div class="sections">
+  <div class="sections" data-colour="lime">
     <ShurikenScreens />
 
     <section aria-labelledby="features-h">
-      <h2 id="features-h">{t('shuriken.specs')}</h2>
+      <h2 id="features-h" class="mag-heading">{heading.specs[0]}<span>{heading.specs[1]}</span></h2>
       <p>{t('shuriken.plan')}</p>
       <div class="specs">
         {(['wireless', 'hardware'] as const).map((group) => (
           <div class="spec">
-            <h3>
+            <h3 class="mag-heading">
               <Icon name={group === 'wireless' ? 'campaigns' : 'labs'} size={21} />
               {t(`shuriken.${group}`)}
             </h3>
@@ -58,7 +65,7 @@ const sections = [
     </section>
 
     <section aria-labelledby="arch-h">
-      <h2 id="arch-h">{t('shuriken.architecture')}</h2>
+      <h2 id="arch-h" class="mag-heading">{heading.architecture[0]}<span>{heading.architecture[1]}</span></h2>
       <p>{t('shuriken.architectureText')}</p>
       <figure class="diagram">
         <div class="hub">
@@ -83,7 +90,7 @@ const sections = [
 
     <section id="progress" aria-labelledby="progress-h">
       <div>
-        <h2 id="progress-h">{t('shuriken.progress')}</h2>
+        <h2 id="progress-h" class="mag-heading">{heading.progress[0]}<span>{heading.progress[1]}</span></h2>
         <p>{t('shuriken.progressLede')}</p>
         <div class="meter">
           <span id="milestones">{t('shuriken.totalSteps', { done, total: SHURIKEN_STEPS.length })}</span>
@@ -106,7 +113,7 @@ const sections = [
     </section>
 
     <section class="notice" aria-labelledby="resp-h">
-      <h2 id="resp-h">{t('shuriken.responsible')}</h2>
+      <h2 id="resp-h" class="mag-heading">{heading.responsible[0]}<span>{heading.responsible[1]}</span></h2>
       <p>{t('shuriken.responsibleText')}</p>
     </section>
   </div>
@@ -117,7 +124,7 @@ const sections = [
 </AppLayout>
 
 <style>
-  .sections { display: grid; min-width: 0; gap: clamp(2.15rem,4vw,3.5rem); padding-top: .35rem; }
+  .sections { display: grid; min-width: 0; gap: clamp(3rem,6vw,5rem); padding-top: .35rem; }
   nav, .foot {
     display: flex;
     align-items: center;
@@ -128,10 +135,9 @@ const sections = [
     font-size: var(--text-s);
   }
   nav {
-    margin-top: -.45rem;
     justify-content: flex-start;
-    border-bottom: 1px solid var(--line);
-    padding-bottom: .55rem;
+    border-block: 1px solid var(--line);
+    padding-block: .35rem;
   }
   nav a, .foot a {
     display: inline-flex;
@@ -142,19 +148,16 @@ const sections = [
     text-decoration: none;
     font-weight: 600;
   }
-  nav a:hover, .foot a:hover, nav :global(svg) { color: var(--accent); }
+  nav a { font: 800 1.25rem/1 var(--font-display); text-transform: uppercase; }
+  nav a:hover, nav :global(svg) { color: var(--colour); }
+  .foot a:hover { color: var(--accent); }
   .foot a :global(svg) { transform: rotate(180deg); }
-  h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); line-height: 1.15; }
-  h2 + p, .diagram + p { margin-top: .55rem; color: #c5bfb7; max-width: 85ch; }
-  .specs { display: grid; gap: 1.25rem; margin-top: 1.4rem; }
-  .spec, .steps, .notice, .diagram {
-    border: 1px solid var(--line);
-    border-radius: var(--radius-l);
-    background: var(--surface);
-  }
-  .spec { padding: .3rem clamp(1.1rem,2vw,1.65rem) .5rem; }
-  h3 { display: flex; gap: .75rem; padding-block: 1rem; align-items: center; font-size: 1.35rem; }
-  h3 :global(svg) { color: var(--accent); }
+  h2 { font-size: clamp(2.25rem,4vw,3.25rem); }
+  h2 + p, .diagram + p { margin-top: .5rem; color: #d3cec6; max-width: 70ch; }
+  .specs { display: grid; gap: 2rem clamp(2rem,4vw,3.5rem); margin-top: 1.6rem; }
+  .spec { border-top: 4px solid var(--colour); }
+  h3 { display: flex; gap: .75rem; padding-block: 1rem; align-items: center; }
+  h3 :global(svg) { color: var(--colour); }
   dl, dd, ol, ul { margin: 0; padding: 0; list-style: none; }
   dl > div {
     display: grid;
@@ -164,21 +167,19 @@ const sections = [
     padding-block: .875rem;
     border-top: 1px solid var(--line);
   }
-  dt { font-weight: 600; }
+  dt { color: #fff; font-weight: 700; }
   small { display: block; margin-top: .16rem; color: #b5b0a9; font-size: var(--text-s); }
   .diagram {
     --space: clamp(1.1rem,3vw,2.4rem);
     display: grid;
     gap: var(--space);
-    margin: 1.4rem 0 1rem;
-    padding: var(--space);
+    margin: 1.6rem 0 1rem;
     align-items: center;
-    background: radial-gradient(#ffffff14 1px, transparent 1px) center / 15px 15px, #141515;
   }
   .hub, .devices li, .radio {
-    border: 1px solid #4e4942;
+    border: 1px solid var(--line);
     border-radius: var(--radius-m);
-    background: #1b1b1b;
+    background: #000;
     padding: 1rem;
   }
   .hub {
@@ -187,51 +188,40 @@ const sections = [
     display: grid;
     justify-items: center;
     gap: .4rem;
-    border-color: #a38753;
-    color: #f3cd83;
-    font: 550 var(--text-s) var(--font-mono);
+    border-color: var(--colour);
+    background: var(--colour);
+    color: #000;
+    font-size: var(--text-s);
+    font-weight: 600;
     padding: 1.5rem;
-    background: linear-gradient(145deg, #2e281e, #141311);
   }
-  .hub strong { font-size: 1.27rem; }
+  .hub strong { font: 800 2.25rem/1 var(--font-display); }
   .hub::after {
     content: '';
     position: absolute;
     width: 1px;
     height: var(--space);
-    background: #a38753;
+    background: var(--colour);
     top: 100%;
     left: 50%;
   }
   .branches { display: grid; gap: .8rem; }
   .devices, .radio ul { display: grid; gap: .8rem; font-size: var(--text-s); }
-  .bus { font: 600 .79rem var(--font-mono); letter-spacing: .06em; color: var(--accent); }
+  .bus { font: 800 1.25rem/1 var(--font-display); color: var(--colour); }
   .devices li, .radio p { display: grid; gap: .35rem; }
   .radio ul { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65rem; margin-top: 1rem; }
-  .radio li { padding: .6rem .2rem; text-align: center; background: #0e0e0f; border-radius: .3rem; font: 500 .84rem var(--font-mono); }
+  .radio li { padding: .6rem .2rem; text-align: center; background: #1a1a1a; border-radius: var(--radius-s); font: 500 .84rem var(--font-mono); }
   #progress { display: grid; gap: 1.5rem 3rem; align-items: start; }
-  .meter { display: grid; gap: .6rem; max-width: 26rem; margin-top: 1.2rem; font-size: var(--text-s); }
-  progress { width: 100%; height: .5rem; border: 0; background: #383634; border-radius: .2rem; overflow: hidden; }
+  .meter { display: grid; gap: .75rem; max-width: 26rem; margin-top: 1.5rem; font: 800 1.75rem/1 var(--font-display); text-transform: uppercase; }
+  progress { width: 100%; height: .5rem; border: 0; background: #383634; overflow: hidden; }
   progress::-webkit-progress-bar { background: #383634; }
-  progress::-webkit-progress-value { background: var(--accent); }
-  progress::-moz-progress-bar { background: var(--accent); }
-  .steps li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .85rem; padding: .75rem 1rem; }
-  .steps li + li { border-top: 1px solid var(--line); }
-  .tick {
-    display: grid;
-    place-items: center;
-    width: 1.65rem;
-    height: 1.65rem;
-    border: 1px solid #514f4b;
-    border-radius: 50%;
-    font: 500 .72rem var(--font-mono);
-    color: #c4c0b9;
-  }
-  .done .tick { border-color: #29603b; background: #17291d; color: var(--ok); }
-  .done small { color: var(--ok); }
-  .notice { padding: 1.35rem; border-left: 3px solid var(--accent); }
-  .notice h2 { font-size: 1.3rem; }
-  .notice p { max-width: none; }
+  progress::-webkit-progress-value { background: var(--colour); }
+  progress::-moz-progress-bar { background: var(--colour); }
+  .steps li { display: grid; grid-template-columns: 2rem 1fr auto; align-items: center; gap: .85rem; padding-block: .75rem; border-top: 1px solid var(--line); }
+  .steps small { margin: 0; }
+  .tick { display: grid; font: 800 1.5rem/1 var(--font-display); color: #c4c0b9; }
+  .done :is(.tick,small) { color: var(--ok); }
+  .notice { padding-left: clamp(1.1rem,2.5vw,2rem); border-left: 4px solid var(--colour); }
   @media (min-width: 37rem) {
     .devices { grid-template-columns: repeat(3,minmax(0,1fr)); }
     .devices li { align-content: start; }
@@ -246,10 +236,10 @@ const sections = [
     #progress { grid-template-columns: 1fr 1.5fr; }
   }
   @media (max-width: 46rem) {
-    nav { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .4rem .7rem; }
-    nav a { justify-content: space-between; padding: .3rem; gap: .2rem; }
+    nav { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0 1.25rem; }
+    nav a { justify-content: space-between; gap: .2rem; }
     dl > div { grid-template-columns: minmax(0,1fr); gap: .3rem; }
-    .steps li { padding: .75rem; gap: .65rem; font-size: .925rem; }
+    .steps li { gap: .65rem; font-size: .925rem; }
     .devices li { grid-template-columns: 4rem 1fr; align-items: center; }
   }
   @media (min-width: 37rem) and (max-width: 46rem) {
