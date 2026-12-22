@@ -13,8 +13,8 @@ export async function askOnce(): Promise<void> {
   } catch {
     // No storage: ask the server every time instead.
   }
-  // Not over a workspace (the Bench), the admin, or pages that are about signing in or out of email.
-  if (/^\/(sign-in|admin|unsubscribe)(\/|$)/.test(location.pathname) || /\/bench\/?$/.test(location.pathname)) return;
+  // Account already has the subscription switch. Never cover those controls with a second prompt.
+  if (/^\/(account|sign-in|admin|unsubscribe)(\/|$)/.test(location.pathname) || /\/bench\/?$/.test(location.pathname)) return;
   const res = await fetch('/api/account/marketing', { credentials: 'same-origin' }).catch(() => null);
   if (!res?.ok) return;
   const status = (await res.json()) as { asked: boolean };

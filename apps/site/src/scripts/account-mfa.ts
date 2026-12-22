@@ -43,6 +43,9 @@ const codeError = (code: string) => (code === 'LOCKED' ? t('account.mfa.locked')
 export async function start(email: string): Promise<void> {
   const section = $<HTMLElement>('[data-mfa]');
   if (!section) return;
+  window.addEventListener('account-identity', (event) => {
+    email = (event as CustomEvent<{ email?: string }>).detail.email ?? email;
+  });
   const off = $<HTMLElement>('[data-mfa-off]');
   const setupPanel = $<HTMLElement>('[data-mfa-setup-panel]');
   const codesPanel = $<HTMLElement>('[data-mfa-codes-panel]');
@@ -54,7 +57,7 @@ export async function start(email: string): Promise<void> {
   };
   const refresh = async () => {
     const res = await fetch('/api/account/mfa', { credentials: 'same-origin' }).catch(() => null);
-    if (!res?.ok) return;
+    if (!res?.ok) return say(t('account.settingsFailed'));
     const status = (await res.json()) as Status;
     if (status.on) {
       const summary = $<HTMLElement>('[data-mfa-summary]');

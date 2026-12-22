@@ -32,7 +32,7 @@ test('asked once after the first sign-in, never pre-ticked; Account settings cha
   await expect(toggle).not.toBeChecked();
   await expect(toggle).toBeEnabled();
   await toggle.check();
-  await expect(page.locator('[data-settings-status]')).toHaveText('You’ll get product news and new Labs.');
+  await expect(page.locator('[data-notifications-status]')).toHaveText('You’ll get product news and new Labs.');
 
   const data = (await downloadExport(page)) as unknown as { marketing: { subscribed: boolean; history: { granted: boolean; method: string; wording: string }[] } };
   expect(data.marketing.subscribed).toBe(true);
