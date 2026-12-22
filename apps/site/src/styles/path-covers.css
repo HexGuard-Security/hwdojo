@@ -1,0 +1,9 @@
+/* PageCover on /paths and on a Path's page, where the words are longer than on other covers. */
+#main-content .page-cover h1 { display: block; }
+/* On phones the photo keeps to the top, the words start where it fades and its credit goes to the bottom. */
+@media (max-width: 47.99rem) {
+  #main-content .page-cover:has(> img) .words { padding: 5rem 1.125rem 3rem; }
+  #main-content .page-cover > img { height: 19rem; }
+  #main-content .page-cover::before { background: linear-gradient(#0006, #0000 5rem, #000b 11rem, #000 19rem); }
+  #main-content .page-cover .credit { top: auto; bottom: .5rem; }
+}

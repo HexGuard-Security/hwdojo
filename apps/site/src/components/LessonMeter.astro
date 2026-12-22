@@ -12,8 +12,8 @@ const placeholders = { volts: '{volts}', ohms: '{ohms}', total: '{total}' };
 
 <section id="lesson-meter" data-lesson-meter aria-labelledby="lesson-meter-heading">
   <div class="copy">
-    <span class="hg-label">{t('lessonMeter.tag')}</span>
-    <h2 id="lesson-meter-heading">{t('lessonMeter.title')}</h2>
+    <span class="mag-tag small">{t('lessonMeter.tag')}</span>
+    <h2 class="mag-heading" id="lesson-meter-heading">{t('lessonMeter.title')}</h2>
     <p>{t('lessonMeter.intro')}</p>
   </div>
 
@@ -134,8 +134,8 @@ const placeholders = { volts: '{volts}', ohms: '{ohms}', total: '{total}' };
     background: var(--surface);
   }
   .copy { padding: var(--gutter); }
-  .hg-label { color: var(--accent); letter-spacing: .12em; }
-  h2 { margin: .25rem 0 .5rem; font-size: clamp(1.375rem, 5cqi, 1.75rem); line-height: 1.16; }
+  .mag-tag { display: block; }
+  h2 { margin: .75rem 0 .5rem; }
   p { font-size: var(--text-s); }
   .copy p, .rule { color: #cec9c0; }
   .mat {
@@ -162,7 +162,7 @@ const placeholders = { volts: '{volts}', ohms: '{ohms}', total: '{total}' };
     margin-inline-start: auto;
     padding: 0;
     border: 0;
-    color: var(--accent);
+    color: var(--colour);
     background: none;
   }
   .readout button:hover { text-decoration: underline; }
@@ -182,9 +182,9 @@ const placeholders = { volts: '{volts}', ohms: '{ohms}', total: '{total}' };
     font: 500 var(--text-xs) var(--font-mono);
   }
   input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-  label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
-  label:hover, .switches button:hover { border-color: var(--accent); }
-  label:has(:checked) { border-color: var(--accent); color: var(--accent); background: var(--tint); box-shadow: inset 0 -2px var(--accent); }
+  label:has(:focus-visible) { outline: 3px solid var(--colour); outline-offset: 2px; }
+  label:hover, .switches button:hover { border-color: var(--colour); }
+  label:has(:checked) { border-color: var(--colour); color: var(--colour); background: var(--tint); box-shadow: inset 0 -2px var(--colour); }
   .rule { padding: 1rem var(--gutter); }
   .predict { border-top: 1px solid var(--line); padding: var(--gutter); }
   .predict .switches { margin-top: .625rem; }

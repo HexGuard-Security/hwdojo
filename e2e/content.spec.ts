@@ -72,3 +72,18 @@ test.describe('Lesson page', () => {
     expect(response?.status()).toBe(404);
   });
 });
+
+for (const width of [320, 768, 1440]) {
+  test(`Path and Lesson covers keep their words inside at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ['/paths', '/paths/getting-started', '/paths/fixture-firmware', '/paths/getting-started/measuring-with-a-multimeter']) {
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      const title = page.getByRole('heading', { level: 1 });
+      expect(await title.evaluate((h1) => h1.scrollWidth - h1.clientWidth), path).toBeLessThanOrEqual(1);
+      const tag = (await page.locator('main .mag-tag').first().boundingBox())!;
+      expect((await title.boundingBox())!.y, path).toBeGreaterThanOrEqual(tag.y + tag.height);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width);
+    }
+  });
+}
