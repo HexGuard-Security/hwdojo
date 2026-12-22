@@ -23,17 +23,88 @@ test.describe('the scope capture hero', () => {
     for (const text of ['Channel 1', 'TX, 3.3 V', 'UART 8N1', '115 200 baud']) await expect(page.getByText(text, { exact: true })).toBeVisible();
   });
 
-  test('comes before the headline and actions, followed by How it works, the Paths and the Bench', async ({ page }) => {
+  test('comes before the headline and actions, followed by featured Labs, How it works, the Paths and the Bench', async ({ page }) => {
     await page.goto('/');
     const captureBox = await page.getByRole('img', { name: /serial capture/ }).boundingBox();
     const h1Box = await page.getByRole('heading', { level: 1 }).boundingBox();
     expect(captureBox!.y).toBeLessThan(h1Box!.y);
+    const featuredBox = await page.locator('[data-featured-labs]').boundingBox();
+    const howBox = await page.locator('#how-heading').boundingBox();
+    expect(featuredBox!.y).toBeGreaterThan(h1Box!.y);
+    expect(featuredBox!.y + featuredBox!.height).toBeLessThanOrEqual(howBox!.y);
     await expect(page.getByRole('link', { name: 'Try the First Lab' })).toHaveAttribute('href', '/labs/blink-serial');
     await expect(page.getByText('UART Console · Bench')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 2, name: 'How it works' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 3, name: /Practise/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'The Paths' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'On the Bench' })).toBeVisible();
+  });
+});
+
+test('featured Labs show three distinct previews with one keyboard stop per Lab', async ({ page }) => {
+  await page.goto('/');
+  const section = page.locator('[data-featured-labs]');
+  const cards = section.locator('a[data-featured-lab]');
+  await expect(section.locator('a[href="/labs"]')).toBeVisible();
+  await expect(cards).toHaveCount(3);
+  await expect(cards.first()).toHaveAttribute('href', '/labs/blink-serial');
+  const links = await cards.evaluateAll((items) => items.map((item) => item.getAttribute('href')));
+  expect(new Set(links).size).toBe(3);
+  await cards.first().focus();
+  for (const [i, access] of ['Free', 'Free', 'Pass'].entries()) {
+    const card = cards.nth(i);
+    if (i) await page.keyboard.press('Tab');
+    await expect(card).toBeFocused();
+    await expect(card).toHaveAttribute('href', /^\/labs\/[a-z0-9-]+$/);
+    await expect(card.getByRole('heading', { level: 3 })).toBeVisible();
+    await expect(card.getByText(access, { exact: true })).toBeVisible();
+    await expect(card.getByText(/\d+ min\b/)).toBeVisible();
+    const art = card.locator('[data-lab-art]');
+    await expect(art).toBeVisible();
+    // An SVG with a broken symbol reference can have a visible viewport but no drawing.
+    expect(await art.evaluate((root) => {
+      const svg = root instanceof SVGSVGElement ? root : root.querySelector('svg');
+      const box = svg?.getBBox();
+      return Boolean(root.closest('[inert]') && box && box.width > 0 && box.height > 0);
+    })).toBe(true);
+  }
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(links[2]!);
+  await expect(page.getByText(/needs a Pass/i)).toBeVisible();
+});
+
+test('the desktop and the tool shelf render their models without starting a Bench session', async ({ page }) => {
+  const benchRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/labs/')) benchRequests.push(request.url());
+  });
+  await page.goto('/');
+  const tools = page.locator('[aria-labelledby="bench-heading"] .model > use');
+  await expect(tools).toHaveCount(9);
+  const references = page.locator('use[href^="#tool-"], use[href^="#preview-"]');
+  const missing = await references.evaluateAll((nodes) => nodes.flatMap((node) => {
+    const { width, height } = (node as SVGUseElement).getBBox();
+    return width && height ? [] : [node.getAttribute('href')];
+  }));
+  expect(missing).toEqual([]);
+  expect(benchRequests).toEqual([]);
+});
+
+test.describe('featured Labs on a phone without JavaScript', () => {
+  test.use({ viewport: { width: 360, height: 800 }, javaScriptEnabled: false });
+
+  test('the previews fit the screen and open a free overview', async ({ page }) => {
+    await page.goto('/');
+    const cards = page.locator('a[data-featured-lab]');
+    await expect(cards).toHaveCount(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    const title = await cards.nth(1).getByRole('heading', { level: 3 }).textContent();
+    await cards.nth(1).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title!);
+    await expect(page.getByText('Free', { exact: true }).first()).toBeVisible();
+    await page.goBack();
+    await page.locator('[data-featured-labs] a[href="/labs"]').click();
+    await expect(page).toHaveURL('/labs');
   });
 });
 

@@ -4,13 +4,15 @@ import Instrument from './bench/Instrument.astro';
 
 interface Props {
   devices: string[];
+  home?: boolean;
 }
+const { home = false } = Astro.props;
 const devices = new Set(['arduino-uno', ...Astro.props.devices]);
 ---
 
 <!-- Define each device once, including its gradients. The art is inert. No Bench runtime is loaded. -->
-<div class="scene" aria-hidden="true" inert>
-  <svg viewBox="0 0 680 288" focusable="false">
+<div class:list={['scene', { home }]} aria-hidden="true" inert>
+  <svg viewBox={home ? '0 -54 680 376' : '0 0 680 288'} focusable="false">
     <defs>
       {Array.from(devices, (id) => (
         <symbol id={`preview-${id}`}>
@@ -58,9 +60,9 @@ const devices = new Set(['arduino-uno', ...Astro.props.devices]);
         <path d="M555 256l-4 14M291 198l2 11" stroke="#f53b35" stroke-width="7" />
       </g>
     </g>
-    <g class="resume-art device" transform="rotate(-7 365 144)">
+    {!home && <g class="resume-art device" transform="rotate(-7 365 144)">
       <use data-resume-board x="200" y="34" width="330" height="220" />
-    </g>
+    </g>}
   </svg>
 </div>
 
@@ -102,4 +104,12 @@ const devices = new Set(['arduino-uno', ...Astro.props.devices]);
     .scene { width: 43%; height: clamp(6rem, 27vw, 8.5rem); top: 0; background: radial-gradient(ellipse, #272a2c, transparent 70%); }
     .scene > svg { width: 108%; }
   }
+  .scene.home {
+    position: relative;
+    width: 100%;
+    height: auto;
+    background: none;
+    mask-image: none;
+  }
+  .scene.home > svg { width: 85%; }
 </style>
