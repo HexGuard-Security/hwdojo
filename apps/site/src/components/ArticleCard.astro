@@ -2,7 +2,7 @@
 import { t } from '@hwdojo/shared';
 import { formatDate } from '@hwdojo/shared/format';
 import type { ArticlePage } from '@hwdojo/content';
-import { articlePhoto, articleTopic, topicColour, topicName } from '../lib/article-library.ts';
+import { articleAccent, articlePhoto, articleTopic, topicColour, topicName } from '../lib/article-library.ts';
 import { splitTitle } from '../lib/covers.ts';
 import ArticleImage from './ArticleImage.astro';
 import ArticleSave from './ArticleSave.astro';
@@ -17,7 +17,7 @@ interface Props {
 }
 const { article, headingLevel: Heading = 'h2', featured = false, save = false } = Astro.props;
 const topic = articleTopic(article);
-const [start, end] = splitTitle(article.title);
+const [start, end] = splitTitle(article.title, articleAccent(article));
 ---
 <article class:list={['article-card', { featured }]} data-colour={topicColour[topic]} data-article-card={article.slug} data-topic={topic} data-minutes={article.readingMinutes} data-author={article.author}>
   <div class:list={['cover', { photo: articlePhoto(article) }]} aria-hidden="true">

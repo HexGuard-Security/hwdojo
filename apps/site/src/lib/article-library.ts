@@ -12,6 +12,8 @@ export function articleTopic(article: ArticlePage): Topic {
 export const topicColour: Record<Topic, string> = {
   bench: 'lime', instruments: 'cyan', firmware: 'pink', devices: 'green', reporting: 'cyan', general: 'lime',
 };
+/** The coloured ending of the headline, where half the words would break it badly. */
+export const articleAccent = (article: ArticlePage) => photos.find((p) => p.slug === article.slug)?.accent;
 export const topicName = (topic: Topic) => t(`articles.topic.${topic}`);
 
 // Only replace the original diagram. Changing or removing the cover in the CMS takes precedence.

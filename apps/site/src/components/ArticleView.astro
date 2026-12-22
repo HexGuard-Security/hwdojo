@@ -8,7 +8,7 @@ import ArticleSave from './ArticleSave.astro';
 import ArticleCard from './ArticleCard.astro';
 import Icon from './Icon.astro';
 import { listedArticles } from '../content.ts';
-import { articlePhoto, articleTopic, topicColour, topicName } from '../lib/article-library.ts';
+import { articleAccent, articlePhoto, articleTopic, topicColour, topicName } from '../lib/article-library.ts';
 import { splitTitle } from '../lib/covers.ts';
 import RetiredBanner from './RetiredBanner.astro';
 import StatusBadge from './StatusBadge.astro';
@@ -27,7 +27,7 @@ const { article, preview = false } = Astro.props;
 const photo = articlePhoto(article);
 const topic = articleTopic(article);
 const colour = topicColour[topic];
-const [start, end] = splitTitle(article.title);
+const [start, end] = splitTitle(article.title, articleAccent(article));
 const next = listedArticles().filter((item) => item.slug !== article.slug)
   .sort((a, b) => Number(articleTopic(b) === topic) - Number(articleTopic(a) === topic)).slice(0, 3);
 const techArticle = {

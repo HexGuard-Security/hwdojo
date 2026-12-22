@@ -5,7 +5,8 @@
     "source": "fb34bde89948",
     "alt": "The markings and indicator LEDs on a blue Arduino board.",
     "by": "Daniel Andrade",
-    "link": "https://unsplash.com/photos/blue-circuit-board-0IZC2kYhYIo"
+    "link": "https://unsplash.com/photos/blue-circuit-board-0IZC2kYhYIo",
+    "accent": "in an hour"
   },
   {
     "slug": "first-week-checklist",
@@ -37,7 +38,8 @@
     "source": "98e946f0791e",
     "alt": "Ethernet cables connected to a network switch.",
     "by": "Jonathan",
-    "link": "https://unsplash.com/photos/white-and-gray-cable-SwVkmowt7qA"
+    "link": "https://unsplash.com/photos/white-and-gray-cable-SwVkmowt7qA",
+    "accent": "send at switch-off?"
   },
   {
     "slug": "reading-usb-descriptors",
@@ -85,6 +87,7 @@
     "source": "cda3e77c069d",
     "alt": "Surface-mount components, copper traces and an integrated circuit on a blue board.",
     "by": "Anne Nygård",
-    "link": "https://unsplash.com/photos/a-close-up-of-a-circuit-board-6BCgNl-UY6A"
+    "link": "https://unsplash.com/photos/a-close-up-of-a-circuit-board-6BCgNl-UY6A",
+    "accent": "byte zero go?"
   }
 ]
