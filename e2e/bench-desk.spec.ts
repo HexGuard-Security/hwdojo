@@ -162,6 +162,22 @@ test('a compact laptop can expand the desk and open the meter controls from its 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1024);
 });
 
+test('Escape closes the account menu before cancelling a selected probe', async ({ page }) => {
+  await openBench(page, 'uart-console');
+  const probe = page.locator('[data-lead-handle="multimeter:COM"]');
+  const avatar = page.getByRole('banner').getByRole('button', { name: /^Account:/ });
+  await probe.press('Space');
+  await avatar.click();
+  await expect(avatar).toHaveAttribute('aria-expanded', 'true');
+  await expect(probe).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(avatar).toHaveAttribute('aria-expanded', 'false');
+  await expect(avatar).toBeFocused();
+  await expect(probe).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(probe).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('moving and minimizing the console preserves unsent input when the UART adapter reopens it', async ({ page }) => {
   await openBench(page, 'uart-console');
   const terminal = page.locator('[data-window="console"]');

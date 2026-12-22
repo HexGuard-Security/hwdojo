@@ -59,11 +59,13 @@ function attachMenu(slot: HTMLElement, user: SessionUser) {
   window.addEventListener('pagehide', close);
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !panel.hidden) {
+      // Close the menu before the Bench handles Escape for a selected probe or tool window.
       event.preventDefault();
+      event.stopPropagation();
       close();
       toggle.focus();
     }
-  });
+  }, { capture: true });
   slot.addEventListener('keydown', (event) => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     event.preventDefault();
