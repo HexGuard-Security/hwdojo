@@ -365,11 +365,11 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
     .filters:has(.state-filter:not([hidden])) :is(.switches,.search,.state-filter) { grid-column: 1 / -1; }
     .filters:has(.state-filter:not([hidden])) :is(.device,.duration) { grid-column: span 3; }
     .grid { grid-template-columns: minmax(0, 1fr); }
-    .grid li { min-height: 20rem; gap: 3.5rem; }
+    .grid li { min-height: 22rem; gap: 3.5rem; }
+    .grid li::before { background: linear-gradient(#000a, #0000 20%, #0000 26%, #000c 48%, #000 74%); }
     .cover { object-position: 50% 30%; }
     .intro :global(.page-cover) { min-height: 29rem; }
     [data-personal] :global(.page-cover > img) { opacity: 0.55; }
-    [data-personal] :global(.credit) { top: 2.75rem; }
     .filters { margin-bottom: 1rem; }
     .switches button { padding-inline: 0.375rem; }
   }

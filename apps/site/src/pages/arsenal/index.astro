@@ -28,7 +28,7 @@ const colour = (index: number) => COLOURS[index % COLOURS.length];
 const heading = { targets: splitTitle(t('arsenal.targets')), tools: splitTitle(t('arsenal.next')) };
 ---
 <AppLayout title={`${t('arsenal.title')} · hwdojo`} description={t('arsenal.description')} crumbs={[{ label: t('arsenal.title') }]}>
-  <PageCover title={t('arsenal.title')} line={t('arsenal.lede')} photo={pagePhoto('arsenal')} size="slim" focus="50% 25%">
+  <PageCover title={t('arsenal.title')} line={t('arsenal.lede')} photo={pagePhoto('arsenal')} size="slim" focus="50% 0%">
     <nav aria-label={t('arsenal.jump')}>
       <a href="#targets"><Icon name="labs" />{t('arsenal.targets')}</a>
       <a href="#tools"><Icon name="practise" />{t('arsenal.toolsTag')}</a>

@@ -64,21 +64,26 @@ const [start, end] = splitTitle(title, accent);
   }
   .words { margin-top: auto; display: grid; justify-items: start; gap: .875rem; width: 100%; min-width: 0; padding: 0 clamp(1.125rem, 3vw, 2.5rem) clamp(1.5rem, 3vw, 2.25rem); }
   .page-cover:not(:has(> .mag-tag)) .words { padding-top: 3.25rem; }
-  h1 { max-width: 18ch; }
+  .page-cover h1 { display: block; max-width: 18ch; }
   .slim h1 { max-width: 24ch; font-size: clamp(2.75rem, 5.2vw, 4.25rem); }
   .line { max-width: 52ch; color: #f1eee8; font-size: clamp(1.0625rem, 1.4vw, 1.25rem); text-wrap: pretty; }
   /* On wide screens the photo keeps to the right, clear of the words. */
   @media (min-width: 48rem) {
     img { left: 34%; width: 66%; }
+    .page-cover:has(> img) .words { width: 64%; }
     .page-cover::before { background: linear-gradient(90deg, #000 34%, #000b 48%, #0000 74%), linear-gradient(#0000 55%, #000b); }
+  }
+  @media (min-width: 48rem) and (max-width: 74.99rem) {
+    .page-cover::before { background: linear-gradient(90deg, #000 40%, #000c 62%, #0000 92%), linear-gradient(#0000 55%, #000b); }
   }
   .credit { position: absolute; right: .75rem; top: .625rem; padding: .25rem .375rem; background: #000a; color: #d6d1c8; font-size: var(--text-xs); text-decoration: none; }
   .credit:hover { text-decoration: underline; }
   /* On phones the photo keeps to the top, the words start where it fades, and its credit goes to the bottom. */
   @media (max-width: 47.99rem) {
     .page-cover:has(> img) .words { padding: 5rem 1.125rem 3rem; }
+    .page-cover:has(> img):not(:has(> .mag-tag)) .words { padding-top: 9.5rem; }
     img { height: 19rem; }
-    .page-cover::before { background: linear-gradient(#0006, #0000 5rem, #000b 11rem, #000 19rem); }
+    .page-cover::before { background: linear-gradient(#0006, #0000 5rem, #000c 10.5rem, #000 18rem); }
     .credit { top: auto; bottom: .5rem; }
   }
 </style>
