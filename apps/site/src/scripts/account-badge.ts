@@ -1,10 +1,94 @@
-import { fill, initials, sessionState } from './session.ts';
+import { fill, initials, lookupSession, sessionState, type SessionUser } from './session.ts';
 
-/**
- * Personal state is layered on the client over the same static page (ADR 0005). Only a real
- * answer replaces the placeholder: signed in → the avatar; signed out → Sign In. Unknown (after
- * one retry) leaves the placeholder, never a wrong Sign In.
- */
+/** A disclosure with native links, not a composite control. Tab follows normal document order. */
+function attachMenu(slot: HTMLElement, user: SessionUser) {
+  slot.replaceChildren(slot.querySelector('template')!.content);
+  const toggle = slot.querySelector<HTMLButtonElement>('.avatar')!;
+  const panel = slot.querySelector<HTMLElement>('[data-account-menu]')!;
+  const sheet = panel.querySelector<HTMLElement>('.sheet')!;
+  const actions = [...sheet.querySelectorAll<HTMLElement>('a, button')];
+  const signOut = sheet.querySelector<HTMLButtonElement>('[data-menu-sign-out]')!;
+  const failure = sheet.querySelector<HTMLElement>('[role="alert"]')!;
+  const identity = { name: user.name, email: user.email };
+
+  function update({ name, email }: Partial<typeof identity>) {
+    identity.name = name ?? identity.name;
+    identity.email = email ?? identity.email;
+    const label = identity.name || identity.email;
+    const monogram = initials(label);
+    const accessibleName = label.toUpperCase() === monogram ? label : `${label} · ${monogram}`;
+    toggle.setAttribute('aria-label', fill(slot.dataset.label ?? '{name}', { name: accessibleName }));
+    toggle.querySelector('.initials')!.textContent = sheet.querySelector('.initials')!.textContent = monogram;
+    for (const [selector, value] of [['[data-menu-name]', identity.name], ['[data-menu-email]', identity.email]] as const) {
+      const field = sheet.querySelector<HTMLElement>(selector)!;
+      field.textContent = value;
+      field.title = value;
+    }
+  }
+  update(identity);
+  window.addEventListener('account-identity', (event) => update((event as CustomEvent<Partial<typeof identity>>).detail));
+
+  function close() {
+    toggle.setAttribute('aria-expanded', 'false');
+    panel.hidden = true;
+    // Keep the target of aria-controls, but leave personal details and duplicate links out of the page.
+    sheet.remove();
+  }
+  function open() {
+    if (!panel.hidden) return;
+    panel.append(sheet);
+    for (const a of sheet.querySelectorAll('a')) {
+      if (a.pathname === location.pathname && a.hash === location.hash) a.setAttribute('aria-current', a.hash ? 'location' : 'page');
+      else a.removeAttribute('aria-current');
+    }
+    panel.hidden = false;
+    panel.scrollTop = 0;
+    toggle.setAttribute('aria-expanded', 'true');
+  }
+
+  close();
+  toggle.addEventListener('click', () => (panel.hidden ? open() : close()));
+  sheet.addEventListener('click', (event) => {
+    if ((event.target as Element).closest('a')) close();
+  });
+  const dismiss = (event: Event) => {
+    if (!panel.hidden && !slot.contains(event.target as Node)) close();
+  };
+  document.addEventListener('pointerdown', dismiss);
+  document.addEventListener('focusin', dismiss);
+  window.addEventListener('pagehide', close);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !panel.hidden) {
+      event.preventDefault();
+      close();
+      toggle.focus();
+    }
+  });
+  slot.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    open();
+    const focused = actions.indexOf(document.activeElement as HTMLElement);
+    const next = event.key === 'ArrowDown' ? focused + 1 : (focused < 0 ? 0 : focused) - 1;
+    actions[(next + actions.length) % actions.length]?.focus();
+  });
+  signOut.addEventListener('click', async () => {
+    signOut.disabled = true;
+    failure.hidden = true;
+    try {
+      const { authClient } = await import('./auth-client.ts');
+      const { error } = await authClient.signOut();
+      if (!error) return location.assign('/');
+    } catch {
+      // A failed client import or lost connection leaves the current session unconfirmed.
+    }
+    signOut.disabled = false;
+    failure.hidden = false;
+    if (!panel.hidden) failure.scrollIntoView({ block: 'nearest' });
+  });
+}
+
+// Unknown (after one retry) keeps the placeholder. Never guess that the Learner is signed out.
 const slots = document.querySelectorAll<HTMLElement>('[data-account-slot]');
 const tabs = document.querySelectorAll<HTMLAnchorElement>('[data-account-tab]');
 if (slots.length || tabs.length) {
@@ -12,20 +96,26 @@ if (slots.length || tabs.length) {
   if (state.kind === 'signed-in') void import('./consent-ask.ts').then((m) => m.askOnce());
   const here = location.pathname + location.search;
   for (const slot of slots) {
-    if (state.kind === 'unknown') continue;
-    const link = document.createElement('a');
-    if (state.kind === 'signed-in') {
-      link.href = '/account';
-      link.className = 'avatar';
-      link.textContent = initials(state.user.name);
-      link.setAttribute('aria-label', fill(slot.dataset.label ?? '{name}', { name: state.user.name }));
-    } else {
+    if (state.kind === 'signed-in') attachMenu(slot, state.user);
+    else if (state.kind !== 'unknown') {
+      const link = document.createElement('a');
       link.href = `/sign-in?next=${encodeURIComponent(here)}`;
       link.className = 'button';
       link.textContent = slot.dataset.signIn ?? 'Sign In';
+      slot.replaceChildren(link);
     }
-    slot.replaceChildren(link);
   }
-  // Signed out, the Account tab leads to sign-in and back to Account.
   if (state.kind === 'signed-out') for (const tab of tabs) tab.href = `/sign-in?next=${encodeURIComponent('/account')}`;
+
+  // A page restored from history may belong to a previous session.
+  window.addEventListener('pageshow', async (event) => {
+    if (!event.persisted) return;
+    const current = await lookupSession();
+    if (current.kind === 'unknown') return;
+    if (current.kind !== state.kind || (current.kind === 'signed-in' && state.kind === 'signed-in' && current.user.id !== state.user.id)) {
+      location.reload();
+    } else if (current.kind === 'signed-in') {
+      window.dispatchEvent(new CustomEvent('account-identity', { detail: current.user }));
+    }
+  });
 }

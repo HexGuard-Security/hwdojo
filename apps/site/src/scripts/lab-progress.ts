@@ -86,7 +86,7 @@ function setUp({ surface, labs, labels }: Config) {
     }
   }
 
-  function render(rows: LabProgressDto[]) {
+  function render(rows: LabProgressDto[], loaded = false) {
     // Match against the current page build. Only trusted static links and public titles go into the DOM.
     const items: Activity[] = [];
     for (const row of rows) {
@@ -106,15 +106,22 @@ function setUp({ surface, labs, labels }: Config) {
     }
     // A lapsed Pass never takes priority over an unfinished lab the learner can actually open.
     const featured = last ?? items.find((entry) => entry.state === 'in-progress') ?? items[0];
+    const completed = items.filter((entry) => entry.state === 'complete').length;
+    const total = t('labProgress.summary', { done: String(completed), total: String(labs.length) });
     if (surface === 'catalog') {
       catalog(items);
       get('[data-labs-hero]').toggleAttribute('data-personal', Boolean(featured));
       get('[data-resume]').hidden = !featured;
-    } else get('[data-account-lab]').hidden = !featured;
+    } else {
+      get('[data-account-lab]').hidden = !featured;
+      const meter = get<HTMLProgressElement>('[data-account-meter]');
+      meter.max = Math.max(1, labs.length);
+      meter.value = completed;
+      meter.hidden = !loaded;
+    }
+    get('[data-total]').textContent = loaded ? total : '';
     if (!featured) return;
     const { lab, accessible, next } = featured;
-    const completed = items.filter((entry) => entry.state === 'complete').length;
-    get('[data-total]').textContent = t('labProgress.summary', { done: String(completed), total: String(labs.length) });
     get('[data-resume-title]').textContent = lab.title;
     const link = get<HTMLAnchorElement>('[data-continue-lab]');
     link.href = !accessible ? lab.url : last ? resumeUrl(lab) : lab.benchUrl;
@@ -141,7 +148,7 @@ function setUp({ surface, labs, labels }: Config) {
     if (session.kind !== 'signed-in') return render([]);
     try {
       const result = await learningApi.labs();
-      if (id === request) render(result.items);
+      if (id === request) render(result.items, true);
     } catch (error) {
       if (id !== request) return;
       render([]);

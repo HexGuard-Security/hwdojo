@@ -1,6 +1,7 @@
 ---
 import { t } from '@hwdojo/shared';
 import { en } from '@hwdojo/shared/messages/en';
+import Icon from '../components/Icon.astro';
 import LabProgress from '../components/LabProgress.astro';
 import AppLayout from '../layouts/AppLayout.astro';
 import { content } from '../content.ts';
@@ -9,42 +10,77 @@ import { content } from '../content.ts';
 const paths = content.paths.filter((p) => p.status === 'published').map((p) => ({ slug: p.slug, title: p.title, url: p.url }));
 const firstPath = content.catalogue.flatMap((l) => l.paths)[0];
 const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWith('account.')));
+const sections = [
+  ['learning', 'overview', 'account.overview'],
+  ['profile', 'account', 'account.profile'],
+  ['notifications', 'campaigns', 'account.notifications'],
+  ['security', 'lock', 'account.menu.security'],
+  ['privacy', 'settings', 'account.privacy'],
+] as const;
 ---
 
 <AppLayout title={`${t('account.title')} · hwdojo`} crumbs={[{ label: t('account.title') }]} noindex>
-  <Fragment slot="header">
-    <h1 class="large-title">{t('account.title')}</h1>
-    <section class="identity" aria-labelledby="who" data-account>
-      <span class="avatar" aria-hidden="true" data-avatar></span>
-      <div>
-        <h2 id="who" class="visually-hidden">{t('account.signedInAs')}</h2>
-        <p class="name"><strong data-name><span class="ph" aria-hidden="true"></span></strong></p>
-        <p class="muted" data-email><span class="ph wide" aria-hidden="true"></span></p>
-      </div>
-    </section>
-    <p class="card done" role="status" data-purchased hidden>✓ {t('pass.purchased')}</p>
-  </Fragment>
+  <header class="identity" data-account>
+    <svg class="traces" viewBox="0 0 440 152" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5">
+      {Array.from({ length: 6 }, (_, index) => (
+        <g transform={`translate(${index * 28} 0)`}>
+          <path d="M35 166v-33l76-76h39l53-53v-22M105 170l84-84h38l26-26" />
+          <circle cx="253" cy="60" r="4" />
+          <circle cx="111" cy="57" r="3" fill="currentColor" />
+        </g>
+      ))}
+    </svg>
+    <span class="monogram" aria-hidden="true" data-avatar></span>
+    <div class="person">
+      <h1 class="hg-label">{t('account.title')}</h1>
+      <p class="name" data-name><span class="ph" aria-hidden="true"></span></p>
+      <p class="email muted" data-email><span class="ph wide" aria-hidden="true"></span></p>
+    </div>
+    <a class="button edit" href="#profile"><Icon name="account" />{t('account.edit')}</a>
+  </header>
 
-  <div class="columns">
-    <div class="column">
-      <section class="card learning" aria-labelledby="learning-h" data-account aria-busy="true" data-learning>
-        <h2 id="learning-h">{t('account.learning')}</h2>
-        <p data-learning-line><span class="ph wide" aria-hidden="true"></span></p>
-        <div data-learning-action><span class="ph button-ph" aria-hidden="true"></span></div>
-        <div data-account-lab hidden>
-          <a href="/labs" class="muted" data-total></a>
-          <strong data-resume-title></strong>
-          <div><a class="button" data-continue-lab><span></span></a></div>
-        </div>
-        <LabProgress surface="account" />
-      </section>
-      <section class="card pass" aria-labelledby="pass-heading" data-account>
-        <h2 id="pass-heading">{t('pass.title')}</h2>
-        <p data-pass-summary><span class="ph wide" aria-hidden="true"></span></p>
-        <div><a class="button" href="/pricing" data-pass-options>{t('pass.seeOptions')}</a></div>
-        <h3 class="muted label">{t('pass.history')}</h3>
-        <ul data-pass-history></ul>
-      </section>
+  <p class="done card" role="status" data-purchased hidden>✓ {t('pass.purchased')}</p>
+  <p class="card" role="status" data-session-failed hidden>{t('account.sessionFailed')}</p>
+
+  <div class="workspace">
+    <nav class="sections" aria-label={t('account.sections')} data-sections>
+      {sections.map(([id, icon, label]) => (
+        <a href={`#${id}`} aria-current={id === 'learning' ? 'location' : undefined}><Icon name={icon} size={20} />{t(label)}</a>
+      ))}
+    </nav>
+
+    <div class="panels">
+      <div class="overview">
+        <section class="card learning" id="learning" tabindex="-1" aria-labelledby="learning-h" data-account aria-busy="true" data-learning>
+          <h2 id="learning-h"><Icon name="read" size={22} />{t('account.learning')}</h2>
+          <p class="muted" data-learning-line><span class="ph wide" aria-hidden="true"></span></p>
+          <div class="learning-action" data-learning-action><span class="ph button-ph" aria-hidden="true"></span></div>
+          <div class="lab-area">
+            <div class="lab-summary">
+              <a href="/labs"><Icon name="labs" size={17} />{t('labProgress.browse')}</a>
+              <span data-total></span>
+            </div>
+            <progress aria-hidden="true" data-account-meter hidden></progress>
+            <div data-account-lab hidden>
+              <strong data-resume-title></strong>
+              <a href="/labs" data-continue-lab><span></span><Icon name="arrow" /></a>
+            </div>
+            <LabProgress surface="account" />
+          </div>
+        </section>
+        <section class="card pass" id="pass" tabindex="-1" aria-labelledby="pass-heading" data-account>
+          <h2 id="pass-heading"><Icon name="payments" size={22} />{t('pass.title')}</h2>
+          <div class="pass-state">
+            <span data-pass-state hidden></span>
+            <p data-pass-summary><span class="ph wide" aria-hidden="true"></span></p>
+          </div>
+          <div><a class="button" href="/pricing" data-pass-options>{t('pass.seeOptions')} <Icon name="arrow" /></a></div>
+          <div class="history" data-history hidden>
+            <h3>{t('pass.history')}</h3>
+            <ul data-pass-history></ul>
+          </div>
+        </section>
+      </div>
       <script
         type="application/json"
         id="pass-messages"
@@ -57,113 +93,132 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
           ),
         )}
       />
-      <section class="card actions" aria-labelledby="sessions-h" data-account>
-        <h2 id="sessions-h">{t('account.sessions')}</h2>
-        <div><button class="button" type="button" data-sign-out>{t('account.signOut')}</button></div>
-        <div class="everywhere">
-          <button class="button" type="button" data-sign-out-everywhere>{t('account.signOutEverywhere')}</button>
-          <p class="muted help">{t('account.signOutEverywhereHelp')}</p>
-        </div>
-      </section>
-    </div>
-    <div class="column">
-      <section class="card settings" aria-labelledby="settings-h" data-account>
-        <h2 id="settings-h">{t('account.settings')}</h2>
-        {/* Fields and buttons start disabled: the script enables them once the saved settings are in, so nothing typed early is overwritten. */}
-        <form class="row" data-name-form novalidate>
-          <label for="display-name">{t('account.name')}</label>
-          <input id="display-name" type="text" maxlength="80" autocomplete="name" required disabled />
-          <button class="button" type="submit" disabled>{t('account.save')}</button>
-        </form>
-        <div class="switch">
-          <input id="pass-reminders" type="checkbox" role="switch" aria-describedby="reminders-help" disabled />
-          <label for="pass-reminders">{t('account.reminders')}</label>
-        </div>
-        <p id="reminders-help" class="muted help">{t('account.remindersHelp')}</p>
-        <div class="switch">
-          <input id="marketing" type="checkbox" role="switch" aria-describedby="marketing-help" disabled />
-          <label for="marketing">{t('account.marketing')}</label>
-        </div>
-        <p id="marketing-help" class="muted help">{t('account.marketingHelp')}</p>
-        <p class="status" role="status" data-settings-status></p>
-      </section>
-      <section class="card settings mfa" aria-labelledby="mfa-h" data-account data-mfa>
-        <h2 id="mfa-h">{t('account.mfa')}</h2>
-        <div data-mfa-off hidden>
-          <p class="muted help">{t('account.mfa.offHelp')}</p>
-          <div><button class="button" type="button" data-mfa-setup>{t('account.mfa.setUp')}</button></div>
-        </div>
-        <div class="mfa-setup" data-mfa-setup-panel hidden>
-          <p>{t('account.mfa.scan')}</p>
-          <div class="qr" data-mfa-qr></div>
-          <p class="muted help">{t('account.mfa.manual')} <code class="secret" data-mfa-secret></code></p>
-          <form class="row" data-mfa-enable novalidate>
-            <label for="mfa-first">{t('account.mfa.firstCode')}</label>
-            <input id="mfa-first" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
-            <button class="button primary" type="submit">{t('account.mfa.turnOn')}</button>
-            <button class="button" type="button" data-mfa-cancel>{t('account.mfa.cancel')}</button>
+      <section class="card group" id="profile" tabindex="-1" aria-labelledby="settings-h" data-account>
+        <h2 id="settings-h"><Icon name="account" size={22} />{t('account.settings')}</h2>
+        <div class="block">
+          <form class="row" data-name-form novalidate>
+            <label for="display-name">{t('account.name')}</label>
+            <input id="display-name" type="text" maxlength="80" autocomplete="name" required disabled />
+            <button class="button" type="submit" disabled>{t('account.save')}</button>
           </form>
+          <p class="status" role="status" data-settings-status></p>
         </div>
-        <div class="mfa-codes" data-mfa-codes-panel hidden>
-          <h3>{t('account.mfa.codesTitle')}</h3>
-          <p class="muted help">{t('account.mfa.codesHelp')}</p>
-          <ol class="codes" data-mfa-codes></ol>
-          <div class="code-actions">
-            <button class="button" type="button" data-mfa-download>{t('account.mfa.download')}</button>
-            <button class="button" type="button" data-mfa-copy>{t('account.mfa.copy')}</button>
-            <button class="button primary" type="button" data-mfa-done>{t('account.mfa.done')}</button>
+        <div class="block">
+          <form class="row" data-fullname-form novalidate>
+            <label for="full-name">{t('account.fullName')}</label>
+            <input id="full-name" type="text" maxlength="120" autocomplete="name" aria-describedby="fullname-help" disabled />
+            <button class="button" type="submit" disabled>{t('account.fullNameSave')}</button>
+          </form>
+          <p id="fullname-help" class="muted help">{t('account.fullNameHelp')}</p>
+          <p class="status" role="status" data-fullname-status></p>
+        </div>
+        <section class="block" aria-labelledby="email-h">
+          <h3 id="email-h">{t('account.emailTitle')}</h3>
+          <p data-email-current><span class="ph wide" aria-hidden="true"></span></p>
+          <form class="row" data-email-form novalidate>
+            <label for="new-email">{t('account.newEmail')}</label>
+            <input id="new-email" type="email" autocomplete="email" inputmode="email" spellcheck="false" required disabled />
+            <button class="button" type="submit" disabled>{t('account.sendEmailCode')}</button>
+          </form>
+          <form class="row" data-email-code-form hidden novalidate>
+            <label for="email-code">{t('account.emailCode')}</label>
+            <input id="email-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+            <button class="button primary" type="submit">{t('account.confirmEmail')}</button>
+          </form>
+          <p class="status" role="status" data-email-status></p>
+        </section>
+      </section>
+
+      <section class="card group" id="notifications" tabindex="-1" aria-labelledby="notifications-h">
+        <h2 id="notifications-h"><Icon name="campaigns" size={22} />{t('account.notifications')}</h2>
+        <div class="block switch">
+          <div>
+            <label for="pass-reminders">{t('account.reminders')}</label>
+            <p id="reminders-help" class="muted help">{t('account.remindersHelp')}</p>
           </div>
+          <input id="pass-reminders" type="checkbox" role="switch" aria-describedby="reminders-help" disabled />
         </div>
-        <div data-mfa-on hidden>
-          <p data-mfa-summary></p>
-          <p class="muted help">{t('account.mfa.onHelp')}</p>
-          <form class="row" data-mfa-manage novalidate>
-            <label for="mfa-code">{t('account.mfa.code')}</label>
-            <input id="mfa-code" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20" />
-            <button class="button" type="submit" value="codes" data-mfa-action="codes">{t('account.mfa.newCodes')}</button>
-            <button class="button" type="submit" value="off" data-mfa-action="off">{t('account.mfa.turnOff')}</button>
-          </form>
+        <div class="block switch">
+          <div>
+            <label for="marketing">{t('account.marketing')}</label>
+            <p id="marketing-help" class="muted help">{t('account.marketingHelp')}</p>
+          </div>
+          <input id="marketing" type="checkbox" role="switch" aria-describedby="marketing-help" disabled />
         </div>
-        <p class="status" role="status" data-mfa-status></p>
+        <p class="status" role="status" data-notifications-status></p>
       </section>
 
-      <section class="card settings" aria-labelledby="fullname-h" data-account>
-        <h2 id="fullname-h">{t('account.fullNameTitle')}</h2>
-        <p id="fullname-help" class="muted help">{t('account.fullNameHelp')}</p>
-        <form class="row" data-fullname-form novalidate>
-          <label for="full-name">{t('account.fullName')}</label>
-          <input id="full-name" type="text" maxlength="120" autocomplete="name" aria-describedby="fullname-help" disabled />
-          <button class="button" type="submit" disabled>{t('account.fullNameSave')}</button>
-        </form>
-        <p class="status" role="status" data-fullname-status></p>
+      <section class="card group" id="security" tabindex="-1" aria-labelledby="security-h">
+        <h2 id="security-h"><Icon name="lock" size={22} />{t('account.menu.security')}</h2>
+        <section class="block mfa" aria-labelledby="mfa-h" data-account data-mfa>
+          <h3 id="mfa-h">{t('account.mfa')}</h3>
+          <div data-mfa-off hidden>
+            <p class="muted help">{t('account.mfa.offHelp')}</p>
+            <div><button class="button" type="button" data-mfa-setup>{t('account.mfa.setUp')}</button></div>
+          </div>
+          <div class="mfa-setup" data-mfa-setup-panel hidden>
+            <p>{t('account.mfa.scan')}</p>
+            <div class="qr" data-mfa-qr></div>
+            <p class="muted help">{t('account.mfa.manual')} <code class="secret" data-mfa-secret></code></p>
+            <form class="row" data-mfa-enable novalidate>
+              <label for="mfa-first">{t('account.mfa.firstCode')}</label>
+              <input id="mfa-first" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
+              <button class="button primary" type="submit">{t('account.mfa.turnOn')}</button>
+              <button class="button" type="button" data-mfa-cancel>{t('account.mfa.cancel')}</button>
+            </form>
+          </div>
+          <div class="mfa-codes" data-mfa-codes-panel hidden>
+            <h3>{t('account.mfa.codesTitle')}</h3>
+            <p class="muted help">{t('account.mfa.codesHelp')}</p>
+            <ol class="codes" data-mfa-codes></ol>
+            <div class="code-actions">
+              <button class="button" type="button" data-mfa-download>{t('account.mfa.download')}</button>
+              <button class="button" type="button" data-mfa-copy>{t('account.mfa.copy')}</button>
+              <button class="button primary" type="button" data-mfa-done>{t('account.mfa.done')}</button>
+            </div>
+          </div>
+          <div data-mfa-on hidden>
+            <p data-mfa-summary></p>
+            <p class="muted help">{t('account.mfa.onHelp')}</p>
+            <form class="row" data-mfa-manage novalidate>
+              <label for="mfa-code">{t('account.mfa.code')}</label>
+              <input id="mfa-code" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20" />
+              <button class="button" type="submit" value="codes" data-mfa-action="codes">{t('account.mfa.newCodes')}</button>
+              <button class="button" type="submit" value="off" data-mfa-action="off">{t('account.mfa.turnOff')}</button>
+            </form>
+          </div>
+          <p class="status" role="status" data-mfa-status></p>
+        </section>
+        <section class="block sessions" aria-labelledby="sessions-h">
+          <h3 id="sessions-h">{t('account.sessions')}</h3>
+          <div class="device">
+            <span>{t('account.thisDevice')}</span>
+            <button class="button" type="button" data-sign-out disabled>{t('account.signOut')}</button>
+          </div>
+          <div class="device">
+            <div>
+              <span>{t('account.allDevices')}</span>
+              <p class="muted help">{t('account.signOutEverywhereHelp')}</p>
+            </div>
+            <button class="button" type="button" data-sign-out-everywhere disabled>{t('account.signOutEverywhere')}</button>
+          </div>
+          <p class="status" role="status" data-sign-out-status></p>
+        </section>
       </section>
 
-      <section class="card settings" aria-labelledby="email-h" data-account>
-        <h2 id="email-h">{t('account.emailTitle')}</h2>
-        <p data-email-current><span class="ph wide" aria-hidden="true"></span></p>
-        <form class="row" data-email-form novalidate>
-          <label for="new-email">{t('account.newEmail')}</label>
-          <input id="new-email" type="email" autocomplete="email" inputmode="email" spellcheck="false" required disabled />
-          <button class="button" type="submit" disabled>{t('account.sendEmailCode')}</button>
-        </form>
-        <form class="row" data-email-code-form hidden novalidate>
-          <label for="email-code">{t('account.emailCode')}</label>
-          <input id="email-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
-          <button class="button primary" type="submit">{t('account.confirmEmail')}</button>
-        </form>
-        <p class="status" role="status" data-email-status></p>
-      </section>
-      <section class="card settings" aria-labelledby="data-h" data-account>
-        <h2 id="data-h">{t('account.data')}</h2>
-        <p class="muted help">{t('account.dataHelp')}</p>
-        <div><a class="button" href="/api/account/export" download>{t('account.download')}</a></div>
-      </section>
-      <section class="card settings danger" id="delete" aria-labelledby="delete-h" data-account>
-        <h2 id="delete-h">{t('account.delete')}</h2>
-        <p class="muted help">{t('account.deleteHelp')}</p>
-        <div><button class="button" type="button" data-delete-open disabled>{t('account.deleteButton')}</button></div>
-        <p class="status" role="status" data-delete-status></p>
-      </section>
+      <div class="card group" id="privacy" tabindex="-1">
+        <section class="block" aria-labelledby="data-h" data-account>
+          <h2 id="data-h">{t('account.data')}</h2>
+          <p class="muted help">{t('account.dataHelp')}</p>
+          <div><a class="button" href="/api/account/export" download>{t('account.download')}</a></div>
+        </section>
+        <section class="block danger" id="delete" aria-labelledby="delete-h" data-account>
+          <h2 id="delete-h">{t('account.delete')}</h2>
+          <p class="muted help">{t('account.deleteHelp')}</p>
+          <div><button class="button" type="button" data-delete-open disabled>{t('account.deleteButton')}</button></div>
+          <p class="status" role="status" data-delete-status></p>
+        </section>
+      </div>
     </div>
   </div>
 
@@ -186,7 +241,7 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
 
 <script>
   import { authClient } from '../scripts/auth-client.ts';
-  import { fill, messages, sessionState } from '../scripts/session.ts';
+  import { fill, initials, messages, sessionState } from '../scripts/session.ts';
   import { formatDate, formatMoney } from '@hwdojo/shared/format';
 
   /**
@@ -201,6 +256,23 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
   const account = messages<string>('account-messages');
   const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel);
 
+  // Keep the section links useful with a keyboard, a direct URL, or while scrolling.
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-sections] a')];
+  const targets = links.map((link) => document.getElementById(link.hash.slice(1))!);
+  function markSection() {
+    const active = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
+      ? links.length - 1
+      : Math.max(0, targets.findLastIndex((target) => target.getBoundingClientRect().top <= 144));
+    if (links[active]?.hasAttribute('aria-current')) return;
+    links.forEach((link, i) => {
+      if (i === active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }
+  window.addEventListener('scroll', markSection, { passive: true });
+  window.addEventListener('resize', markSection);
+  markSection();
+
   async function showPass() {
     const strings = messages<string>('pass-messages');
     const summary = $('[data-pass-summary]');
@@ -210,6 +282,14 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
       return;
     }
     const pass = (await res.json()) as PassView;
+    const badge = $('[data-pass-state]')!;
+    badge.textContent = account[pass.active ? 'account.accessActive' : pass.endsAt ? 'account.accessExpired' : 'account.accessFree'] ?? '';
+    badge.classList.toggle('active', pass.active);
+    badge.hidden = false;
+    if (pass.history.length) $('[data-history]')?.removeAttribute('hidden');
+    if (pass.active && new URLSearchParams(location.search).get('purchase') === 'complete') {
+      $('[data-purchased]')?.removeAttribute('hidden');
+    }
     if (summary) {
       summary.textContent = !pass.endsAt
         ? (strings['pass.none'] ?? '')
@@ -245,6 +325,7 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
     const link = (text: string, href: string) => Object.assign(document.createElement('a'), { className: 'button primary', href, textContent: text });
     if (!res?.ok) {
       if (line) line.textContent = account['account.learningFailed'] ?? '';
+      action?.replaceChildren();
       return;
     }
     const { path } = (await res.json()) as { path: string | null };
@@ -260,246 +341,296 @@ const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.s
 
   const session = await sessionState();
   if (session.kind === 'signed-out') {
-    location.replace(`/sign-in?next=${encodeURIComponent('/account')}`);
+    location.replace(`/sign-in?next=${encodeURIComponent('/account' + location.hash)}`);
+  } else if (session.kind === 'unknown') {
+    $('[data-session-failed]')?.removeAttribute('hidden');
   } else if (session.kind === 'signed-in') {
     const { user } = session;
-    const name = $('[data-name]');
-    const email = $('[data-email]');
-    if (name) name.textContent = user.name;
-    const avatar = $('[data-avatar]');
-    if (avatar) avatar.textContent = (user.name || user.email).trim().charAt(0).toUpperCase();
-    if (email) email.textContent = user.email;
+    function identity({ name, email }: { name?: string; email?: string }) {
+      if (name) {
+        $('[data-name]')!.textContent = name;
+        $('[data-avatar]')!.textContent = initials(name);
+      }
+      if (email) $('[data-email]')!.textContent = email;
+    }
+    identity({ name: user.name || user.email, email: user.email });
+    window.addEventListener('account-identity', (event) => identity((event as CustomEvent).detail));
     void showPass();
     void showLearning();
     void import('../scripts/account-settings.ts').then((m) => m.start());
     void import('../scripts/account-mfa.ts').then((m) => m.start(user.email));
-    if (new URLSearchParams(location.search).get('purchase') === 'complete') {
-      $('[data-purchased]')?.removeAttribute('hidden');
+    for (const button of document.querySelectorAll<HTMLButtonElement>('.sessions button')) {
+      button.disabled = false;
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        const result = await (button.hasAttribute('data-sign-out-everywhere') ? authClient.revokeSessions() : authClient.signOut()).catch(() => null);
+        if (result && !result.error) return location.assign('/');
+        button.disabled = false;
+        $('[data-sign-out-status]')!.textContent = account['account.signOutFailed'] ?? '';
+      });
     }
-    $('[data-sign-out]')?.addEventListener('click', async () => {
-      await authClient.signOut();
-      location.assign('/');
-    });
-    $('[data-sign-out-everywhere]')?.addEventListener('click', async () => {
-      await authClient.revokeSessions();
-      location.assign('/');
-    });
   }
 </script>
 
 <style>
-  .large-title {
-    font-size: var(--text-xl);
+  .identity, .workspace, .panels, .overview, .group, .block, .learning, .pass, .lab-area {
+    display: grid;
+    min-width: 0;
   }
-  /* Placeholder values while the Account loads: quiet bars sized like the text they stand for. */
+  .identity {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1.25rem;
+    padding: clamp(1.25rem, 3vw, 2rem);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    background: linear-gradient(105deg, #1e1814, var(--surface) 45%, #20160f);
+  }
+  .traces {
+    position: absolute;
+    z-index: -1;
+    height: 100%;
+    right: 0;
+    color: var(--accent);
+    opacity: 0.25;
+    mask-image: linear-gradient(90deg, transparent, #000);
+  }
+  .monogram {
+    display: grid;
+    place-items: center;
+    background: var(--tint);
+    color: var(--accent);
+    font: 600 1.875rem var(--font-mono);
+    width: 4.75rem;
+    height: 4.75rem;
+    border-radius: 50%;
+    border: 1px solid color-mix(in srgb, var(--accent) 48%, var(--line));
+  }
+  .person, .panels { overflow-wrap: anywhere; }
+  .person h1 { color: var(--accent); line-height: 1.35; }
+  .name { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; line-height: 1.2; margin: 0.25rem 0; }
+  .email { font-size: var(--text-s); }
   .ph {
     display: inline-block;
-    inline-size: 8rem;
-    block-size: 0.875em;
+    width: min(100%, 9rem);
+    height: 0.875em;
     border-radius: 0.375rem;
     background: color-mix(in srgb, var(--muted) 18%, transparent);
     vertical-align: middle;
   }
-  .ph.button-ph {
-    inline-size: 12rem;
-    block-size: 2.75rem;
-    border-radius: var(--radius-m);
-  }
-  .ph.wide {
-    inline-size: 16rem;
-    max-inline-size: 100%;
-  }
-
-  /* Two columns on wide screens: what you have (learning, Pass, sessions), then what you change. */
-  [data-account-lab] { display: grid; gap: 0.625rem; padding-top: 1rem; border-top: 1px solid var(--line); }
-  [data-account-lab] .muted { font-size: var(--text-s); text-underline-offset: 0.2rem; }
-  .columns {
-    display: grid;
-    gap: 1rem;
+  .ph.button-ph { width: min(100%, 12rem); height: 2.75rem; }
+  .ph.wide { width: min(100%, 16rem); }
+  .workspace {
+    grid-template-columns: 13.75rem minmax(0, 1fr);
+    gap: 1.75rem;
     align-items: start;
   }
-  @media (min-width: 56rem) {
-    .columns {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: 1.25rem;
-    }
-  }
-  .column {
+  .sections {
     display: grid;
-    gap: 1rem;
+    gap: 0.25rem;
+    position: sticky;
+    top: 5rem;
   }
-  .column > .card {
-    display: grid;
-    align-content: start;
-    gap: 0.5rem;
-  }
-  .column h2 {
-    font-size: var(--text-l);
-  }
-  .actions {
-    gap: 0.75rem;
-  }
-  .identity {
+  .sections a {
     display: flex;
-    gap: 0.875rem;
+    gap: 0.75rem;
     align-items: center;
-  }
-  .avatar {
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    inline-size: 3rem;
-    block-size: 3rem;
-    border-radius: 50%;
-    background: var(--tint);
-    color: var(--accent);
-    font-size: 1.25rem;
-    font-weight: 700;
-  }
-  .avatar:empty {
-    background: color-mix(in srgb, var(--muted) 18%, transparent);
-  }
-  .name {
-    font-size: var(--text-l);
-  }
-
-  .label {
-    font-size: var(--text-s);
+    min-height: 2.875rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: var(--radius-m);
+    color: var(--muted);
     font-weight: 600;
+    text-decoration: none;
   }
-
-  .pass h2 {
-    font-size: var(--text-l);
+  .sections a:hover { color: var(--fg); background: var(--surface); }
+  .sections a[aria-current] { background: var(--tint); color: var(--accent); box-shadow: inset 3px 0 var(--accent); }
+  .panels, .overview { gap: 1.25rem; }
+  .overview { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+  .card {
+    --pad: clamp(1.125rem, 2.2vw, 1.625rem);
+    padding: var(--pad);
+    align-content: start;
   }
-  .pass ul {
-    margin: 0;
-    padding-inline-start: 1.25rem;
-    font-size: var(--text-s);
+  .panels [tabindex="-1"]:focus { outline: none; }
+  .panels :target { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    font-size: clamp(1.25rem, 2vw, 1.5rem);
+    line-height: 1.2;
   }
-  .done {
-    color: var(--ok);
-    font-weight: 600;
+  h2 :global(svg) { color: var(--accent); }
+  h3 { font-size: var(--text-l); }
+  .learning, .pass { gap: 0.875rem; }
+  .learning-action { min-height: 2.75rem; display: flex; align-items: start; }
+  .lab-area, .history {
+    border-top: 1px solid var(--line);
+    padding-top: 1rem;
+    margin-top: 0.375rem;
+    gap: 0.625rem;
   }
-
-
-  .settings h2 {
-    font-size: var(--text-l);
-  }
-  .row {
+  .lab-summary, [data-account-lab] {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    justify-content: space-between;
     align-items: center;
-  }
-  .row label,
-  .delete-form label {
-    flex-basis: 100%;
+    gap: 0.25rem 0.625rem;
     font-size: var(--text-s);
+  }
+  .lab-area a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--accent);
     font-weight: 600;
+    text-decoration: none;
+    min-height: 1.75rem;
   }
-  .row input {
-    flex: 1;
-    min-inline-size: 12rem;
+  .lab-area a:hover { text-decoration: underline; }
+  [data-total] { font: 400 var(--text-xs) var(--font-mono); color: var(--muted); }
+  progress {
+    display: block;
+    appearance: none;
+    width: 100%;
+    height: 0.375rem;
+    overflow: hidden;
+    background: var(--line);
+    border-radius: 1rem;
+    border: 0;
   }
-  input[type='text'],
-  input[type='email'] {
-    min-block-size: 2.75rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--muted);
+  progress::-webkit-progress-bar { background: var(--line); }
+  progress::-webkit-progress-value { background: var(--ok); }
+  progress::-moz-progress-bar { background: var(--ok); }
+  .pass-state { display: grid; justify-items: start; gap: 0.625rem; }
+  [data-pass-state] {
+    padding: 0.125rem 0.5rem;
     border-radius: var(--radius-m);
-    background: var(--surface);
+    border: 1px solid var(--line);
+    background: var(--bg);
+    font: 500 var(--text-xs) / 1.6 var(--font-mono);
+  }
+  [data-pass-state].active { color: var(--ok); }
+  .history h3, .history ul { font-size: var(--text-s); }
+  .history ul {
+    margin: 0.5rem 0 0;
+    padding: 0;
+    max-height: 9rem;
+    overflow: auto;
+    color: var(--muted);
+    list-style: none;
+  }
+  .history :global(li + li) { margin-top: 0.5rem; }
+  .group > h2 { padding-bottom: 0.125rem; }
+  .block { padding-block: 1.25rem; gap: 0.625rem; }
+  .block + .block { border-top: 1px solid var(--line); }
+  .block:first-child { padding-top: 0; }
+  .block:last-child { padding-bottom: 0; }
+  .row, .device, .code-actions, .dialog-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    flex-wrap: wrap;
+  }
+  .row label, .delete-form label { flex-basis: 100%; font-size: var(--text-s); font-weight: 600; }
+  .row input { flex: 1 1 13rem; min-width: 0; }
+  input[type="text"], input[type="email"] {
+    width: 100%;
+    min-height: 2.875rem;
+    padding: 0.625rem 0.875rem;
+    border: 1px solid #80796f;
+    border-radius: var(--radius-m);
+    background: var(--bg);
     color: var(--fg);
     font: inherit;
   }
+  input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .button, .learning-action :global(.button) { font-size: 1rem; font-weight: 600; text-align: center; }
+  .button:not(.primary) { background: #1c1b19; border-color: #49453e; }
+  .button:enabled, .switch input:enabled, .switch label { cursor: pointer; }
+  .button:not(:disabled):hover, .learning-action :global(a:hover) { border-color: var(--accent); filter: brightness(1.13); }
+  .button:disabled, input:disabled { opacity: 0.55; }
+  .row .button { min-width: 10.5rem; min-height: 2.875rem; }
   .switch {
-    display: flex;
-    gap: 0.75rem;
+    grid-template-columns: minmax(0,1fr) auto;
+    gap: 1rem;
     align-items: center;
-    min-block-size: 2.75rem;
   }
+  .switch label { font-weight: 600; }
+  .switch p, .device p { margin-top: 0.25rem; }
   .switch input {
-    inline-size: 1.5rem;
-    block-size: 1.5rem;
-    accent-color: var(--accent);
-  }
-  .status:empty {
-    display: none;
-  }
-  .danger {
-    border-inline-start: 4px solid var(--fg);
-  }
-  .done {
-    justify-self: start;
-  }
-  dialog {
-    max-inline-size: 30rem;
-    border: 1px solid var(--line);
-    color: var(--fg);
-  }
-  dialog::backdrop {
-    background: rgb(0 0 0 / 0.35);
-  }
-  .delete-form {
+    appearance: none;
+    margin: 0;
+    width: 3rem;
+    height: 1.75rem;
+    border-radius: 1rem;
+    border: 1px solid var(--muted);
+    background: var(--line);
     display: grid;
-    gap: 0.5rem;
+    align-items: center;
+    padding-inline: 0.2rem;
   }
-  .dialog-actions {
-    display: flex;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+  .switch input::before {
+    content: '';
+    width: 1.2rem;
+    height: 1.2rem;
+    border-radius: 50%;
+    background: var(--fg);
   }
-  .destructive {
-    font-weight: 700;
-  }
-  .everywhere {
-    display: grid;
-    gap: 0.25rem;
-  }
-  .qr {
-    inline-size: 12rem;
-    padding: 0.5rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-m);
-    background: #fff;
-  }
-  .qr :global(svg) {
-    display: block;
-    inline-size: 100%;
-    block-size: auto;
-  }
-  .secret {
-    overflow-wrap: anywhere;
-    font-family: var(--font-mono, monospace);
-    letter-spacing: 0.05em;
-  }
-  .mfa-setup,
-  .mfa-codes {
-    display: grid;
-    gap: 0.5rem;
-  }
-  .mfa-codes h3 {
-    font-size: var(--text-m);
-  }
+  .switch input:checked { background: var(--accent); border-color: var(--accent); }
+  .switch input:checked::before { justify-self: end; background: var(--bg); }
+  .device { justify-content: space-between; }
+  .device + .device { padding-top: 0.5rem; }
+  .device > div { flex: 1 1 18rem; }
+  .help, [data-email-current] { font-size: var(--text-s); color: var(--muted); }
+  .status { font-size: var(--text-s); }
+  .done { color: var(--ok); font-weight: 600; }
+  .status:empty { display: none; }
+  .danger .button, .destructive { border-color: #ad4e42; color: #ffaca1; }
+  dialog { width: min(30rem, calc(100% - 2rem)); color: var(--fg); }
+  dialog::backdrop { background: rgb(0 0 0 / 0.72); }
+  .dialog-actions { justify-content: flex-end; }
+  .delete-form, .mfa-setup, .mfa-codes, [data-mfa-on], [data-mfa-off] { display: grid; gap: 0.75rem; }
+  .qr { width: min(12rem, 100%); padding: 0.5rem; border-radius: var(--radius-m); background: #fff; }
+  .qr :global(svg) { display: block; width: 100%; height: auto; }
+  .secret { font-family: var(--font-mono); letter-spacing: 0.05em; }
   .codes {
     display: grid;
-    grid-template-columns: repeat(2, max-content);
-    gap: 0.25rem 2rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: 0.375rem 2rem;
     margin: 0;
-    padding: 0.75rem 1rem 0.75rem 2rem;
+    padding: 1rem 1rem 1rem 2.5rem;
     border-radius: var(--radius-m);
     background: var(--side);
-    font-family: var(--font-mono, monospace);
+    font-family: var(--font-mono);
   }
-  .code-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+  @media (max-width: 67rem) {
+    .workspace { grid-template-columns: minmax(0,1fr); gap: 1rem; }
+    .sections { display: flex; position: static; flex-wrap: wrap; }
+    .sections a { font-size: var(--text-s); padding: 0.5rem 0.75rem; }
+    .sections a[aria-current] { box-shadow: inset 0 -2px var(--accent); }
   }
-  .everywhere .button {
-    justify-self: start;
+  @media (max-width: 44rem) {
+    .overview { grid-template-columns: minmax(0,1fr); }
+    .identity { grid-template-columns: auto minmax(0,1fr); gap: 0.875rem; padding: 1rem; }
+    .monogram { width: 3.25rem; height: 3.25rem; font-size: 1.25rem; }
+    .traces { opacity: 0.11; }
+    .identity .edit { grid-column: 1 / -1; }
+    .sections { justify-content: space-between; }
+    .sections a { justify-content: center; flex: auto; padding: 0.375rem; font-size: var(--text-xs); gap: 0.375rem; }
+    .panels, .overview { gap: 1rem; }
+    .row .button { min-width: 0; }
+    .device { align-items: start; flex-direction: column; }
+    .device > div { flex: none; }
   }
-  .help {
-    font-size: var(--text-s);
+  @media (max-width: 29rem) {
+    .row .button { width: 100%; }
+  }
+  @media (forced-colors: active) {
+    .switch input { appearance: auto; }
+    .switch input::before { display: none; }
   }
 </style>

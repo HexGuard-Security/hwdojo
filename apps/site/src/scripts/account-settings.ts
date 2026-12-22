@@ -31,8 +31,11 @@ const say = (sel: string, text: string) => {
 };
 
 export async function start() {
-  const res = await fetch('/api/account/settings', { credentials: 'same-origin' });
-  if (!res.ok) return;
+  const res = await fetch('/api/account/settings', { credentials: 'same-origin' }).catch(() => null);
+  if (!res?.ok) {
+    say('[data-settings-status]', t('account.settingsFailed'));
+    return;
+  }
   const settings = (await res.json()) as { name: string; fullName: string | null; email: string; passReminders: boolean };
 
   // ---- Name and reminders ----
@@ -45,7 +48,7 @@ export async function start() {
     if (!r) return;
     if (r.ok) {
       const updated = (await r.json()) as { name: string };
-      say('[data-name]', updated.name);
+      window.dispatchEvent(new CustomEvent('account-identity', { detail: { name: updated.name } }));
       say('[data-settings-status]', t('account.saved'));
       nameInput?.removeAttribute('aria-invalid');
     } else {
@@ -78,8 +81,10 @@ export async function start() {
     reminders.checked = settings.passReminders;
     reminders.disabled = false;
     reminders.addEventListener('change', async () => {
-      const r = await post('/settings', { passReminders: reminders.checked }, '[data-settings-status]');
-      if (r?.ok) say('[data-settings-status]', t(reminders.checked ? 'account.remindersOn' : 'account.remindersOff'));
+      reminders.disabled = true;
+      const r = await post('/settings', { passReminders: reminders.checked }, '[data-notifications-status]');
+      reminders.disabled = false;
+      if (r?.ok) say('[data-notifications-status]', t(reminders.checked ? 'account.remindersOn' : 'account.remindersOff'));
       else reminders.checked = !reminders.checked;
     });
   }
@@ -90,10 +95,12 @@ export async function start() {
     if (m?.ok) {
       marketing.checked = ((await m.json()) as { subscribed: boolean }).subscribed;
       marketing.disabled = false;
-    }
+    } else say('[data-notifications-status]', t('account.settingsFailed'));
     marketing.addEventListener('change', async () => {
-      const r = await post('/marketing', { subscribed: marketing.checked, method: 'settings' }, '[data-settings-status]');
-      if (r?.ok) say('[data-settings-status]', t(marketing.checked ? 'account.marketingOn' : 'account.marketingOff'));
+      marketing.disabled = true;
+      const r = await post('/marketing', { subscribed: marketing.checked, method: 'settings' }, '[data-notifications-status]');
+      marketing.disabled = false;
+      if (r?.ok) say('[data-notifications-status]', t(marketing.checked ? 'account.marketingOn' : 'account.marketingOff'));
       else marketing.checked = !marketing.checked;
     });
   }
@@ -127,7 +134,7 @@ export async function start() {
       emailForm?.reset();
       codeForm.reset();
       showEmail(email);
-      say('[data-email]', email);
+      window.dispatchEvent(new CustomEvent('account-identity', { detail: { email } }));
       say('[data-email-status]', t('account.emailChanged', { email }));
     } else {
       say('[data-email-status]', s[`account.emailError.${await codeOf(r)}`] ?? t('account.emailError.WRONG_CODE'));

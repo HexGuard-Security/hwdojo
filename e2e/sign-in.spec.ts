@@ -20,10 +20,12 @@ test('a Visitor signs in with an email code and signs out everywhere', async ({ 
   await page.getByRole('button', { name: 'Sign In' }).click();
   await expect(page).toHaveURL(/\/paths$/);
 
-  const avatar = page.getByRole('link', { name: `Account: ${email.split('@')[0]}` });
+  const avatar = page.getByRole('button', { name: `Account: ${email.split('@')[0]}` });
   await expect(avatar).toBeVisible();
   await avatar.click();
-  await expect(page.getByText(email, { exact: true })).toBeVisible();
+  await page.getByRole('banner').getByRole('link', { name: 'My account' }).click();
+  await expect(page).toHaveURL('/account');
+  await expect(page.getByRole('main').getByText(email, { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign Out Everywhere' }).click();
   await expect(page).toHaveURL(/\/$/);
