@@ -145,6 +145,33 @@ test.describe('signed-in Lab progress', () => {
     await expect(page.getByRole('link', { name: 'Resume lab' })).toHaveCount(0);
   });
 
+  test('covers leave room for saved progress, so the page below never moves', async ({ page }) => {
+    await signIn(page);
+    let items: object[] = [];
+    await page.route(summary, (route) => route.fulfill({ json: { items } }));
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const [path, saved] of [['/labs', '[data-resume]'], ['/labs/uart-console', '[data-overview-progress]']] as const) {
+        const open = async () => {
+          const answered = page.waitForResponse(summary);
+          await page.goto(path);
+          await answered;
+          await page.evaluate(() => document.fonts.ready);
+        };
+        const height = () => page.locator('.page-cover').evaluate((cover) => cover.getBoundingClientRect().height);
+        items = [];
+        await open();
+        const before = await height();
+        items = [{ slug: 'uart-console', state: 'in-progress', met: ['find-ground'], accessible: true }];
+        await open();
+        await expect(page.locator(saved)).toBeVisible();
+        if (path === '/labs') await expect(page.locator('.page-cover .line')).toBeHidden();
+        expect(await height(), `${path} at ${width}px`).toBe(before);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      }
+    }
+  });
+
   test('a completed lab and an unrelated lab cannot start a different Path', async ({ page }) => {
     await signIn(page);
     await page.route('**/api/learning/progress?path=*', (route) => route.fulfill({ json: { items: [
