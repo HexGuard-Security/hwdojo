@@ -377,5 +377,9 @@ if (root && wide) {
       debug?.dispose();
       host.dispose();
     });
+    window.addEventListener('pageshow', (event) => {
+      // Back can restore this page without its Worker: load it again, so access and saved Steps are current too.
+      if (event.persisted) location.reload();
+    });
   }
 }
