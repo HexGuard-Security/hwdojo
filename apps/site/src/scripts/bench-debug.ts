@@ -12,6 +12,8 @@ const hex = (n: number, width = 8) => `0x${(n >>> 0).toString(16).padStart(width
 const size = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} bytes`);
 const ROWS = 16;
 const PAGE = ROWS * 16;
+/** The most characters of one string its button shows. */
+const STRING_SHOWN = 200;
 
 interface Dump {
   /** The name in Downloads: the Tool's file name plus when it was made. */
@@ -51,6 +53,13 @@ export function benchFileName(name: string): string {
   return (clean || 'file.bin').slice(-64);
 }
 
+/** Bytes as text, a chunk at a time: one call with every byte of a long run as an argument throws a RangeError. */
+function asText(data: Uint8Array): string {
+  let text = '';
+  for (let i = 0; i < data.length; i += 8192) text += String.fromCharCode(...data.subarray(i, i + 8192));
+  return text;
+}
+
 /** Runs of 4+ printable ASCII characters, with where they start. */
 export function strings(data: Uint8Array, base: number, max = Infinity): { address: number; text: string }[] {
   const out: { address: number; text: string }[] = [];
@@ -60,7 +69,7 @@ export function strings(data: Uint8Array, base: number, max = Infinity): { addre
     const printable = b !== undefined && b >= 0x20 && b < 0x7f;
     if (printable && start < 0) start = i;
     if (!printable && start >= 0) {
-      if (i - start >= 4) out.push({ address: base + start, text: String.fromCharCode(...data.subarray(start, i)) });
+      if (i - start >= 4) out.push({ address: base + start, text: asText(data.subarray(start, i)) });
       start = -1;
       if (out.length >= max) break;
     }
@@ -236,7 +245,7 @@ export function setUpDebug(opts: {
             const li = document.createElement('li');
             const b = document.createElement('button');
             b.type = 'button';
-            b.textContent = `${hex(s.address)}  ${s.text}`;
+            b.textContent = `${hex(s.address)}  ${s.text.length > STRING_SHOWN ? `${s.text.slice(0, STRING_SHOWN)}…` : s.text}`;
             b.addEventListener('click', () => {
               offset = s.address - (current?.address ?? 0);
               mark = { from: offset, to: offset + s.text.length };
