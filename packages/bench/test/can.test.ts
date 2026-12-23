@@ -21,16 +21,26 @@ const start = (chip: Mcp2515) => {
 
 function adapterOn(bus: CanBus, wiring: 'ok' | 'swapped' | 'open' = 'ok') {
   const out: string[] = [];
+  let wired = wiring;
   const adapter = new CanAdapter({
     tool: 'can-adapter',
     bus: () => bus,
-    wiring: () => wiring,
+    wiring: () => wired,
     emit: (e: BenchEvent) => {
       if (e.type === 'serial') out.push(e.text);
     },
     millis: () => 0,
   });
-  return { adapter, text: () => out.join('') };
+  const rewire = (to: typeof wiring) => {
+    wired = to;
+  };
+  /** What `ip -details link show can0` prints now, without the earlier output. */
+  const details = () => {
+    const from = out.length;
+    adapter.command('ip -details link show can0');
+    return out.slice(from).join('');
+  };
+  return { adapter, text: () => out.join(''), rewire, details };
 }
 
 describe('the MCP2515 model', () => {
@@ -168,5 +178,68 @@ describe('the CAN adapter', () => {
     expect(heard).toEqual([[0x6a0, 2, 3]]);
     expect(text()).toContain('standard IDs go up to 7FF');
     expect(text()).toContain('Usage: cansend');
+  });
+
+  it('goes bus-off after 32 failed sends, and restarts with its error counters clear', () => {
+    const bus = new CanBus();
+    bus.bitrate = 250_000;
+    const heard: number[][] = [];
+    bus.attach({ receive: (f) => heard.push([f.id, ...f.data]) });
+    const { adapter, text, rewire, details } = adapterOn(bus, 'swapped');
+    adapter.command('ip link set can0 up type can bitrate 250000');
+    bus.send(null, 0x101, [1]); // an error heard, so the receive counter has something to clear too
+    heard.length = 0;
+    for (let i = 0; i < 31; i++) adapter.command('cansend can0 6A0#01');
+    expect(details()).toContain('can state ERROR-PASSIVE (berr-counter tx 248 rx 32)');
+    expect(text()).not.toContain('bus-off');
+    adapter.command('cansend can0 6A0#01');
+    expect(text()).toContain('write: Network is down (the adapter went bus-off)');
+    expect(details()).toContain('can state STOPPED (berr-counter tx 256 rx 32)');
+    expect(heard).toEqual([]);
+
+    rewire('ok');
+    adapter.command('ip link set can0 up type can bitrate 250000');
+    expect(details()).toContain('can state ERROR-ACTIVE (berr-counter tx 0 rx 0)');
+    adapter.command('cansend can0 6A0#02');
+    expect(heard).toEqual([[0x6a0, 2]]);
+  });
+
+  it('counts from 0 again when it restarts after bus-off with the fault still there', () => {
+    const bus = new CanBus();
+    bus.bitrate = 250_000;
+    const { adapter, details } = adapterOn(bus, 'swapped');
+    adapter.command('ip link set can0 up type can bitrate 250000');
+    for (let i = 0; i < 32; i++) adapter.command('cansend can0 6A0#01');
+    adapter.command('ip link set can0 up'); // keeps the bitrate it had
+    adapter.command('cansend can0 6A0#01');
+    expect(details()).toContain('can state ERROR-ACTIVE (berr-counter tx 8 rx 0)');
+  });
+
+  it('keeps its error counters when told to come up while already up', () => {
+    const bus = new CanBus();
+    bus.bitrate = 250_000;
+    const { adapter, rewire, details } = adapterOn(bus, 'swapped');
+    adapter.command('ip link set can0 up type can bitrate 250000');
+    bus.send(null, 0x101, [1]);
+    for (let i = 0; i < 12; i++) adapter.command('cansend can0 6A0#01');
+    rewire('ok');
+    for (const up of ['ip link set can0 up', 'ip link set can0 up type can bitrate 250000']) {
+      adapter.command(up);
+      expect(details()).toContain('can state ERROR-WARNING (berr-counter tx 96 rx 32)');
+    }
+  });
+
+  it('changes neither its error counters nor its state on a rejected bitrate', () => {
+    const bus = new CanBus();
+    bus.bitrate = 250_000;
+    const { adapter, text, details } = adapterOn(bus, 'swapped');
+    adapter.command('ip link set can0 up type can bitrate 250000');
+    adapter.command('cansend can0 6A0#01');
+    adapter.command('ip link set can0 up type can bitrate 5');
+    expect(text()).toContain('Invalid argument (bitrate 5)');
+    expect(details()).toContain('can state ERROR-ACTIVE (berr-counter tx 8 rx 0)');
+    for (let i = 0; i < 31; i++) adapter.command('cansend can0 6A0#01');
+    adapter.command('ip link set can0 up type can bitrate 5');
+    expect(details()).toContain('can state STOPPED (berr-counter tx 256 rx 0)');
   });
 });
