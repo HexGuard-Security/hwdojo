@@ -393,6 +393,11 @@ export class CanAdapter implements CanNode {
     }
     if (m[1] === 'up') {
       if (!this.rate) return this.say('RTNETLINK answers: Invalid argument (set a bitrate first: type can bitrate <rate>)');
+      // Starting the controller, after bus-off too, clears its counters; if already up it keeps them.
+      if (!this.up) {
+        this.rxErrors = 0;
+        this.txErrors = 0;
+      }
       this.up = true;
       this.retarget();
     }
