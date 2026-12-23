@@ -214,6 +214,67 @@ describe('digital instruments', () => {
     expect(events.filter((e) => e.type === 'sample')).toHaveLength(38);
   });
 
+  describe('I2C sniff across the bus log’s 64-entry cap', () => {
+    const LEADS = { GND: 'U2-4', SDA: 'U2-5', SCL: 'U2-6' };
+    function sniffer() {
+      const bus = new I2cBus([]);
+      const { rack, wire, events } = desk('hwdojo-keypad', { i2cBus: () => bus });
+      /** One finished transaction per address; with no devices on the bus, each is a NACK. */
+      const talk = (address: number, times = 1) => {
+        for (let i = 0; i < times; i++) {
+          bus.start(false);
+          bus.connect(address, false);
+          bus.stop();
+        }
+      };
+      /** The transaction lines one sniff prints. */
+      const sniff = () => {
+        const from = events.length;
+        rack.input('i2c-adapter', 'sniff');
+        const text = events.slice(from).flatMap((e) => e.type === 'serial' && e.port === 'i2c-adapter' ? [e.text] : []).join('');
+        const lines = text.split('\n').filter((l) => /^S 0x/.test(l));
+        expect(text.includes('No traffic yet')).toBe(lines.length === 0);
+        return lines;
+      };
+      return { bus, wire, talk, sniff };
+    }
+    const line = (address: number) => `S 0x${address.toString(16)} W NACK P`;
+
+    it('shows only traffic from after the wiring, however much came before or since', () => {
+      const { bus, wire, talk, sniff } = sniffer();
+      talk(0x20, 70);
+      wire('i2c-adapter', LEADS);
+      expect(sniff()).toEqual([]);
+      talk(0x21);
+      expect(sniff()).toEqual([line(0x21)]);
+      talk(0x22, 70);
+      talk(0x23);
+      expect(bus.log).toHaveLength(64);
+      expect(sniff()).toEqual([...Array<string>(7).fill(line(0x22)), line(0x23)]);
+    });
+
+    it('hides no newer traffic when wired shortly before the log fills', () => {
+      const { wire, talk, sniff } = sniffer();
+      talk(0x20, 62);
+      wire('i2c-adapter', LEADS);
+      for (const address of [0x21, 0x22, 0x23, 0x24]) talk(address);
+      expect(sniff()).toEqual([0x21, 0x22, 0x23, 0x24].map(line));
+    });
+
+    it('starts again from now when a lead moves', () => {
+      const { wire, talk, sniff } = sniffer();
+      wire('i2c-adapter', LEADS);
+      talk(0x20, 70);
+      expect(sniff()).toHaveLength(8);
+      wire('i2c-adapter', { SDA: null });
+      talk(0x21);
+      wire('i2c-adapter', { SDA: LEADS.SDA });
+      expect(sniff()).toEqual([]);
+      talk(0x22);
+      expect(sniff()).toEqual([line(0x22)]);
+    });
+  });
+
   it('captures a simulated SPI clock burst and counts its rising edges', () => {
     const chip = { select() {}, transfer: () => 0, size: 100 };
     const { rack, wire, sample } = desk('hwdojo-router', { spiFlash: () => chip });

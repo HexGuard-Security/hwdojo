@@ -64,6 +64,8 @@ export class I2cBus {
   private line: string[] = [];
   /** Finished transactions, oldest first (at most 64). */
   readonly log: string[] = [];
+  /** How many transactions have finished, counting those the log no longer holds. */
+  finished = 0;
   /** The same transactions with their timing, for the logic analyzer (the latest 32). */
   readonly transactions: I2cTransaction[] = [];
   /** The board's time in microseconds (set by the Bench; transactions are stamped with it). */
@@ -104,6 +106,7 @@ export class I2cBus {
     this.line.push('P');
     this.log.push(this.line.join(' '));
     if (this.log.length > 64) this.log.shift();
+    this.finished++;
     this.line = [];
     this.items.push({ kind: 'stop' });
     this.transactions.push({ atUs: this.startedAt, items: this.items });
@@ -138,7 +141,7 @@ export class I2cAdapter {
   private readonly wiredOk: () => boolean;
   private readonly emit: (e: BenchEvent) => void;
   private readonly millis: () => number;
-  /** Where the bus log stood when the adapter was last wired: sniff shows what came after. */
+  /** The bus's count of finished transactions when the adapter was last wired: sniff shows what came after. */
   private sniffFrom = 0;
 
   constructor(opts: { tool: string; bus: () => I2cBus | null; devices: () => I2cDevice[]; wiredOk: () => boolean; emit: (e: BenchEvent) => void; millis: () => number }) {
@@ -156,7 +159,7 @@ export class I2cAdapter {
 
   /** The adapter's leads moved: sniffing starts again from now. */
   wiringChanged(): void {
-    this.sniffFrom = this.bus()?.log.length ?? 0;
+    this.sniffFrom = this.bus()?.finished ?? 0;
   }
 
   private device(address: number): I2cDevice | null {
@@ -228,7 +231,9 @@ export class I2cAdapter {
 
   private sniff(): void {
     if (!this.wiredOk()) return this.say('Error: nothing to sniff: wire GND, SDA and SCL to the bus first');
-    const seen = (this.bus()?.log ?? []).slice(this.sniffFrom);
+    const bus = this.bus();
+    // The log's first entry is transaction number finished - log.length; older ones are gone.
+    const seen = bus ? bus.log.slice(Math.max(0, this.sniffFrom - (bus.finished - bus.log.length))) : [];
     if (!seen.length) return this.say('No traffic yet. Devices usually talk at boot or every few seconds: wait, then sniff again.');
     this.say(['S start, Sr repeated start, P stop; addresses are 7-bit; ACK/NACK after each byte', ...seen.slice(-8)].join('\n'));
   }

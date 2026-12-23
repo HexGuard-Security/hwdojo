@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { benchFileName, findNext, parseHexBytes, patchedName, strings, timestamped } from './bench-debug.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { benchFileName, findNext, firstStrings, parseHexBytes, patchedName, setUpDebug, strings, timestamped } from './bench-debug.ts';
 
 describe('Dump viewer helpers', () => {
   it('reads new bytes as hex pairs, with or without spaces, commas or 0x', () => {
@@ -23,6 +23,24 @@ describe('Dump viewer helpers', () => {
   it('timestamps download names and finds strings', () => {
     expect(timestamped('ram.bin', new Date(2026, 11, 2, 14, 5, 9))).toBe('ram-20261202-140509.bin');
     expect(strings(new TextEncoder().encode('\0\0DLCONFIG\0ab\0'), 0x1000_1000)).toEqual([{ address: 0x1000_1002, text: 'DLCONFIG' }]);
+  });
+
+  it('returns a 2 MB printable run whole, with its address', () => {
+    const [run, ...others] = strings(new Uint8Array(2 * 1024 * 1024).fill(0x41), 0x0800_0000);
+    expect(others).toEqual([]);
+    expect(run?.address).toBe(0x0800_0000);
+    // Compared as a boolean: a failed match would print 2 MB of text.
+    expect(run?.text === 'A'.repeat(2 * 1024 * 1024)).toBe(true);
+  });
+
+  it('joins a long run in order, wherever it starts and ends', () => {
+    for (const length of [8191, 8192, 8193, 20_000]) {
+      const text = Array.from({ length }, (_, i) => String.fromCharCode(0x20 + (i % 95))).join('');
+      const found = strings(new TextEncoder().encode(`\0\0\0${text}\0next\0`), 0x1000);
+      expect(found.map((s) => s.address)).toEqual([0x1003, 0x1003 + length + 1]);
+      expect(found[0]?.text === text).toBe(true);
+      expect(found[1]?.text).toBe('next');
+    }
   });
 });
 
@@ -64,5 +82,157 @@ describe('Dump search', () => {
     const keyed = findNext(mixed, 'aa', 0x72, plain);
     expect(keyed.at).toBe(0);
     expect(findNext(mixed, 'aa', 0x72, keyed).at).toBe(8);
+  });
+});
+
+/** A file holding this many strings: "s000", "s001" and so on, each ended by a zero byte. */
+const withStrings = (count: number) => new TextEncoder().encode(Array.from({ length: count }, (_, i) => `s${String(i).padStart(3, '0')}\0`).join(''));
+
+describe('First strings of a dump', () => {
+  it('says more exist only when there is at least one past the limit', () => {
+    const texts = (count: number) => {
+      const { found, more } = firstStrings(withStrings(count), 0, 3);
+      return { texts: found.map((s) => s.text), more };
+    };
+    expect(texts(0)).toEqual({ texts: [], more: false });
+    expect(texts(2)).toEqual({ texts: ['s000', 's001'], more: false });
+    expect(texts(3)).toEqual({ texts: ['s000', 's001', 's002'], more: false });
+    expect(texts(4)).toEqual({ texts: ['s000', 's001', 's002'], more: true });
+  });
+
+  it('does not count bytes too short to be a string after the last one listed', () => {
+    const data = new Uint8Array([...withStrings(3), ...new TextEncoder().encode('abc\0')]);
+    expect(firstStrings(data, 0, 3).more).toBe(false);
+  });
+
+  it('stops at 300 unless told otherwise', () => {
+    expect(firstStrings(withStrings(300), 0)).toMatchObject({ found: { length: 300 }, more: false });
+    expect(firstStrings(withStrings(301), 0)).toMatchObject({ found: { length: 300 }, more: true });
+  });
+});
+
+/** The few parts of an element the strings list uses, so these tests need no browser. */
+class FakeElement {
+  hidden = false;
+  textContent = '';
+  value = '';
+  children: unknown[] = [];
+  listeners = new Map<string, (e: unknown) => void>();
+  addEventListener(type: string, listener: (e: unknown) => void) {
+    this.listeners.set(type, listener);
+  }
+  fire(type: string) {
+    this.listeners.get(type)?.({ preventDefault: () => undefined });
+  }
+  focus() {}
+  append(...children: unknown[]) {
+    this.children.push(...children);
+  }
+  replaceChildren(...children: unknown[]) {
+    this.children = children;
+  }
+}
+
+describe('Strings list of the Dump viewer', () => {
+  const text = 'Showing the first {count} strings.';
+  let note: FakeElement;
+  let list: FakeElement;
+  let pick: FakeElement;
+  let xorForm: FakeElement;
+  let xorInput: FakeElement;
+  let hexView: FakeElement;
+  let announced: string[];
+  let debug: ReturnType<typeof setUpDebug>;
+  const add = (name: string, data: Uint8Array) => debug.handle([{ type: 'artifact', tool: 'opened', name, address: 0, data } as Parameters<typeof debug.handle>[0][number]]);
+
+  beforeEach(() => {
+    [note, list, pick, xorForm, xorInput, hexView] = [new FakeElement(), new FakeElement(), new FakeElement(), new FakeElement(), new FakeElement(), new FakeElement()];
+    note.hidden = true;
+    const page: Record<string, FakeElement> = {
+      '[data-dump-strings-note]': note,
+      '[data-dump-strings]': list,
+      '[data-dump-pick]': pick,
+      '[data-dump-xor]': xorForm,
+      '#dump-xor': xorInput,
+      '[data-dump-hex]': hexView,
+    };
+    vi.stubGlobal('document', {
+      querySelector: (sel: string) => page[sel] ?? null,
+      querySelectorAll: () => [],
+      addEventListener: () => undefined,
+      createElement: () => new FakeElement(),
+    });
+    announced = [];
+    debug = setUpDebug({ send: () => undefined, announce: (said) => announced.push(said), strings: { 'tools.dumpStringsCut': text, 'tools.dumpXorOn': 'XOR {key}.' }, onDownload: () => undefined });
+  });
+  afterEach(() => {
+    debug.dispose();
+    vi.unstubAllGlobals();
+  });
+
+  it('shows its note for 301 strings, not for 300 or none, and is not announced', () => {
+    add('none.bin', withStrings(0));
+    expect(note.hidden).toBe(true);
+    add('full.bin', withStrings(300));
+    expect(note.hidden).toBe(true);
+    add('long.bin', withStrings(301));
+    expect(note.hidden).toBe(false);
+    expect(note.textContent).toBe('Showing the first 300 strings.');
+    expect(list.children).toHaveLength(300);
+    expect(announced).not.toContain(note.textContent);
+  });
+
+  it('keeps its note to the file picked, the XOR key and a restart', () => {
+    add('short.bin', withStrings(2));
+    add('long.bin', withStrings(301));
+    pick.value = 'short.bin';
+    pick.fire('change');
+    expect(note.hidden).toBe(true);
+    pick.value = 'long.bin';
+    pick.fire('change');
+    expect(note.hidden).toBe(false);
+
+    // Under 0x80 none of these bytes is readable.
+    xorInput.value = '0x80';
+    xorForm.fire('submit');
+    expect(note.hidden).toBe(true);
+    xorInput.value = '';
+    xorForm.fire('submit');
+    expect(note.hidden).toBe(false);
+
+    debug.reset();
+    expect(note.hidden).toBe(true);
+  });
+
+  /** The strings list's buttons. */
+  const buttons = () => list.children.map((li) => (li as FakeElement).children[0] as FakeElement);
+  /** The hex view's rows, as shown. */
+  const rows = () => hexView.children.map((row) => (row as FakeElement).textContent);
+
+  it('shows a string of up to 200 characters whole, and a longer one shortened with an ellipsis', () => {
+    add('mixed.bin', new TextEncoder().encode(`\0\0BOOT\0${'a'.repeat(200)}\0${'b'.repeat(201)}\0`));
+    expect(buttons().map((b) => b.textContent)).toEqual(['0x00000002  BOOT', `0x00000007  ${'a'.repeat(200)}`, `0x000000d0  ${'b'.repeat(200)}…`]);
+
+    buttons()[0]?.fire('click');
+    expect(rows()[0]).toContain('00 00 [42] [4f] [4f] [54] 00 61');
+  });
+
+  it('goes to a shortened string and marks all of it, not only the part shown', () => {
+    // 240 bytes from 0x100: past the 200 shown, and inside one page of the hex view.
+    const data = new Uint8Array(1024);
+    data.fill(0x41, 0x100, 0x100 + 240);
+    add('long.bin', data);
+    buttons()[0]?.fire('click');
+    expect(rows()[0]).toMatch(/^0x00000100 {2}\[41\]/);
+    expect(rows().join('').match(/\[41\]/g)).toHaveLength(240);
+  });
+
+  it('lists and confirms a 2 MB erased dump under an XOR key that makes it readable', () => {
+    add('erased.bin', new Uint8Array(2 * 1024 * 1024).fill(0xff));
+    expect(buttons()).toEqual([undefined]);
+    xorInput.value = '0xaa';
+    xorForm.fire('submit');
+    expect(buttons().map((b) => b.textContent)).toEqual([`0x00000000  ${'U'.repeat(200)}…`]);
+    expect(announced.at(-1)).toBe('XOR 0xaa.');
   });
 });
