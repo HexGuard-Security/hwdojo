@@ -1,5 +1,0 @@
-@bruits/satteri-linux-x64-gnu 0.11.7
-Licence: MIT
-https://github.com/bruits/satteri#readme
-
-This package ships no licence file. It is published under MIT; the licence's standard text is at https://spdx.org/licenses/MIT.html

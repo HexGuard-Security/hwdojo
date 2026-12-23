@@ -44,7 +44,7 @@ const issue = {
 
   <section id="inside" aria-labelledby="toc-title">
     <div class="section-heading">
-      <h2 id="toc-title">{t('magazine.inside')}</h2>
+      <h2 id="toc-title" class="mag-heading">{t('magazine.inside')}</h2>
       <span>{t('magazine.byline')}</span>
     </div>
     <ol role="list">
@@ -82,18 +82,12 @@ const issue = {
   .retry { font: inherit; padding: .55rem 0; color: var(--cyan); background: transparent; border: 0; text-decoration: underline; cursor: pointer; }
   #inside { padding-top: .55rem; }
   .section-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; flex-wrap: wrap; }
-  h2 { font-size: clamp(1.6rem,2.8vw,2.3rem); line-height: 1.1; }
-  .section-heading span, .story-title span {
-    font: 500 .8rem/1.4 var(--font-mono);
-    letter-spacing: .08em;
-    text-transform: uppercase;
-    color: #b6b4ad;
-  }
-  ol { margin: 1.25rem 0 0; list-style: none; padding: 0; border-block: 1px solid #424546; }
-  li { --tone: #50e5ff; }
-  li:is(.camera,.board,.photo) { --tone: #deff1c; }
-  li:is(.frame,.mute) { --tone: #ff73ab; }
-  li + li { border-top: 1px solid #2d3032; }
+  .section-heading span { color: var(--muted); font-size: var(--text-s); }
+  ol { margin: 1.25rem 0 0; list-style: none; padding: 0; border-block: 1px solid var(--line); }
+  li { --tone: #39e0fb; }
+  li:is(.camera,.board,.photo) { --tone: #dcff24; }
+  li:is(.frame,.mute) { --tone: #ff559b; }
+  li + li { border-top: 1px solid var(--line); }
   li a {
     display: grid;
     align-items: center;
@@ -102,10 +96,10 @@ const issue = {
     text-decoration: none;
     padding: 1.45rem .75rem;
   }
-  li a:hover, li a:focus-visible { background: #151616; }
-  .num { font: 800 2.55rem/1 var(--font-display); font-stretch: 75%; color: var(--tone); }
-  .story-title span { color: var(--tone); font-size: .75rem; }
-  h3 { font-size: clamp(1.22rem,1.85vw,1.55rem); line-height: 1.2; margin-top: .18rem; }
+  li a:hover, li a:focus-visible { background: var(--surface); }
+  .num { font: 800 3rem/1 var(--font-display); color: var(--tone); }
+  .story-title span { color: var(--tone); font-size: var(--text-s); font-weight: 700; }
+  h3 { font: 800 clamp(1.5rem,2.2vw,1.875rem)/1 var(--font-display); text-transform: uppercase; color: #fff; margin-top: .18rem; }
   li p { max-width: 56ch; font-size: 1rem; line-height: 1.52; color: #c7c4c0; }
   li :global(svg) { color: var(--tone); }
   @media (max-width: 48rem) {

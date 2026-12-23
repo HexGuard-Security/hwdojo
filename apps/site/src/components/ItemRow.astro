@@ -6,17 +6,19 @@ import StatusBadge from './StatusBadge.astro';
 
 interface Props {
   item: ItemSummary;
+  /** Its place in the Module. */
+  number: number;
 }
-const { item } = Astro.props;
+const { item, number } = Astro.props;
 ---
 
 <li>
   <a class="row" href={item.url}>
-    <span class="icon-tile"><Icon name={item.kind === 'lab' ? 'labs' : 'read'} /></span>
+    <span class="number" aria-hidden="true">{String(number).padStart(2, '0')}</span>
     <span class="text">
       <span class="title">{item.title}</span>
       <small
-        >{t(item.kind === 'lab' ? 'item.lab' : 'item.lesson')} · {t('item.minutes', { minutes: item.minutes })}<span
+        ><Icon name={item.kind === 'lab' ? 'labs' : 'read'} size={15} /> {t(item.kind === 'lab' ? 'item.lab' : 'item.lesson')} · {t('item.minutes', { minutes: item.minutes })}<span
           class="state"
           data-item-state={`${item.kind}:${item.slug}`}></span
         ></small
@@ -34,26 +36,24 @@ const { item } = Astro.props;
   .row {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    min-block-size: 3rem;
-    padding: 0.6875rem 0.875rem;
+    gap: clamp(0.875rem, 2vw, 1.5rem);
+    padding: 0.875rem clamp(0.25rem, 1vw, 0.875rem);
     text-decoration: none;
   }
   .row:hover {
-    background: rgb(127 127 127 / 0.06);
+    background: var(--surface);
+  }
+  .row:hover .title {
+    color: var(--colour);
   }
   li + li .row {
     border-block-start: 1px solid var(--line);
   }
-  .icon-tile {
-    display: grid;
-    place-items: center;
+  .number {
     flex: none;
-    inline-size: 1.75rem;
-    block-size: 1.75rem;
-    border-radius: var(--radius-s);
-    background: var(--tint);
-    color: var(--accent);
+    inline-size: 2.25rem;
+    color: var(--colour);
+    font: 800 2.25rem/1 var(--font-display);
   }
   .text {
     flex: 1;
@@ -61,11 +61,15 @@ const { item } = Astro.props;
   }
   .title {
     display: block;
+    font-weight: 600;
   }
   small {
     display: block;
     color: var(--muted);
     font-size: var(--text-s);
+  }
+  small :global(.icon) {
+    vertical-align: -0.125rem;
   }
   /* The Item's Progress joins its meta line ("Lesson · 6 min · ✓ Complete"), so it needs no reserved
      width; a quiet bar stands in while loading (spec #95). */
@@ -88,7 +92,7 @@ const { item } = Astro.props;
     color: var(--ok);
   }
   .state[data-state='in-progress'] {
-    color: var(--accent);
+    color: var(--colour);
   }
   .trailing {
     display: flex;

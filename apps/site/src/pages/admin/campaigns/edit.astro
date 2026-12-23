@@ -121,7 +121,6 @@ const paths = content.paths.map((p) => ({ slug: p.slug, title: p.title }));
   }
   section h2 {
     margin: 0 0 0.5rem;
-    font-size: var(--text-m);
   }
   .fields {
     display: grid;
@@ -170,7 +169,7 @@ const paths = content.paths.map((p) => ({ slug: p.slug, title: p.title }));
     min-block-size: 2.25rem;
     padding: 0.25rem 0.75rem;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-m);
     background: var(--surface);
     color: var(--fg);
     font: inherit;

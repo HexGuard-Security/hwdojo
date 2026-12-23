@@ -161,7 +161,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     min-block-size: 2.25rem;
     padding: 0 0.75rem;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-m);
     background: var(--surface);
     color: var(--fg);
     font: inherit;
@@ -201,7 +201,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     display: inline-block;
     margin: 0 0.25rem 0.25rem 0;
     padding: 0.0625rem 0.5rem;
-    border-radius: 999px;
+    border-radius: var(--radius-s);
     background: var(--side);
     font-size: var(--text-xs);
     font-weight: 600;
@@ -267,15 +267,9 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     border-radius: 0.375rem;
     background: color-mix(in srgb, var(--muted) 18%, transparent);
   }
-  .large-title {
-    font-size: var(--text-xl);
-  }
   .content {
     display: grid;
     gap: 1rem;
-  }
-  h2 {
-    font-size: var(--text-l);
   }
   .card {
     display: grid;

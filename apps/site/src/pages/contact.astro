@@ -1,6 +1,8 @@
 ---
 import { CONTACT_MESSAGE_MAX, CONTACT_TOPICS, t } from '@hwdojo/shared';
+import PageCover from '../components/PageCover.astro';
 import AppLayout from '../layouts/AppLayout.astro';
+import { pagePhoto, splitTitle } from '../lib/covers.ts';
 
 const teams = ['support', 'sales', 'marketing', 'security', 'privacy'] as const;
 const office = {
@@ -9,6 +11,12 @@ const office = {
   cin: 'U62011KA2025OPC196911',
 };
 const mapQuery = encodeURIComponent('Mourya Layout, Vartur, Bengaluru 560087');
+const heading = {
+  form: splitTitle(t('contact.formTitle')),
+  teams: splitTitle(t('contact.teams')),
+  phone: splitTitle(t('contact.phoneTitle')),
+  office: splitTitle(t('contact.officeTitle')),
+};
 const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
 const clientMessages = Object.fromEntries(
   (['contact.sending', 'contact.sent', 'contact.error.fields', 'contact.error.turnstile', 'contact.error.tooMany', 'contact.error.generic', 'contact.brokenLink'] as const).map(
@@ -19,13 +27,12 @@ const clientMessages = Object.fromEntries(
 
 <AppLayout title={`${t('contact.title')} · hwdojo`} description={t('contact.description')} crumbs={[{ label: t('contact.title') }]}>
   <Fragment slot="header">
-    <h1 class="large-title">{t('contact.title')}</h1>
-    <p class="muted lead">{t('contact.lede')}</p>
+    <PageCover title={t('contact.title')} line={t('contact.lede')} photo={pagePhoto('contact')} size="slim" />
   </Fragment>
 
-  <div class="contact-grid">
+  <div class="contact-grid" data-colour="pink">
     <section class="card panel form-card" aria-labelledby="form-h">
-      <h2 id="form-h">{t('contact.formTitle')}</h2>
+      <h2 id="form-h" class="mag-heading">{heading.form[0]}<span>{heading.form[1]}</span></h2>
     <p class="status" role="status" aria-live="polite" data-status></p>
     <form data-contact novalidate>
       <label for="contact-email">{t('contact.email')}</label>
@@ -47,7 +54,7 @@ const clientMessages = Object.fromEntries(
     </section>
 
     <section class="card panel" aria-labelledby="teams-h">
-      <h2 id="teams-h">{t('contact.teams')}</h2>
+      <h2 id="teams-h" class="mag-heading">{heading.teams[0]}<span>{heading.teams[1]}</span></h2>
       <ul class="teams">
         {
           teams.map((team) => (
@@ -62,7 +69,7 @@ const clientMessages = Object.fromEntries(
     </section>
 
     <section class="card panel" aria-labelledby="phone-h">
-      <h2 id="phone-h">{t('contact.phoneTitle')}</h2>
+      <h2 id="phone-h" class="mag-heading">{heading.phone[0]}<span>{heading.phone[1]}</span></h2>
       {/* The number is never in the page: the script puts it together when asked, so scrapers don't find it. */}
       <p class="phone" data-phone>
         <button class="button" type="button" data-show-phone>{t('contact.showPhone')}</button>
@@ -72,7 +79,7 @@ const clientMessages = Object.fromEntries(
     </section>
 
     <section class="card panel office" aria-labelledby="office-h">
-      <h2 id="office-h">{t('contact.officeTitle')}</h2>
+      <h2 id="office-h" class="mag-heading">{heading.office[0]}<span>{heading.office[1]}</span></h2>
       <address>
         <strong>{office.name}</strong>
         {office.lines.map((l) => <span>{l}</span>)}
@@ -133,14 +140,11 @@ const clientMessages = Object.fromEntries(
 </script>
 
 <style>
-  .large-title {
-    font-size: var(--text-xl);
-  }
   /* The form beside the team addresses; phone, office and map below. One column on phones. */
   .contact-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
+    gap: 1.25rem;
     align-items: start;
   }
   @media (min-width: 60rem) {
@@ -164,18 +168,20 @@ const clientMessages = Object.fromEntries(
       min-block-size: 10rem;
       resize: none;
     }
+    .map-card {
+      grid-column: 1 / -1;
+    }
   }
   .panel {
     display: grid;
     gap: 0.75rem;
     align-content: start;
-  }
-  .panel h2 {
-    font-size: var(--text-l);
+    padding: clamp(1.125rem, 2vw, 1.75rem);
+    background: #000;
   }
   .teams {
     display: grid;
-    margin: 0;
+    margin: 0.5rem 0 0;
     padding: 0;
     list-style: none;
   }
@@ -191,7 +197,9 @@ const clientMessages = Object.fromEntries(
     padding-block-start: 0;
   }
   .team-name {
-    font-weight: 600;
+    color: #fff;
+    font: 800 1.5rem / 1.1 var(--font-display);
+    text-transform: uppercase;
   }
   .team-for {
     grid-column: 1;
@@ -204,10 +212,8 @@ const clientMessages = Object.fromEntries(
     font-size: var(--text-s);
   }
   .phone :global(.phone-number) {
-    font-size: 1.5rem;
-    font-weight: 700;
-    letter-spacing: 0.01em;
-    font-variant-numeric: tabular-nums;
+    color: var(--colour);
+    font: 800 2.25rem / 1.2 var(--font-display);
   }
   address {
     display: grid;
@@ -218,20 +224,16 @@ const clientMessages = Object.fromEntries(
     display: grid;
     gap: 0.75rem;
     padding: 0.75rem;
-  }
-  @media (min-width: 60rem) {
-    .map-card {
-      grid-column: 1 / -1;
-    }
+    background: #000;
   }
   .map {
     inline-size: 100%;
     block-size: clamp(14rem, 30vw, 22rem);
-    background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+    background: color-mix(in srgb, var(--colour) 6%, var(--surface));
     border-radius: var(--radius-m);
   }
   .map .land {
-    fill: color-mix(in srgb, var(--accent) 6%, var(--surface));
+    fill: color-mix(in srgb, var(--colour) 6%, var(--surface));
   }
   .map .block {
     fill: color-mix(in srgb, var(--fg) 5%, transparent);
@@ -246,14 +248,14 @@ const clientMessages = Object.fromEntries(
     stroke-linecap: round;
   }
   .map .road.major {
-    stroke: color-mix(in srgb, var(--accent) 30%, var(--surface));
+    stroke: color-mix(in srgb, var(--colour) 30%, var(--surface));
     stroke-width: 9;
   }
   .map .halo {
-    fill: color-mix(in srgb, var(--accent) 18%, transparent);
+    fill: color-mix(in srgb, var(--colour) 18%, transparent);
   }
   .map .pin-body {
-    fill: var(--accent);
+    fill: var(--colour);
   }
   .map .pin-dot {
     fill: var(--surface);

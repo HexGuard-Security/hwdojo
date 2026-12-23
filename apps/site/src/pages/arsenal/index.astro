@@ -6,7 +6,9 @@ import ShurikenShowcase from '../../components/ShurikenShowcase.astro';
 import ArsenalConcept from '../../components/ArsenalConcept.astro';
 import BoardModel from '../../components/BoardModel.astro';
 import Icon from '../../components/Icon.astro';
+import PageCover from '../../components/PageCover.astro';
 import { COMING_SOON_TOOLS, PRACTICE_TARGETS } from '../../lib/arsenal.ts';
+import { pagePhoto, splitTitle } from '../../lib/covers.ts';
 
 const targets = PRACTICE_TARGETS.map(({ id, labs }) => ({
   id,
@@ -16,27 +18,27 @@ const targets = PRACTICE_TARGETS.map(({ id, labs }) => ({
   }).sort((a, b) => Number(a.access === 'paid') - Number(b.access === 'paid') || a.minutes - b.minutes),
 })).map((target) => ({
   ...target,
+  name: splitTitle(t(`arsenal.target.${target.id}`)),
   free: target.labs.filter((lab) => lab.access === 'free').length,
 })).sort((a, b) => b.free - a.free || b.labs.length - a.labs.length);
 const virtual = targets.filter((target) => target.labs.length > 0).length;
 const filters = { all: targets.length, virtual, planned: targets.length - virtual };
+const COLOURS = ['cyan', 'pink', 'lime', 'green'];
+const colour = (index: number) => COLOURS[index % COLOURS.length];
+const heading = { targets: splitTitle(t('arsenal.targets')), tools: splitTitle(t('arsenal.next')) };
 ---
 <AppLayout title={`${t('arsenal.title')} · hwdojo`} description={t('arsenal.description')} crumbs={[{ label: t('arsenal.title') }]}>
-  <header class="masthead">
-    <div>
-      <h1>{t('arsenal.title')}</h1>
-      <p>{t('arsenal.lede')}</p>
-    </div>
+  <PageCover title={t('arsenal.title')} line={t('arsenal.lede')} photo={pagePhoto('arsenal')} size="slim" focus="50% 0%">
     <nav aria-label={t('arsenal.jump')}>
       <a href="#targets"><Icon name="labs" />{t('arsenal.targets')}</a>
       <a href="#tools"><Icon name="practise" />{t('arsenal.toolsTag')}</a>
     </nav>
-  </header>
+  </PageCover>
   <ShurikenShowcase />
-  <section class="collection" id="targets" aria-labelledby="targets-h">
+  <section class="collection" id="targets" data-colour="pink" aria-labelledby="targets-h">
     <div class="header">
       <div>
-        <h2 id="targets-h">{t('arsenal.targets')}</h2>
+        <h2 id="targets-h" class="mag-heading">{heading.targets[0]}<span>{heading.targets[1]}</span></h2>
         <p>{t('arsenal.targetsLede')}</p>
       </div>
       <div role="group" aria-label={t('arsenal.targetFilters')} hidden data-target-filters>
@@ -49,14 +51,14 @@ const filters = { all: targets.length, virtual, planned: targets.length - virtua
       </div>
     </div>
     <ul role="list" class="cards">
-      {targets.map(({id, labs, free}) => (
-        <li class="target" data-target={id} data-availability={labs.length ? 'virtual' : 'planned'}>
+      {targets.map(({ id, labs, free, name }, index) => (
+        <li data-colour={colour(index)} data-target={id} data-availability={labs.length ? 'virtual' : 'planned'}>
           <div class="model" aria-hidden="true" inert>
             {id === 'glitch-target' || id === 'pcb-re-board' ? <ArsenalConcept id={id} /> : <BoardModel id={id} />}
           </div>
           <div class="copy">
-            <p class="kind">{t(labs.length ? 'arsenal.model' : 'arsenal.concept')}</p>
-            <h3>{t(`arsenal.target.${id}`)}</h3>
+            <p class="mag-tag small">{t(labs.length ? 'arsenal.model' : 'arsenal.concept')}</p>
+            <h3 class="mag-heading">{name[0]}<span>{name[1]}</span></h3>
             <p class="summary">{t(`arsenal.target.${id}.text`)}</p>
           </div>
           {labs.length ? (
@@ -88,20 +90,20 @@ const filters = { all: targets.length, virtual, planned: targets.length - virtua
       ))}
     </ul>
   </section>
-  <section class="collection" id="tools" aria-labelledby="tools-h">
+  <section class="collection" id="tools" data-colour="green" aria-labelledby="tools-h">
     <div class="header">
       <div>
-        <h2 id="tools-h">{t('arsenal.next')}</h2>
+        <h2 id="tools-h" class="mag-heading">{heading.tools[0]}<span>{heading.tools[1]}</span></h2>
         <p>{t('arsenal.nextLede')}</p>
       </div>
     </div>
     <ul class="tools" role="list">
-      {COMING_SOON_TOOLS.map((id) => (
-        <li>
+      {COMING_SOON_TOOLS.map((id) => ({ id, name: splitTitle(t(`arsenal.tool.${id}`)) })).map(({ id, name }, index) => (
+        <li data-colour={colour(index + 2)}>
           <div class="model" aria-hidden="true"><ArsenalConcept id={id} /></div>
           <div class="copy">
-            <p class="kind">{t('arsenal.concept')}</p>
-            <h3>{t(`arsenal.tool.${id}`)}</h3>
+            <p class="mag-tag small">{t('arsenal.concept')}</p>
+            <h3 class="mag-heading">{name[0]}<span>{name[1]}</span></h3>
             <p class="summary">{t(`arsenal.tool.${id}.text`)}</p>
           </div>
         </li>
@@ -121,17 +123,15 @@ const filters = { all: targets.length, virtual, planned: targets.length - virtua
   filters.hidden = false;
 </script>
 <style>
-  .masthead, .header, nav, nav a, [role=group], button, summary, .labs a { display: flex; align-items: center; }
-  .masthead, .header { gap: 1rem; flex-wrap: wrap; justify-content: space-between; }
-  h1 { font-size: clamp(2.35rem,3.7vw,3.15rem); }
-  .masthead p, .header p, .summary { color: #c5bfb7; line-height: 1.45; margin-top: .45rem; }
-  nav { gap: .75rem 1.6rem; flex-wrap: wrap; }
-  nav a { gap: .55rem; color: var(--fg); text-decoration: none; font-size: var(--text-s); font-weight: 600; min-height: 2.75rem; }
-  nav a:hover, nav :global(svg) { color: var(--accent); }
-  .collection { display: grid; min-width: 0; gap: 1.35rem; margin-top: 1.1rem; }
-  .header { align-items: end; }
+  .header, nav, nav a, [role=group], button, summary, .labs a { display: flex; align-items: center; }
+  .header { gap: 1rem; flex-wrap: wrap; justify-content: space-between; align-items: end; }
+  .header p, .summary { color: #d3cec6; line-height: 1.45; margin-top: .5rem; }
   .header p { max-width: 68ch; }
-  h2 { font-size: clamp(1.65rem,2.6vw,2.05rem); line-height: 1.1; }
+  nav { gap: 0 1.6rem; flex-wrap: wrap; }
+  nav a { gap: .55rem; color: #fff; text-decoration: none; font-weight: 600; min-height: 2.75rem; }
+  nav a:hover, nav :global(svg) { color: var(--colour); }
+  .collection { display: grid; min-width: 0; gap: 1.35rem; margin-top: 1.25rem; }
+  h2 { font-size: clamp(2.25rem,4vw,3.25rem); }
   [role=group] { border: 1px solid var(--line); border-radius: var(--radius-m); padding: 3px; background: #101010; gap: 2px; }
   button {
     padding: .5rem .85rem;
@@ -149,35 +149,31 @@ const filters = { all: targets.length, virtual, planned: targets.length - virtua
   button:hover { color: var(--fg); }
   button[aria-pressed=true] { background: var(--tint); color: var(--accent); box-shadow: inset 0 0 0 1px #89442a; }
   ul { list-style: none; padding: 0; margin: 0; }
-  .cards, .tools { display: grid; gap: 1.2rem; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; }
-  .target, .tools li {
+  .cards, .tools { display: grid; gap: 1.25rem; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; }
+  /* Each board is a small cover, as on /labs: its drawing in its own colour's light, then the headline. */
+  .cards > li, .tools li {
+    position: relative;
     display: flex;
     flex-direction: column;
     border: 1px solid var(--line);
     border-radius: var(--radius-l);
-    background: var(--surface);
+    background: #000;
     overflow: hidden;
   }
+  .mag-tag { position: absolute; z-index: 1; top: 0; left: 0; }
   .model {
-    width: 100%;
-    height: clamp(12rem,16vw,14.25rem);
+    height: clamp(16rem,24vw,19rem);
     display: grid;
-    grid-template-columns: 100%;
-    grid-template-rows: 100%;
-    place-items: center;
-    padding: 1.35rem 1rem;
-    background:
-      radial-gradient(#ffffff16 1px, transparent 1px) center / 14px 14px,
-      radial-gradient(ellipse, #343638, #191a1b 86%);
-    border-bottom: 1px solid var(--line);
+    grid-template: 100% / 100%;
+    padding: 2.25rem 1.875rem .5rem;
+    background: radial-gradient(ellipse at 50% 52%, var(--colour), color-mix(in srgb, var(--colour) 45%, #000) 42%, #000 72%);
   }
   .model :global(svg) { width: 100%; height: 100%; block-size: 100%; filter: drop-shadow(0 9px 7px #000c); }
-  .copy { padding: 1.2rem 1.25rem; }
-  .kind { font: 550 .74rem/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: .11em; color: var(--accent); }
-  .tools .kind, [data-availability=planned] .kind { color: #dcc08c; }
-  h3 { font-size: clamp(1.35rem,1.8vw,1.55rem); margin-top: .35rem; line-height: 1.18; }
-  .target .summary { min-height: 4.35em; }
-  details, .pending { border-top: 1px solid var(--line); }
+  .cards .model :global(svg) { rotate: -5deg; }
+  .copy { padding: .5rem 1.25rem 1.25rem; }
+  .cards .copy { display: flex; flex-direction: column; justify-content: end; min-height: 12.25rem; }
+  h3 { font-size: clamp(2.25rem,3.3vw,2.75rem); line-height: .96; text-wrap: balance; }
+  details, .pending { border-top: 1px solid #ffffff40; }
   summary, .pending {
     list-style: none;
     display: flex;
@@ -185,39 +181,34 @@ const filters = { all: targets.length, virtual, planned: targets.length - virtua
     gap: .65rem;
     min-height: 3.35rem;
     padding: .65rem 1.25rem;
-    color: var(--accent);
+    color: var(--colour);
     font-size: .96rem;
     font-weight: 600;
   }
   .pending { color: #aaa398; }
   summary { cursor: pointer; }
   summary::-webkit-details-marker { display: none; }
-  summary:hover, .labs a:hover { background: #211c19; }
+  summary:hover, .labs a:hover { background: #1b1b1b; }
   summary :global(svg) { margin-left: auto; }
   details[open] summary :global(svg) { transform: rotate(180deg); }
-  .access { font-size: var(--text-xs); color: #d3cec6; border: 1px solid #514d47; padding: .06rem .38rem; border-radius: .2rem; }
-  .access.free { color: var(--ok); border-color: #2c5a3c; }
+  .access { font-size: var(--text-xs); color: #fff; border: 1px solid #ffffff55; padding: .06rem .38rem; }
+  .access.free { background: #fff; color: #000; }
   .labs a { justify-content: space-between; gap: .6rem; padding: .8rem 1.25rem; text-decoration: none; font-weight: 600; border-top: 1px solid var(--line); }
   .labs small { display: block; margin-top: .2rem; color: #beb7ad; font-size: var(--text-s); font-weight: 400; }
-  .labs :global(svg) { color: var(--accent); }
+  .labs :global(svg) { color: var(--colour); }
   summary:focus-visible, .labs a:focus-visible { outline-offset: -3px; }
   .tools { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: stretch; }
-  .tools li { display: grid; grid-template-columns: 42% 1fr; align-items: center; }
-  .tools .model { padding: .45rem; border: 0; height: 100%; min-height: 11rem; }
+  .tools .model { height: clamp(15rem,24vw,19rem); }
   @media (max-width: 65rem) {
     .header { align-items: start; flex-direction: column; }
     .cards { grid-template-columns: repeat(2,minmax(0,1fr)); }
-    .tools li { display: flex; }
-    .tools .model { height: 12rem; }
   }
   @media (max-width: 42rem) {
-    .cards,.tools { grid-template-columns: minmax(0,1fr); }
+    .cards, .tools { grid-template-columns: minmax(0,1fr); }
     .collection { gap: 1rem; margin-top: .25rem; }
-    .masthead { gap: .45rem; }
-    .target .summary { min-height: auto; }
+    .cards .copy { min-height: 0; }
     [role=group] { width: 100%; display: grid; grid-template-columns: repeat(3,1fr); }
     button { gap: .3rem; padding-inline: .15rem; font-size: .85rem; }
-    .model { height: clamp(12rem,52vw,15rem); }
-    nav { gap: 1rem; }
+    .model, .tools .model { height: clamp(13rem,56vw,16rem); }
   }
 </style>

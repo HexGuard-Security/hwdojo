@@ -1,4 +1,5 @@
 /* Only LessonView opts into the reader shell. Keep the reading column independent of the two outlines. */
+.reader-shell [data-colour] { --tint: color-mix(in srgb, var(--colour) 13%, #0b0b0b); }
 .reader-trail {
   display: flex;
   align-items: center;
@@ -22,8 +23,8 @@
   cursor: pointer;
 }
 .reader-trail button:is(:hover, [aria-pressed='true']), .figure-tools button:enabled:hover, [data-zoom-figure]:hover {
-  color: var(--accent);
-  border-color: var(--accent);
+  color: var(--colour);
+  border-color: var(--colour);
 }
 [data-reading-progress] {
   position: fixed;
@@ -37,11 +38,11 @@
   background: transparent;
 }
 [data-reading-progress]::-webkit-progress-bar { background: transparent; }
-[data-reading-progress]::-webkit-progress-value { background: var(--accent); }
-[data-reading-progress]::-moz-progress-bar { background: var(--accent); }
+[data-reading-progress]::-webkit-progress-value { background: var(--colour); }
+[data-reading-progress]::-moz-progress-bar { background: var(--colour); }
 .reader-shell :is(.page-header, .page-body, .lesson, .reader-paper, .reading, .reading > *) { min-width: 0; }
 .reader-shell[data-focused] .lesson-hero .hero-copy { width: 100%; }
-.reader-shell[data-focused] .lesson-hero .hardware:not(:has(.action)), .reader-shell[data-focused] .lesson-hero .chip { display: none; }
+.reader-shell[data-focused] .lesson-hero .hardware:not(:has(.action)), .reader-shell[data-focused] .lesson-hero .photo { display: none; }
 .reader-shell[data-focused] .lesson-hero:has(.action) .hero-copy { width: 67%; }
 .reader-shell .page-header { align-content: start; }
 .lesson-hero {
@@ -49,17 +50,20 @@
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
-  background: linear-gradient(111deg, #1d1815, #121212 50%);
+  background: #000;
   isolation: isolate;
 }
 .hero-copy {
   width: 67%;
   position: relative;
   z-index: 1;
-  padding: clamp(1.25rem, 2.4vw, 2rem);
+  padding: 1.25rem clamp(1.25rem, 2.4vw, 2rem) clamp(1.25rem, 2.4vw, 1.75rem);
   overflow-wrap: anywhere;
 }
-.lesson-hero.with-chip .chip { width: 44%; z-index: -1; mask-image: linear-gradient(90deg, transparent 12%, black 35%); }
+.lesson-hero .photo { position: absolute; inset: 0 0 0 auto; width: 48%; }
+.photo img { width: 100%; height: 100%; object-fit: cover; opacity: .75; mask-image: linear-gradient(90deg, transparent, black 65%); }
+.photo a { position: absolute; z-index: 2; right: .75rem; top: .625rem; padding: .25rem .375rem; background: #000a; color: #d6d1c8; font-size: var(--text-xs); text-decoration: none; }
+.photo a:hover { text-decoration: underline; }
 .lesson-index {
   display: flex;
   flex-wrap: wrap;
@@ -72,14 +76,13 @@
 .lesson-index > span:first-child {
   text-transform: uppercase;
   letter-spacing: .12em;
-  color: var(--accent);
+  color: var(--colour);
   font-weight: 600;
 }
-.reader-shell .lesson-hero h1 {
+.lesson-hero .mag-title {
   display: block;
   margin: .75rem 0;
-  font-size: clamp(2rem, 3.55vw, 3.25rem);
-  line-height: 1.04;
+  font-size: clamp(2.25rem, 4.4vw, 3.75rem);
 }
 .lesson-summary { color: #d1cbc3; max-width: 58ch; line-height: 1.5; }
 .reader-toc {
@@ -89,9 +92,8 @@
   scrollbar-width: thin;
 }
 .reader-toc h2 {
-  font: 600 var(--text-xs) var(--font-mono);
-  color: var(--fg);
-  letter-spacing: .11em;
+  font: 800 1.3125rem/1 var(--font-display);
+  color: #fff;
   text-transform: uppercase;
   margin-bottom: .875rem;
 }
@@ -106,7 +108,7 @@
   overflow-wrap: anywhere;
 }
 .reader-toc a { border-inline-start: 2px solid var(--line); }
-.reader-toc a[aria-current] { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+.reader-toc a[aria-current] { color: var(--colour); border-color: var(--colour); font-weight: 600; }
 .reader-toc a:hover, [data-section-menu] a:hover { color: var(--fg); text-decoration: underline; }
 [data-section-menu] { border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-l); }
 [data-section-menu] summary {
@@ -145,22 +147,25 @@
   font-size: clamp(1.0625rem, 1.26vw, 1.125rem);
   line-height: 1.7;
 }
-.reader-paper .reading :is(h2,h3) { color: var(--fg); letter-spacing: -.015em; line-height: 1.25; scroll-margin-top: .625rem; }
+.reader-paper .reading :is(h2,h3) { scroll-margin-top: .625rem; }
 .reader-paper .reading h2 {
-  font-size: clamp(1.5rem, 2.2vw, 1.875rem);
+  font: 800 clamp(1.75rem, 3vw, 2.25rem)/1.02 var(--font-display);
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: #fff;
   margin-top: 1rem;
   padding-top: 2rem;
   border-top: 1px solid var(--line);
 }
 .reader-paper .reading h2:first-child { margin-top: 0; padding-top: 0; border: 0; }
-.reader-paper .reading h3 { font-size: 1.25rem; margin-top: .5rem; }
+.reader-paper .reading h2 code { text-transform: none; }
+.reader-paper .reading h3 { color: var(--colour); font-size: 1.25rem; line-height: 1.3; margin-top: .5rem; }
 .reader-paper .reading :is(h2,h3):focus-visible { outline-offset: .25rem; border-radius: var(--radius-s); }
 .reader-paper .reading strong { color: var(--fg); }
 .reader-paper .reading li + li { margin-top: .5rem; }
-.reader-paper .reading li::marker { color: var(--accent); }
+.reader-paper .reading li::marker { color: var(--colour); }
 .reader-paper .reading a { text-underline-offset: .18em; }
 .reader-paper .reading :is(ul, ol, blockquote, li, .callout) { min-width: 0; }
-.reader-paper .reading .callout { background: #1c1917; }
 .reader-paper .reading pre { max-width: 100%; white-space: pre; overflow: auto; }
 .reader-paper .reading table {
   display: block;
@@ -230,22 +235,22 @@ body:has(.reader-shell dialog[open]) { overflow: hidden; }
   align-content: center;
   padding: 1rem;
   color: var(--fg);
-  font-size: var(--text-m);
-  line-height: 1.35;
+  font: 800 1.5rem/1.05 var(--font-display);
+  text-transform: uppercase;
   text-decoration: none;
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
   background: var(--surface);
-  font-weight: 600;
   overflow-wrap: anywhere;
 }
-.reader-pager a:hover { border-color: var(--accent); }
+.reader-pager a:hover { border-color: var(--colour); }
 .reader-pager a:last-child { text-align: right; }
-.reader-pager span { display: flex; align-items: center; gap: .5rem; color: var(--accent); font-size: var(--text-s); }
+.reader-pager :is(span, small) { font: 600 var(--text-s)/1.35 var(--font-system); text-transform: none; }
+.reader-pager span { display: flex; align-items: center; gap: .5rem; color: var(--colour); }
 .reader-pager a:last-child span { justify-content: flex-end; }
 .reader-pager a[rel='prev'] svg { transform: rotate(180deg); }
-.reader-pager small { font-size: var(--text-s); color: #bdb6ac; font-weight: 400; }
-.reader-pager [data-related-lab] { background: linear-gradient(120deg, var(--surface), #291d16); }
+.reader-pager small { color: #bdb6ac; font-weight: 400; }
+.reader-pager [data-related-lab] { background: linear-gradient(120deg, var(--surface), var(--tint)); }
 /* Keep the prediction choices in view when jumping directly to the checkpoint after practice. */
 .reader-shell [data-lesson-meter] ~ [data-lesson-progress] { scroll-margin-block-start: 5.25rem; }
 
@@ -253,7 +258,6 @@ body:has(.reader-shell dialog[open]) { overflow: hidden; }
   .reader-shell:not([data-focused]) [data-section-menu] { display: none; }
 }
 @media (max-width: 75rem) {
-  .reader-shell .lesson-hero h1 { font-size: clamp(2rem, 3.55vw, 2.875rem); }
   .lesson-summary { font-size: 1rem; }
 }
 @media (max-width: 53.75rem) {
@@ -266,8 +270,7 @@ body:has(.reader-shell dialog[open]) { overflow: hidden; }
   .reader-shell .lesson-hero .hero-copy, .reader-shell[data-focused] .lesson-hero:has(.action) .hero-copy { width: 100%; padding: 1.125rem; }
   .lesson-hero:has(.hardware), .reader-shell[data-focused] .lesson-hero:has(.action) { padding-bottom: 7.5rem; }
   .reader-shell[data-focused] .lesson-hero:not(:has(.action)) { padding-bottom: 0; }
-  .lesson-hero.with-chip .chip { display: none; }
-  .reader-shell .lesson-hero h1 { font-size: clamp(1.875rem, 8.5vw, 2.375rem); }
+  .lesson-hero .photo { display: none; }
   .lesson-index { gap: .5rem; }
   .reader-paper .reading { font-size: 1.0625rem; line-height: 1.6; }
 }

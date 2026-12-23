@@ -67,7 +67,7 @@ const purposes: Record<string, MessageKey> = {
     position: relative;
     padding: 2.25rem 1.25rem 1.5rem;
     background:
-      linear-gradient(90deg, var(--surface), transparent 23%),
+      linear-gradient(90deg, var(--surface), #0000 23%),
       linear-gradient(#ffffff0a 1px, transparent 1px) center / 22px 22px,
       linear-gradient(90deg, #ffffff0a 1px, transparent 1px) center / 22px 22px,
       radial-gradient(ellipse, #282e31, #101113 80%);
@@ -90,10 +90,11 @@ const purposes: Record<string, MessageKey> = {
   .monitor + .board { width: 51%; }
   figcaption {
     color: var(--fg);
-    font: 500 var(--text-s) / 1.5 var(--font-mono);
+    font: 800 1.375rem / 1.1 var(--font-display);
+    text-transform: uppercase;
     text-align: center;
   }
-  figcaption span { display: block; font-size: var(--text-xs); color: var(--muted); }
+  figcaption span { display: block; margin-top: 0.25rem; font: 600 var(--text-s) / 1.4 var(--font-system); text-transform: none; color: var(--colour); }
   .kit {
     grid-column: 1 / -1;
     display: grid;
@@ -103,7 +104,7 @@ const purposes: Record<string, MessageKey> = {
     margin: 0;
     padding: 1rem 0;
     border-top: 1px solid var(--line);
-    background: #101011;
+    background: #000;
   }
   p.kit { padding-inline: 1.25rem; }
   li {
@@ -124,7 +125,7 @@ const purposes: Record<string, MessageKey> = {
   }
   .instrument :global(svg.instrument) { block-size: 100%; }
   li:nth-child(even) .instrument { rotate: 6deg; }
-  strong { display: block; line-height: 1.25; }
+  strong { display: block; font: 800 1.375rem / 1 var(--font-display); text-transform: uppercase; }
   li span { display: block; margin-top: 0.25rem; font-size: var(--text-s); color: var(--muted); line-height: 1.3; }
   @media (max-width: 64rem) {
     li { flex-direction: column; text-align: center; justify-content: start; gap: 0.625rem; }
@@ -143,12 +144,11 @@ const purposes: Record<string, MessageKey> = {
     }
     .art { max-width: 25rem; width: 100%; margin-inline: auto; }
     .board { width: 57%; max-width: 14rem; }
-    figcaption { font-size: var(--text-xs); }
     .kit { gap: 0; padding-block: 0.875rem; }
     .kit:has(li:nth-child(4)) { grid-template-columns: repeat(2,minmax(0,1fr)); grid-auto-flow: row; row-gap: 1rem; }
     .kit:has(li:nth-child(4)) li:nth-child(odd) { border-left: none; }
     li { gap: 0.5rem; padding-inline: 0.375rem; }
-    strong { font-size: var(--text-s); }
+    strong { font-size: 1.125rem; }
     li span { font-size: var(--text-xs); }
     .instrument { height: 3.5rem; max-width: 5.625rem; }
   }

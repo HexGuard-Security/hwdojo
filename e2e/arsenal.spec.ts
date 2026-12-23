@@ -76,7 +76,7 @@ test('each practice target links to exactly the published lab overviews for that
       continue;
     }
     const summary = target.locator('details > summary');
-    await expect(summary).toHaveAccessibleName(new RegExp(await target.locator('h3').innerText()));
+    await expect(summary).toHaveAccessibleName(new RegExp((await target.locator('h3').textContent())!));
     await summary.click();
     const actual = await target.getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href')).sort());
     expect(actual, id!).toEqual(expected);

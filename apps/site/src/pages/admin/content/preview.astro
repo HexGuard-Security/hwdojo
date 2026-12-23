@@ -80,10 +80,6 @@ const views = ['page', 'phone', 'search', 'share'] as const;
     align-items: flex-start;
     justify-content: space-between;
   }
-  .large-title {
-    margin: 0;
-    font-size: var(--text-xl);
-  }
   .lede {
     margin: 0.25rem 0 0;
   }
@@ -100,7 +96,7 @@ const views = ['page', 'phone', 'search', 'share'] as const;
     min-block-size: 2.25rem;
     padding: 0 0.875rem;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-m);
     background: var(--surface);
     color: var(--fg);
     font: inherit;

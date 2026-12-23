@@ -37,15 +37,14 @@ h3 {
   text-wrap: balance;
 }
 
-/* Headlines are the brand's display cut: Archivo ExtraBold, condensed, in capitals. Section
+/* Headlines are Silicon Breach's: Barlow Condensed ExtraBold, in capitals. Section
    headings stay in sentence case (long Lesson headings read better that way), a little condensed. */
 h1,
 .hg-display {
   font-family: var(--font-display);
-  font-stretch: 75%;
   font-weight: 800;
-  line-height: 1.02;
-  letter-spacing: 0.005em;
+  line-height: 0.96;
+  letter-spacing: -0.005em;
   text-transform: uppercase;
 }
 

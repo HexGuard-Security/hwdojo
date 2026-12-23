@@ -1,23 +1,12 @@
 ---
 import { t } from '@hwdojo/shared';
+import PageCover from '../components/PageCover.astro';
 import AppLayout from '../layouts/AppLayout.astro';
+import { pagePhoto } from '../lib/covers.ts';
 ---
 
 <AppLayout title={`${t('account.deleted')} · hwdojo`} crumbs={[{ label: t('account.title') }]} noindex>
-  <section class="card done">
-    <h1>{t('account.deleted')}</h1>
-    <p>{t('account.deletedBody')}</p>
-    <div><a class="button" href="/">{t('nav.home')}</a></div>
-  </section>
+  <PageCover title={t('account.deleted')} line={t('account.deletedBody')} photo={pagePhoto('goodbye')} size="slim">
+    <a class="button" href="/">{t('nav.home')}</a>
+  </PageCover>
 </AppLayout>
-
-<style>
-  .done {
-    display: grid;
-    gap: 0.75rem;
-    max-inline-size: 32rem;
-  }
-  h1 {
-    font-size: var(--text-xl);
-  }
-</style>

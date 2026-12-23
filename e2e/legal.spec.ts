@@ -51,3 +51,11 @@ test('the open-source notices are cards, searchable by name and licence, each op
   await page.getByText('OFL-1.1', { exact: false }).first().click();
   await expect(cards).toHaveCount(3);
 });
+
+test('no policy scrolls sideways on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  for (const path of ['/legal/terms', '/legal/privacy', '/legal/refunds', '/accessibility']) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
+  }
+});

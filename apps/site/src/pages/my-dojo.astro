@@ -5,9 +5,9 @@ import AppLayout from '../layouts/AppLayout.astro';
 import Icon from '../components/Icon.astro';
 import DojoActivity from '../components/DojoActivity.astro';
 import DojoWorkbench from '../components/DojoWorkbench.astro';
-import RoadmapChip from '../components/RoadmapChip.astro';
 import ArticleImage from '../components/ArticleImage.astro';
 import { content, listedArticles, pathBySlug } from '../content.ts';
+import { pagePhoto, splitTitle } from '../lib/covers.ts';
 import { areas, type DojoCatalog } from '../lib/dojo.ts';
 import cover from '../../../hw101/src/assets/silicon-breach-2027-01.webp?url';
 import '../styles/dojo.css';
@@ -22,7 +22,10 @@ const paths = content.catalogue.flatMap((level) => level.paths)
       .map(({kind, slug, title, url, minutes, optional}) => ({kind, slug, title, url, minutes, optional})),
   }));
 const catalog: DojoCatalog = { paths, labs };
-const strings = Object.fromEntries(Object.entries(en).filter(([key]) => key.startsWith('dojo.')));
+const strings: Record<string, string> = Object.fromEntries(Object.entries(en).filter(([key]) => key.startsWith('dojo.')));
+// The welcome is a cover's headline: its coloured ending (the name) goes on a line of its own.
+for (const key of ['dojo.welcome', 'dojo.back', 'dojo.greeting']) strings[key] = splitTitle(strings[key]!).join('\n');
+const photo = pagePhoto('my-dojo');
 const chart = (radius: number) => areas.map((_, i) => {
   const angle = i * Math.PI / 3;
   return [110 + radius * Math.sin(angle),110 - radius * Math.cos(angle)].join(',');
@@ -31,29 +34,29 @@ const outline = chart(87);
 const pageTitle = t('dojo.title');
 ---
 <AppLayout title={pageTitle + ' · HWDOJO'} crumbs={[{ label: pageTitle }]} noindex>
-  <div class="dojo" data-dojo>
+  <div class="dojo" data-dojo data-colour={photo.colour}>
     <div class="dojo-state" data-loading role="status"><Icon name="overview" />{t('dojo.loading')}</div>
     <div class="dojo-state" data-error role="alert" hidden>
       <p>{t('dojo.failed')}</p><button class="button" data-retry>{t('dojo.retry')}</button>
     </div>
     <noscript><p class="dojo-state">{t('dojo.script')} <a href="/paths">{t('dojo.viewPaths')}</a></p></noscript>
     <div class="dojo-body" data-dashboard hidden>
-      <header class="dojo-heading">
-        <div>
-          <p class="dojo-label">{pageTitle}</p>
-          <h1 data-welcome></h1>
-        </div>
-        <div class="dojo-profile">
-          <a href="/account#pass" data-plan></a>
-          <a class="profile-link" href="/account" aria-label={t('dojo.settings')} title={t('dojo.settings')}><Icon name="settings" size={20} /></a>
-        </div>
-      </header>
-      <div class="dojo-split top">
-        <section class="dojo-panel lead" aria-labelledby="dojo-continue">
-          <RoadmapChip />
+      <div class="dojo-cover">
+        <img src={photo.src} srcset={photo.srcset} sizes="(min-width: 80rem) 78rem, 100vw" alt="" decoding="async" />
+        <header class="dojo-heading">
+          <div>
+            <p class="mag-tag">{pageTitle}</p>
+            <h1 class="mag-title" data-welcome></h1>
+          </div>
+          <div class="dojo-profile">
+            <a href="/account#pass" data-plan></a>
+            <a class="profile-link" href="/account" aria-label={t('dojo.settings')} title={t('dojo.settings')}><Icon name="settings" size={20} /></a>
+          </div>
+        </header>
+        <section class="lead" aria-labelledby="dojo-continue">
           <div class="lead-copy">
             <p class="dojo-label" data-direction></p>
-            <h2 id="dojo-continue" data-next-title></h2>
+            <h2 class="mag-heading" id="dojo-continue" data-next-title></h2>
             <p class="lead-meta"><span data-kind></span><span data-time></span></p>
             <div class="lead-links">
               <a class="button primary" data-continue><span></span><Icon name="arrow" /></a>
@@ -65,29 +68,30 @@ const pageTitle = t('dojo.title');
             <progress data-track-meter aria-label={t('dojo.paths')}></progress>
           </div>
         </section>
-        <section class="dojo-panel chh" aria-labelledby="chh-title">
-          <h2 id="chh-title">{t('dojo.coverage')}</h2>
-          <div class="chh-middle">
-            <div class="score">
-              <svg viewBox="0 0 116 116" aria-hidden="true" fill="none" stroke-width="9">
-                <circle cx="58" cy="58" r="50" stroke="#383735" />
-                <circle cx="58" cy="58" r="50" pathLength="100" transform="rotate(-90 58 58)" stroke="var(--accent)" data-arc />
-              </svg>
-              <strong data-percent></strong>
-            </div>
-            <div><p>{t('dojo.cert')}</p><p class="dojo-note" data-required></p></div>
-          </div>
-          <dl>
-            {(['paths','lessons','labs'] as const).map((id) => <div><dt>{t(`dojo.${id}`)}</dt><dd data-count={id}></dd></div>)}
-          </dl>
-          <p class="dojo-note">{t('dojo.coverageNote')}</p>
-        </section>
+        <a class="credit" href={photo.link} rel="external">{t('covers.by', { name: photo.by })}</a>
       </div>
+      <section class="dojo-panel chh" aria-labelledby="chh-title">
+        <h2 class="mag-heading" id="chh-title">{t('dojo.coverage')}</h2>
+        <div class="chh-middle">
+          <div class="score">
+            <svg viewBox="0 0 116 116" aria-hidden="true" fill="none" stroke-width="9">
+              <circle cx="58" cy="58" r="50" stroke="#383735" />
+              <circle cx="58" cy="58" r="50" pathLength="100" transform="rotate(-90 58 58)" stroke="var(--colour)" data-arc />
+            </svg>
+            <strong data-percent></strong>
+          </div>
+          <div><p>{t('dojo.cert')}</p><p class="dojo-note" data-required></p></div>
+        </div>
+        <dl>
+          {(['paths','lessons','labs'] as const).map((id) => <div><dt>{t(`dojo.${id}`)}</dt><dd data-count={id}></dd></div>)}
+        </dl>
+        <p class="dojo-note">{t('dojo.coverageNote')}</p>
+      </section>
       <DojoWorkbench />
       <div class="dojo-split insights">
         <div class="dojo-panel"><DojoActivity /></div>
         <section class="dojo-panel skills" aria-labelledby="skills-title">
-          <h2 id="skills-title">{t('dojo.skills')}</h2>
+          <h2 class="mag-heading" id="skills-title">{t('dojo.skills')}</h2>
           <p class="dojo-note">{t('dojo.skillsIntro')}</p>
           <div class="skill-view">
             <svg class="radar" viewBox="0 0 220 220" aria-hidden="true">
@@ -115,7 +119,7 @@ const pageTitle = t('dojo.title');
       <div class="dojo-split plan">
         <section class="dojo-panel picks" aria-labelledby="picks-title">
           <div class="dojo-row">
-            <h2 id="picks-title">{t('dojo.plan')}</h2>
+            <h2 class="mag-heading" id="picks-title">{t('dojo.plan')}</h2>
             <select aria-label={t('dojo.filter')} data-mode>
               <option value="course">{t('dojo.course')}</option>
               <option value="short">{t('dojo.short')}</option>
@@ -139,7 +143,7 @@ const pageTitle = t('dojo.title');
           </template>
         </section>
         <section class="dojo-panel milestones" aria-labelledby="milestones-title">
-          <h2 id="milestones-title">{t('dojo.achievements')}</h2>
+          <h2 class="mag-heading" id="milestones-title">{t('dojo.achievements')}</h2>
           <ol data-earned role="list"></ol>
           <template data-award-template>
             <li><Icon name="prove" size={24} /><span></span><time></time></li>
@@ -161,7 +165,7 @@ const pageTitle = t('dojo.title');
       <div class="dojo-split reading">
         <section class="dojo-panel shelf" aria-labelledby="shelf-title">
           <div class="dojo-row">
-            <h2 id="shelf-title">{t('dojo.saved')}</h2>
+            <h2 class="mag-heading" id="shelf-title">{t('dojo.saved')}</h2>
             <a href="/articles?saved=1" data-view-saved>{t('dojo.allSaved')} <Icon name="arrow" size={16} /></a>
           </div>
           <p class="dojo-note">{t('dojo.savedLabel')}</p>
@@ -180,7 +184,7 @@ const pageTitle = t('dojo.title');
           <img src={cover} alt={t('magazine.coverAlt')} width="794" height="1122" loading="lazy" />
           <div>
             <p class="dojo-label">{t('dojo.challenge')}</p>
-            <h2 id="challenge-title">{t('magazine.frame.title')}</h2>
+            <h2 class="mag-heading" id="challenge-title">{t('magazine.frame.title')}</h2>
             <p class="dojo-note">{t('dojo.magazine')}</p>
           </div>
           <p>{t('magazine.frame.text')}</p>

@@ -3,15 +3,15 @@ import { TOOLS } from '@hwdojo/bench';
 import { t } from '@hwdojo/shared';
 import Icon from '../../components/Icon.astro';
 import LabProgress from '../../components/LabProgress.astro';
-import LabArtwork from '../../components/LabArtwork.astro';
+import BoardModel from '../../components/BoardModel.astro';
+import PageCover from '../../components/PageCover.astro';
 import PhotoCredits from '../../components/PhotoCredits.astro';
 import StatusBadge from '../../components/StatusBadge.astro';
 import { content, firstLab } from '../../content.ts';
 import AppLayout from '../../layouts/AppLayout.astro';
 import { boardName } from '../../lib/board-name.ts';
-import { labCover } from '../../lib/covers.ts';
+import { labCover, pagePhoto } from '../../lib/covers.ts';
 import { siteSearch } from '../../lib/site-search.ts';
-import '../../styles/covers.css';
 
 const labs = content.labs.filter((lab) => lab.status !== 'retired').sort((a, b) =>
   Number(a.access === 'paid') - Number(b.access === 'paid') || a.minutes - b.minutes || a.title.localeCompare(b.title, 'en')
@@ -29,21 +29,21 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
 
 <AppLayout title={search.title} description={search.description} section="labs" crumbs={[{ label: t('labs.title') }]}>
   <header class="intro" data-labs-hero>
-    <LabArtwork devices={[...devices.keys()]} />
-    <div class="copy">
-      <h1>{t('labs.heading')}</h1>
-      <div class="welcome">
-        <p>{t('labs.intro')}</p>
-        {firstLab && (
-          <div class="start">
-            <a class="button primary" href={firstLab.url}>{t('labs.start')} <Icon name="arrow" size={20} /></a>
-            <span class="time"><Icon name="clock" size={16} />{t('lab.minutes', { minutes: firstLab.minutes })}</span>
-          </div>
-        )}
-      </div>
+    <PageCover title={t('labs.heading')} line={t('labs.intro')} photo={pagePhoto('labs')} size="slim">
+      {/* Each board is defined once: the resumed Lab and the cards without a cover draw it from here. */}
+      <svg class="resume-art" viewBox="0 0 330 220" focusable="false" aria-hidden="true" {...{ inert: true }}>
+        {[...devices.keys()].map((id) => <symbol id={`preview-${id}`}><BoardModel id={id} /></symbol>)}
+        <use data-resume-board width="330" height="220" />
+      </svg>
+      {firstLab && (
+        <div class="start welcome">
+          <a class="button primary" href={firstLab.url}>{t('labs.start')} <Icon name="arrow" size={20} /></a>
+          <span class="time"><Icon name="clock" size={16} />{t('lab.minutes', { minutes: firstLab.minutes })}</span>
+        </div>
+      )}
       <div data-resume hidden>
         <p class="summary" data-total></p>
-        <h2 data-resume-title></h2>
+        <h2 class="mag-title" data-resume-title></h2>
         <p class="next" data-next></p>
         <div class="start">
           <a class="button primary" data-continue-lab><span></span><Icon name="arrow" size={20} /></a>
@@ -51,7 +51,7 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
         </div>
       </div>
       <LabProgress surface="catalog" />
-    </div>
+    </PageCover>
   </header>
 
   {labs.length === 0 ? (
@@ -154,55 +154,43 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
 </script>
 
 <style>
-  .intro {
-    position: relative;
-    overflow: hidden;
-    border-radius: var(--radius-l);
-    border: 1px solid var(--line);
-    background: #101011;
-    display: grid;
-    align-items: center;
-    min-height: clamp(15rem, 21vw, 18rem);
-    padding: clamp(1.5rem, 3vw, 2.75rem);
-  }
-  .copy {
-    position: relative;
-    width: 48%;
-    display: grid;
-    gap: 0.875rem;
-  }
-  h1 { font-size: clamp(2.5rem, 5.4vw, 4.625rem); }
-  .welcome { display: grid; gap: 0.875rem; }
-  .welcome p { max-width: 43ch; color: #c8c4bc; font-size: clamp(1rem, 1.3vw, 1.125rem); }
+  /* Room for a resumed Lab, so the catalog below stays put when a learner's progress arrives. */
+  .intro { min-width: 0; }
+  .intro :global(.page-cover) { min-height: 23rem; }
   .start, .time, .meta, .access, .results, .switches, .switches button {
     display: flex;
     align-items: center;
   }
-  .start { gap: 1rem; margin-top: 0.5rem; }
+  .start { flex-wrap: wrap; gap: 0.5rem 1rem; }
   .start a { gap: 0.875rem; padding-inline: 1.125rem; }
   .start a:hover { background: #ff794a; border-color: #ff794a; }
   .time { gap: 0.375rem; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
-  [data-personal] .welcome { display: none; }
-  [data-personal] .copy { width: 56%; gap: 0.5rem; }
-  [data-personal] h1 {
-    font: 600 var(--text-xs) var(--font-mono);
-    letter-spacing: 0.14em;
-    color: var(--accent);
-    width: auto;
+  .intro .time { color: #f1eee8; }
+  /* Back at work: the page's title becomes the label in the corner, and the Lab is the headline. */
+  .intro[data-personal] .welcome, .intro[data-personal] :global(.page-cover .line) { display: none; }
+  .intro[data-personal] :global(.page-cover h1) {
+    position: absolute;
+    inset: 0 auto auto 0;
+    padding: 0.5rem 0.875rem;
+    background: var(--colour);
+    color: #000;
+    font-size: 1.375rem;
+    line-height: 1;
+    letter-spacing: 0;
   }
-  [data-resume] { display: grid; gap: 0.5rem; min-width: 0; }
-  [data-resume-title] {
-    font-size: clamp(1.875rem, 3.2vw, 2.875rem);
-    line-height: 1.06;
-    margin-top: 0.25rem;
-    overflow-wrap: anywhere;
-  }
-  .summary { color: var(--muted); font-size: var(--text-s); }
-  .next { color: #d1cbc1; overflow-wrap: anywhere; }
+  .intro[data-personal] :global(h1 span) { color: inherit; }
+  [data-resume] { display: grid; gap: 0.75rem; min-width: 0; }
+  [data-resume-title] { max-width: 20ch; font-size: clamp(2.5rem, 5vw, 4rem); }
+  .summary, .next { color: #f1eee8; }
+  .summary { font-size: var(--text-s); }
+  .next { overflow-wrap: anywhere; }
   .overview-link { color: var(--fg); font-size: var(--text-s); text-underline-offset: 0.25rem; }
-  [data-resume] .start { flex-wrap: wrap; gap: 0.5rem 1rem; }
-  [data-personal] .start a { padding-inline: 0.875rem; }
-  [data-personal] .start .overview-link { padding-inline: 0; }
+  .start .overview-link { padding-inline: 0; }
+  .resume-art { position: absolute; z-index: -1; right: 4%; top: 12%; width: 40%; height: 76%; rotate: -7deg; visibility: hidden; pointer-events: none; }
+  @media (min-width: 48rem) {
+    [data-personal] .resume-art { visibility: visible; filter: drop-shadow(1px 9px 8px #000b); }
+    [data-personal] :global(.page-cover > img) { opacity: 0.3; }
+  }
   [data-progress] .steps { color: var(--accent); }
   [data-progress='complete'] .steps { color: var(--ok); }
   .card-meter {
@@ -302,7 +290,6 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
     overflow: hidden;
     background: #000;
   }
-  .grid li:not([data-colour]) { --colour: var(--accent); }
   .grid li[hidden] { display: none; }
   .grid li:hover, .grid li:focus-within { outline: 2px solid var(--colour); outline-offset: 2px; }
   /* Square and at the top, so the subject stays clear of the headline. */
@@ -334,7 +321,7 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
   [data-access="free"] .access { background: #fff; color: #000; }
   .labels :global(.status) { margin-top: 0.375rem; background: #000; color: #fff; }
   .info { padding: 0 1.125rem 1.125rem; }
-  h2 {
+  .grid h2 {
     font: 800 clamp(2.5rem, 3.6vw, 2.9375rem) / 0.96 'Barlow Condensed', var(--font-display);
     font-stretch: 75%;
     letter-spacing: -0.01em;
@@ -342,7 +329,7 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
     text-wrap: balance;
     color: #fff;
   }
-  h2 span { display: inline-block; color: var(--colour); }
+  .grid h2 span { display: inline-block; color: var(--colour); }
   h2 a { color: inherit; text-decoration: none; }
   h2 a::after { position: absolute; inset: 0; content: ''; }
   h2 a:focus-visible { outline: none; }
@@ -366,7 +353,6 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
     .filters:has(.state-filter:not([hidden])) :is(.switches,.search) { grid-column: span 3; }
     .switches { padding: 0; }
     .switches button { flex: auto; justify-content: center; }
-    .copy { width: 53%; }
   }
   @media (max-width: 48rem) {
     .filters { gap: 0.5rem; }
@@ -379,27 +365,18 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
     .filters:has(.state-filter:not([hidden])) :is(.switches,.search,.state-filter) { grid-column: 1 / -1; }
     .filters:has(.state-filter:not([hidden])) :is(.device,.duration) { grid-column: span 3; }
     .grid { grid-template-columns: minmax(0, 1fr); }
-    .copy { width: 56%; }
-    .grid li { min-height: 20rem; gap: 3.5rem; }
+    .grid li { min-height: 22rem; gap: 3.5rem; }
+    .grid li::before { background: linear-gradient(#000a, #0000 20%, #0000 26%, #000c 48%, #000 74%); }
     .cover { object-position: 50% 30%; }
+    .intro :global(.page-cover) { min-height: 29rem; }
+    [data-personal] :global(.page-cover > img) { opacity: 0.55; }
     .filters { margin-bottom: 1rem; }
     .switches button { padding-inline: 0.375rem; }
   }
-  @media (max-width: 38rem) {
-    .intro { padding: 1.125rem; min-height: auto; }
-    .copy, [data-personal] .copy { width: 100%; gap: 0.75rem; }
-    .welcome { gap: 0.75rem; }
-    [data-personal] h1 { padding-top: 0.625rem; }
-    [data-personal] .summary { margin-bottom: 1.75rem; }
-    h1 { width: min-content; font-size: clamp(2rem, 9vw, 3rem); }
-    .start { margin-top: 0; }
-    .start a { font-size: 1rem; padding-inline: 0.875rem; }
-  }
   @media (max-width: 23rem) {
     .start { gap: 0.625rem; }
-    [data-personal] .start a { font-size: var(--text-s); gap: 0.375rem; padding-inline: 0.625rem; }
     .start a { gap: 0.5rem; padding-inline: 0.625rem; }
-    h1 { font-size: 1.875rem; }
+    .intro[data-personal] :global(.page-cover h1) { padding-inline: 0.625rem; font-size: 1.125rem; }
     .grid h2 { font-size: 2.125rem; }
     .meta { gap: 0.5rem; }
     .steps { padding-left: 0.5rem; }

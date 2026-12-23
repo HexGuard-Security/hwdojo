@@ -3,7 +3,6 @@ import { t } from '@hwdojo/shared';
 import BoardModel from './BoardModel.astro';
 import Icon from './Icon.astro';
 import Instrument from './bench/Instrument.astro';
-import RoadmapChip from './RoadmapChip.astro';
 
 interface Props {
   board: string | undefined;
@@ -17,7 +16,7 @@ const parts = [
 ] as const;
 ---
 
-{meter || board ? (
+{(meter || board) && (
   <div class="hardware">
     <div class:list={['preview', { meter }]} inert aria-hidden="true">
       {meter ? (
@@ -34,7 +33,7 @@ const parts = [
     </button>}
     {meter && <a class="action" href="#lesson-meter-heading">{t('reader.tryMeter')} <Icon name="arrow" size={16} /></a>}
   </div>
-) : <RoadmapChip />}
+)}
 {tour && (
   <dialog data-board-tour aria-labelledby="board-tour-title">
     <div class="bar">
@@ -90,7 +89,7 @@ const parts = [
     place-items: center;
     background:
       radial-gradient(circle, #fff2 1px, transparent 1.5px) center / 14px 14px,
-      radial-gradient(ellipse, #353637, #171819 70%);
+      radial-gradient(ellipse, #2b2c2d, #000 72%);
     mask-image: linear-gradient(90deg, transparent, black 18%);
   }
   .preview {
@@ -122,8 +121,8 @@ const parts = [
     white-space: nowrap;
     margin-left: 5%;
   }
-  .action :global(svg) { color: var(--accent); }
-  .action:hover { border-color: var(--accent); }
+  .action :global(svg) { color: var(--colour); }
+  .action:hover { border-color: var(--colour); }
   dialog {
     width: min(42rem, 95vw);
     padding: clamp(.875rem, 2.5vw, 1.5rem);
@@ -154,10 +153,10 @@ const parts = [
     box-shadow: 0 2px 7px #000b;
   }
   .point::after { content: ''; position: absolute; inset: -.35rem; }
-  .point:hover, .point[aria-pressed='true'] { background: var(--accent); color: var(--accent-fg); box-shadow: 0 0 0 6px #ff5a1f55; }
-  #part-info { padding: .875rem; border-top: 2px solid var(--accent); background: #1c1917; min-height: 8rem; }
+  .point:hover, .point[aria-pressed='true'] { background: var(--colour); color: var(--accent-fg); box-shadow: 0 0 0 6px color-mix(in srgb, var(--colour) 33%, transparent); }
+  #part-info { padding: .875rem; border-top: 2px solid var(--colour); background: #1c1917; min-height: 8rem; }
   #part-info h3 { margin-bottom: .25rem; }
-  #part-info span { font-family: var(--font-mono); color: var(--accent); margin-right: .375rem; }
+  #part-info span { font-family: var(--font-mono); color: var(--colour); margin-right: .375rem; }
   @media (max-width: 42rem) {
     .hardware { width: 100%; inset: auto 0 0; height: 7.5rem; mask-image: linear-gradient(transparent, black 30%); }
     .hardware .preview, .hardware:has(.action) .preview { inset: 5% 4% 10%; transform: rotate(-6deg); }

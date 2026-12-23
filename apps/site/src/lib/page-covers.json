@@ -1,0 +1,98 @@
+[
+  {
+    "slug": "home",
+    "colour": "cyan",
+    "by": "Harrison Broadbent",
+    "link": "https://unsplash.com/photos/blue-circuit-board-__LXdDYiL-w"
+  },
+  {
+    "slug": "labs",
+    "colour": "lime",
+    "by": "Harrison Broadbent",
+    "link": "https://unsplash.com/photos/brown-around-computer-motherboard-fZB51omnY_Y"
+  },
+  {
+    "slug": "paths",
+    "colour": "cyan",
+    "by": "Nicolas Thomas",
+    "link": "https://unsplash.com/photos/focus-photo-of-gray-and-black-circuit-board-CBydtQDjaJc"
+  },
+  {
+    "slug": "glossary",
+    "colour": "green",
+    "by": "Anne Nygård",
+    "link": "https://unsplash.com/photos/a-close-up-of-a-circuit-board-6BCgNl-UY6A"
+  },
+  {
+    "slug": "magazine",
+    "colour": "pink",
+    "by": "Jason Leung",
+    "link": "https://unsplash.com/photos/black-camera-lens-on-brown-wooden-table-o08u5jVuy00"
+  },
+  {
+    "slug": "arsenal",
+    "colour": "pink",
+    "by": "Bermix Studio",
+    "link": "https://unsplash.com/photos/a-man-wearing-a-blindfold-working-on-a-circuit-board-y9RGeKyVpM8"
+  },
+  {
+    "slug": "pricing",
+    "colour": "lime",
+    "by": "Brian Kostiuk",
+    "link": "https://unsplash.com/photos/computer-processor-held-by-tweezers-S4jSvcHYcOs"
+  },
+  {
+    "slug": "contact",
+    "colour": "pink",
+    "by": "israel palacio",
+    "link": "https://unsplash.com/photos/bokeh-photography-of-condenser-microphone-Y20JJ_ddy9M"
+  },
+  {
+    "slug": "sign-in",
+    "colour": "pink",
+    "by": "Andras Vas",
+    "link": "https://unsplash.com/photos/macbook-pro-turned-on-Bd7gNnWJBkU"
+  },
+  {
+    "slug": "account",
+    "colour": "cyan",
+    "by": "Rodion Kutsaiev",
+    "link": "https://unsplash.com/photos/person-holding-smartphone-0VGG7cqTwCo"
+  },
+  {
+    "slug": "my-dojo",
+    "colour": "green",
+    "by": "Clint Patterson",
+    "link": "https://unsplash.com/photos/white-and-blue-electronic-console-with-black-multitester-lPcXuJyoIjU"
+  },
+  {
+    "slug": "legal",
+    "colour": "cyan",
+    "by": "Clay Banks",
+    "link": "https://unsplash.com/photos/open-notebook-with-pen-and-pencils-on-desk-n9AaeihA9HI"
+  },
+  {
+    "slug": "accessibility",
+    "colour": "green",
+    "by": "Howard Bouchevereau",
+    "link": "https://unsplash.com/photos/black-apple-homepod-speaker-on-table-876c-F8YBrg"
+  },
+  {
+    "slug": "open-source",
+    "colour": "lime",
+    "by": "Nathan Cima",
+    "link": "https://unsplash.com/photos/a-pile-of-assorted-electronic-components-sitting-on-top-of-each-other-G09BIFdUAGU"
+  },
+  {
+    "slug": "not-found",
+    "colour": "pink",
+    "by": "Rebekah Yip",
+    "link": "https://unsplash.com/photos/black-and-silver-camera-on-black-background-VIdQW-1-fI4"
+  },
+  {
+    "slug": "goodbye",
+    "colour": "cyan",
+    "by": "Julian Gojani",
+    "link": "https://unsplash.com/photos/a-microphone-on-a-stand-in-a-dimly-lit-room-vr0nc5k3GDE"
+  }
+]

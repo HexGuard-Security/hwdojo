@@ -460,6 +460,7 @@ export const en = {
   'labs.noMatches': 'No labs match those filters',
   'labs.clear': 'Clear filters',
   'covers.photos': 'Photo credits',
+  'covers.by': 'Photo: {name}',
   'lab.learn': 'What you’ll learn',
   'lab.bench': 'The Bench',
   'lab.board': 'Board',

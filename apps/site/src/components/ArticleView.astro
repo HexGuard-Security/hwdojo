@@ -8,7 +8,8 @@ import ArticleSave from './ArticleSave.astro';
 import ArticleCard from './ArticleCard.astro';
 import Icon from './Icon.astro';
 import { listedArticles } from '../content.ts';
-import { articlePhoto, articleTopic, topicName } from '../lib/article-library.ts';
+import { articleAccent, articlePhoto, articleTopic, topicColour, topicName } from '../lib/article-library.ts';
+import { splitTitle } from '../lib/covers.ts';
 import RetiredBanner from './RetiredBanner.astro';
 import StatusBadge from './StatusBadge.astro';
 import AppLayout from '../layouts/AppLayout.astro';
@@ -25,6 +26,8 @@ interface Props {
 const { article, preview = false } = Astro.props;
 const photo = articlePhoto(article);
 const topic = articleTopic(article);
+const colour = topicColour[topic];
+const [start, end] = splitTitle(article.title, articleAccent(article));
 const next = listedArticles().filter((item) => item.slug !== article.slug)
   .sort((a, b) => Number(articleTopic(b) === topic) - Number(articleTopic(a) === topic)).slice(0, 3);
 const techArticle = {
@@ -65,15 +68,15 @@ const updated = article.updatedAt && article.publishedAt && article.updatedAt.sl
   railOnPhone="hide"
 >
   {article.status === 'retired' && <RetiredBanner kind="article" />}
-  <progress hidden data-story-progress max="100" value="0" aria-label={t('articles.progress')}></progress>
-  <header class:list={['story-header', { illustrated: article.coverHtml }]}>
+  <progress data-colour={colour} hidden data-story-progress max="100" value="0" aria-label={t('articles.progress')}></progress>
+  <header class:list={['story-header', { photo, drawn: article.coverHtml && !photo }]} data-colour={colour}>
     <div class="headline">
       <div class="kicker">
-        <span>{topic === 'general' ? t('articles.badge') : topicName(topic)}</span>
+        <span class="mag-tag">{topic === 'general' ? t('articles.badge') : topicName(topic)}</span>
         <span><Icon name="clock" size={15} />{t('articles.reading', { minutes: article.readingMinutes })}</span>
         <StatusBadge status={article.status} />
       </div>
-      <h1>{article.title}</h1>
+      <h1><span class="mag-title">{start}<span>{end}</span></span></h1>
       <p class="description">{article.summary}</p>
       <div class="details">
         <div class="byline">
@@ -86,13 +89,13 @@ const updated = article.updatedAt && article.publishedAt && article.updatedAt.sl
       <span role="alert" data-save-message hidden></span>
     </div>
     {article.coverHtml && (
-      <figure class:list={['art', { photo }]}>
+      <figure class="art">
         <ArticleImage article={article} placement="reader" />
         {photo && <figcaption><a href={photo.link} rel="external">{t('articles.photo', { name: photo.by })}</a></figcaption>}
       </figure>
     )}
   </header>
-  <div class="story">
+  <div class="story" data-colour={colour}>
     {sections.length > 1 && (
       <nav class="guide" aria-labelledby="sections" data-toc>
         <h2 id="sections">{t('articles.sections')}</h2>
@@ -111,7 +114,7 @@ const updated = article.updatedAt && article.publishedAt && article.updatedAt.sl
       <div class="prose" data-story set:html={article.html} />
       {article.related.length > 0 && (
         <section class="related" aria-labelledby="related-h">
-          <h2 id="related-h">{t('articles.related')}</h2>
+          <h2 id="related-h" class="mag-heading">{t('articles.related')}</h2>
           <ul>
             {article.related.map((r) => (
               <li><a href={r.url}>
@@ -127,7 +130,7 @@ const updated = article.updatedAt && article.publishedAt && article.updatedAt.sl
   </div>
   {next.length > 0 && (
     <section class="next" aria-labelledby="read-next">
-      <h2 id="read-next">{t('articles.more')}</h2>
+      <h2 id="read-next" class="mag-heading">{t('articles.more')}</h2>
       <div>{next.map((item) => <ArticleCard article={item} headingLevel="h3" />)}</div>
     </section>
   )}
@@ -176,55 +179,44 @@ const updated = article.updatedAt && article.publishedAt && article.updatedAt.sl
     pointer-events: none;
   }
   progress::-webkit-progress-bar { background: transparent; }
-  progress::-webkit-progress-value { background: var(--accent); }
-  progress::-moz-progress-bar { background: var(--accent); }
+  progress::-webkit-progress-value { background: var(--colour); }
+  progress::-moz-progress-bar { background: var(--colour); }
+  /* The article's cover. Its label sits in the corner; the photo fades to black behind the words. */
   .story-header {
+    position: relative;
+    isolation: isolate;
     display: grid;
-    align-items: center;
+    overflow: hidden;
     border: 1px solid var(--line);
     border-radius: var(--radius-l);
-    background: var(--surface);
-    overflow: hidden;
-    overflow-wrap: anywhere;
+    background: #000;
   }
   .headline {
     display: grid;
+    align-content: end;
     min-width: 0;
     gap: 1rem;
-    padding: clamp(1.3rem, 3vw, 2.8rem);
+    padding: 4rem clamp(1.125rem, 3vw, 2.5rem) clamp(1.5rem, 3vw, 2.25rem);
   }
-  .headline h1 { font-size: clamp(2rem, 3.5vw, 3.2rem); }
-  .description { color: #d0c9bf; font-size: clamp(1rem, 1.4vw, 1.18rem); line-height: 1.48; }
+  .headline .mag-title { display: block; font-size: clamp(2.75rem, 5.4vw, 4.5rem); }
+  .description { max-width: 52ch; color: #f1eee8; font-size: clamp(1.0625rem, 1.4vw, 1.25rem); line-height: 1.45; text-wrap: pretty; }
   .kicker, .kicker span, .byline, .details {
     display: flex;
     flex-wrap: wrap;
     gap: .5rem 1rem;
     align-items: center;
     font-size: var(--text-s);
-    color: #c4bdb4;
+    color: #d7d9d9;
   }
   .kicker span { gap: .4rem; }
-  .kicker span:first-child, .guide h2, .kind {
-    text-transform: uppercase;
-    font: 600 .8rem/1.4 var(--font-mono);
-    letter-spacing: .09em;
-    color: var(--accent);
-  }
-  .details { justify-content: space-between; gap: 1rem; }
+  .kicker .mag-tag { position: absolute; inset: 0 auto auto 0; color: #000; font-size: 1.375rem; }
+  .details { justify-content: space-between; gap: 1rem; padding-top: .875rem; border-top: 1px solid #ffffff55; }
   .author { color: var(--fg); font-weight: 600; }
-  .art { margin: 0; position: relative; height: 100%; min-height: 13rem; }
+  .art { margin: 0; min-width: 0; }
   .art :global(img), .art :global(picture) { display: block; width: 100%; height: 100%; object-fit: contain; }
-  .photo :global(img) { position: absolute; inset: 0; object-fit: cover; }
-  figcaption {
-    position: absolute;
-    right: .5rem;
-    bottom: .5rem;
-    background: rgb(0 0 0 / .78);
-    font-size: .75rem;
-    color: #f5f2ea;
-    border-radius: .25rem;
-  }
-  figcaption a { display: block; padding: .4rem .6rem; text-decoration: none; }
+  .photo .art :global(img) { position: absolute; z-index: -2; inset: 0 0 auto; height: auto; aspect-ratio: 1.2; object-fit: cover; }
+  figcaption { background: #000a; color: #d6d1c8; font-size: var(--text-xs); }
+  figcaption a { display: block; padding: .375rem .5rem; text-decoration: none; }
   figcaption a:hover { text-decoration: underline; }
   .story { display: grid; align-items: start; justify-content: center; grid-template-columns: minmax(0, 49rem); }
   .story-body { min-width: 0; overflow-wrap: anywhere; }
@@ -238,8 +230,9 @@ const updated = article.updatedAt && article.publishedAt && article.updatedAt.sl
     grid-row: 1;
     gap: 1rem;
   }
+  .guide h2, .kind { font: 800 1.1875rem/1.2 var(--font-display); letter-spacing: 0; text-transform: uppercase; color: var(--colour); }
   .guide .rail-links a { font-size: 1rem; line-height: 1.38; color: #beb7ae; padding: .55rem .875rem; }
-  .guide .rail-links a[aria-current=true], .guide .rail-links a:hover { color: var(--accent); }
+  .guide .rail-links a:is([aria-current=true], :hover) { color: #fff; border-color: var(--colour); }
   details { padding: .75rem 1rem; border-radius: var(--radius-m); border: 1px solid var(--line); margin: 0 0 1.25rem; background: #111; }
   summary { cursor: pointer; font-weight: 600; }
   details ol { padding-left: 1.3rem; margin-bottom: 0; }
@@ -258,7 +251,7 @@ const updated = article.updatedAt && article.publishedAt && article.updatedAt.sl
   .prose :global(a) { text-underline-offset: .18em; }
   .prose :global(blockquote) {
     margin: .5rem 0;
-    border-left: 3px solid var(--accent);
+    border-left: 3px solid var(--colour);
     background: var(--surface);
     padding: 1rem 1.25rem;
   }
@@ -269,12 +262,23 @@ const updated = article.updatedAt && article.publishedAt && article.updatedAt.sl
   .related { margin-top: 2.5rem; }
   .related ul { list-style: none; padding: 0; margin: 1rem 0 0; }
   .related a { padding: .85rem 0; display: grid; gap: 1rem; grid-template-columns: 6rem 1fr auto; align-items: center; border-top: 1px solid var(--line); text-decoration: none; }
-  .related a:hover { color: var(--accent); }
+  .related a:hover { color: var(--colour); }
   .next { border-top: 1px solid var(--line); padding-top: 1.75rem; }
-  .next h2, .related h2 { font-size: 1.65rem; }
   .next > div { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem), 1fr)); gap: 1.25rem; margin-top: 1rem; }
   @media (min-width: 52rem) {
-    .illustrated { grid-template-columns: 1.12fr 1fr; }
+    .story-header { min-height: clamp(24rem, 36vw, 29rem); }
+    .drawn { grid-template-columns: 1.12fr 1fr; }
+    .drawn .art { padding: 1.5rem; }
+    .photo .headline { width: 62%; }
+    .photo .art :global(img) { inset: 0 0 0 34%; width: 66%; height: 100%; aspect-ratio: auto; }
+    .photo::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      background: linear-gradient(90deg, #000 34%, #000b 56%, #0000 84%), linear-gradient(#0000 65%, #000a);
+    }
+    figcaption { position: absolute; right: .75rem; bottom: .625rem; }
   }
   @media (min-width: 64rem) {
     .story { grid-template-columns: minmax(0, 49rem) minmax(13rem, 17rem); gap: clamp(2rem, 5vw, 5rem); margin-top: 1rem; }
@@ -282,8 +286,9 @@ const updated = article.updatedAt && article.publishedAt && article.updatedAt.sl
     details { display: none; }
   }
   @media (max-width: 51.99rem) {
-    .art { min-height: 0; aspect-ratio: 2.12; height: auto; width: 100%; }
-    .headline { padding: 1.3rem; gap: .82rem; }
+    .photo .headline { margin-top: 9rem; padding-top: 5rem; background: linear-gradient(#0000, #000c 4.5rem, #000 11rem); }
+    .drawn .art { aspect-ratio: 2.12; }
+    .photo figcaption { padding: 0 .625rem .625rem; }
     .details { gap: .85rem; }
     .byline { gap: .25rem .65rem; }
     .related a { grid-template-columns: 5rem 1fr auto; gap: .65rem; }

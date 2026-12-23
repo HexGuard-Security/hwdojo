@@ -2,10 +2,12 @@
 /** /glossary (spec #139, ticket #156): Published terms A to Z, grouped by first letter. */
 import { t } from '@hwdojo/shared';
 import { listedTerms } from '../../content.ts';
+import Icon from '../../components/Icon.astro';
+import PageCover from '../../components/PageCover.astro';
 import AppLayout from '../../layouts/AppLayout.astro';
+import { pagePhoto } from '../../lib/covers.ts';
 import { siteSearch } from '../../lib/site-search.ts';
 import { ORIGIN } from '../../lib/seo.ts';
-import '../../styles/lists.css';
 
 const terms = listedTerms();
 const search = siteSearch('glossary');
@@ -24,13 +26,13 @@ const set = {
 ---
 
 <AppLayout title={search.title} description={search.description} crumbs={[{ label: t('glossary.title') }]} noindex={terms.length === 0} structuredData={terms.length ? [set] : []}>
-  <h1 class="large-title">{t('glossary.title')}</h1>
+  <PageCover title={t('glossary.title')} line={t('glossary.description')} photo={pagePhoto('glossary')} size="slim" />
   {
     terms.length === 0 ? (
       <p class="card muted">{t('glossary.none')}</p>
     ) : (
       <>
-        <nav class="letters" aria-label={t('glossary.letters')}>
+        <nav class="letters" data-colour="green" aria-label={t('glossary.letters')}>
           <ul>
             {groups.map((g) => (
               <li>
@@ -40,19 +42,15 @@ const set = {
           </ul>
         </nav>
         {groups.map((g) => (
-          <section class="group" aria-labelledby={g.id}>
-            <h2 id={g.id} class="group-heading letter">
-              {g.letter}
-            </h2>
-            <ul class="grouped">
+          <section class="group" data-colour="green" aria-labelledby={g.id}>
+            <h2 id={g.id} class="mag-title">{g.letter}</h2>
+            <ul role="list">
               {g.items.map((term) => (
                 <li>
                   <a class="term-row" href={term.url}>
-                    <span class="text">
-                      <span class="name">{term.title}</span>
-                      <small class="muted">{term.definition}</small>
-                    </span>
-                    <span aria-hidden="true">›</span>
+                    <span class="name">{term.title}</span>
+                    <small>{term.definition}</small>
+                    <Icon name="arrow" />
                   </a>
                 </li>
               ))}
@@ -65,55 +63,46 @@ const set = {
 </AppLayout>
 
 <style>
-  .letters ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-    margin: 0 0 1rem;
-    padding: 0;
-    list-style: none;
-  }
+  ul { margin: 0; padding: 0; list-style: none; }
+  .letters ul { display: flex; flex-wrap: wrap; gap: .25rem; }
   .letters a {
     display: grid;
     place-items: center;
-    min-inline-size: 2.75rem;
-    min-block-size: 2.75rem;
-    border-radius: var(--radius-s);
-    font-weight: 600;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    border: 1px solid var(--line);
+    background: #000;
+    color: #fff;
+    font: 800 1.375rem/1 var(--font-display);
     text-decoration: none;
   }
-  .letters a:hover {
-    background: var(--tint);
-  }
-  .group + .group {
-    margin-block-start: 1.25rem;
-  }
-  .letter {
-    scroll-margin-block-start: 1rem;
-  }
+  .letters a:hover { background: var(--colour); border-color: var(--colour); color: #000; }
+  .group { display: grid; grid-template-columns: 7rem minmax(0, 1fr); border-top: 1px solid var(--line); background: #000; }
+  h2 { padding-top: .75rem; font-size: 5.5rem; line-height: .8; color: var(--colour); }
+  li + li { border-top: 1px solid var(--line); }
   .term-row {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.75rem 0.875rem;
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: .125rem 1.5rem;
+    padding: .75rem .5rem;
     text-decoration: none;
   }
-  li + li .term-row {
-    border-block-start: 1px solid var(--line);
+  .term-row:hover { background: var(--surface); }
+  .name { font-weight: 700; color: #fff; overflow-wrap: anywhere; }
+  .term-row:hover .name { color: var(--colour); }
+  small { color: #bbb5ab; font-size: var(--text-s); line-height: 1.45; }
+  .term-row :global(svg) { align-self: center; color: var(--colour); }
+  @media (max-width: 60rem) {
+    .group { grid-template-columns: 4.5rem minmax(0, 1fr); }
+    h2 { font-size: 4rem; }
+    .term-row { grid-template-columns: minmax(0, 1fr) auto; }
+    small { grid-row: 2; }
+    .term-row :global(svg) { grid-area: 1 / 2 / span 2; }
   }
-  .term-row:hover {
-    background: rgb(127 127 127 / 0.06);
-  }
-  .text {
-    display: grid;
-    gap: 0.125rem;
-    flex: 1;
-    min-inline-size: 0;
-  }
-  .name {
-    font-weight: 600;
-  }
-  .text small {
-    font-size: var(--text-s);
+  @media (max-width: 38rem) {
+    .group { grid-template-columns: minmax(0, 1fr); }
+    .term-row { padding-inline: 0; }
+    h2 { padding-block: 1rem .5rem; }
   }
 </style>

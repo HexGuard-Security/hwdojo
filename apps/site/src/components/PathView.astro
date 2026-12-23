@@ -2,14 +2,15 @@
 /** A Path's page: the built route and the admin's Exact preview render the same component. */
 import { t } from '@hwdojo/shared';
 import ItemRow from './ItemRow.astro';
+import PageCover from './PageCover.astro';
 import RetiredBanner from './RetiredBanner.astro';
 import StatusBadge from './StatusBadge.astro';
 import type { PathPage } from '@hwdojo/content';
 import AppLayout from '../layouts/AppLayout.astro';
+import { pathCover, pathPhoto } from '../lib/covers.ts';
 import { ogUrl } from '../lib/og.ts';
 import { absolute, organization } from '../lib/seo.ts';
 import { levelNames } from '../content.ts';
-import '../styles/lists.css';
 import '../styles/prose.css';
 import '../styles/page.css';
 
@@ -19,6 +20,8 @@ interface Props {
   preview?: boolean;
 }
 const { path, preview = false } = Astro.props;
+const cover = pathCover(path);
+const colour = cover?.colour;
 const firstItem = path.modules.flatMap((m) => m.items)[0]?.url;
 const course = {
   '@type': 'Course',
@@ -48,14 +51,15 @@ const messages = Object.fromEntries(
   ogImage={ogUrl(path.url)}
   structuredData={[course]}
 >
-  <a slot="actions" class="button primary" href={firstItem ?? path.url} data-continue>{t('progress.start')}</a>
   <Fragment slot="header">
     {path.status === 'retired' && <RetiredBanner kind="path" />}
-    <span class="level-badge">{t(`paths.level.${path.level}`)}</span>
-    <h1 class="large-title">{path.title} <StatusBadge status={path.status} /></h1>
-    <div class="prose muted lead" set:html={path.introHtml} />
+    <PageCover title={path.title} accent={cover?.accent} tag={t(`paths.level.${path.level}`)} photo={pathPhoto(path.slug)}>
+      <StatusBadge status={path.status} />
+      <div class="prose intro" set:html={path.introHtml} />
+      <a class="button primary" href={firstItem ?? path.url} data-continue>{t('progress.start')}</a>
+    </PageCover>
   </Fragment>
-  <div slot="rail" class="rail-card">
+  <div slot="rail" class="rail-card" data-colour={colour}>
     <!-- One reserved slot (spec #95): idle → loading (after 300 ms) → ready | visitor | failed. Nothing moves. -->
     <div class="meter" data-path-meter data-state="idle" aria-busy="true">
       <div class="when-ready">
@@ -70,7 +74,7 @@ const messages = Object.fromEntries(
       </p>
     </div>
   </div>
-  <nav slot="rail" class="rail-card wide-only" aria-labelledby="path-modules">
+  <nav slot="rail" class="rail-card wide-only" data-colour={colour} aria-labelledby="path-modules">
     <h2 id="path-modules">{t('path.modules')}</h2>
     <ul class="rail-links">
       {
@@ -86,13 +90,13 @@ const messages = Object.fromEntries(
   <script type="application/json" id="path-messages" set:html={JSON.stringify(messages)} />
   {
     path.modules.map((m, i) => (
-      <section id={m.slug} aria-labelledby={`module-${m.slug}`}>
-        <h2 class="group-heading" id={`module-${m.slug}`}>
-          {t('path.module', { number: String(i + 1), title: m.title })}
+      <section id={m.slug} data-colour={colour} aria-labelledby={`module-${m.slug}`}>
+        <h2 class="mag-heading" id={`module-${m.slug}`}>
+          {t('path.module', { number: String(i + 1), title: '' })}<span>{m.title}</span>
         </h2>
-        <ul class="grouped">
-          {m.items.map((item) => (
-            <ItemRow item={item} />
+        <ul class="rows">
+          {m.items.map((item, n) => (
+            <ItemRow item={item} number={n + 1} />
           ))}
         </ul>
       </section>
@@ -104,7 +108,18 @@ const messages = Object.fromEntries(
   import '../scripts/path-progress.ts';
 </script>
 
+<style is:global>
+  /* The cover spans the page; the rail starts below it. */
+  @media (min-width: 75rem) {
+    .page:has(#path-data) { grid-template-areas: 'header header' 'body rail'; }
+  }
+</style>
+
 <style>
+  .intro { max-width: 54ch; color: #d6d1c8; }
+  .rows { margin: .875rem 0 0; padding: 0; list-style: none; border-block: 1px solid var(--line); }
+  section + section { margin-top: 1rem; }
+  .rail-card h2 { color: #fff; font: 800 1.375rem/1 var(--font-display); text-transform: uppercase; }
   .meter {
     display: grid;
     align-content: center;
@@ -159,7 +174,7 @@ const messages = Object.fromEntries(
     border: 0;
     border-radius: 0.1875rem;
     background: var(--line);
-    accent-color: var(--accent);
+    accent-color: var(--colour);
     appearance: none;
   }
   progress::-webkit-progress-bar {
@@ -168,10 +183,10 @@ const messages = Object.fromEntries(
   }
   progress::-webkit-progress-value {
     border-radius: 0.1875rem;
-    background: var(--accent);
+    background: var(--colour);
   }
   progress::-moz-progress-bar {
     border-radius: 0.1875rem;
-    background: var(--accent);
+    background: var(--colour);
   }
 </style>

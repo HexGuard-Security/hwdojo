@@ -43,7 +43,7 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
     checkpoint ? (
       <div class="checkpoint">
         <div class="checkpoint-head">
-          <h2><Icon name="prove" size={24} />{t('checkpoint.title')}</h2>
+          <h2 class="mag-heading"><Icon name="prove" size={24} />{t('checkpoint.title')}</h2>
           <p class="muted">{t('checkpoint.intro')}</p>
         </div>
         <form data-checkpoint-form novalidate>
@@ -145,8 +145,8 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
   }
   .message, h2 { display: flex; align-items: center; gap: .75rem; }
   .message { flex: 1 1 14rem; }
-  .message :global(svg), h2 :global(svg) { flex: none; color: var(--accent); }
-  .visitor a { color: var(--accent); }
+  .message :global(svg), h2 :global(svg) { flex: none; color: var(--colour); }
+  .visitor a { color: var(--colour); }
   .visitor a:hover { border-color: currentColor; }
   .mark-done { display: contents; }
   .saved, .status:empty { display: none; }
@@ -156,7 +156,6 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
 
   .checkpoint, form { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
   .checkpoint-head { display: grid; gap: .375rem; }
-  h2 { font-size: 1.625rem; }
   .checkpoint-head p, .hint { font-size: var(--text-s); }
   .question {
     display: grid;
@@ -175,7 +174,7 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
   }
   legend + * { clear: both; }
   .number, .answered {
-    color: var(--accent);
+    color: var(--colour);
     font: 600 var(--text-xs) / 1.5 var(--font-mono);
     letter-spacing: .07em;
     text-transform: uppercase;
@@ -198,7 +197,7 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
   }
   .option:hover { border-color: var(--muted); }
   .option:has(input:checked) {
-    border-color: var(--accent);
+    border-color: var(--colour);
     background: var(--tint);
   }
   .option input {
@@ -206,7 +205,7 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
     inline-size: 1.125rem;
     block-size: 1.125rem;
     margin: 0;
-    accent-color: var(--accent);
+    accent-color: var(--colour);
     cursor: pointer;
   }
   .short { min-width: 0; }
@@ -232,11 +231,11 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
     background: var(--line);
   }
   progress::-webkit-progress-bar { background: var(--line); }
-  progress::-webkit-progress-value { background: var(--accent); }
-  progress::-moz-progress-bar { background: var(--accent); }
+  progress::-webkit-progress-value { background: var(--colour); }
+  progress::-moz-progress-bar { background: var(--colour); }
   .result, .status:not([data-complete='true']) {
     padding: .75rem 1rem;
-    border-inline-start: 3px solid var(--accent);
+    border-inline-start: 3px solid var(--colour);
     background: var(--tint);
   }
   .result { margin-top: .375rem; font-size: var(--text-s); }
