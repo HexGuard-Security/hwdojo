@@ -1,6 +1,7 @@
 import type { BenchEvent, Firmware } from '@hwdojo/bench';
 import { BenchHost } from '@hwdojo/bench/host';
 import { BenchState, type Checks, newlyMet } from '@hwdojo/bench/view';
+import { TerminalAnnouncements } from './bench-announcements.ts';
 import { type StepDto, StepsPane } from './bench-steps.ts';
 import { setUpDesk } from './bench-desk.ts';
 import { setUpDebug } from './bench-debug.ts';
@@ -110,14 +111,17 @@ if (root && wide) {
   // ---- Terminals: plain DOM text, one per port; never a live region (a fast UART would drown a screen reader). ----
   const readAloud = document.querySelector<HTMLInputElement>('[data-read-aloud]');
   const MAX_LINES = 2000;
-  const terminals = new Map<string, { el: HTMLElement; partial: string; newLines: string[]; label: string }>();
+  const terminals = new Map<string, { el: HTMLElement; partial: string }>();
+  const labels = new Map<string, string>();
   for (const el of document.querySelectorAll<HTMLElement>('[data-terminal]')) {
     const port = el.dataset.terminal ?? '';
-    terminals.set(port, { el, partial: '', newLines: [], label: (el.getAttribute('aria-label') ?? port).split(':')[0] ?? port });
+    terminals.set(port, { el, partial: '' });
+    labels.set(port, (el.getAttribute('aria-label') ?? port).split(':')[0] ?? port);
   }
   /** After the Learner sends a command, its response is read out in full (not summarised). */
-  let respondingUntil = 0;
-  let response: string[] = [];
+  const announcements = new TerminalAnnouncements(labels, (port, count) =>
+    t(count === 1 ? 'bench.newLines.one' : 'bench.newLines.other', { port, count: String(count) }),
+  );
   const writeTerminal = (port: string, text: string) => {
     const term = terminals.get(port);
     if (!term) return;
@@ -125,25 +129,14 @@ if (root && wide) {
     const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
     const { lines, partial } = writeLines(el, term.partial, text);
     term.partial = partial;
-    for (const line of lines) {
-      if (performance.now() < respondingUntil) response.push(line);
-      else term.newLines.push(line);
-    }
+    announcements.add(port, lines, performance.now());
     while (el.childElementCount > MAX_LINES) el.firstElementChild?.remove();
     if (atBottom) el.scrollTop = el.scrollHeight;
   };
   // Polite summary at most every 3 s per port; or every line when the Learner opted in.
   setInterval(() => {
-    if (response.length && performance.now() >= respondingUntil) {
-      announce(response.filter(Boolean).join('. '));
-      response = [];
-    }
-    for (const term of terminals.values()) {
-      if (term.newLines.length === 0) continue;
-      if (readAloud?.checked) announce(term.newLines.filter(Boolean).join('. '));
-      else announce(t(term.newLines.length === 1 ? 'bench.newLines.one' : 'bench.newLines.other', { port: term.label, count: String(term.newLines.length) }));
-      term.newLines = [];
-    }
+    const text = announcements.next(performance.now(), readAloud?.checked ?? false);
+    if (text) announce(text);
   }, 1000);
 
   // Console tabs (one per port), with arrow keys.
@@ -269,8 +262,8 @@ if (root && wide) {
     for (const term of terminals.values()) {
       term.el.replaceChildren();
       term.partial = '';
-      term.newLines = [];
     }
+    announcements.reset();
     tools?.reset();
     debug?.reset();
     toggles = [];
@@ -337,8 +330,7 @@ if (root && wide) {
         const input = form.querySelector('input');
         host.send({ type: 'tool-input', tool: form.dataset.terminalInput ?? '', text: `${input?.value ?? ''}\r` });
         if (input) input.value = '';
-        respondingUntil = performance.now() + 1500;
-        response = [];
+        announcements.commandSent(performance.now());
       });
     }
 
