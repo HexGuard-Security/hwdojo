@@ -412,7 +412,12 @@ export class CanAdapter implements CanNode {
   private candump(args: string[]): void {
     const n = args.indexOf('-n');
     const count = n >= 0 ? Number(args[n + 1]) : 0;
-    const iface = args.find((x, i) => x.startsWith('can0') && (n < 0 || i !== n + 1));
+    // What's left without -n and its count should be the interface alone.
+    const rest = args.filter((_, i) => n < 0 || (i !== n && i !== n + 1));
+    const at = rest.findIndex((x) => x.startsWith('can0'));
+    const iface = rest[at];
+    const extra = rest.find((x, i) => i !== at && (iface || x.startsWith('-')));
+    if (extra) return this.say(`Error: ${extra} is not available: this Bench adapter can only dump can0, with one filter and -n <count> (try help)`);
     if (!iface) return this.say('Usage: candump can0[,<id>:<mask>] [-n <count>]');
     if (!this.up) return this.say('read: Network is down (bring can0 up first)');
     let id = 0;
@@ -430,6 +435,7 @@ export class CanAdapter implements CanNode {
   private cansend(args: string[]): void {
     const m = args[0] === 'can0' ? /^([0-9a-f]{1,3})#((?:[0-9a-f]{2}){0,8})$/i.exec(args[1] ?? '') : null;
     if (!m) return this.say('Usage: cansend can0 <id>#<data>, with a 3-digit hex ID and up to 8 hex bytes, e.g. 6A0#01');
+    if (args[2]) return this.say(`Error: ${args[2]} is not available: this Bench adapter can only send one frame at a time (try help)`);
     const id = Number.parseInt(m[1] ?? '0', 16);
     if (id > 0x7ff) return this.say('cansend: standard IDs go up to 7FF');
     if (!this.up) return this.say('write: Network is down (bring can0 up first)');
