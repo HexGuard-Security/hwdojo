@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { benchFileName, findNext, firstStrings, parseHexBytes, patchedName, setUpDebug, strings, timestamped } from './bench-debug.ts';
+import { benchFileName, findNext, firstStrings, parseAddress, parseHexBytes, patchedName, setUpDebug, strings, timestamped } from './bench-debug.ts';
 
 describe('Dump viewer helpers', () => {
   it('reads new bytes as hex pairs, with or without spaces, commas or 0x', () => {
@@ -8,6 +8,14 @@ describe('Dump viewer helpers', () => {
     expect(parseHexBytes('DEADbeef')).toEqual(new Uint8Array([0xde, 0xad, 0xbe, 0xef]));
     for (const bad of ['', '2', '0g', '02 0', 'hello']) expect(parseHexBytes(bad)).toBeNull();
     expect(parseHexBytes('00'.repeat(4097))).toBeNull();
+  });
+
+  it('reads an address as hex, with or without 0x, in either case and with spaces around it', () => {
+    for (const same of ['0x1000', '1000', '0X1000', ' 1000 ', '\t0x1000\n', '00001000']) expect(parseAddress(same)).toBe(0x1000);
+    for (const same of ['0x1F0a', '1f0A', '1F0A']) expect(parseAddress(same)).toBe(0x1f0a);
+    expect(parseAddress('0')).toBe(0);
+    expect(parseAddress('ffffffff')).toBe(0xffff_ffff);
+    for (const bad of ['', '   ', '0x', 'x1000', 'hello', '10g0', '0x0x10', '10 00', '-10', '1.5', '1000h']) expect(parseAddress(bad)).toBeNull();
   });
 
   it('names patched copies once, and keeps opened names to what the Bench accepts', () => {
@@ -353,5 +361,121 @@ describe('Opening a file in the Dump viewer', () => {
     choose('big.bin', LIMIT + 1);
     debug.reset();
     expect(problem).toMatchObject({ hidden: true, textContent: '' });
+  });
+});
+
+describe('Addresses typed in the Dump viewer', () => {
+  const BAD = 'An address in hex is needed.';
+  let page: Record<string, FakeElement>;
+  let announced: string[];
+  let sent: Parameters<Parameters<typeof setUpDebug>[0]['send']>[0][];
+  let debug: ReturnType<typeof setUpDebug>;
+  const el = (sel: string) => page[sel] as FakeElement;
+  const rows = () => el('[data-dump-hex]').children.map((row) => (row as FakeElement).textContent);
+  const status = () => el('[data-dump-status]').textContent;
+  /** Opens an 8 KB file of zeros that starts at this address. */
+  const open = (address: number) => {
+    debug.handle([{ type: 'artifact', tool: 'opened', name: 'dump.bin', address, data: new Uint8Array(0x2000) } as Parameters<typeof debug.handle>[0][number]]);
+    announced.length = 0;
+  };
+  const goTo = (address: string) => {
+    el('#dump-goto').value = address;
+    el('[data-dump-goto]').fire('submit');
+  };
+  const patch = (address: string, bytes = 'aa bb') => {
+    el('#patch-address').value = address;
+    el('#patch-bytes').value = bytes;
+    el('[data-dump-patch]').fire('submit');
+  };
+
+  beforeEach(() => {
+    page = Object.fromEntries(
+      ['[data-dump-hex]', '[data-dump-status]', '[data-dump-goto]', '#dump-goto', '[data-dump-patch]', '#patch-address', '#patch-bytes'].map((sel) => [sel, new FakeElement()]),
+    );
+    vi.stubGlobal('document', {
+      querySelector: (sel: string) => page[sel] ?? null,
+      querySelectorAll: () => [],
+      addEventListener: () => undefined,
+      createElement: () => new FakeElement(),
+    });
+    announced = [];
+    sent = [];
+    debug = setUpDebug({
+      send: (command) => sent.push(command),
+      announce: (said) => announced.push(said),
+      strings: {
+        'tools.dumpBadAddress': BAD,
+        'tools.dumpOutside': '{address} is outside ({start} to {end}).',
+        'tools.patchOutside': 'Must fit ({start} to {end}).',
+        'tools.patched': 'Saved {name} at {address}.',
+      },
+      onDownload: () => undefined,
+    });
+  });
+  afterEach(() => {
+    debug.dispose();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    [0, '1004', '0x00001000'],
+    [0, '0x1004', '0x00001000'],
+    [0x1000_0000, '10001004', '0x10001000'],
+    [0x1000_0000, ' 0X10001004 ', '0x10001000'],
+  ])('in a file at %i, goes to and patches the byte at "%s"', (start, typed, row) => {
+    open(start);
+    goTo(typed);
+    expect(rows()[0]).toContain(`${row}  00 00 00 00 [00] 00`);
+    expect(announced).toEqual([]);
+
+    patch(typed);
+    const data = new Uint8Array(0x2000);
+    data.set([0xaa, 0xbb], 0x1004);
+    expect(sent).toEqual([{ type: 'add-file', name: 'dump-patched.bin', source: 'patched', address: start, data }]);
+    expect(announced).toEqual([`Saved dump-patched.bin at ${row.slice(0, -1)}4.`]);
+  });
+
+  it.each(['', '  ', '0x', 'hello', '10g0'])('asks for hex when the address is "%s", and changes nothing', (typed) => {
+    open(0);
+    goTo('1004');
+    const before = el('[data-dump-hex]').children;
+    for (const submit of [goTo, patch]) {
+      announced.length = 0;
+      el('[data-dump-status]').textContent = '';
+      submit(typed);
+      expect(status()).toBe(BAD);
+      expect(announced).toEqual([BAD]);
+    }
+    expect(el('[data-dump-hex]').children).toBe(before);
+    expect(sent).toEqual([]);
+  });
+
+  it.each([
+    [0, '2000', '0x2000 is outside (0x00000000 to 0x00001fff).'],
+    [0, '0x2000', '0x2000 is outside (0x00000000 to 0x00001fff).'],
+    [0, '100000000', '0x100000000 is outside (0x00000000 to 0x00001fff).'],
+    [0x1000_0000, '10002000', '0x10002000 is outside (0x10000000 to 0x10001fff).'],
+    [0x1000_0000, '1000', '0x1000 is outside (0x10000000 to 0x10001fff).'],
+  ])('in a file at %i, says "%s" is outside, and changes nothing', (start, typed, text) => {
+    open(start);
+    const before = el('[data-dump-hex]').children;
+    for (const submit of [goTo, patch]) {
+      announced.length = 0;
+      el('[data-dump-status]').textContent = '';
+      submit(typed);
+      expect(status()).toBe(text);
+      expect(announced).toEqual([text]);
+    }
+    expect(el('[data-dump-hex]').children).toBe(before);
+    expect(sent).toEqual([]);
+  });
+
+  it('reaches the last byte, and refuses a patch that runs past it', () => {
+    open(0);
+    goTo('1fff');
+    expect(rows()[0]).toContain('[00]');
+    patch('1fff');
+    expect(announced).toEqual(['Must fit (0x00000000 to 0x00001fff).']);
+    expect(sent).toEqual([]);
   });
 });

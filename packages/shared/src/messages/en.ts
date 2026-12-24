@@ -726,6 +726,7 @@ export const en = {
   'tools.dumpHex': 'Hex view',
   'tools.dumpGoto': 'Go to address',
   'tools.dumpGo': 'Go',
+  'tools.dumpBadAddress': 'Enter the address in hex, such as 0x1000.',
   'tools.dumpOutside': '{address} is outside this dump ({start}–{end}).',
   'tools.dumpSearch': 'Search the dump',
   'tools.dumpFind': 'Find Next',
