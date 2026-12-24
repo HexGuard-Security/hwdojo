@@ -84,6 +84,8 @@ export class ToolRack {
   private spiTransactions: SpiTransaction[] = [];
   /** The device's UART TX line as it really toggled. */
   private txEdges: Edge[] = [];
+  /** The cycle each recent character's start bit began, so a capture decodes only whole characters. */
+  private txStarts: number[] = [];
   /** The emulated UART may enqueue several bytes more quickly than its shift register can send them. */
   private txReady = 0;
   private ledEdges: Edge[] = [];
@@ -157,6 +159,7 @@ export class ToolRack {
     // Each CPU starts its own cycle counter at zero.
     this.txReady = 0;
     this.txEdges = [];
+    this.txStarts = [];
     this.ledEdges = [];
     this.wiegandEdges = [[], []];
     this.probe?.targetReset();
@@ -255,8 +258,10 @@ export class ToolRack {
     const deviceBaud = this.engine.uartBaud?.() || 9600;
     const start = Math.max(cycle, this.txReady);
     this.txEdges.push(...frameEdges(byte, start, deviceBaud, this.engine.frequency));
+    this.txStarts.push(start);
     this.txReady = start + Math.round((10 * this.engine.frequency) / deviceBaud);
     if (this.txEdges.length > MAX_EDGES) this.txEdges.splice(0, this.txEdges.length - MAX_EDGES);
+    if (this.txStarts.length > MAX_EDGES) this.txStarts.splice(0, this.txStarts.length - MAX_EDGES);
 
     // The adapter hears the device only with its RX lead on the TX pad and a shared ground.
     if (this.lead('uart-adapter', 'RX') === 'uart-tx' && this.lead('uart-adapter', 'GND') === 'gnd') {
@@ -376,11 +381,13 @@ export class ToolRack {
     const toUs = (cycles: number) => Math.round((cycles / hz) * 1e8) / 100;
     const initial: Partial<Record<PadSignal, Level>> = {};
     const trace: Trace = { durationUs: toUs(Math.max(1, end - start)), lines: {}, initial };
+    // With no start bit in the window there is no whole character to decode.
+    const decodeFrom = tx ? (this.txStarts.find((cycle) => cycle >= start) ?? Infinity) : start;
     const collect = (signal: PadSignal, history: Edge[], idle: Level) => {
       initial[signal] = history.findLast((e) => e.cycle < start)?.level ?? idle;
       const edges = history.filter((e) => e.cycle >= start && e.cycle <= end);
       trace.lines[signal] = edges.map((e) => ({ us: toUs(e.cycle - start), level: e.level }));
-      if (withMeasurements && signals[0] === signal) trace.measurements = measure(edges, hz, start, end, initial[signal], signal === 'uart-tx');
+      if (withMeasurements && signals[0] === signal) trace.measurements = measure(edges, hz, start, end, initial[signal], signal === 'uart-tx', decodeFrom);
     };
     if (tx) collect('uart-tx', this.txEdges, 1);
     if (led) collect('led', this.ledEdges, 0);

@@ -135,6 +135,71 @@ describe('digital instruments', () => {
     expect(capture().channels!.every((ch) => ch.edges.length === 0)).toBe(true);
   });
 
+  describe('UART captures that open mid-character', () => {
+    const HZ = 16e6;
+    /** Varied printable characters, with no short repeat that could hide a wrong decode. */
+    const varied = (length: number) => Array.from({ length }, (_, i) => String.fromCharCode(33 + ((i * 37) % 94))).join('');
+    /** The Camera's console on CH0. */
+    function consoleAt(baud: number) {
+      const target = { frequency: HZ, uartBaud: () => baud };
+      const { rack, wire, capture } = desk('hwdojo-cam', target);
+      wire('logic-analyzer', { GND: 'P3', CH0: 'P2' });
+      const send = (text: string, cycle = 0) => {
+        for (const c of text) rack.onDeviceTx(c.charCodeAt(0), cycle);
+      };
+      return { rack, target, send, capture };
+    }
+
+    it('decodes an exact ending of a long unbroken message, whichever character the window cuts', () => {
+      // The last 19 ms before the final edge: whole characters that fit at each baud rate.
+      for (const [baud, whole] of [[4800, 9], [9600, 18], [19_200, 36], [115_200, 218]] as const) {
+        for (let length = whole + 1; length <= whole + 60; length++) {
+          const { send, capture } = consoleAt(baud);
+          const text = varied(length);
+          send(text);
+          expect(capture().measurements, `${length} characters at ${baud} baud`).toMatchObject({ inferredBaud: baud, decoded: text.slice(-whole) });
+        }
+      }
+    });
+
+    it('decodes an exact ending wherever in a character the window opens', () => {
+      // The window is placed from the last edge, so message length alone always cuts a character at the
+      // same bit. A pause of a few bits near the end moves the cut through every bit.
+      for (let pause = 0; pause < 10; pause++) {
+        for (let length = 40; length < 60; length++) {
+          const { send, capture } = consoleAt(9600);
+          const text = varied(length);
+          send(text.slice(0, -8));
+          send(text.slice(-8), Math.round(((length - 8) * 10 + pause) * (HZ / 9600)));
+          expect(capture().measurements, `${length} characters, ${pause} bit pause`).toMatchObject({ inferredBaud: 9600, decoded: text.slice(pause < 4 ? -18 : -17) });
+        }
+      }
+    });
+
+    it('decodes a message shorter than the window in full', () => {
+      for (let length = 1; length <= 18; length++) {
+        const { send, capture } = consoleAt(9600);
+        send(varied(length));
+        expect(capture().measurements?.decoded).toBe(varied(length));
+      }
+    });
+
+    it('decodes nothing when one character outlasts the window', () => {
+      const { send, capture } = consoleAt(300);
+      send('UUUU');
+      expect(capture().measurements).toMatchObject({ edges: 6, decoded: '' });
+    });
+
+    it('forgets earlier characters on a target reset', () => {
+      const { rack, target, send, capture } = consoleAt(9600);
+      // The new CPU counts from zero, so a leftover start time would fall after the whole new message.
+      send(varied(60), HZ);
+      rack.retarget({ ...target, millis: () => 0, cycles: () => 0 });
+      send('login: ');
+      expect(capture().measurements?.decoded).toBe('login: ');
+    });
+  });
+
   it('uses the same bus burst as the analyzer without changing its decoder', () => {
     const bus = new I2cBus([]);
     const { rack, wire, capture, sample } = desk('hwdojo-keypad', { i2cBus: () => bus });

@@ -68,8 +68,9 @@ export interface Measurements {
 
 const STANDARD_BAUDS = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800];
 
-/** Measures a captured window of edges (as a logic analyzer would show them). */
-export function measure(edges: Edge[], cpuHz: number, windowStart: number, windowEnd: number, initial: 0 | 1 = 1, uart = true): Measurements {
+/** Measures a captured window of edges (as a logic analyzer would show them). Decoding starts at
+ * `decodeFrom`: a window can open mid-character, where a falling edge may be a data bit. */
+export function measure(edges: Edge[], cpuHz: number, windowStart: number, windowEnd: number, initial: 0 | 1 = 1, uart = true, decodeFrom = windowStart): Measurements {
   if (edges.length < 2) return { edges: edges.length, minPulseUs: null, inferredBaud: null, dutyCycle: null, decoded: '' };
   let min = Infinity;
   for (let i = 1; i < edges.length; i++) min = Math.min(min, (edges[i]?.cycle ?? 0) - (edges[i - 1]?.cycle ?? 0));
@@ -90,7 +91,7 @@ export function measure(edges: Edge[], cpuHz: number, windowStart: number, windo
   const raw = cpuHz / min;
   const inferredBaud = STANDARD_BAUDS.reduce((best, b) => (Math.abs(b - raw) < Math.abs(best - raw) ? b : best), STANDARD_BAUDS[0] ?? 9600);
   let decoded = '';
-  let next = -Infinity;
+  let next = decodeFrom;
   const cpb = cpuHz / inferredBaud;
   for (const e of edges) {
     if (e.level !== 0 || e.cycle < next) continue;
