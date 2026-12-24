@@ -274,7 +274,7 @@ describe('Opening a file in the Dump viewer', () => {
     });
     announced = [];
     sent = [];
-    debug = setUpDebug({ send: (command) => sent.push(command), announce: (said) => announced.push(said), strings: { 'tools.openTooBig': '{name} is too big.' }, onDownload: () => undefined });
+    debug = setUpDebug({ send: (command) => sent.push(command), announce: (said) => announced.push(said), strings: { 'tools.openTooBig': '{name} is too big.', 'tools.openEmpty': '{name} is empty.' }, onDownload: () => undefined });
   });
   afterEach(() => {
     debug.dispose();
@@ -314,6 +314,35 @@ describe('Opening a file in the Dump viewer', () => {
     choose('big.bin', LIMIT + 1);
     choose('bigger.bin', LIMIT * 2);
     expect(problem).toMatchObject({ hidden: false, textContent: 'bigger.bin is too big.' });
+  });
+
+  it('shows why an empty file was not opened with no file loaded, and announces it once', () => {
+    choose('empty.bin', 0);
+    expect(problem).toMatchObject({ hidden: false, textContent: 'empty.bin is empty.' });
+    expect(announced).toEqual(['empty.bin is empty.']);
+    expect(body.hidden).toBe(true);
+    expect(sent).toEqual([]);
+  });
+
+  it('refuses an empty file with a file loaded, and keeps that file on screen', () => {
+    add('small.bin');
+    const rows = hexView.children;
+    announced.length = 0;
+    choose('empty.bin', 0);
+    expect(problem).toMatchObject({ hidden: false, textContent: 'empty.bin is empty.' });
+    expect(announced).toEqual(['empty.bin is empty.']);
+    expect(body.hidden).toBe(false);
+    expect(empty.hidden).toBe(true);
+    expect(rows).toHaveLength(1);
+    expect(hexView.children).toBe(rows);
+    expect(sent).toEqual([]);
+  });
+
+  it('clears the empty-file message as soon as a file of one byte is chosen, and opens that file', async () => {
+    choose('empty.bin', 0);
+    choose('one.bin', 1);
+    expect(problem).toMatchObject({ hidden: true, textContent: '' });
+    await vi.waitFor(() => expect(sent).toMatchObject([{ type: 'add-file', name: 'one.bin', source: 'opened' }]));
   });
 
   it('clears it when a Tool adds a file, and on a reset', () => {

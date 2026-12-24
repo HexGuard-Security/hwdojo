@@ -709,6 +709,7 @@ export const en = {
   'tools.openFile': 'Open a file from your computer',
   'tools.opened': 'Opened {name}. Write it to flash with flash write_image.',
   'tools.openTooBig': '{name} is larger than the 2 MB flash chip.',
+  'tools.openEmpty': '{name} is empty, so there is nothing to open.',
   'tools.patchHeading': 'Patch a copy',
   'tools.patchHelp': 'Change bytes at an address in this file and save the result as a new file, ready for flash write_image.',
   'tools.patchAddress': 'Address to patch',
