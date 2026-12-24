@@ -394,6 +394,8 @@ export class CanAdapter implements CanNode {
     if (m[1] !== 'up' || m[2]) {
       if (this.up && m[1] !== 'up') return this.say('RTNETLINK answers: Device or resource busy');
       if (!Number.isInteger(rate) || rate < 10_000 || rate > 1_000_000) return this.say(`RTNETLINK answers: Invalid argument (bitrate ${m[2] ?? m[1]})`);
+      // Coming up at the bitrate it already has changes nothing, so only a new one is refused.
+      if (this.up && rate !== this.rate) return this.say('RTNETLINK answers: Device or resource busy');
       this.rate = rate;
     }
     if (m[1] === 'up') {
