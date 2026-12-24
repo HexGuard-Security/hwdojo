@@ -57,6 +57,8 @@ export type BenchEvent =
       channels?: { lead: string; pad: string | null; idle: 0 | 1; edges: { us: number; level: 0 | 1 }[] }[];
       annotations?: import('./analyzer.ts').Annotation[];
       decoded?: string;
+      /** SPI transactions drawn with only their first bytes, numbered from 1 in trace order. Left out when none were, or when CS and CLK weren't measured. */
+      shortened?: { transaction: number; shown: number; total: number }[];
       at: number;
     }
   /** The SWD probe's view of the target: connected (with its IDCODE), and whether the core is halted. */

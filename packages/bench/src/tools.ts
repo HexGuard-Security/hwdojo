@@ -49,6 +49,7 @@ interface Trace {
   lines: Partial<Record<PadSignal, WireEdge[]>>;
   initial?: Partial<Record<PadSignal, Level>>;
   measurements?: ReturnType<typeof measure>;
+  shortened?: Extract<BenchEvent, { type: 'capture' }>['shortened'];
 }
 
 /**
@@ -409,8 +410,10 @@ export class ToolRack {
       const inFrame = (e: Edge) => e.cycle >= startCycle && e.cycle <= endCycle;
       return { durationUs: ((endCycle - startCycle) / CPU_HZ) * 1e6, lines: { 'wiegand-d0': d0.filter(inFrame).map(toUs), 'wiegand-d1': d1.filter(inFrame).map(toUs) } };
     }
-    const waves = spiWaves(this.spiTransactions.slice(-2), 10);
-    return { durationUs: Math.max(100, waves.endUs + 10), lines: { 'spi-cs': waves.cs, 'spi-clk': waves.clk, 'spi-mosi': waves.mosi, 'spi-miso': waves.miso } };
+    const burst = this.spiTransactions.slice(-2);
+    const waves = spiWaves(burst, 10);
+    const shortened = burst.flatMap(({ mosi, total }, i) => total > mosi.length ? [{ transaction: i + 1, shown: mosi.length, total }] : []);
+    return { durationUs: Math.max(100, waves.endUs + 10), lines: { 'spi-cs': waves.cs, 'spi-clk': waves.clk, 'spi-mosi': waves.mosi, 'spi-miso': waves.miso }, shortened };
   }
 
   /** A single-ended probe cannot read a floating input or a differential CAN pair. */
@@ -487,7 +490,7 @@ export class ToolRack {
     const grounded = this.lead(tool, 'GND') === 'gnd';
     const signals = ANALYZER_CHANNELS.map((ch) => this.lead(tool, ch));
     const pads = ANALYZER_CHANNELS.map((ch) => this.wiring.get(tool)?.get(ch) ?? null);
-    const { durationUs, lines, initial, measurements } = this.decoder === 'uart' ? this.digitalTrace(signals, grounded) : this.busTrace(this.decoder);
+    const { durationUs, lines, initial, measurements, shortened } = this.decoder === 'uart' ? this.digitalTrace(signals, grounded) : this.busTrace(this.decoder);
     let annotations: Annotation[] = [];
 
     // Without a shared ground nothing is measured: every channel reads flat.
@@ -503,6 +506,8 @@ export class ToolRack {
       if (this.decoder === 'wiegand') annotations = decodeWiegand(ch(0).edges, ch(1).edges);
       if (this.decoder === 'spi') annotations = decodeSpi(ch(0).edges, ch(1).edges, ch(2).edges, ch(3).edges, { cs: ch(0).idle, clk: ch(1).idle, mosi: ch(2).idle, miso: ch(3).idle });
     }
+    // Only an analyzer that sees chip select and the clock could have counted the bytes.
+    const counted = grounded && this.decoder === 'spi' && signals[0] === 'spi-cs' && signals[1] === 'spi-clk';
     const first = channels[0]!;
     this.emit({
       type: 'capture',
@@ -517,6 +522,7 @@ export class ToolRack {
       channels,
       annotations,
       decoded: decodedText(annotations),
+      ...(counted && shortened?.length ? { shortened } : {}),
       at: this.engine.millis(),
     });
   }

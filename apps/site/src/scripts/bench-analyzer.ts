@@ -8,6 +8,7 @@ const colours = ['#7ce8c0', '#77c9ff', '#ffd681', '#ff9dbc'];
 const left = 46;
 const lane = 34;
 const clamp = (n: number, max: number) => Math.max(0, Math.min(n, max));
+const count = (n: number) => n.toLocaleString('en');
 const time = (us: number) => `${Number(us.toFixed(2))} µs`;
 
 /** Clip to the viewport, carrying in the actual level immediately before its left edge. */
@@ -71,12 +72,16 @@ function download(channels: Channel[], duration: number) {
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-function measurements(e: Capture, t: Translate): [string, string][] {
+export function measurements(e: Capture, t: Translate): [string, string][] {
   if (!e.grounded) return [[t('tools.measurements'), t('tools.noGround')]];
   if (e.decoder && e.decoder !== 'uart') {
     return [
       [t('tools.decoderUsed'), t(`tools.decoder.${e.decoder}`)],
       [t('tools.decodedBus'), e.decoded || t('tools.nothingDecoded')],
+      ...(e.shortened ?? []).map(({ transaction, shown, total }): [string, string] => [
+        t('tools.shortened'),
+        t('tools.shortenedBytes', { n: String(transaction), shown: count(shown), total: count(total) }),
+      ]),
     ];
   }
   const m = e.measurements;
