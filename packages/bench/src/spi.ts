@@ -22,6 +22,18 @@ const HELP = [
   '  sha256sum <file> [file …]           fingerprint files, to compare two reads',
 ].join('\n');
 
+/** The flashrom options this programmer takes, each followed by a value. -c picks a chip definition; it's accepted and ignored. */
+const OPTIONS = ['-p', '-r', '-c'];
+
+/** The first option this programmer doesn't have, skipping the values of those it does. */
+function unsupported(args: string[]): string | undefined {
+  for (let i = 0; i < args.length; i++) {
+    if (OPTIONS.includes(args[i]!)) i += 1;
+    else if (args[i]!.startsWith('-')) return args[i];
+  }
+  return undefined;
+}
+
 /**
  * A CH341A-style SPI flash programmer on an SOIC-8 test clip, modelled at the command level: it
  * talks to the chip only with all six clip leads on the right pins, sending real SPI commands
@@ -83,11 +95,13 @@ export class SpiProgrammer {
     if (cmd === 'sha256sum') return this.sha256sum(args);
     if (cmd !== 'flashrom') return this.say(`${cmd}: command not found (try help)`);
 
+    const option = unsupported(args);
+    if (option) return this.say(`Error: ${option} is not available: this Bench programmer can only detect and read chips (try help)`);
     const p = args.indexOf('-p');
     if (p < 0 || args[p + 1] !== 'ch341a_spi') return this.say('Error: no programmer given: use -p ch341a_spi');
     const r = args.indexOf('-r');
     const name = r >= 0 ? args[r + 1] : undefined;
-    if (r >= 0 && !name) return this.say('Error: -r needs a file name');
+    if (r >= 0 && (!name || name.startsWith('-'))) return this.say('Error: -r needs a file name');
     if (name && !/^[\w.-]{1,64}$/.test(name)) return this.say('Error: file names use letters, digits, dots, dashes and underscores');
 
     this.say('flashrom v1.3.0 on Linux (x86_64)\nUsing clock_gettime for delay loops (clk_id: 1, resolution: 1ns).\nFound CH341A programmer.');
