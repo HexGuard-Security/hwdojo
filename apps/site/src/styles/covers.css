@@ -1,9 +1,9 @@
 /* The Silicon Breach look, shared by every page: one colour, a square label, condensed headlines. */
 :root { --colour: var(--accent); }
-[data-colour='lime'] { --colour: #dcff24; }
-[data-colour='cyan'] { --colour: #39e0fb; }
-[data-colour='pink'] { --colour: #ff559b; }
-[data-colour='green'] { --colour: #45efb0; }
+[data-colour='lime'] { --colour: var(--mag-lime); }
+[data-colour='cyan'] { --colour: var(--mag-cyan); }
+[data-colour='pink'] { --colour: var(--mag-pink); }
+[data-colour='green'] { --colour: var(--mag-green); }
 
 /* The magazine's headline. Put the coloured ending in a <span>. */
 .mag-title {

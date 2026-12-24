@@ -41,7 +41,7 @@ const { name, label, hidden = false } = Astro.props;
     min-height: 96px;
     inset: 74px 16px auto auto;
     border: 1px solid #48575f;
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     background: #13181b;
     color: var(--fg);
     overflow: hidden;
@@ -49,12 +49,12 @@ const { name, label, hidden = false } = Astro.props;
     resize: both;
     font-size: 14px;
   }
-  .desk-window:focus-within { border-color: #758b97; }
+  .desk-window:focus-within { border-color: var(--colour); }
   .window-bar {
     display: flex;
     align-items: center;
     height: 34px;
-    background: linear-gradient(#273137, #20282c);
+    background: #20282c;
     border-bottom: 1px solid #38434a;
     user-select: none;
     touch-action: none;
@@ -82,11 +82,12 @@ const { name, label, hidden = false } = Astro.props;
     flex: 1;
     min-width: 0;
     padding: 0 9px;
-    font: 600 13px/1 var(--font-system);
+    font: 800 1.125rem/1 var(--font-display);
+    text-transform: uppercase;
     justify-content: start;
     white-space: nowrap;
   }
-  .title svg { color: #8b9ea8; }
+  .title svg { color: var(--colour); flex-shrink: 0; }
   .window-content {
     min-height: 0;
     min-width: 0;

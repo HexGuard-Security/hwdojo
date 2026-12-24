@@ -50,7 +50,7 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
           {checkpoint.questions.map((q, i) => (
             <fieldset class="question" data-question={q.id} data-kind={q.kind}>
               <legend>
-                <span class="number">{t('checkpoint.questionOf', { number: String(i + 1), total: String(checkpoint.questions.length) })}</span>
+                <span class="mag-tag small">{t('checkpoint.questionOf', { number: String(i + 1), total: String(checkpoint.questions.length) })}</span>
                 <span class="prompt">{q.prompt}</span>
                 {q.kind === 'multiple' && <span class="muted hint">{t('checkpoint.chooseAll')}</span>}
               </legend>
@@ -143,6 +143,10 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
     border-radius: var(--radius-l);
     background: var(--surface);
   }
+  .visitor, .finish:has(.mark-done:not([hidden])) {
+    border-inline-start: .25rem solid var(--colour);
+    background: linear-gradient(105deg, var(--tint), var(--surface));
+  }
   .message, h2 { display: flex; align-items: center; gap: .75rem; }
   .message { flex: 1 1 14rem; }
   .message :global(svg), h2 :global(svg) { flex: none; color: var(--colour); }
@@ -155,7 +159,7 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
   .finish:has([data-complete='true']) :global(svg) { color: var(--ok); }
 
   .checkpoint, form { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
-  .checkpoint-head { display: grid; gap: .375rem; }
+  .checkpoint-head { display: grid; gap: .375rem; border-top: 2px solid var(--colour); padding-top: 1.25rem; }
   .checkpoint-head p, .hint { font-size: var(--text-s); }
   .question {
     display: grid;
@@ -167,19 +171,14 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
   legend {
     float: inline-start;
     display: grid;
-    gap: .375rem;
+    gap: .875rem;
     inline-size: 100%;
     margin-block-end: .5rem;
     padding: 0;
   }
   legend + * { clear: both; }
-  .number, .answered {
-    color: var(--colour);
-    font: 600 var(--text-xs) / 1.5 var(--font-mono);
-    letter-spacing: .07em;
-    text-transform: uppercase;
-  }
-  .prompt { font-weight: 600; }
+  .prompt { font-weight: 600; line-height: 1.4; }
+  legend .prompt { font-size: clamp(1.125rem, 1.45vw, 1.25rem); color: #fff; }
   .option, .short input {
     min-block-size: 2.875rem;
     padding: .625rem .875rem;
@@ -196,6 +195,7 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
     cursor: pointer;
   }
   .option:hover { border-color: var(--muted); }
+  .option:has(input:focus-visible) { outline: 2px solid var(--colour); outline-offset: 2px; }
   .option:has(input:checked) {
     border-color: var(--colour);
     background: var(--tint);
@@ -219,8 +219,8 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
     display: grid;
     gap: .375rem;
     color: var(--fg);
+    font: 600 var(--text-xs) / 1.5 var(--font-mono);
     letter-spacing: .035em;
-    text-transform: none;
     min-inline-size: 9rem;
   }
   progress {

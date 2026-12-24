@@ -33,7 +33,7 @@ const labels = {
 <section class="workbench" data-dojo-workbench aria-labelledby="workbench-heading" hidden>
   <script type="application/json" data-kit set:html={JSON.stringify({ labs, labels }).replaceAll('<', '\\u003c')} />
   <div class="heading">
-    <h2 class="mag-heading" id="workbench-heading"><Icon name="labs" size={21} />{t('dojo.bench.title')}</h2>
+    <h2 class="mag-tag" id="workbench-heading">{t('dojo.bench.title')}</h2>
     <label>
       {t('dojo.bench.switch')}<Icon name="chevron" size={16} />
       <select data-bench-picker></select>
@@ -63,7 +63,7 @@ const labels = {
   </figure>
   <div class="content">
     <div aria-live="polite" aria-atomic="true">
-      <h3 data-bench-title></h3>
+      <h3 class="mag-heading" data-bench-title></h3>
       <div class="metrics">
         <span><Icon name="clock" size={16} /><span data-time></span></span>
         <span data-bench-progress></span>
@@ -85,12 +85,12 @@ const labels = {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
     grid-template-areas: "art heading" "art content";
-    background: linear-gradient(110deg, #15191c, var(--surface) 67%);
+    background: var(--bg);
     border: 1px solid var(--line);
     border-radius: var(--radius-l);
     overflow: hidden;
   }
-  .heading, h2, label, .metrics, .metrics > span, .actions { display: flex; align-items: center; }
+  .heading, label, .metrics, .metrics > span, .actions { display: flex; align-items: center; }
   .heading {
     grid-area: heading;
     justify-content: space-between;
@@ -99,11 +99,14 @@ const labels = {
     padding: calc(var(--pad) - .5rem) var(--pad) .7rem;
     gap: .3rem .8rem;
   }
-  h2 { gap: .6rem; }
-  h2 :global(svg), label :global(svg) { color: var(--colour); }
+  label :global(svg) { color: var(--colour); }
   label {
     position: relative;
-    color: #d3cfc8;
+    color: var(--fg);
+    padding-inline: .75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    background: var(--surface);
     gap: .45rem;
     font-weight: 550;
     font-size: var(--text-s);
@@ -151,7 +154,7 @@ const labels = {
   figcaption span { margin-left: .75rem; color: #c9c4bd; font: 500 var(--text-xs) var(--font-mono); }
   figcaption small { display: block; color: #c0b9b0; margin-top: .2rem; font-size: var(--text-xs); }
   .content { grid-area: content; padding: 0 var(--pad) var(--pad); overflow-wrap: anywhere; }
-  h3 { font-size: clamp(1.45rem, 2.4vw, 2rem); line-height: 1.15; }
+  h3 { font-size: clamp(2rem, 3.5vw, 3rem); }
   .metrics { flex-wrap: wrap; gap: .35rem 1.1rem; margin: .7rem 0; font-size: var(--text-s); color: #c9c4bd; }
   .metrics > span { gap: .4rem; }
   .track { display: flex; gap: .3rem; }
@@ -179,6 +182,7 @@ const labels = {
     .workbench { --pad: 1rem; }
     .actions { gap: .25rem 1rem; }
     .heading { gap: .2rem .45rem; }
-    label { font-size: .86rem; }
+    h2 { font-size: 1.125rem; padding-inline: .5rem; }
+    label { font-size: .875rem; padding-inline: .5rem; }
   }
 </style>

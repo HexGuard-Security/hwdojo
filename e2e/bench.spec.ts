@@ -144,7 +144,7 @@ test.describe('signed in', () => {
     await expect(step.getByRole('button', { name: /Show Hint/ })).toHaveCount(0);
   });
 
-  test('on a narrow screen, a signed-in Learner reads Step bodies and hints without the Bench starting', async ({ page }) => {
+  test('a tablet opens the Steps in portrait and starts the Bench only once in landscape', async ({ page }) => {
     await signIn(page, '/labs');
     await page.setViewportSize({ width: 390, height: 844 });
     const requests: string[] = [];
@@ -154,6 +154,19 @@ test.describe('signed in', () => {
     await expect(page.locator('[data-step="watch-the-led"]')).toContainText('The firmware toggles the on-board LED.');
     await expect(page.getByRole('textbox', { name: 'Flag' })).toBeVisible();
     expect(requests).not.toContain('/api/labs/blink-serial/bench');
+
+    const landscape = { width: 1024, height: 768 };
+    const terminal = page.locator('[data-terminal="usb"]');
+    await page.setViewportSize(landscape);
+    await expect(terminal).toContainText('hello from hwdojo');
+    await expect(page.locator('#bench-steps > ol')).toHaveAttribute('tabindex', '0');
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(terminal).toBeHidden();
+    await expect(page.locator('#bench-steps > ol')).not.toHaveAttribute('tabindex');
+    await page.setViewportSize(landscape);
+    await expect(terminal).toBeVisible();
+    await expect(page.locator('#bench-steps > ol')).toHaveAttribute('tabindex', '0');
+    expect(requests.filter((path) => path === '/api/labs/blink-serial/bench')).toHaveLength(1);
   });
 
   test('a signed-out Visitor never sees the Bench: they are sent to sign in, and back', async ({ browser }) => {

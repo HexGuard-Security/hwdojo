@@ -38,13 +38,18 @@ const trail = Astro.props.crumbs.slice(0, -1).filter((c) => c.href);
     font: 800 1.0625rem / 1.40625rem var(--font-display);
     text-transform: uppercase;
     color: var(--muted);
+    align-items: center;
   }
   li + li::before {
-    content: '›';
+    content: '/';
     margin-inline-end: 0.5rem;
     color: var(--accent);
   }
   a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 1.875rem;
+    overflow-wrap: anywhere;
     color: inherit;
     text-decoration: none;
   }

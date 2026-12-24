@@ -43,15 +43,16 @@ const entries = [
     background: linear-gradient(120deg, #1e2a30, #0e171c 80%);
     box-shadow: 0 4px 16px #030c1275, inset 0 1px #fff1;
     border: 1px solid #41515a;
-    border-radius: 10px;
+    border-radius: var(--radius-l);
     user-select: none;
   }
   .heading {
-    font: 600 10px/20px var(--font-system);
-    color: #afc1cb;
+    font: 800 1rem/20px var(--font-display);
+    color: var(--bg);
+    background: var(--colour);
     text-align: center;
     text-transform: uppercase;
-    letter-spacing: 1.2px;
+    letter-spacing: .02em;
   }
   button {
     display: grid;

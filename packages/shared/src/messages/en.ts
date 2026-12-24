@@ -107,6 +107,8 @@ export const en = {
   'dojo.bench.review': 'Review the lab or switch to another device.',
 
   'nav.main': 'Main',
+  'nav.explore': 'Explore hwdojo',
+  'nav.top': 'Back to top',
   'nav.home': 'Home',
   'nav.paths': 'Paths',
   'nav.labs': 'Labs',
@@ -441,6 +443,9 @@ export const en = {
   'glossary.description': 'Hardware hacking terms in a sentence or two: buses, debug ports, chips and tools.',
   'glossary.none': 'No Glossary terms yet.',
   'glossary.letters': 'Jump to a letter',
+  'glossary.search': 'Search terms and definitions',
+  'glossary.count': '{count, plural, =0 {No matching terms} one {# term} other {# terms}}',
+  'glossary.reset': 'Show all terms',
   'glossary.aka': 'Also known as {names}',
   'glossary.usedIn': 'Used in',
   'glossary.related': 'Related',

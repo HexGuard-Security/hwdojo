@@ -21,8 +21,14 @@ const account: SectionLink = { id: 'account', href: '/account', label: 'nav.acco
 
 /** The top bar's sections (the logo is Home). */
 export const barSections = [paths, labs, articles, magazine, arsenal, pricing];
-/** The phone tab bar: always these four, never hidden or disabled (Pricing and the Arsenal are reached from Home). */
+/** The phone tab bar keeps the four primary destinations. The masthead carries the rest. */
 export const tabSections = [home, paths, labs, account];
+export const moreSections = barSections.filter((s) => !tabSections.includes(s));
+
+export const sectionInk: Record<Section, string> = {
+  home: 'cyan', paths: 'cyan', labs: 'lime', articles: 'lime',
+  magazine: 'lime', arsenal: 'pink', pricing: 'lime', account: 'cyan',
+};
 
 /** Which section a page belongs to, from its URL, so no page has to say so. */
 export function sectionOf(pathname: string): Section | undefined {

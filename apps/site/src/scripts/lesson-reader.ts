@@ -134,11 +134,13 @@ function figures(article: HTMLElement, dialog: HTMLDialogElement) {
     if (!image) continue;
     const button = template.content.firstElementChild!.cloneNode(true) as HTMLButtonElement;
     const number = String(i + 1);
+    const label = dialog.dataset.figureLabel!.replace('{number}', number);
+    figure.dataset.figureLabel = label;
     button.setAttribute('aria-label', button.getAttribute('aria-label')!.replace('{number}', number));
     figure.insertBefore(button, figure.querySelector('figcaption'));
     button.addEventListener('click', () => {
       trigger = button;
-      dialog.querySelector('#figure-title')!.textContent = dialog.dataset.figureLabel!.replace('{number}', number);
+      dialog.querySelector('#figure-title')!.textContent = label;
       dialog.querySelector('[data-figure-caption]')!.textContent = figure.querySelector('figcaption')?.textContent ?? '';
       const copy = image.cloneNode(false) as HTMLImageElement;
       copy.removeAttribute('id');

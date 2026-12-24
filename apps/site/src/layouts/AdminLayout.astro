@@ -104,8 +104,9 @@ const strings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWi
     vertical-align: middle;
   }
   :where(.admin-page) thead th {
-    color: var(--muted);
-    font-weight: 600;
+    color: var(--bone);
+    font: 800 1.125rem/1.1 var(--font-display);
+    text-transform: uppercase;
     white-space: nowrap;
   }
   :where(.admin-page) tbody tr:last-child > * {
@@ -171,6 +172,9 @@ const strings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWi
     display: grid;
     gap: 0;
     min-block-size: 10rem;
+    max-block-size: calc(100dvh - 5.5rem);
+    overflow: auto;
+    scrollbar-width: thin;
     padding: 0.5rem;
     border: 1px solid var(--line);
     border-radius: var(--radius-l);
@@ -203,19 +207,20 @@ const strings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWi
     text-decoration: none;
   }
   a :global(.icon) {
-    color: var(--accent);
+    color: var(--colour);
   }
   a:hover {
     background: var(--side);
   }
   a[aria-current='page'] {
-    background: var(--accent);
-    color: var(--accent-fg);
+    background: var(--colour);
+    color: var(--void);
     font-weight: 600;
   }
   a[aria-current='page'] :global(.icon) {
-    color: var(--accent-fg);
+    color: var(--void);
   }
+  .admin-sidebar a:focus-visible { outline-offset: -3px; outline-color: currentColor; }
   .label {
     flex: 1;
     min-inline-size: 0;
@@ -249,6 +254,7 @@ const strings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWi
       gap: 0.25rem;
       min-block-size: 2.5rem;
       overflow-x: auto;
+      max-block-size: none;
     }
     .group {
       display: contents;

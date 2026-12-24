@@ -53,5 +53,8 @@ export async function askOnce(): Promise<void> {
   no.addEventListener('click', answer(false));
   row.append(yes, no);
   card.append(h, p, row);
-  document.body.append(card);
+  // Keep the dashboard's progress and resume controls visible while the question is open.
+  const cover = document.querySelector('[data-dashboard] .dojo-cover');
+  if (cover) cover.after(card);
+  else document.body.append(card);
 }

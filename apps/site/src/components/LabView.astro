@@ -60,9 +60,9 @@ const learningResource = {
           {t(lab.access === 'free' ? 'labs.free' : 'labs.paid')}
         </span>
         <span><Icon name="clock" size={16} /> {t('lab.minutes', { minutes: lab.minutes })}</span>
-        <span><Icon name="paths" size={16} /> {t('labs.steps', { count: lab.steps.length })}</span>
         <StatusBadge status={lab.status} />
       </div>
+      <p class="step-count"><Icon name="paths" size={16} /> {t('labs.steps', { count: lab.steps.length })}</p>
       <div data-overview-progress hidden>
         <p data-progress-label></p>
         <progress aria-label={t('labProgress.saved')} max={Math.max(1, lab.steps.length)}></progress>
@@ -192,8 +192,18 @@ const learningResource = {
     font: 800 1.625rem/1 var(--font-display);
     color: var(--colour);
   }
-  [data-overview-progress] { display: grid; gap: 0.5rem; width: min(100%, 26rem); }
-  [data-progress-label] { font-weight: 600; font-size: var(--text-s); }
+  /* Swap the step count for the saved count and meter on the same line. */
+  .step-count, [data-progress-label] { font-weight: 600; font-size: var(--text-s); }
+  .step-count { display: flex; align-items: center; gap: .375rem; }
+  .step-count:has(+ [data-overview-progress]:not([hidden])) { display: none; }
+  [data-overview-progress] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: .5rem 1rem;
+    width: min(100%, 26rem);
+  }
+  [data-progress-note] { grid-column: 1 / -1; }
   [data-overview-progress][data-complete='true'] [data-progress-label] { color: var(--ok); }
   progress { width: 100%; height: 0.375rem; background: var(--line); border: 0; appearance: none; }
   progress::-webkit-progress-bar { background: var(--line); }
@@ -215,7 +225,10 @@ const learningResource = {
     .model { inset: 3rem 8% auto; width: auto; height: 40%; }
   }
   @media (max-width: 45rem) {
-    .intro :global(.page-cover) { min-height: 38rem; }
+    /* Let the photo fade and the text determine the height on phones. */
+    .intro :global(.page-cover) { min-height: 0; }
+    .intro :global(.page-cover:not(:has(> img)) .words) { padding-top: 9rem; }
+    .model { height: 10rem; }
     .overview { grid-template-columns: minmax(0, 1fr); }
     .objective { max-width: none; padding: 1.25rem; }
     .mobile { justify-self: stretch; }

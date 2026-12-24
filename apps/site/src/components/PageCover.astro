@@ -78,12 +78,16 @@ const [start, end] = splitTitle(title, accent);
   }
   .credit { position: absolute; right: .75rem; top: .625rem; padding: .25rem .375rem; background: #000a; color: #d6d1c8; font-size: var(--text-xs); text-decoration: none; }
   .credit:hover { text-decoration: underline; }
+  .credit:focus-visible { outline-offset: 0; }
+  .words { grid-template-columns: minmax(0, 1fr); }
+  .words :global(.button) { max-inline-size: 100%; }
   /* On phones the photo keeps to the top, the words start where it fades, and its credit goes to the bottom. */
   @media (max-width: 47.99rem) {
-    .page-cover:has(> img) .words { padding: 5rem 1.125rem 3rem; }
+    .page-cover:has(> img) .words { padding: 5.5rem 1.125rem 3rem; }
+    .page-cover > .mag-tag { max-width: 100%; overflow-wrap: anywhere; }
     .page-cover:has(> img):not(:has(> .mag-tag)) .words { padding-top: 9.5rem; }
     img { height: 19rem; }
-    .page-cover::before { background: linear-gradient(#0006, #0000 5rem, #000c 10.5rem, #000 18rem); }
+    .page-cover::before { background: linear-gradient(#0006, #0000 5rem, #000d 10.5rem, #000 18rem); }
     .credit { top: auto; bottom: .5rem; }
   }
 </style>

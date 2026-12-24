@@ -6,6 +6,7 @@
  */
 import { t } from '@hwdojo/shared';
 import type { Crumb } from './Breadcrumbs.astro';
+import ReaderSections from './ReaderSections.astro';
 import PageCover from './PageCover.astro';
 import AppLayout from '../layouts/AppLayout.astro';
 import { pagePhoto } from '../lib/covers.ts';
@@ -38,6 +39,7 @@ const decode = (h: string) =>
     .replace(/&#39;|&#x27;/g, "'")
     .trim();
 const sections = [...html.matchAll(/<h2 id="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => ({ id: m[1]!, title: decode(m[2]!) }));
+const photo = pagePhoto(cover);
 const policies = [
   { href: '/legal/terms', label: t('legal.terms') },
   { href: '/legal/privacy', label: t('legal.privacy') },
@@ -49,27 +51,27 @@ const policies = [
 
 <AppLayout title={pageTitle} description={description} crumbs={crumbs} noindex={noindex} railOnPhone="hide">
   <Fragment slot="header">
-    <PageCover title={title} photo={pagePhoto(cover)} size="slim">
+    <PageCover title={title} photo={photo} size="slim">
       {meta && <p class="meta">{meta}</p>}
     </PageCover>
     <slot name="notice" />
+    {sections.length > 1 && (
+      <details class="jump" data-colour={photo.colour}>
+        <summary>{t('lesson.onThisPage')}</summary>
+        <ReaderSections sections={sections} />
+      </details>
+    )}
   </Fragment>
   <Fragment slot="rail">
     {
       sections.length > 1 && (
-        <nav class="rail-card" aria-labelledby="on-this-page" data-toc>
+        <nav class="rail-card" data-colour={photo.colour} aria-labelledby="on-this-page" data-toc>
           <h2 id="on-this-page">{t('lesson.onThisPage')}</h2>
-          <ul class="rail-links">
-            {sections.map((s) => (
-              <li>
-                <a href={`#${s.id}`}>{s.title}</a>
-              </li>
-            ))}
-          </ul>
+          <ReaderSections sections={sections} />
         </nav>
       )
     }
-    <nav class="rail-card" aria-labelledby="policies-h">
+    <nav class="rail-card" data-colour={photo.colour} aria-labelledby="policies-h">
       <h2 id="policies-h">{t('legal.policies')}</h2>
       <ul class="rail-links">
         {
@@ -84,7 +86,7 @@ const policies = [
       </ul>
     </nav>
   </Fragment>
-  <article class="content-card document">
+  <article class="content-card document" data-colour={photo.colour}>
     <div class="prose" set:html={html} />
   </article>
   <slot />
@@ -115,4 +117,18 @@ const policies = [
     max-inline-size: 84ch;
     line-height: 1.65;
   }
+  .jump { display: none; }
+  @media (width < 75rem) {
+    .jump { display: block; background: var(--surface); border: 1px solid var(--line); }
+    summary { cursor: pointer; font: 800 1.25rem/1.25 var(--font-display); text-transform: uppercase; padding: .875rem 1rem; }
+    summary::marker { color: var(--colour); }
+  }
+  .document :global(.prose h2) {
+    padding-block-start: 1.25rem;
+    border-block-start: 1px solid var(--line);
+    font: 800 clamp(1.625rem, 3vw, 2.125rem)/1.05 var(--font-display);
+    color: var(--fg);
+    text-transform: uppercase;
+  }
+  .document :global(.prose) { overflow-wrap: anywhere; grid-template-columns: minmax(0, 1fr); }
 </style>

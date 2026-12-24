@@ -10,6 +10,7 @@ import { siteSearch } from '../../lib/site-search.ts';
 import { ORIGIN } from '../../lib/seo.ts';
 
 const terms = listedTerms();
+const counts = Array.from({ length: terms.length + 1 }, (_, count) => t('glossary.count', { count }));
 const search = siteSearch('glossary');
 const letterOf = (title: string) => {
   const c = title.normalize('NFD').charAt(0).toUpperCase();
@@ -32,7 +33,15 @@ const set = {
       <p class="card muted">{t('glossary.none')}</p>
     ) : (
       <>
-        <nav class="letters" data-colour="green" aria-label={t('glossary.letters')}>
+        <div class="lookup" data-colour="green" data-glossary-search hidden>
+          <label>
+            <Icon name="search" size={20} />
+            <input type="search" placeholder={t('glossary.search')} aria-label={t('glossary.search')} maxlength="100" />
+          </label>
+          <span role="status" data-counts={JSON.stringify(counts)}>{counts[terms.length]}</span>
+          <button type="button" class="button" hidden>{t('glossary.reset')}</button>
+        </div>
+        <nav class="letters" data-colour="green" aria-label={t('glossary.letters')} data-glossary-letters>
           <ul>
             {groups.map((g) => (
               <li>
@@ -42,13 +51,13 @@ const set = {
           </ul>
         </nav>
         {groups.map((g) => (
-          <section class="group" data-colour="green" aria-labelledby={g.id}>
+          <section class="group" data-colour="green" aria-labelledby={g.id} data-glossary-group>
             <h2 id={g.id} class="mag-title">{g.letter}</h2>
             <ul role="list">
               {g.items.map((term) => (
                 <li>
                   <a class="term-row" href={term.url}>
-                    <span class="name">{term.title}</span>
+                    <span class="name">{term.title}{term.aka.length > 0 && <span class="aliases"> {term.aka.join(', ')}</span>}</span>
                     <small>{term.definition}</small>
                     <Icon name="arrow" />
                   </a>
@@ -62,8 +71,67 @@ const set = {
   }
 </AppLayout>
 
+<script>
+  const search = document.querySelector<HTMLElement>('[data-glossary-search]');
+  if (search) {
+    const input = search.querySelector('input')!;
+    const reset = search.querySelector('button')!;
+    const status = search.querySelector<HTMLElement>('[data-counts]')!;
+    const counts: string[] = JSON.parse(status.dataset.counts!);
+    const letters = document.querySelector<HTMLElement>('[data-glossary-letters]')!;
+    const normalise = (value: string) => value.normalize('NFD').replace(/\p{Mark}/gu, '').toLowerCase();
+    const groups = Array.from(document.querySelectorAll<HTMLElement>('[data-glossary-group]'), (group) => ({
+      group,
+      initial: letters.querySelector<HTMLAnchorElement>(`a[href="#${group.getAttribute('aria-labelledby')}"]`)!.parentElement!,
+      entries: Array.from(group.querySelectorAll('li'), (item) => ({
+        item, text: normalise(Array.from(item.querySelectorAll('.name, small'), (el) => el.textContent).join(' ')),
+      })),
+    }));
+    const update = () => {
+      const words = normalise(input.value).trim().split(/\s+/);
+      let count = 0;
+      for (const { group, initial, entries } of groups) {
+        const before = count;
+        for (const { item, text } of entries) {
+          item.hidden = !words.every((word) => text.includes(word));
+          if (!item.hidden) count++;
+        }
+        initial.hidden = group.hidden = count === before;
+      }
+      letters.hidden = count === 0;
+      status.textContent = counts[count]!;
+      reset.hidden = !input.value;
+    };
+    input.addEventListener('input', update);
+    reset.addEventListener('click', () => {
+      input.value = '';
+      update();
+      input.focus();
+    });
+    window.addEventListener('pageshow', update);
+    search.hidden = false;
+    update();
+  }
+</script>
+
 <style>
   ul { margin: 0; padding: 0; list-style: none; }
+  .lookup, .lookup label { display: flex; align-items: center; gap: .75rem; }
+  .lookup { flex-wrap: wrap; }
+  .lookup label {
+    flex: 1 1 min(100%, 19rem);
+    max-width: 32rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    padding-inline: .875rem;
+    color: var(--colour);
+  }
+  .lookup label:focus-within { outline: 2px solid var(--colour); outline-offset: 2px; }
+  .lookup input { width: 100%; min-width: 0; height: 2.875rem; padding: 0; outline: none; border: 0; color: var(--fg); background: transparent; font: inherit; }
+  .lookup input::placeholder { color: var(--muted); }
+  .lookup [role='status'] { font: 800 1.25rem/1 var(--font-display); text-transform: uppercase; color: var(--colour); }
+  .lookup button { cursor: pointer; }
   .letters ul { display: flex; flex-wrap: wrap; gap: .25rem; }
   .letters a {
     display: grid;
@@ -76,26 +144,28 @@ const set = {
     font: 800 1.375rem/1 var(--font-display);
     text-decoration: none;
   }
-  .letters a:hover { background: var(--colour); border-color: var(--colour); color: #000; }
-  .group { display: grid; grid-template-columns: 7rem minmax(0, 1fr); border-top: 1px solid var(--line); background: #000; }
-  h2 { padding-top: .75rem; font-size: 5.5rem; line-height: .8; color: var(--colour); }
-  li + li { border-top: 1px solid var(--line); }
+  .letters a:is(:hover, :focus-visible) { background: var(--colour); border-color: var(--colour); color: #000; }
+  .group { display: grid; grid-template-columns: 7rem minmax(0, 1fr); align-items: start; border-top: 1px solid var(--line); background: #000; }
+  .group:has(:target) { border-color: var(--colour); }
+  .group h2 { padding-top: .75rem; font-size: 5rem; line-height: .8; color: var(--colour); }
+  .group li:not([hidden]) ~ li { border-top: 1px solid var(--line); }
   .term-row {
     display: grid;
     grid-template-columns: 15rem minmax(0, 1fr) auto;
     align-items: baseline;
     gap: .125rem 1.5rem;
-    padding: .75rem .5rem;
+    padding: 1rem .5rem;
     text-decoration: none;
   }
-  .term-row:hover { background: var(--surface); }
-  .name { font-weight: 700; color: #fff; overflow-wrap: anywhere; }
-  .term-row:hover .name { color: var(--colour); }
-  small { color: #bbb5ab; font-size: var(--text-s); line-height: 1.45; }
+  .term-row:is(:hover, :focus-visible) { background: var(--surface); }
+  .name { font-weight: 700; color: #fff; overflow-wrap: anywhere; font-size: 1.125rem; }
+  .aliases { display: block; color: var(--muted); font: 400 var(--text-s)/1.45 var(--font-system); }
+  .term-row:is(:hover, :focus-visible) .name { color: var(--colour); }
+  small { color: #d7d3cb; font-size: 1rem; line-height: 1.5; overflow-wrap: anywhere; }
   .term-row :global(svg) { align-self: center; color: var(--colour); }
   @media (max-width: 60rem) {
     .group { grid-template-columns: 4.5rem minmax(0, 1fr); }
-    h2 { font-size: 4rem; }
+    .group h2 { font-size: 4rem; }
     .term-row { grid-template-columns: minmax(0, 1fr) auto; }
     small { grid-row: 2; }
     .term-row :global(svg) { grid-area: 1 / 2 / span 2; }
@@ -103,6 +173,8 @@ const set = {
   @media (max-width: 38rem) {
     .group { grid-template-columns: minmax(0, 1fr); }
     .term-row { padding-inline: 0; }
-    h2 { padding-block: 1rem .5rem; }
+    .group h2 { padding-block: 1rem .125rem; }
+    .lookup label { flex-basis: 100%; }
+    .lookup input { font-size: 1rem; }
   }
 </style>

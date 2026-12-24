@@ -34,7 +34,7 @@ const counts = Array.from({ length: paths.length + 1 }, (_, count) => t('roadmap
 ---
 
 <AppLayout title={search.title} description={search.description} section="paths" crumbs={[{ label: t('paths.title') }]}>
-  <div data-roadmap data-state="idle">
+  <div data-roadmap data-state="idle" data-colour="cyan">
     <PageCover title={t('roadmap.title')} tag={t('paths.level.CHH')} line={t('paths.lede')} photo={pagePhoto('paths')}>
       {first && (
         <a data-resume href={first.url}>
@@ -136,9 +136,9 @@ const counts = Array.from({ length: paths.length + 1 }, (_, count) => t('roadmap
     border: 0;
     min-height: 2.75rem;
     padding: .375rem .25rem .375rem .75rem;
-    color: var(--accent);
-    font: inherit;
-    font-weight: 600;
+    color: var(--colour);
+    font: 800 1.25rem/1 var(--font-display);
+    text-transform: uppercase;
   }
   [data-expand]:hover { text-decoration: underline; }
   [data-expanded] :global(svg) { transform: rotate(180deg); }

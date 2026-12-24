@@ -11,6 +11,10 @@ html {
   scroll-padding-block-start: 4.5rem;
 }
 
+@media (max-width: 53.75rem) {
+  html { scroll-padding-block-end: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + .75rem); }
+}
+
 body {
   margin: 0;
   min-block-size: 100dvh;
@@ -128,6 +132,20 @@ p {
   font-weight: 600;
 }
 
+@media (hover: hover) {
+  .button:not(:disabled, [aria-disabled="true"]):hover {
+    border-color: var(--accent);
+  }
+  .button.primary:not(:disabled, [aria-disabled="true"]):hover {
+    background: #ff8054;
+    color: var(--void);
+  }
+}
+
+@media (forced-colors: active) {
+  .button:focus-visible { outline-color: Highlight; }
+}
+
 .muted {
   color: var(--muted);
 }
@@ -201,6 +219,8 @@ p {
 /* The one-time Campaigns question (#169): fixed, so it never moves the page. Above the phone tab bar. */
 .consent-ask {
   position: fixed;
+  max-block-size: calc(100dvh - 6rem - env(safe-area-inset-bottom));
+  overflow: auto;
   inset-inline-end: max(1rem, env(safe-area-inset-right));
   inset-block-end: calc(1rem + env(safe-area-inset-bottom));
   z-index: 20;
@@ -214,9 +234,16 @@ p {
   color: var(--fg);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
 }
+.dojo-body > .consent-ask {
+  position: static;
+  inline-size: 100%;
+  box-shadow: none;
+  border-inline-start: .25rem solid var(--colour);
+}
 .consent-ask h2 {
   margin: 0;
-  font-size: var(--text-m);
+  font: 800 1.375rem/1 var(--font-display);
+  text-transform: uppercase;
 }
 .consent-ask p {
   margin: 0;

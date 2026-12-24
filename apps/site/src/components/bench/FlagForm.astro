@@ -30,13 +30,16 @@ const path = lab === firstLab?.slug ? pathBySlug('getting-started') : undefined;
     border-block-start: 1px solid var(--line);
   }
   h3 {
-    font-size: var(--text-s);
+    font: 800 1.375rem/1.1 var(--font-display);
+    text-transform: uppercase;
   }
   label {
     font-size: var(--text-s);
     font-weight: 600;
   }
   input {
+    min-inline-size: 0;
+    inline-size: 100%;
     min-block-size: 2.75rem;
     padding: 0.5rem 0.625rem;
     border: 1px solid var(--muted);

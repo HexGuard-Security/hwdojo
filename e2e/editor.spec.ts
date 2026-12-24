@@ -29,7 +29,7 @@ test('a Lesson is written with a figure and an internal link, refused without al
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await page.keyboard.type('Before this, read ');
-  await page.keyboard.press('Control+k');
+  await page.keyboard.press('ControlOrMeta+k');
   const link = page.getByRole('dialog', { name: 'Link to' });
   await link.getByLabel(/Search Paths, Lessons and Labs/).fill('datasheet');
   await link.getByRole('option', { name: /Reading a datasheet/ }).click();
@@ -126,9 +126,9 @@ test('the block menu moves, duplicates and deletes blocks by keyboard, and Undo 
   await expect(page.locator('[data-toast]')).toContainText('Block deleted');
   await page.locator('[data-toast]').getByRole('button', { name: 'Undo' }).click();
   await expect(blocks).toHaveCount(count + 1);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect(blocks).toHaveCount(count);
-  await page.keyboard.press('Control+Shift+z');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
   await expect(blocks).toHaveCount(count + 1);
   // The duplicate is saved as two copies of the first block, still first.
   await expect.poll(async () => (await bodyOf(page, id)).split(first).length - 1, { timeout: 15_000 }).toBe(2);

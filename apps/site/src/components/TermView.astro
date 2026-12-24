@@ -6,7 +6,8 @@ import RetiredBanner from './RetiredBanner.astro';
 import Icon from './Icon.astro';
 import StatusBadge from './StatusBadge.astro';
 import AppLayout from '../layouts/AppLayout.astro';
-import { splitTitle } from '../lib/covers.ts';
+import PageCover from './PageCover.astro';
+import { pagePhoto } from '../lib/covers.ts';
 import { ogUrl } from '../lib/og.ts';
 import { absolute, ORIGIN } from '../lib/seo.ts';
 import '../styles/prose.css';
@@ -17,7 +18,6 @@ interface Props {
   preview?: boolean;
 }
 const { term, preview = false } = Astro.props;
-const [start, end] = splitTitle(term.title);
 const definedTerm = {
   '@type': 'DefinedTerm',
   name: term.title,
@@ -42,39 +42,46 @@ const sections: { id: string; label: string; links: RelatedLink[] }[] = [
 >
   <article class="term" data-colour="green">
     {term.status === 'retired' && <RetiredBanner kind="term" />}
-    <header class="head">
-      <p class="mag-tag small">{t('glossary.title')}</p>
-      <h1><span class="mag-title">{start}<span>{end}</span></span> <StatusBadge status={term.status} /></h1>
+    <PageCover title={term.title} tag={t('glossary.title')} photo={pagePhoto('glossary')} size="slim">
+      <StatusBadge status={term.status} />
       {term.aka.length > 0 && <p class="aka">{t('glossary.aka', { names: term.aka.join(', ') })}</p>}
       <p class="definition">{term.definition}</p>
-    </header>
+    </PageCover>
     {term.html && <div class="prose reading" set:html={term.html} />}
-    {
-      sections.map((s) => (
-        <section aria-labelledby={`${s.id}-h`}>
-          <h2 id={`${s.id}-h`} class="mag-heading">{s.label}</h2>
-          <ul role="list">
-            {s.links.map((l) => (
-              <li>
-                <a class="link-row" href={l.url}>
-                  <span class="kind">{t(`articles.kind.${l.kind}`)}</span>
-                  <span class="link-title">{l.title}</span>
-                  <Icon name="arrow" />
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))
-    }
+    {sections.length > 0 && (
+      <div class="references">
+        {sections.map((s) => (
+          <section aria-labelledby={`${s.id}-h`}>
+            <h2 id={`${s.id}-h`} class="mag-heading">{s.label}</h2>
+            <ul role="list">
+              {s.links.map((l) => (
+                <li>
+                  <a class="link-row" href={l.url}>
+                    <span class="kind">{t(`articles.kind.${l.kind}`)}</span>
+                    <span class="link-title">{l.title}</span>
+                    <Icon name="arrow" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    )}
   </article>
 </AppLayout>
 
 <style>
-  .term { display: grid; gap: 1.75rem; max-width: 48rem; }
-  .head { display: grid; gap: .875rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
-  .aka { color: var(--muted); }
-  .definition { color: #f1eee8; font-size: 1.25rem; line-height: 1.5; }
+  .term { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; overflow-wrap: anywhere; }
+  .aka { color: #d7d3cb; font-size: var(--text-s); }
+  .definition { color: var(--fg); font-size: clamp(1.125rem, 1.6vw, 1.375rem); line-height: 1.45; text-wrap: pretty; max-width: 55ch; }
+  .reading { grid-template-columns: minmax(0, 1fr); font-size: clamp(1.0625rem, 1.35vw, 1.1875rem); }
+  .references { display: grid; gap: 1.75rem; min-width: 0; align-content: start; }
+  @media (min-width: 58rem) {
+    .term:has(.reading):has(.references) { grid-template-columns: minmax(0, 1.8fr) minmax(18rem, 1fr); gap: 2rem 3rem; align-items: start; }
+    .term > :global(:not(.reading, .references)) { grid-column: 1 / -1; }
+    .term:not(:has(.reading)) .references { grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); }
+  }
   ul { margin: .75rem 0 0; padding: 0; list-style: none; border-bottom: 1px solid var(--line); }
   .link-row {
     display: flex;
@@ -85,7 +92,7 @@ const sections: { id: string; label: string; links: RelatedLink[] }[] = [
     border-top: 1px solid var(--line);
     text-decoration: none;
   }
-  .link-row:hover, .link-row :global(svg) { color: var(--colour); }
+  .link-row:is(:hover, :focus-visible), .link-row :global(svg) { color: var(--colour); }
   .kind { flex: none; min-width: 5rem; color: var(--colour); font: 800 1.1875rem/1.2 var(--font-display); text-transform: uppercase; }
   .link-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 </style>

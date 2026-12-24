@@ -1,0 +1,49 @@
+---
+/** Section links for both reading rails and their narrow-screen disclosures. */
+interface Props {
+  sections: { title: string; id: string }[];
+}
+const { sections } = Astro.props;
+---
+
+<ol role="list">
+  {sections.map(({ id, title }, index) => (
+    <li>
+      <a href={`#${id}`}>
+        <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+        {title}
+      </a>
+    </li>
+  ))}
+</ol>
+
+<style>
+  ol { list-style: none; padding: 0; margin: 0; }
+  a {
+    display: grid;
+    grid-template-columns: 2.4ch minmax(0, 1fr);
+    gap: .625rem;
+    align-items: baseline;
+    padding: .625rem .5rem;
+    color: #c9c3ba;
+    border-top: 1px solid var(--line);
+    text-decoration: none;
+    font-size: var(--text-s);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  span {
+    font: 600 var(--text-xs) var(--font-mono);
+    color: var(--muted);
+  }
+  a[aria-current='true'] {
+    color: var(--colour);
+    font-weight: 600;
+    border-color: currentColor;
+    background: color-mix(in srgb, var(--colour) 9%, var(--bg));
+  }
+  a[aria-current='true'] span, a:hover span { color: var(--colour); }
+  a:hover, a:focus-visible { color: var(--fg); text-decoration: underline; }
+  a:focus-visible { outline-offset: -2px; }
+  :global(details) a { min-height: 2.75rem; padding: .75rem 1rem; }
+</style>

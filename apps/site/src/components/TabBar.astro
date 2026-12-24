@@ -3,7 +3,7 @@
 import { pagePath } from '../lib/preview.ts';
 import { t } from '@hwdojo/shared';
 import Icon from './Icon.astro';
-import { sectionOf, tabSections } from './nav.ts';
+import { sectionInk, sectionOf, tabSections } from './nav.ts';
 
 const current = sectionOf(pagePath(Astro.locals, Astro.url));
 ---
@@ -13,6 +13,7 @@ const current = sectionOf(pagePath(Astro.locals, Astro.url));
     tabSections.map((s) => (
       <a
         href={s.href}
+        data-colour={sectionInk[s.id]}
         aria-current={s.id === current ? 'page' : undefined}
         data-home-tab={s.id === 'home' ? t('dojo.title') : undefined}
         data-account-tab={s.id === 'account' ? '' : undefined}
@@ -56,8 +57,8 @@ const current = sectionOf(pagePath(Astro.locals, Astro.url));
     text-decoration: none;
   }
   a[aria-current='page'] {
-    color: var(--accent);
+    color: var(--colour);
     /* In the bar's own padding, flush with its top edge. */
-    box-shadow: 0 -0.25rem 0 var(--accent);
+    box-shadow: 0 -0.25rem 0 var(--colour);
   }
 </style>
