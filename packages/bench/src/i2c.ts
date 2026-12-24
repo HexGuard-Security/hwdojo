@@ -115,13 +115,16 @@ export class I2cBus {
   }
 }
 
+/** How many transactions sniff prints at most. */
+const SNIFF_LINES = 8;
+
 const HELP = [
   'Commands (i2c-tools style; this adapter is bus 1):',
   '  i2cdetect -y 1                       scan the bus for devices',
   '  i2cdump -y 1 <address>               read a device\'s 256 registers',
   '  i2cget -y 1 <address> <register>     read one register',
   '  i2cset -y 1 <address> <register> <value>   write one register',
-  '  sniff                                show the bus traffic seen since the adapter was wired',
+  '  sniff                                show the latest bus traffic since the adapter was wired',
 ].join('\n');
 
 /** How many arguments each command takes besides -y, the bus number included. */
@@ -246,6 +249,10 @@ export class I2cAdapter {
     // The log's first entry is transaction number finished - log.length; older ones are gone.
     const seen = bus ? bus.log.slice(Math.max(0, this.sniffFrom - (bus.finished - bus.log.length))) : [];
     if (!seen.length) return this.say('No traffic yet. Devices usually talk at boot or every few seconds: wait, then sniff again.');
-    this.say(['S start, Sr repeated start, P stop; addresses are 7-bit; ACK/NACK after each byte', ...seen.slice(-8)].join('\n'));
+    const shown = seen.slice(-SNIFF_LINES);
+    // Counted by the bus, not the log, which forgets the oldest.
+    const total = bus ? bus.finished - this.sniffFrom : 0;
+    const partial = total > shown.length ? [`Showing the latest ${shown.length} of ${total} transactions since the adapter was wired`] : [];
+    this.say(['S start, Sr repeated start, P stop; addresses are 7-bit; ACK/NACK after each byte', ...partial, ...shown].join('\n'));
   }
 }
