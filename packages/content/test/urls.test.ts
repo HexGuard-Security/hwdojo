@@ -24,6 +24,20 @@ describe('redirects', () => {
     ]);
   });
 
+  it('includes redirects to Arsenal, SHURIKEN Mk.I and Silicon Breach in the manifest', async () => {
+    const yaml = [
+      '- from: /hardware\n  to: /arsenal',
+      '- from: /shuriken\n  to: /arsenal/shuriken-mk1',
+      '- from: /breach\n  to: /silicon-breach',
+    ].join('\n');
+    const { manifest } = await build(tree(validTree({ 'redirects.yaml': yaml })));
+    expect(manifest.redirects).toEqual([
+      { from: '/hardware', to: '/arsenal' },
+      { from: '/shuriken', to: '/arsenal/shuriken-mk1' },
+      { from: '/breach', to: '/silicon-breach' },
+    ]);
+  });
+
   it('refuses bad shapes, live sources, missing targets, duplicates and chains', async () => {
     const yaml = [
       '- from: /Paths/Old\n  to: /paths/p/a',

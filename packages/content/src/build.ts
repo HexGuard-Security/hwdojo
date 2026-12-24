@@ -246,8 +246,8 @@ export function readingMinutes(html: string): number {
   return Math.max(1, Math.round(words / 200));
 }
 
-/** Pages outside the content files that a redirect may point at. */
-export const STATIC_URLS = ['/', '/paths', '/labs', '/articles', '/glossary', '/pricing', '/contact', '/open-source'];
+/** Pages outside the content files that a redirect may point at. Keep in sync with RedirectsAdmin in apps/server/src/services.ts. */
+export const STATIC_URLS = ['/', '/paths', '/labs', '/articles', '/glossary', '/arsenal', '/arsenal/shuriken-mk1', '/silicon-breach', '/pricing', '/contact', '/open-source'];
 const URL_SHAPE = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*\/?)*$/;
 
 /**
