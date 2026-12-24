@@ -121,7 +121,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '
 /** HW101's own plain frame (hw101.me's emails, ADR 0009): Void page, Ink card, the text wordmark. No remote resources. */
 const hw101Frame = (inner: string) => `<!doctype html><html><body style="margin:0;padding:24px;background:#000;color:#ede9e1;font-family:Archivo,Arial,sans-serif">
 <div style="max-width:520px;margin:0 auto;background:#121212;border:1px solid #34312c;padding:24px">
-<p style="margin:0 0 16px;font-weight:800;letter-spacing:.04em">HW<span style="color:#ff5a1f">101</span></p>
+<p style="margin:0 0 16px;font-weight:800;letter-spacing:.04em">HW<span style="color:#dcff24">101</span></p>
 ${inner}
 </div></body></html>`;
 
@@ -142,7 +142,7 @@ export async function forumReplyEmail(p: { handle: string; title: string; url: s
   const why = 'You get this because you posted in this thread: at most one email an hour about each thread.';
   const html = hw101Frame(`<h1 style="font-size:20px;margin:0 0 12px">New reply</h1>
 <p style="margin:0 0 16px;font-size:16px;line-height:1.5"><strong>@${esc(p.handle)}</strong> replied in “${esc(p.title)}”.</p>
-<p style="margin:0 0 20px"><a href="${esc(p.url)}" style="color:#ff5a1f;font-size:16px;font-weight:700">Read the reply</a></p>
+<p style="margin:0 0 20px"><a href="${esc(p.url)}" style="color:#dcff24;font-size:16px;font-weight:700">Read the reply</a></p>
 <p style="margin:0;color:#a39c90;font-size:14px;line-height:1.5">${why} <a href="${esc(p.offUrl)}" style="color:#a39c90">Turn off emails about replies</a> or see <a href="${esc(p.settingsUrl)}" style="color:#a39c90">your settings</a>.</p>`);
   return { subject, text: [`@${p.handle} replied in “${p.title}”.`, '', `Read the reply: ${p.url}`, '', why, `Turn off emails about replies: ${p.offUrl}`].join('\n'), html };
 }
@@ -159,7 +159,7 @@ ${p.threads
     (t) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.4"><a href="${esc(t.url)}" style="color:#ede9e1;font-weight:700">${esc(t.title)}</a><br><span style="color:#a39c90;font-size:14px">${esc(t.category)} · ${replies(t.replies)}</span></p>`,
   )
   .join('\n')}
-<p style="margin:20px 0"><a href="${esc(p.forumUrl)}" style="color:#ff5a1f;font-size:16px;font-weight:700">Open the forum</a></p>
+<p style="margin:20px 0"><a href="${esc(p.forumUrl)}" style="color:#dcff24;font-size:16px;font-weight:700">Open the forum</a></p>
 <p style="margin:0;color:#a39c90;font-size:14px;line-height:1.5">${why} <a href="${esc(p.offUrl)}" style="color:#a39c90">Turn it off</a> or see <a href="${esc(p.settingsUrl)}" style="color:#a39c90">your settings</a>.</p>`);
   const text = ['New on the forum this week', '', ...p.threads.flatMap((t) => [t.title, `${t.category} · ${replies(t.replies)}`, t.url, '']), `The forum: ${p.forumUrl}`, '', why, `Turn it off: ${p.offUrl}`].join('\n');
   return { subject, text, html };

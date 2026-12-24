@@ -76,7 +76,7 @@ describe('the HW101 sign-in code email', () => {
     expect(email.text).toContain('482913');
     expect(email.text).toContain('10 minutes');
     expect(email.html).toContain('482913');
-    expect(email.html).toContain('HW<span style="color:#ff5a1f">101</span>');
+    expect(email.html).toContain('HW<span style="color:#dcff24">101</span>');
     expect(email.html.toLowerCase()).not.toContain('hwdojo');
     expect(email.html).not.toMatch(/\b(src|href)="https?:/);
   });
