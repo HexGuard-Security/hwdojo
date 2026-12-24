@@ -293,6 +293,8 @@ export class CanAdapter implements CanNode {
   private readonly emit: (e: BenchEvent) => void;
   private readonly millis: () => number;
   private up = false;
+  /** Off the bus because of its own send errors, until it's restarted or taken down. */
+  private busOff = false;
   private rate = 0;
   private rxErrors = 0;
   private txErrors = 0;
@@ -327,8 +329,10 @@ export class CanAdapter implements CanNode {
   }
 
   private get state(): string {
+    if (this.busOff) return 'BUS-OFF';
+    if (!this.up) return 'STOPPED';
     const worst = Math.max(this.rxErrors, this.txErrors);
-    return worst >= 256 ? 'BUS-OFF' : worst >= 128 ? 'ERROR-PASSIVE' : worst >= 96 ? 'ERROR-WARNING' : 'ERROR-ACTIVE';
+    return worst >= 128 ? 'ERROR-PASSIVE' : worst >= 96 ? 'ERROR-WARNING' : 'ERROR-ACTIVE';
   }
 
   receive(frame: CanFrame): void {
@@ -372,7 +376,7 @@ export class CanAdapter implements CanNode {
       const flags = this.up ? '<NOARP,UP,LOWER_UP,ECHO>' : '<NOARP,ECHO>';
       const lines = [`3: can0: ${flags} mtu 16 qdisc pfifo_fast state ${this.up ? 'UP' : 'DOWN'} mode DEFAULT group default qlen 10`, '    link/can'];
       if (a.startsWith('-d')) {
-        lines.push(`    can state ${this.up ? this.state : 'STOPPED'} (berr-counter tx ${this.txErrors} rx ${this.rxErrors}) restart-ms 0`);
+        lines.push(`    can state ${this.state} (berr-counter tx ${this.txErrors} rx ${this.rxErrors}) restart-ms 0`);
         if (this.rate) lines.push(`\t  bitrate ${this.rate} sample-point 0.875`);
       }
       return this.say(lines.join('\n'));
@@ -381,6 +385,7 @@ export class CanAdapter implements CanNode {
     if (!m) return this.say('Usage: ip link set can0 up type can bitrate <rate> | ip link set can0 down | ip -details link show can0');
     if (m[1] === 'down') {
       this.up = false;
+      this.busOff = false;
       this.rxErrors = 0;
       this.txErrors = 0;
       return;
@@ -399,6 +404,7 @@ export class CanAdapter implements CanNode {
         this.txErrors = 0;
       }
       this.up = true;
+      this.busOff = false;
       this.retarget();
     }
   }
@@ -434,6 +440,7 @@ export class CanAdapter implements CanNode {
       this.txErrors = Math.min(256, this.txErrors + 8);
       if (this.txErrors >= 256) {
         this.up = false;
+        this.busOff = true;
         this.say('write: Network is down (the adapter went bus-off)');
       }
       return;
