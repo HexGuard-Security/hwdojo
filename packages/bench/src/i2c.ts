@@ -124,6 +124,15 @@ const HELP = [
   '  sniff                                show the bus traffic seen since the adapter was wired',
 ].join('\n');
 
+/** How many arguments each command takes besides -y, the bus number included. */
+const ARGUMENTS: Record<string, number> = { i2cdetect: 1, i2cdump: 2, i2cget: 3, i2cset: 4 };
+
+/** The first argument this adapter doesn't support: any option (-y is already removed), or an extra argument other than byte mode, b. */
+function unsupported(cmd: string, args: string[]): string | undefined {
+  const count = ARGUMENTS[cmd]!;
+  return args.find((a, i) => a.startsWith('-') || i > count || (i === count && (a !== 'b' || cmd === 'i2cdetect')));
+}
+
 const num = (s: string | undefined): number | null => {
   if (!s) return null;
   const n = /^0x[0-9a-f]+$/i.test(s) ? Number.parseInt(s, 16) : /^\d+$/.test(s) ? Number.parseInt(s, 10) : Number.NaN;
@@ -180,11 +189,13 @@ export class I2cAdapter {
     const words = line.trim().split(/\s+/).filter(Boolean);
     if (!words.length) return;
     this.say(`$ ${line.trim()}`);
-    const [cmd, ...rest] = words;
+    const [cmd = '', ...rest] = words;
     if (cmd === 'help') return this.say(HELP);
     if (cmd === 'sniff') return this.sniff();
-    if (!['i2cdetect', 'i2cdump', 'i2cget', 'i2cset'].includes(cmd ?? '')) return this.say(`${cmd}: command not found (try help)`);
+    if (!Object.hasOwn(ARGUMENTS, cmd)) return this.say(`${cmd}: command not found (try help)`);
     const args = rest.filter((a) => a !== '-y');
+    const extra = unsupported(cmd, args);
+    if (extra) return this.say(`Error: ${extra} is not available: this Bench adapter can only scan the whole bus and read or write one byte at a time (try help)`);
     if (args[0] !== '1') return this.say(`Error: give the bus number: ${cmd} -y 1 …`);
     // Nothing answers without a shared ground and both lines.
     const wired = this.wiredOk();
