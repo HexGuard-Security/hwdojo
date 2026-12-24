@@ -245,6 +245,57 @@ describe('the CAN adapter', () => {
     expect(details()).toContain('can state BUS-OFF (berr-counter tx 256 rx 0)');
   });
 
+  it('refuses a new bitrate while up, even when told to come up, and changes nothing', () => {
+    const bus = new CanBus();
+    bus.bitrate = 500_000;
+    const { adapter, text, rewire, details } = adapterOn(bus, 'swapped');
+    adapter.command('ip link set can0 up type can bitrate 500000');
+    bus.send(null, 0x101, [1]);
+    for (let i = 0; i < 12; i++) adapter.command('cansend can0 6A0#01');
+    rewire('ok');
+    adapter.command('candump can0');
+    const shown = details();
+    expect(shown).toContain('can state ERROR-WARNING (berr-counter tx 96 rx 32)');
+    expect(shown).toContain('bitrate 500000');
+
+    const before = text();
+    adapter.command('ip link set can0 up type can bitrate 250000');
+    expect(text().slice(before.length)).toBe('$ ip link set can0 up type can bitrate 250000\nRTNETLINK answers: Device or resource busy\n');
+    expect(details()).toBe(shown);
+    bus.send(null, 0x101, [7]); // the running candump still hears the bus
+    expect(text()).toContain('  can0  101   [1]  07');
+  });
+
+  it('takes a new bitrate with the combined command once taken down', () => {
+    const bus = new CanBus();
+    bus.bitrate = 250_000;
+    const { adapter, text, details } = adapterOn(bus);
+    adapter.command('ip link set can0 up type can bitrate 500000');
+    bus.send(null, 0x101, [1]);
+    expect(details()).toContain('berr-counter tx 0 rx 32');
+    adapter.command('ip link set can0 down');
+    adapter.command('ip link set can0 up type can bitrate 250000');
+    expect(text()).not.toContain('Device or resource busy');
+    const shown = details();
+    expect(shown).toContain('can state ERROR-ACTIVE (berr-counter tx 0 rx 0)');
+    expect(shown).toContain('bitrate 250000');
+  });
+
+  it('takes a new bitrate with the combined command after bus-off', () => {
+    const bus = new CanBus();
+    bus.bitrate = 250_000;
+    const { adapter, text, details } = adapterOn(bus);
+    adapter.command('ip link set can0 up type can bitrate 500000');
+    bus.send(null, 0x101, [1]);
+    for (let i = 0; i < 32; i++) adapter.command('cansend can0 6A0#01');
+    expect(details()).toContain('can state BUS-OFF (berr-counter tx 256 rx 32)');
+    adapter.command('ip link set can0 up type can bitrate 250000');
+    expect(text()).not.toContain('Device or resource busy');
+    const shown = details();
+    expect(shown).toContain('can state ERROR-ACTIVE (berr-counter tx 0 rx 0)');
+    expect(shown).toContain('bitrate 250000');
+  });
+
   it('shows STOPPED with clear error counters when never brought up', () => {
     const { adapter, details } = adapterOn(new CanBus());
     expect(details()).toContain('can state STOPPED (berr-counter tx 0 rx 0)');
