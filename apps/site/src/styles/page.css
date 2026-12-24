@@ -22,9 +22,9 @@
 }
 
 .rail-card h2 {
-  color: var(--muted);
-  font-size: var(--text-s);
-  font-weight: 600;
+  color: var(--fg);
+  font: 800 1.375rem/1 var(--font-display);
+  text-transform: uppercase;
 }
 
 .rail-card .button {
@@ -64,19 +64,21 @@
 
 .rail-links a {
   display: block;
-  padding: 0.3125rem 0.5rem;
+  padding: .4375rem .625rem;
   border-inline-start: 2px solid var(--line);
   color: var(--muted);
   font-size: var(--text-s);
   text-decoration: none;
 }
 
-.rail-links a:hover {
+.rail-links a:hover, .rail-links a:focus-visible {
   color: var(--fg);
+  border-inline-start-color: var(--colour);
+  background: var(--bg);
 }
 
 .rail-links a[aria-current='true'] {
-  border-inline-start-color: var(--accent);
+  border-inline-start-color: var(--colour);
   color: var(--fg);
   font-weight: 600;
 }

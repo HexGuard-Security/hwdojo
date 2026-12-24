@@ -31,6 +31,10 @@ const pairs: [string, string, number][] = [
   ['accent-fg', 'accent', 4.5], ['ok', 'surface', 4.5],
   ['scope-fg', 'scope-bg', 4.5], ['scope-muted', 'scope-bg', 4.5], ['scope-ch1', 'scope-bg', 4.5], ['scope-ch2', 'scope-bg', 4.5], ['console-fg', 'console-bg', 4.5], ['console-muted', 'console-bg', 4.5], ['console-input', 'console-field', 4.5], ['console-fg', 'console-field', 4.5],
   ['wire', 'wire-edge', 3],
+  ['mag-cyan', 'bg', 4.5], ['mag-cyan', 'surface', 4.5],
+  ['mag-lime', 'bg', 4.5], ['mag-lime', 'surface', 4.5],
+  ['mag-pink', 'bg', 4.5], ['mag-pink', 'surface', 4.5],
+  ['mag-green', 'bg', 4.5], ['mag-green', 'surface', 4.5],
 ];
 
 describe.each([

@@ -41,18 +41,20 @@ const search = siteSearch('pricing');
     currency's prices; with none chosen (no JavaScript) both show.
   */}
   <section class="prices" aria-labelledby="options-h">
-    <h2 id="options-h" class="visually-hidden">{t('pricing.options')}</h2>
-    <fieldset class="switch">
-      <legend class="visually-hidden">{t('pricing.currency')}</legend>
-      {
-        currencies.map((c) => (
-          <label>
-            <input type="radio" name="currency" value={c} />
-            <span>{c}</span>
-          </label>
-        ))
-      }
-    </fieldset>
+    <div class="plan-heading" data-colour="lime">
+      <h2 id="options-h" class="mag-heading">{t('pricing.options')}</h2>
+      <fieldset class="switch">
+        <legend class="visually-hidden">{t('pricing.currency')}</legend>
+        {
+          currencies.map((c) => (
+            <label>
+              <input type="radio" name="currency" value={c} />
+              <span>{c}</span>
+            </label>
+          ))
+        }
+      </fieldset>
+    </div>
     <div class="plans">
       <article class="plan" data-colour="cyan">
         <h3>{t('pricing.free')}</h3>
@@ -148,21 +150,30 @@ const search = siteSearch('pricing');
     background: var(--surface);
     max-inline-size: var(--reading-max);
   }
+  .plan-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .625rem;
+    padding-bottom: .875rem;
+    border-bottom: 1px solid var(--line);
+  }
   .switch {
     display: inline-flex;
-    justify-self: center;
     gap: 0.125rem;
     margin: 0;
     padding: 0.125rem;
-    border: 0;
+    border: 1px solid var(--line);
     border-radius: var(--radius-m);
-    background: var(--side);
+    background: var(--surface);
   }
   .switch label {
     display: inline-flex;
     align-items: center;
-    min-block-size: 2.25rem;
+    min-block-size: 2.75rem;
     padding: 0 1rem;
+    font: 600 var(--text-s)/1 var(--font-mono);
     border-radius: var(--radius-s);
     cursor: pointer;
   }
@@ -171,9 +182,8 @@ const search = siteSearch('pricing');
     opacity: 0;
   }
   .switch label:has(input:checked) {
-    background: var(--surface);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
-    font-weight: 600;
+    background: var(--colour);
+    color: var(--void);
   }
   .switch label:has(input:focus-visible) {
     outline: 3px solid var(--accent);
@@ -188,6 +198,11 @@ const search = siteSearch('pricing');
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
     gap: 1.25rem;
+  }
+  /* Keep three offers together, or stack them in order on narrow screens. */
+  @media (max-width: 56rem) {
+    .plans:has(> :nth-child(3):last-child) { grid-template-columns: minmax(0, 1fr); }
+    .plan:not(.best) { padding-block-start: 1.5rem; }
   }
   .plan {
     position: relative;
@@ -276,7 +291,7 @@ const search = siteSearch('pricing');
     gap: 1.25rem;
     margin-block-start: 1.5rem;
   }
-  .faq h2 {
+  .faq h2, .plan-heading h2 {
     font-size: clamp(2.25rem, 4vw, 3.25rem);
   }
   .faq-list {

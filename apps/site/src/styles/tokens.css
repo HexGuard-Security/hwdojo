@@ -1,7 +1,7 @@
 /*
  * Design tokens: the HWDOJO brand (github.com/HexGuard-Security/hwdojo-brand, tokens/colors.css).
  * The site is dark only: the page is Void (#000000), surfaces are raised to Ink (#121212), and text
- * is Bone. Signal orange is the one accent: primary actions, links, the current place. Green is kept only for "met" and
+ * is Bone. Signal orange marks primary actions. Magazine colours identify sections. The status green is for "met" and
  * success (--ok). The scope tokens belong to instruments (the landing capture, the Bench console)
  * and are drawn from the same palette. `prefers-contrast: more` swaps in a higher-contrast set.
  *
@@ -84,6 +84,12 @@
   --ok: #5cc48f;
   --tint: #2a1a12;
   --brand: #ff5a1f;
+
+  /* Silicon Breach cover inks. Use on dark panels, or with black type on a solid label. */
+  --mag-cyan: #39e0fb;
+  --mag-lime: #dcff24;
+  --mag-pink: #ff559b;
+  --mag-green: #45efb0;
 
   /* Instruments: scope screens are raised Ink panels with a warm Stone graticule; channel 1 (the
      signal you are reading) is Signal orange, channel 2 and decoded data are Bone. */

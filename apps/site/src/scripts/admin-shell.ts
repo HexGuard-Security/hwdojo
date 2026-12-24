@@ -12,6 +12,15 @@ if ('viewer' in result) {
   for (const group of document.querySelectorAll<HTMLElement>('[data-admin-group]')) {
     group.hidden = !group.querySelector('[data-admin-section]:not([hidden])');
   }
+  // The current section may be past the right edge of the phone strip or below a short desktop viewport.
+  const sidebar = document.querySelector<HTMLElement>('[data-admin-sidebar]');
+  const active = sidebar?.querySelector<HTMLElement>('a[aria-current="page"]');
+  if (sidebar && active && active.getClientRects().length) {
+    const rect = active.getBoundingClientRect();
+    const frame = sidebar.getBoundingClientRect();
+    if (rect.right > frame.right) sidebar.scrollLeft += rect.right - frame.right;
+    if (rect.bottom > frame.bottom) sidebar.scrollTop += rect.bottom - frame.bottom;
+  }
 }
 
 /** Sets a section's badge (a count of waiting work); 0 hides it. Used by later sections. */

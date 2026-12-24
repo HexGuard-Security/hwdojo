@@ -1,16 +1,20 @@
 ---
 /**
  * The one top bar, on every page but the Bench (spec #95): the logo, the public sections with
- * the current one marked, the page's own action, and Account. Phones keep only the logo and
- * Account; the sections move to the tab bar and the action under the breadcrumbs.
+ * the current one marked, the page's own action, and Account. On phones the four primary links move to the tab bar.
+ * A native popover keeps the other sections accessible without JavaScript.
  */
 import { pagePath } from '../lib/preview.ts';
 import { t } from '@hwdojo/shared';
 import AccountLink from './AccountLink.astro';
 import BrandMark from './BrandMark.astro';
-import { barSections, sectionOf } from './nav.ts';
+import { listedTerms } from '../content.ts';
+import Icon from './Icon.astro';
+import { barSections, moreSections, sectionInk, sectionOf } from './nav.ts';
 
-const current = sectionOf(pagePath(Astro.locals, Astro.url));
+const path = pagePath(Astro.locals, Astro.url);
+const current = sectionOf(path);
+const secondary = moreSections.find((s) => s.id === current);
 ---
 
 <header class="topbar glass">
@@ -21,7 +25,7 @@ const current = sectionOf(pagePath(Astro.locals, Astro.url));
         {
           barSections.map((s) => (
             <li>
-              <a href={s.href} aria-current={s.id === current ? 'page' : undefined}>
+              <a data-colour={sectionInk[s.id]} href={s.href} aria-current={s.id === current ? 'page' : undefined}>
                 {t(s.label)}
               </a>
             </li>
@@ -31,6 +35,24 @@ const current = sectionOf(pagePath(Astro.locals, Astro.url));
     </nav>
     <span class="spacer"></span>
     <div class="actions"><slot name="actions" /></div>
+    <button class="explore" type="button" popovertarget="more-sections" aria-label={t('nav.explore')}
+      data-colour={secondary && sectionInk[secondary.id]}>
+      <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M2 5h20M2 12h20M2 19h14" />
+      </svg>
+    </button>
+    <nav id="more-sections" popover="auto" aria-label={t('nav.explore')}>
+      {moreSections.map((s) => (
+        <a data-colour={sectionInk[s.id]} href={s.href} aria-current={s.id === current ? 'page' : undefined}>
+          {t(s.label)} <Icon name="arrow" size={20} />
+        </a>
+      ))}
+      {listedTerms().length > 0 && (
+        <a href="/glossary" data-colour="green" aria-current={path.startsWith('/glossary') ? 'page' : undefined}>
+          {t('footer.glossary')} <Icon name="arrow" size={20} />
+        </a>
+      )}
+    </nav>
     <AccountLink />
   </div>
 </header>
@@ -63,17 +85,15 @@ const current = sectionOf(pagePath(Astro.locals, Astro.url));
     align-items: center;
     min-block-size: 2.75rem;
     padding-inline: 0.625rem;
-    color: var(--muted);
+    color: var(--bone);
+    font: 800 1.25rem/1 var(--font-display);
+    letter-spacing: .02em;
+    text-transform: uppercase;
     text-decoration: none;
   }
-  .sections a:hover {
-    color: var(--fg);
-  }
-  .sections a[aria-current='page'] {
-    color: var(--fg);
-    font-weight: 600;
-    box-shadow: inset 0 -2px 0 var(--accent);
-  }
+  .sections a:hover, .sections a[aria-current='page'] { color: var(--colour); }
+  .sections a[aria-current='page'] { box-shadow: inset 0 -3px var(--colour); }
+  .explore, #more-sections { display: none; }
   .spacer {
     flex: 1;
   }
@@ -86,10 +106,48 @@ const current = sectionOf(pagePath(Astro.locals, Astro.url));
   }
   @media (min-width: 53.751rem) and (max-width: 67rem) {
     .inner { gap: .55rem; }
-    .sections a { padding-inline: .4rem; font-size: var(--text-s); }
+    .sections a { padding-inline: .35rem; font-size: 1.0625rem; }
     ul { gap: .1rem; }
   }
   @media (max-width: 53.75rem) {
+    .inner { gap: .375rem; }
+    .explore {
+      width: 2.75rem;
+      height: 2.75rem;
+      padding: 0;
+      border: 0;
+      color: var(--fg);
+      background: none;
+      cursor: pointer;
+    }
+    .explore[data-colour] { color: var(--colour); }
+    @supports selector(:popover-open) {
+      .explore { display: grid; place-items: center; }
+      #more-sections:popover-open { display: grid; }
+    }
+    #more-sections {
+      position: fixed;
+      inset: 3.625rem max(var(--page-gutter), env(safe-area-inset-right)) auto auto;
+      width: min(22rem, 100% - 2 * var(--page-gutter));
+      max-height: calc(100dvh - 4.5rem - var(--tabbar-height) - env(safe-area-inset-bottom));
+      margin: 0;
+      padding: .25rem 1.125rem;
+      border: 1px solid var(--line);
+      background: var(--void);
+      box-shadow: var(--shadow-window);
+    }
+    #more-sections::backdrop { background: #0007; }
+    #more-sections a {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: .875rem 0;
+      font: 800 1.625rem/1 var(--font-display);
+      text-transform: uppercase;
+      text-decoration: none;
+    }
+    #more-sections a + a { border-block-start: 1px solid var(--line); }
+    #more-sections :global(.icon), #more-sections a[aria-current] { color: var(--colour); }
     .sections,
     .actions {
       display: none;

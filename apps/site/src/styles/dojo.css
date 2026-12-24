@@ -11,7 +11,7 @@
 .dojo-split { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
 .dojo-row, .dojo-profile { display: flex; align-items: center; gap: .625rem; }
 .dojo-row { flex-wrap: wrap; justify-content: space-between; }
-.dojo-label { color: var(--colour); font: 600 var(--text-xs)/1.4 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; }
+.dojo .lead-copy .mag-tag:empty { display: none; }
 .dojo-profile a {
   text-decoration: none;
   display: grid;
@@ -51,7 +51,7 @@
   inset: 0;
   background: linear-gradient(90deg, #000a, #0000), linear-gradient(#0000 2rem, #000a 6rem, #000 22rem);
 }
-.dojo-heading .mag-title { padding: 5.5rem var(--pad) 0; white-space: pre-line; color: var(--colour); }
+.dojo-heading .mag-title { padding: clamp(3.5rem, 5vw, 4.5rem) var(--pad) 0; white-space: pre-line; color: var(--colour); }
 .dojo-heading .mag-title::first-line { color: #fff; }
 @media (max-width: 47.99rem) { .dojo-heading .mag-title { font-size: clamp(2.5rem, 12vw, 2.75rem); } }
 .dojo-profile { position: absolute; top: .75rem; right: .75rem; }
@@ -59,11 +59,12 @@
 .dojo-cover .credit:hover { text-decoration: underline; }
 @media (min-width: 48rem) {
   .dojo-cover > img { left: 34%; width: 66%; height: 100%; }
-  .dojo-cover::before { background: linear-gradient(90deg, #000 34%, #000b 52%, #0000 80%), linear-gradient(#0000 60%, #000c); }
+  .dojo-cover::before { background: linear-gradient(90deg, #000 34%, #000c 52%, #0000 80%), linear-gradient(#0000 60%, #000c); }
+  .dojo-heading .mag-title { max-width: 64%; }
 }
 /* The progress bar belongs to the activity's path. */
 .dojo .lead-copy { max-width: 42rem; padding: 1.5rem var(--pad) var(--pad); }
-.dojo .lead h2 { margin-block: .5rem .625rem; }
+.dojo .lead h2 { margin-block: .875rem .625rem; }
 .dojo .lead-meta { color: var(--soft); display: flex; align-items: center; gap: .75rem; font-size: var(--text-s); }
 .dojo .lead-meta span + span { padding-inline-start: .75rem; border-inline-start: 1px solid #64594f; line-height: 1; }
 .dojo .lead-links { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem 1.125rem; margin-top: 1.4rem; }
@@ -81,7 +82,7 @@
 .dojo progress::-webkit-progress-bar { background: #35312d; }
 .dojo progress::-webkit-progress-value { background: var(--colour); }
 .dojo progress::-moz-progress-bar { background: var(--colour); }
-.dojo .chh { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 1rem 2rem; }
+.dojo .chh { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 1rem 2rem; background: var(--bg); }
 .dojo .chh h2, .dojo .chh > .dojo-note { grid-column: 1 / -1; }
 .dojo .chh-middle { display: grid; grid-template-columns: 6.5rem 1fr; align-items: center; gap: 1.125rem; }
 .dojo .score { display: grid; place-items: center; }
@@ -92,8 +93,8 @@
 .dojo .chh dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; }
 .dojo .chh dl > div { display: flex; flex-direction: column-reverse; gap: .1rem; }
 .dojo .chh dl > div + div { padding-left: 15%; border-left: 1px solid var(--line); }
-.dojo .chh dt { color: var(--soft); font-size: var(--text-xs); }
-.dojo .chh dd { margin: 0; font-weight: 650; font-size: clamp(1rem, 1.48vw, 1.26rem); font-variant-numeric: tabular-nums; }
+.dojo .chh dt { color: var(--soft); font-size: var(--text-s); }
+.dojo .chh dd { margin: 0; font: 800 clamp(1.5rem, 3vw, 2.5rem)/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
 .dojo .chh > .dojo-note { padding-top: .8rem; border-top: 1px solid var(--line); font-size: var(--text-xs); }
 
 /* The chart and the accessible area controls use the same numbered axes. */
@@ -151,6 +152,8 @@
 .dojo .picks select {
   font: inherit;
   font-size: var(--text-s);
+  min-height: 2.75rem;
+  max-width: 100%;
   color: var(--fg);
   background: #1d1c1b;
   border-radius: var(--radius-m);
@@ -206,13 +209,15 @@
   align-content: center;
   align-items: center;
   gap: .875rem 1rem;
-  background: radial-gradient(ellipse at 88% 8%, #152f32, transparent 60%), #0c1213;
+  background:
+    radial-gradient(ellipse at 93% 65%, #ff277833, transparent 42%),
+    radial-gradient(ellipse at 77% 8%, #18889770, transparent 52%),
+    #070c0f;
 }
-.dojo .challenge img { grid-area: 1/2/4/3; width: 98%; height: auto; transform: rotate(5deg); box-shadow: 0 .35rem 1.5rem #000a; }
-.dojo .challenge .dojo-label { color: #73e3ed; font-size: .76rem; letter-spacing: .09em; }
-.dojo .challenge h2 { margin-top: .4rem; }
+.dojo .challenge img { grid-area: 1/2/4/3; width: 98%; height: auto; transform: rotate(5deg); box-shadow: 1px 1px #aaa, 2px 2px #454444, 3px 3px #ddd, .6rem .75rem 1.5rem #000a; }
+.dojo .challenge .mag-tag { transform: rotate(-2deg); }
+.dojo .challenge h2 { margin: .875rem 0 .375rem; }
 .dojo .challenge > p { font-size: var(--text-s); color: #d7dbdb; }
-.dojo .challenge a { color: #bbf858; }
 
 @media (max-width: 61rem) {
   .dojo-split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -231,12 +236,16 @@
   .dojo .saved-art { width: 4rem; }
 }
 @media (max-width: 33rem) {
-  .dojo-profile [data-plan] { display: none; }
+  .dojo-profile { top: .5rem; right: .5rem; gap: .375rem; }
+  .dojo-profile [data-plan] { padding-inline: .5rem; font-size: var(--text-xs); }
+  .dojo .chh-middle { grid-template-columns: 5rem minmax(0, 1fr); gap: .875rem; }
+  .dojo .chh dl { grid-template-columns: auto auto auto; }
+  .dojo .chh dl > div + div { padding-left: .5rem; }
+  .dojo .chh dt { font-size: var(--text-xs); }
   .dojo .lead-links { gap: .25rem .75rem; }
   .dojo .lead-links .button { font-size: var(--text-s); }
   .dojo .skill-view { grid-template-columns: 1fr; }
   .dojo .radar { width: 11rem; }
   .dojo .challenge img { grid-area: 1/2; }
   .dojo .challenge > p, .dojo .challenge a { grid-column: 1/-1; }
-  .dojo .challenge .dojo-label { letter-spacing: .035em; }
 }

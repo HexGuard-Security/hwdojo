@@ -61,7 +61,7 @@ const { label, inspect, port, removable } = Astro.props;
   [data-open-port], [data-quick-capture] { color: #93d8dc; }
   .rail:has([data-remove-tool]) { gap: 2px; }
   .rail:has([data-remove-tool]) button { padding-inline: 4px; font-size: 13px; }
-  .rail:has([data-remove-tool]) button:not([data-grip]) { min-width: var(--grip-size, 28px); min-height: var(--grip-size, 28px); }
+  .rail button:not([data-grip]) { min-width: var(--grip-size, 28px); min-height: var(--grip-size, 28px); }
   [data-remove-tool] { color: #acbac1; }
   [data-remove-tool]:hover { color: #ffaea3; }
   [data-grip] {

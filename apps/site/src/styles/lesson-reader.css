@@ -97,19 +97,6 @@
   text-transform: uppercase;
   margin-bottom: .875rem;
 }
-.reader-toc ol, [data-section-menu] ol { list-style: none; margin: 0; padding: 0; }
-.reader-toc a, [data-section-menu] a {
-  display: block;
-  text-decoration: none;
-  padding: .5rem 0 .5rem .875rem;
-  color: #bbb5ac;
-  font-size: var(--text-s);
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-.reader-toc a { border-inline-start: 2px solid var(--line); }
-.reader-toc a[aria-current] { color: var(--colour); border-color: var(--colour); font-weight: 600; }
-.reader-toc a:hover, [data-section-menu] a:hover { color: var(--fg); text-decoration: underline; }
 [data-section-menu] { border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-l); }
 [data-section-menu] summary {
   padding: .75rem 1rem;
@@ -122,7 +109,7 @@
 }
 [data-section-menu] summary::-webkit-details-marker { display: none; }
 [data-section-menu][open] summary svg { transform: rotate(180deg); }
-[data-section-menu] a { min-height: 2.75rem; border-top: 1px solid var(--line); padding: .75rem 1rem; }
+[data-section-menu] summary svg { color: var(--colour); }
 .reader-shell .lesson {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -192,6 +179,16 @@
 }
 .reader-paper .reading figure img { display: block; max-width: 100%; background: transparent; }
 .reader-paper .reading figure:has([data-zoom-figure]) { padding-top: 3.25rem; }
+.reader-paper figure[data-figure-label]::before {
+  content: attr(data-figure-label);
+  position: absolute;
+  inset: 0 auto auto 0;
+  background: var(--colour);
+  color: #000;
+  padding: .25rem .5rem;
+  font: 800 1.0625rem/1 var(--font-display);
+  text-transform: uppercase;
+}
 .reader-paper .reading figcaption { color: #bbb5ac; font-size: var(--text-s); text-align: center; line-height: 1.45; }
 [data-zoomable] { cursor: zoom-in; }
 [data-zoom-figure] { position: absolute; top: .375rem; right: .375rem; width: 2.5rem; padding: 0; background: #111e; }
@@ -215,7 +212,7 @@ body:has(.reader-shell dialog[open]) { overflow: hidden; }
   border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
 }
-.figure-tools strong { margin-right: auto; }
+.figure-tools strong { margin-right: auto; font: 800 1.375rem/1 var(--font-display); text-transform: uppercase; color: var(--colour); }
 .figure-tools button { min-width: 2.75rem; background: #211f1e; }
 .figure-tools button:disabled { opacity: .5; cursor: default; }
 .figure-canvas { display: flex; overflow: auto; overscroll-behavior: contain; }

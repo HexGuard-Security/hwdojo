@@ -6,6 +6,7 @@ import type { ArticlePage } from '@hwdojo/content';
 import ArticleImage from './ArticleImage.astro';
 import ArticleSave from './ArticleSave.astro';
 import ArticleCard from './ArticleCard.astro';
+import ReaderSections from './ReaderSections.astro';
 import Icon from './Icon.astro';
 import { listedArticles } from '../content.ts';
 import { articleAccent, articlePhoto, articleTopic, topicColour, topicName } from '../lib/article-library.ts';
@@ -99,16 +100,14 @@ const updated = article.updatedAt && article.publishedAt && article.updatedAt.sl
     {sections.length > 1 && (
       <nav class="guide" aria-labelledby="sections" data-toc>
         <h2 id="sections">{t('articles.sections')}</h2>
-        <ol class="rail-links">
-          {sections.map((s) => <li><a href={`#${s.id}`}>{s.title}</a></li>)}
-        </ol>
+        <ReaderSections sections={sections} />
       </nav>
     )}
     <article class="story-body">
       {sections.length > 1 && (
         <details data-article-menu>
-          <summary>{t('articles.sections')}</summary>
-          <ol>{sections.map((s) => <li><a href={`#${s.id}`}>{s.title}</a></li>)}</ol>
+          <summary>{t('articles.sections')} <Icon name="chevron" /></summary>
+          <ReaderSections sections={sections} />
         </details>
       )}
       <div class="prose" data-story set:html={article.html} />
@@ -231,12 +230,11 @@ const updated = article.updatedAt && article.publishedAt && article.updatedAt.sl
     gap: 1rem;
   }
   .guide h2, .kind { font: 800 1.1875rem/1.2 var(--font-display); letter-spacing: 0; text-transform: uppercase; color: var(--colour); }
-  .guide .rail-links a { font-size: 1rem; line-height: 1.38; color: #beb7ae; padding: .55rem .875rem; }
-  .guide .rail-links a:is([aria-current=true], :hover) { color: #fff; border-color: var(--colour); }
-  details { padding: .75rem 1rem; border-radius: var(--radius-m); border: 1px solid var(--line); margin: 0 0 1.25rem; background: #111; }
-  summary { cursor: pointer; font-weight: 600; }
-  details ol { padding-left: 1.3rem; margin-bottom: 0; }
-  details a { display: block; padding: .55rem 0; }
+  details { border-radius: var(--radius-m); border: 1px solid var(--line); margin: 0 0 1.25rem; background: var(--surface); }
+  summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-weight: 600; padding: .75rem 1rem; }
+  summary::-webkit-details-marker { display: none; }
+  summary :global(svg) { color: var(--colour); }
+  details[open] summary :global(svg) { transform: rotate(180deg); }
   .prose {
     grid-template-columns: minmax(0,1fr);
     font-size: clamp(1.03rem, 1.42vw, 1.175rem);
@@ -245,8 +243,18 @@ const updated = article.updatedAt && article.publishedAt && article.updatedAt.sl
     color: #ded9d1;
     background: var(--bg);
   }
-  .prose :global(p:first-child) { font-size: 1.115em; color: var(--fg); }
-  .prose :global(h2) { margin-top: 1.1rem; color: var(--fg); font-size: clamp(1.5rem, 2.12vw, 1.96rem); line-height: 1.16; }
+  .prose > :global(p:first-child) { font-size: 1.115em; color: var(--fg); }
+  .prose :global(h2) {
+    font: 800 clamp(1.875rem, 3vw, 2.5rem)/1.04 var(--font-display);
+    text-transform: uppercase;
+    color: #fff;
+    margin-top: 1rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--line);
+  }
+  .prose :global(h2:first-child) { margin: 0; padding-top: 0; border-top: 0; }
+  .prose :global(h2 code) { text-transform: none; }
+  .prose :global(h3), .prose :global(li::marker) { color: var(--colour); }
   .prose :global(li + li) { margin-top: .65rem; }
   .prose :global(a) { text-underline-offset: .18em; }
   .prose :global(blockquote) {
@@ -281,7 +289,7 @@ const updated = article.updatedAt && article.publishedAt && article.updatedAt.sl
     figcaption { position: absolute; right: .75rem; bottom: .625rem; }
   }
   @media (min-width: 64rem) {
-    .story { grid-template-columns: minmax(0, 49rem) minmax(13rem, 17rem); gap: clamp(2rem, 5vw, 5rem); margin-top: 1rem; }
+    .story:has(.guide) { grid-template-columns: minmax(0, 49rem) minmax(13rem, 17rem); gap: clamp(2rem, 5vw, 5rem); margin-top: 1rem; }
     .guide { display: grid; }
     details { display: none; }
   }

@@ -57,7 +57,7 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
   {labs.length === 0 ? (
     <p class="card muted">{t('labs.empty')}</p>
   ) : (
-    <div class="catalog" data-catalog>
+    <div class="catalog" data-catalog data-colour="lime">
       <div class="filters" role="search" aria-label={t('labs.filters')} hidden>
         <div class="switches">
           {access.map(({ value, label }) => (
@@ -241,9 +241,9 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
   .switches span { color: var(--muted); font: 500 var(--text-xs) var(--font-mono); }
   .switches button:hover { background: var(--surface); }
   .switches [aria-pressed="true"] {
-    color: var(--accent);
-    background: var(--tint);
-    border-color: var(--accent);
+    color: var(--void);
+    background: var(--colour);
+    border-color: var(--colour);
   }
   .switches [aria-pressed="true"] span { color: inherit; }
   label { position: relative; display: flex; min-width: 0; }
@@ -381,4 +381,6 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
     .meta { gap: 0.5rem; }
     .steps { padding-left: 0.5rem; }
   }
+  .filters input, .filters select { font-size: 1rem; }
+  .filters :is(input, select):focus-visible { border-color: var(--colour); }
 </style>

@@ -35,7 +35,7 @@ type Key =
   | 'bench.hint';
 
 const root = document.querySelector<HTMLElement>('[data-bench]');
-const wide = window.matchMedia('(min-width: 64rem)').matches;
+const desktop = window.matchMedia('(min-width: 64rem)');
 const strings = messages<Key>('bench-messages');
 const t = (k: Key, v: Record<string, string> = {}) => fill(strings[k] ?? '', v);
 const lab = root?.dataset.lab ?? '';
@@ -77,12 +77,13 @@ const stepsLoaded = root
   : Promise.resolve(null);
 void stepsLoaded.then((data) => {
   if (!data) return;
-  steps?.render(data.steps, data.met, data.complete, wide);
+  steps?.render(data.steps, data.met, data.complete, desktop.matches);
+  desktop.addEventListener('change', () => steps?.setDesktop(desktop.matches));
   document.addEventListener('hwdojo:flag-accepted', () => steps?.flagAccepted(), { once: true });
   // Signed in (the Steps loaded): the Flag form is usable on any screen.
   setUpFlagForms(data.complete);
   stepsRoot?.querySelector('[data-step-flag]')?.addEventListener('click', () => {
-    if (window.matchMedia('(min-width: 64rem)').matches) {
+    if (desktop.matches) {
       if (root?.querySelector<HTMLElement>('[data-window="flag"]')?.hidden) {
         root.querySelector<HTMLButtonElement>('[data-desk-action="flag"]')?.click();
       }
@@ -93,7 +94,14 @@ void stepsLoaded.then((data) => {
   });
 });
 
-if (root && wide) {
+// Start once when there's room for the desk, including on a tablet rotated after
+// opening the Steps. Further rotations keep the same worker, wiring and windows.
+if (root) {
+  if (desktop.matches) await startDesk(root);
+  else desktop.addEventListener('change', () => void startDesk(root), { once: true });
+}
+
+async function startDesk(root: HTMLElement) {
   const desk = setUpDesk(root);
   const overlay = document.querySelector<HTMLElement>('[data-overlay]');
   const overlayText = document.querySelector<HTMLElement>('[data-overlay-text]');

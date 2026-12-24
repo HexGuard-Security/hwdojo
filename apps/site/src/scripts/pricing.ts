@@ -19,12 +19,6 @@ try {
 } catch {
   // storage unavailable: fall back to the region default
 }
-if (!chosen) {
-  chosen = await fetch('/api/payments/region')
-    .then(async (r) => ((await r.json()) as { currency: Currency }).currency)
-    .catch(() => 'USD' as Currency);
-}
-if (!checked()) for (const r of radios) r.checked = r.value === chosen;
 for (const r of radios) {
   r.addEventListener('change', () => {
     try {
@@ -34,6 +28,13 @@ for (const r of radios) {
     }
   });
 }
+
+if (!chosen) {
+  chosen = await fetch('/api/payments/region')
+    .then(async (r) => ((await r.json()) as { currency: Currency }).currency)
+    .catch(() => 'USD' as Currency);
+}
+if (!checked()) for (const r of radios) r.checked = r.value === chosen;
 
 const user = await currentUser();
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-buy]')) {

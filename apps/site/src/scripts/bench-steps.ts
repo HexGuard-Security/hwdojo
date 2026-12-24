@@ -52,8 +52,7 @@ export class StepsPane {
     this.complete ||= complete;
     for (const slug of met) this.met.add(slug);
     this.list.replaceChildren(...steps.map((step, i) => this.renderStep(step, i)));
-    // The desktop list can scroll independently, even if none of its Steps has a hint button.
-    if (wide) this.list.tabIndex = 0;
+    this.setDesktop(wide);
     const current = this.updateProgress();
     if (!current || !steps.some((step) => this.met.has(step.slug))) return;
 
@@ -64,6 +63,12 @@ export class StepsPane {
     } else if (location.hash === '#resume') {
       current.scrollIntoView({ block: 'start' });
     }
+  }
+
+  /** Only the desktop list scrolls independently and needs its own tab stop. */
+  setDesktop(wide: boolean): void {
+    if (wide) this.list.tabIndex = 0;
+    else this.list.removeAttribute('tabindex');
   }
 
   flagAccepted(): void {
@@ -80,6 +85,9 @@ export class StepsPane {
     current?.setAttribute('aria-current', 'step');
     this.progress.hidden = false;
     this.progress.dataset.complete = String(this.complete);
+    const meter = this.progress.querySelector('progress')!;
+    meter.max = this.steps.length;
+    meter.value = this.complete ? meter.max : n;
     this.progress.querySelector<HTMLElement>('[data-step-count]')!.textContent = this.complete
       ? this.strings.complete
       : fill(this.strings.resumeCount, { n: String(n), total: String(this.steps.length) });

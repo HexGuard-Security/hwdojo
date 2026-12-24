@@ -5,6 +5,7 @@ import LessonHardware from './LessonHardware.astro';
 import LessonMeter from './LessonMeter.astro';
 import Icon from './Icon.astro';
 import LessonProgress from './LessonProgress.astro';
+import ReaderSections from './ReaderSections.astro';
 import RetiredBanner from './RetiredBanner.astro';
 import StatusBadge from './StatusBadge.astro';
 import type { LessonPage, PathPage } from '@hwdojo/content';
@@ -126,16 +127,12 @@ sections.push(lesson.checkpoint ? { id: 'checkpoint-heading', title: t('checkpoi
   </Fragment>
   <nav slot="rail" class="reader-toc" data-colour={colour} aria-labelledby="on-this-page" data-toc>
     <h2 id="on-this-page">{t('lesson.onThisPage')}</h2>
-    <ol>
-      {sections.map((s) => <li><a href={`#${s.id}`}>{s.title}</a></li>)}
-    </ol>
+    <ReaderSections sections={sections} />
   </nav>
   <article class="lesson" data-colour={colour} data-reader>
     <details data-section-menu>
       <summary>{t('lesson.onThisPage')} <Icon name="chevron" /></summary>
-      <ol>
-        {sections.map((s) => <li><a href={`#${s.id}`}>{s.title}</a></li>)}
-      </ol>
+      <ReaderSections sections={sections} />
     </details>
     <div class="reader-paper">
       <div class="prose reading" set:html={lesson.html} />

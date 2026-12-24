@@ -43,7 +43,7 @@ const { item, number } = Astro.props;
   .row:hover {
     background: var(--surface);
   }
-  .row:hover .title {
+  .row:hover .title, .row:focus-visible .title {
     color: var(--colour);
   }
   li + li .row {
@@ -61,6 +61,7 @@ const { item, number } = Astro.props;
   }
   .title {
     display: block;
+    overflow-wrap: anywhere;
     font-weight: 600;
   }
   small {
@@ -100,5 +101,10 @@ const { item, number } = Astro.props;
     align-items: center;
     font-size: var(--text-s);
     white-space: nowrap;
+  }
+  @media (max-width: 30rem) {
+    .row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .375rem .75rem; }
+    .trailing { grid-column: 2; flex-wrap: wrap; white-space: normal; }
+    .trailing:empty { display: none; }
   }
 </style>

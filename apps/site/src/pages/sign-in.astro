@@ -1,6 +1,7 @@
 ---
 import { t } from '@hwdojo/shared';
 import Footer from '../components/Footer.astro';
+import Icon from '../components/Icon.astro';
 import PageCover from '../components/PageCover.astro';
 import TabBar from '../components/TabBar.astro';
 import TopBar from '../components/TopBar.astro';
@@ -8,6 +9,7 @@ import Base from '../layouts/Base.astro';
 import { pagePhoto } from '../lib/covers.ts';
 
 const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
+const photo = pagePhoto('sign-in');
 // Each one listed here needs its client ID and secret in the server's settings (docs/ops/launch.md).
 const providers = (import.meta.env.PUBLIC_OAUTH_PROVIDERS ?? 'github').split(',').filter(Boolean);
 const clientMessages = Object.fromEntries(
@@ -39,8 +41,8 @@ const [ratherBefore, ratherAfter] = t('signIn.termsRather', { export: '\u0000' }
   <div class="shell">
   <TopBar />
   <main id="main-content" tabindex="-1" class="page">
-    <div class="front">
-      <PageCover title={t('signIn.title')} line={t('signIn.lede')} photo={pagePhoto('sign-in')} size="slim" />
+    <div class="front" data-colour={photo.colour}>
+      <PageCover title={t('signIn.title')} tag={t('account.title')} line={t('signIn.lede')} photo={photo} size="slim" />
       <div class="panel">
         <p class="status" role="status" aria-live="polite" data-status></p>
 
@@ -66,14 +68,14 @@ const [ratherBefore, ratherAfter] = t('signIn.termsRather', { export: '\u0000' }
           <label for="email">{t('signIn.email')}</label>
           <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required spellcheck="false" />
           {siteKey && <div class="cf-turnstile" data-sitekey={siteKey} data-response-field="false"></div>}
-          <button class="button primary" type="submit">{t('signIn.sendCode')}</button>
+          <button class="button primary" type="submit">{t('signIn.sendCode')} <Icon name="arrow" /></button>
         </form>
 
         <form data-step="code" hidden novalidate>
           <p data-code-sent></p>
           <label for="code">{t('signIn.code')}</label>
           <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
-          <button class="button primary" type="submit">{t('signIn.submit')}</button>
+          <button class="button primary" type="submit">{t('signIn.submit')} <Icon name="arrow" /></button>
           <button class="link-button" type="button" data-restart>{t('signIn.differentEmail')}</button>
         </form>
 
@@ -145,10 +147,21 @@ const [ratherBefore, ratherAfter] = t('signIn.termsRather', { export: '\u0000' }
   }
   .panel {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: center;
     gap: 1rem;
     min-inline-size: 0;
+    overflow-wrap: anywhere;
     padding: clamp(1.25rem, 3vw, 2rem);
+  }
+  .panel .button { min-height: 3rem; gap: .75rem; cursor: pointer; }
+  .panel .button:disabled { opacity: .65; cursor: wait; }
+  .panel .button:hover:enabled { filter: brightness(1.1); }
+  .providers .button { background: var(--paper); color: var(--ink); font-weight: 650; }
+  @media (max-width: 47.99rem) {
+    .page { padding-block: 1rem; }
+    .front :global(.page-cover) { gap: .75rem; }
+    .front :global(.page-cover:has(> img) .words) { padding-top: 4rem; }
   }
   @media (min-width: 56rem) {
     .front {
@@ -160,8 +173,10 @@ const [ratherBefore, ratherAfter] = t('signIn.termsRather', { export: '\u0000' }
       inset-inline-start: 0;
       inline-size: 100%;
     }
+    .front :global(.page-cover:has(> img) .words) { width: 100%; }
+    .front :global(.page-cover h1) { font-size: clamp(4rem, 6.3vw, 5.5rem); }
     .front :global(.page-cover::before) {
-      background: linear-gradient(#0000 25%, #000b 60%, #000 85%);
+      background: linear-gradient(#0000 18%, #000c 59%, #000 90%);
     }
   }
   .status:empty {
@@ -192,22 +207,25 @@ const [ratherBefore, ratherAfter] = t('signIn.termsRather', { export: '\u0000' }
   }
   form {
     display: grid;
-    gap: 0.5rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .75rem;
   }
   label {
-    font-size: var(--text-s);
-    font-weight: 600;
+    font: 800 1.375rem/1 var(--font-display);
+    text-transform: uppercase;
   }
   input {
-    min-block-size: 2.75rem;
+    min-width: 0;
+    min-block-size: 3rem;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--muted);
     border-radius: var(--radius-m);
-    background: var(--surface);
+    background: var(--bg);
     color: var(--fg);
     font: inherit;
     font-size: var(--text-l);
   }
+  input:focus-visible { outline-color: var(--colour); }
   #code {
     font-family: var(--font-mono);
     letter-spacing: 0.3em;
@@ -225,5 +243,7 @@ const [ratherBefore, ratherAfter] = t('signIn.termsRather', { export: '\u0000' }
   }
   .legal {
     font-size: var(--text-s);
+    text-wrap: pretty;
   }
+  .legal a { color: var(--fg); text-underline-offset: .18em; }
 </style>

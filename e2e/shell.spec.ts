@@ -105,13 +105,37 @@ test.describe('phone', () => {
     expect(box && box.y + box.height).toBeGreaterThan(800);
   });
 
-  test('the top bar keeps only the logo and Account, on one row', async ({ page }) => {
+  test('the phone masthead keeps the logo, Explore and Account on one row', async ({ page }) => {
     for (const path of templates) {
       await page.goto(path);
       const bar = await topBar(page).boundingBox();
       expect(bar!.height, path).toBeLessThanOrEqual(60);
       await expect(topBar(page).getByRole('navigation', { name: 'Main' }), path).toBeHidden();
     }
+  });
+
+  test('the phone masthead opens secondary sections and closes with Escape', async ({ page }) => {
+    await page.goto('/silicon-breach');
+    const explore = page.getByRole('button', { name: 'Explore hwdojo' });
+    const links = page.getByRole('navigation', { name: 'Explore hwdojo' });
+    await explore.click();
+    await expect(links.getByRole('link')).toHaveText(['Articles', 'Magazine', 'Arsenal', 'Pricing', 'Glossary']);
+    await expect(links.getByRole('link', { name: 'Magazine' })).toHaveAttribute('aria-current', 'page');
+    await page.keyboard.press('Escape');
+    await expect(links).toBeHidden();
+    await explore.click();
+    await links.getByRole('link', { name: 'Pricing' }).click();
+    await expect(page).toHaveURL('/pricing');
+  });
+
+  test('policies keep section links on phones', async ({ page }) => {
+    await page.goto('/legal/privacy');
+    const jump = page.locator('details').filter({ hasText: 'On this page' });
+    await jump.locator('summary').click();
+    const link = jump.getByRole('link').last();
+    const target = await link.getAttribute('href');
+    await link.click();
+    await expect(page.locator(target!)).toBeInViewport();
   });
 
   test('the page action moves under the breadcrumbs', async ({ page }) => {

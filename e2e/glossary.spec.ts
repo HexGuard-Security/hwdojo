@@ -35,6 +35,25 @@ test('the Glossary lists terms A to Z by letter; a term shows its definition, ot
   await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Glossary' })).toHaveAttribute('href', '/glossary');
 });
 
+test('glossary search includes other names and definitions and keeps the letter index in sync', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/glossary');
+  const input = page.getByRole('searchbox', { name: 'Search terms and definitions' });
+  const letters = page.getByRole('navigation', { name: 'Jump to a letter' });
+  await input.fill('TTL asynchronous');
+  await expect(letters.getByRole('link')).toHaveText(['U']);
+  await expect(page.getByRole('region', { name: 'U' })).toContainText('UART');
+  await expect(page.getByRole('region', { name: 'S' })).toBeHidden();
+  await input.fill('zz draft term');
+  await expect(letters).toBeHidden();
+  await expect(page.getByText('No matching terms')).toBeVisible();
+  await page.getByRole('button', { name: 'Show all terms' }).click();
+  await expect(input).toHaveValue('');
+  await expect(input).toBeFocused();
+  await expect(letters.getByRole('link')).toHaveText(['S', 'U']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test.describe('in the admin', () => {
   test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
   test.describe.configure({ timeout: 120_000 });
