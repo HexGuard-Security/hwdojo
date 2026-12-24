@@ -16,7 +16,7 @@ test('the first Lab tour plays muted and respects a manual pause', async ({ page
   const tour = page.locator('[data-home-tour]');
   const video = tour.locator('video');
   await expect(video).toHaveJSProperty('muted', true);
-  await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(0);
+  await expect.poll(() => video.evaluate((v) => v instanceof HTMLVideoElement ? v.currentTime : 0)).toBeGreaterThan(0);
   await tour.getByRole('button', { name: 'Turn sound on' }).click();
   await expect(video).toHaveJSProperty('muted', false);
   await tour.getByRole('button', { name: 'Pause the tour' }).click();
@@ -33,7 +33,7 @@ test('with reduced motion, the tour waits for Play and does not loop', async ({ 
   await expect(video).toHaveJSProperty('paused', true);
   await expect(video).toHaveJSProperty('loop', false);
   await page.getByRole('button', { name: 'Play the tour' }).click();
-  await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(0);
+  await expect.poll(() => video.evaluate((v) => v instanceof HTMLVideoElement ? v.currentTime : 0)).toBeGreaterThan(0);
 });
 
 test.describe('the scope capture hero', () => {
