@@ -236,3 +236,93 @@ describe('Strings list of the Dump viewer', () => {
     expect(announced.at(-1)).toBe('XOR 0xaa.');
   });
 });
+
+describe('Opening a file in the Dump viewer', () => {
+  const LIMIT = 2 * 1024 * 1024;
+  let opener: FakeElement & { files: { name: string; size: number; arrayBuffer(): Promise<ArrayBuffer> }[] };
+  let problem: FakeElement;
+  let empty: FakeElement;
+  let body: FakeElement;
+  let hexView: FakeElement;
+  let announced: string[];
+  let sent: Parameters<Parameters<typeof setUpDebug>[0]['send']>[0][];
+  let debug: ReturnType<typeof setUpDebug>;
+  const add = (name: string, tool = 'opened') => debug.handle([{ type: 'artifact', tool, name, address: 0, data: new Uint8Array([1, 2, 3]) } as Parameters<typeof debug.handle>[0][number]]);
+  const choose = (name: string, size: number) => {
+    opener.files = [{ name, size, arrayBuffer: () => Promise.resolve(new ArrayBuffer(3)) }];
+    opener.fire('change');
+  };
+
+  beforeEach(() => {
+    opener = Object.assign(new FakeElement(), { files: [] });
+    [problem, empty, body, hexView] = [new FakeElement(), new FakeElement(), new FakeElement(), new FakeElement()];
+    // As the page starts: no message, and no file loaded.
+    problem.hidden = true;
+    body.hidden = true;
+    const page: Record<string, FakeElement> = {
+      '[data-dump-open]': opener,
+      '[data-dump-open-problem]': problem,
+      '[data-dump-empty]': empty,
+      '[data-dump-body]': body,
+      '[data-dump-hex]': hexView,
+    };
+    vi.stubGlobal('document', {
+      querySelector: (sel: string) => page[sel] ?? null,
+      querySelectorAll: () => [],
+      addEventListener: () => undefined,
+      createElement: () => new FakeElement(),
+    });
+    announced = [];
+    sent = [];
+    debug = setUpDebug({ send: (command) => sent.push(command), announce: (said) => announced.push(said), strings: { 'tools.openTooBig': '{name} is too big.' }, onDownload: () => undefined });
+  });
+  afterEach(() => {
+    debug.dispose();
+    vi.unstubAllGlobals();
+  });
+
+  it('shows why a file over 2 MB was not opened with no file loaded, and announces it once', () => {
+    choose('big.bin', LIMIT + 1);
+    expect(problem).toMatchObject({ hidden: false, textContent: 'big.bin is too big.' });
+    expect(announced).toEqual(['big.bin is too big.']);
+    expect(body.hidden).toBe(true);
+    expect(sent).toEqual([]);
+  });
+
+  it('shows it with a file loaded, and keeps that file on screen', () => {
+    add('small.bin');
+    const rows = hexView.children;
+    announced.length = 0;
+    choose('big.bin', LIMIT + 1);
+    expect(problem).toMatchObject({ hidden: false, textContent: 'big.bin is too big.' });
+    expect(announced).toEqual(['big.bin is too big.']);
+    expect(body.hidden).toBe(false);
+    expect(empty.hidden).toBe(true);
+    expect(rows).toHaveLength(1);
+    expect(hexView.children).toBe(rows);
+    expect(sent).toEqual([]);
+  });
+
+  it('clears it as soon as a file of exactly 2 MB is chosen, and opens that file', async () => {
+    choose('big.bin', LIMIT + 1);
+    choose('fits.bin', LIMIT);
+    expect(problem).toMatchObject({ hidden: true, textContent: '' });
+    await vi.waitFor(() => expect(sent).toMatchObject([{ type: 'add-file', name: 'fits.bin', source: 'opened' }]));
+  });
+
+  it('names only the latest file when another one is too big', () => {
+    choose('big.bin', LIMIT + 1);
+    choose('bigger.bin', LIMIT * 2);
+    expect(problem).toMatchObject({ hidden: false, textContent: 'bigger.bin is too big.' });
+  });
+
+  it('clears it when a Tool adds a file, and on a reset', () => {
+    choose('big.bin', LIMIT + 1);
+    add('ram.bin', 'swd-probe');
+    expect(problem).toMatchObject({ hidden: true, textContent: '' });
+
+    choose('big.bin', LIMIT + 1);
+    debug.reset();
+    expect(problem).toMatchObject({ hidden: true, textContent: '' });
+  });
+});

@@ -186,6 +186,8 @@ export function setUpDebug(opts: {
   const pick = $<HTMLSelectElement>('[data-dump-pick]');
   const hexView = $<HTMLElement>('[data-dump-hex]');
   const viewStatus = $<HTMLElement>('[data-dump-status]');
+  /** Why the file just chosen was not opened: outside the viewer's body, so it shows with no file loaded too. */
+  const openProblem = $<HTMLElement>('[data-dump-open-problem]');
   const stringList = $<HTMLElement>('[data-dump-strings]');
   const stringsNote = $<HTMLElement>('[data-dump-strings-note]');
   let current: Dump | null = null;
@@ -198,6 +200,12 @@ export function setUpDebug(opts: {
   const say = (text: string) => {
     if (viewStatus) viewStatus.textContent = text;
     announce(text);
+  };
+
+  const showOpenProblem = (text: string) => {
+    if (!openProblem) return;
+    openProblem.textContent = text;
+    openProblem.hidden = !text;
   };
 
   const renderHex = () => {
@@ -331,9 +339,12 @@ export function setUpDebug(opts: {
     const chosen = opener.files?.[0];
     opener.value = '';
     if (!chosen) return;
+    showOpenProblem('');
     const name = benchFileName(chosen.name);
     if (chosen.size > 2 * 1024 * 1024) {
-      announce(t('tools.openTooBig', { name }));
+      const text = t('tools.openTooBig', { name });
+      showOpenProblem(text);
+      announce(text);
       return;
     }
     send({ type: 'add-file', name, source: 'opened', address: 0, data: new Uint8Array(await chosen.arrayBuffer()) });
@@ -367,6 +378,7 @@ export function setUpDebug(opts: {
     if (old >= 0) URL.revokeObjectURL(dumps.splice(old, 1)[0]?.url ?? '');
     const dump: Dump = { file, name: e.name, address: e.address, data: e.data, url };
     dumps.push(dump);
+    showOpenProblem('');
     renderDownloads();
     if (pick) {
       pick.replaceChildren(...dumps.map((d) => Object.assign(document.createElement('option'), { value: d.name, textContent: `${d.name} (${hex(d.address)}, ${size(d.data.length)})` })));
@@ -390,6 +402,7 @@ export function setUpDebug(opts: {
     renderDownloads();
     pick?.replaceChildren();
     pendingMark = null;
+    showOpenProblem('');
     show(null);
     setOpen(false);
   };
