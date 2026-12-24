@@ -170,6 +170,8 @@ const files = has('swd-probe') || has('spi-programmer');
             {t('tools.openFile')}
             <input type="file" data-dump-open />
           </label>
+          {/* Not a live region: the page's announcer already speaks this message. */}
+          <p class="small" data-dump-open-problem hidden />
           <div class="dump-body" data-dump-body hidden>
             <label class="field">
               {t('tools.dumpPick')}
