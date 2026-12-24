@@ -83,4 +83,55 @@ describe('Terminal lines', () => {
     expect(write('\x1b[31mred\x1b[0m\r\n\r\nlx\bs\r\n')).toEqual(['red', '', 'lx\bs']);
     expect(shown()).toEqual(['red', '\u00a0', 'ls']);
   });
+
+  it('applies every backspace in order on a completed line', () => {
+    expect(write('ab\b \b\b \b\nabc\b\bd\n')).toEqual(['ab\b \b\b \b', 'abc\b\bd']);
+    expect(shown()).toEqual(['\u00a0', 'ad']);
+  });
+
+  it('applies backspaces on the unfinished line', () => {
+    write('> ab\b \b\b \b');
+    expect(shown()).toEqual(['> ']);
+    expect(open()).toEqual([true]);
+  });
+
+  it('erases characters that arrived in an earlier call', () => {
+    write('> abc');
+    const prompt = el.children[0];
+    write('\b \b');
+    expect(shown()).toEqual(['> ab']);
+    write('\b \b');
+    expect(shown()).toEqual(['> a']);
+    write('\n');
+    expect(shown()).toEqual(['> a']);
+    expect(el.children[0]).toBe(prompt);
+    expect(open()).toEqual([false]);
+  });
+
+  it('ignores a backspace at the start of a line', () => {
+    write('one\n\b\btwo\n\bthree');
+    expect(shown()).toEqual(['one', 'two', 'three']);
+  });
+
+  it('strips an ANSI code split at any point between two calls', () => {
+    const code = '\x1b[31m';
+    for (let at = 1; at < code.length; at++) {
+      el = new FakeElement();
+      partial = '';
+      write(`> ${code.slice(0, at)}`);
+      expect(shown()).toEqual(['> ']);
+      expect(partial).toBe(`> ${code.slice(0, at)}`);
+      expect(write(`${code.slice(at)}red\n`)).toEqual(['> red']);
+      expect(shown()).toEqual(['> red']);
+    }
+  });
+
+  it('adds no element for an incomplete ANSI code on its own', () => {
+    write('\x1b[3');
+    expect(shown()).toEqual([]);
+    write('1m');
+    expect(shown()).toEqual([]);
+    expect(write('red\n')).toEqual(['red']);
+    expect(shown()).toEqual(['red']);
+  });
 });
