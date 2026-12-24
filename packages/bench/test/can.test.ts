@@ -293,4 +293,80 @@ describe('the CAN adapter', () => {
     adapter.command('cansend can0 6A0#02');
     expect(heard).toEqual([[0x6a0, 2]]);
   });
+
+  it.each([
+    ['candump can0 -n5', '-n5'],
+    ['candump -x can0', '-x'],
+    ['candump -x', '-x'],
+    ['candump can0 extra', 'extra'],
+    ['candump can0 can0', 'can0'],
+    ['candump -n 1 can0,6A0:7FF 2', '2'],
+    ['candump can0 -n 1 -n 2', '-n'],
+  ])('refuses %s without starting a dump', (line, argument) => {
+    const bus = new CanBus();
+    bus.bitrate = 250_000;
+    const { adapter, text } = adapterOn(bus);
+    adapter.command('ip link set can0 up type can bitrate 250000');
+    const before = text();
+    adapter.command(line);
+    bus.send(null, 0x6a0, [1]);
+    expect(text().slice(before.length)).toBe(`$ ${line}\nError: ${argument} is not available: this Bench adapter can only dump can0, with one filter and -n <count> (try help)\n`);
+  });
+
+  it('stops a running dump when it refuses the next candump', () => {
+    const bus = new CanBus();
+    bus.bitrate = 250_000;
+    const { adapter, text } = adapterOn(bus);
+    adapter.command('ip link set can0 up type can bitrate 250000');
+    adapter.command('candump can0');
+    adapter.command('candump can0 -n5');
+    bus.send(null, 0x101, [1]);
+    expect(text()).toContain('^C\nError: -n5 is not available');
+    expect(text()).not.toContain('can0  101');
+  });
+
+  it.each(['candump -n 1 can0', 'candump can0 -n 1', 'candump -n 1 can0,101:7FF', 'candump can0,101:7FF -n 1'])('dumps one frame with %s', (line) => {
+    const bus = new CanBus();
+    bus.bitrate = 250_000;
+    const { adapter, text } = adapterOn(bus);
+    adapter.command('ip link set can0 up type can bitrate 250000');
+    const before = text();
+    adapter.command(line);
+    bus.send(null, 0x101, [7]);
+    bus.send(null, 0x101, [8]);
+    expect(text().slice(before.length)).toBe(`$ ${line}\n  can0  101   [1]  07\n`);
+  });
+
+  it.each([
+    ['candump', 'Usage: candump can0[,<id>:<mask>] [-n <count>]'],
+    ['candump can1', 'Usage: candump can0[,<id>:<mask>] [-n <count>]'],
+    ['candump can0 -n', 'candump: -n takes a count from 1 to 1000'],
+    ['candump can0,6A0', 'candump: filters look like can0,6A0:7FF'],
+  ])('still explains how to complete %s', (line, message) => {
+    const { adapter, text } = adapterOn(new CanBus());
+    adapter.command('ip link set can0 up type can bitrate 250000');
+    const before = text();
+    adapter.command(line);
+    expect(text().slice(before.length)).toBe(`$ ${line}\n${message}\n`);
+  });
+
+  it.each([
+    ['cansend can0 6A0#01 6A0#02', '6A0#02'],
+    ['cansend can0 6A0#01 -x 6A0#02', '-x'],
+  ])('refuses %s without sending or counting an error', (line, argument) => {
+    const bus = new CanBus();
+    bus.bitrate = 250_000;
+    const { adapter, text, rewire, details } = adapterOn(bus, 'swapped');
+    adapter.command('ip link set can0 up type can bitrate 250000');
+    adapter.command('cansend can0 6A0#01'); // one failed send, so a change either way would show
+    // Wired wrong a send would raise the counter; wired right it would lower it.
+    for (const wiring of ['swapped', 'ok'] as const) {
+      rewire(wiring);
+      const before = text();
+      adapter.command(line);
+      expect(text().slice(before.length)).toBe(`$ ${line}\nError: ${argument} is not available: this Bench adapter can only send one frame at a time (try help)\n`);
+      expect(details()).toContain('berr-counter tx 8 rx 0');
+    }
+    expect(bus.log).toEqual([]);
+  });
 });
