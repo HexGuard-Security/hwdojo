@@ -12,6 +12,8 @@ const parseNumber = (s: string | undefined): number | null => {
   const n = /^0x[0-9a-f]+$/i.test(s) ? Number.parseInt(s, 16) : /^\d+$/.test(s) ? Number.parseInt(s, 10) : Number.NaN;
   return Number.isSafeInteger(n) && n >= 0 && n <= 0xffffffff ? n : null;
 };
+/** The simulated time a transfer takes, one hundredth of a second per `step` bytes (never under 0.01s). */
+const duration = (bytes: number, step: number) => `${(Math.max(1, Math.round(bytes / step)) / 100).toFixed(2)}s`;
 
 const HELP = [
   'Commands (OpenOCD style):',
@@ -151,7 +153,7 @@ export class SwdProbe {
         const data = t.read(address, size);
         if (!data) return this.say(`Error: Failed to read memory at ${hex(address)} (+${size} bytes): dump from ROM, flash or SRAM`);
         this.emit({ type: 'artifact', tool: 'swd-probe', name: file, address, data, at: this.millis() });
-        return this.say(`dumped ${size} bytes in 0.0${Math.max(1, Math.round(size / 65536))}s (${file} is in Downloads)`);
+        return this.say(`dumped ${size} bytes in ${duration(size, 65536)} (${file} is in Downloads)`);
       }
       case 'mww': {
         const address = parseNumber(args[0]);
@@ -217,7 +219,7 @@ export class SwdProbe {
         lines.push(`Warn : erased sectors ${sectors[0]} through ${sectors[1]}: ${covered - data.length} bytes of them outside ${name} now read 0xff`);
       }
     }
-    lines.push(`wrote ${data.length} bytes from file ${name} in 0.0${Math.max(1, Math.round(data.length / 16384))}s`);
+    lines.push(`wrote ${data.length} bytes from file ${name} in ${duration(data.length, 16384)}`);
     if (!verified) {
       lines.push(`Warn : flash at ${hex(address)} doesn't read back as ${name}: flash bits only clear when programmed, so erase first (flash write_image erase ...)`);
     }
