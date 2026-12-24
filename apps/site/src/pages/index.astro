@@ -11,13 +11,13 @@ import TopBar from '../components/TopBar.astro';
 import ScopeCapture from '../components/ScopeCapture.astro';
 import HeroCarousel, { type Slide } from '../components/HeroCarousel.astro';
 import { content, firstLab, labBySlug, listedArticles, listedTerms } from '../content.ts';
-import { labCover, pagePhoto, pathCover, splitTitle } from '../lib/covers.ts';
+import { labCover, labPhoto, pagePhoto, pathCover, pathPhoto, splitTitle } from '../lib/covers.ts';
 import { siteSearch } from '../lib/site-search.ts';
 import { ORIGIN, organization } from '../lib/seo.ts';
 import { formatMoney, t, type MessageKey } from '@hwdojo/shared';
 import ArticleCard from '../components/ArticleCard.astro';
 import Icon from '../components/Icon.astro';
-import PageCover from '../components/PageCover.astro';
+import HomeTour from '../components/HomeTour.astro';
 import PathCard from '../components/PathCard.astro';
 import PhotoCredits from '../components/PhotoCredits.astro';
 import { ARSENAL_URL, SHURIKEN_RENDERS, SHURIKEN_URL } from '../lib/arsenal.ts';
@@ -65,7 +65,11 @@ const slides: Slide[] = [
   slide('pass', '/pricing', 'pricing', { amount: fromMonthly }),
 ];
 const shownPaths = numbered.slice(0, 6);
-const credits = [...slides.map((s) => s.photo), ...featured.map(labCover), ...shownPaths.map(({ path }) => pathCover(path))];
+// The tour reuses these three covers even if the featured cards change.
+const credits = [
+  pagePhoto('home'), pathPhoto('getting-started'), labPhoto('blink-serial'),
+  ...slides.map((s) => s.photo), ...featured.map(labCover), ...shownPaths.map(({ path }) => pathCover(path)),
+];
 ---
 
 <Base
@@ -79,19 +83,23 @@ const credits = [...slides.map((s) => s.photo), ...featured.map(labCover), ...sh
 
   <main id="main-content" tabindex="-1" data-colour="cyan">
     <div class="front">
-      <PageCover title={t('landing.heading')} line={t('landing.lede')} tag={t('landing.bench')} photo={pagePhoto('home')} focus="50% 60%">
+      <div class="page-cover">
+        <p class="mag-tag">{t('landing.bench')}</p>
+        <h1 class="mag-title">{splitTitle(t('landing.heading')).map((part, i) => i ? <span>{part}</span> : part)}</h1>
+        <p class="line">{t('landing.lede')}</p>
         <div class="ctas">
           <a class="button primary" data-home-lab href={firstLab?.url ?? '/labs'}>{t(firstLab ? 'landing.ctaLab' : 'landing.slide.labs.cta')}</a>
           <a class="button" href="/paths">{t('landing.ctaPaths')}</a>
         </div>
         <LabProgress surface="home" />
+        <HomeTour />
         <ul class="stats">
           <li>{t('landing.stat.paths', { count: paths.length })}</li>
           <li>{t('landing.stat.lessons', { count: lessonCount })}</li>
           <li>{t('landing.stat.labs', { count: labCount })}</li>
           <li>{t('landing.stat.install')}</li>
         </ul>
-      </PageCover>
+      </div>
       <div class="workbench">
         <LabArtwork home devices={featured.map(({ board }) => board.id)} />
         <ScopeCapture />
@@ -239,8 +247,42 @@ const credits = [...slides.map((s) => s.photo), ...featured.map(labCover), ...sh
     gap: 1.25rem;
     padding-block-start: 1.25rem;
   }
-  /* On the narrowest phones the photo's credit goes under the label, not over it. */
-  @media (max-width: 23rem) {
+  .page-cover {
+    --inset: clamp(1.125rem, 2.5vw, 2rem);
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: .875rem;
+    padding: 0 var(--inset) var(--inset);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    background: #000;
+  }
+  .page-cover .mag-tag { margin-inline-start: calc(-1 * var(--inset)); }
+  .page-cover h1 {
+    max-inline-size: 18ch;
+    font-size: clamp(2.75rem, 8vw, 4.5rem);
+  }
+  .line { color: #f1eee8; max-inline-size: 54ch; text-wrap: pretty; }
+  .page-cover :global(.home-tour) {
+    width: 100%;
+  }
+  @media (max-width: 24rem) {
+    .page-cover .button { padding-inline: .4375rem; font-size: var(--text-s); }
+    .page-cover h1 { font-size: clamp(2rem, 11vw, 2.75rem); }
+  }
+  @media (min-width: 50rem) {
+    .page-cover {
+      grid-template-columns: minmax(0, .86fr) minmax(0, 1fr);
+      column-gap: var(--inset);
+    }
+    .page-cover h1 { font-size: min(5vw, 4rem); }
+    .page-cover :global(.home-tour) {
+      grid-area: 1 / 2 / span 5;
+      align-self: center;
+      margin-top: var(--inset);
+    }
   }
   .workbench {
     display: grid;
@@ -285,7 +327,6 @@ const credits = [...slides.map((s) => s.photo), ...featured.map(labCover), ...sh
   }
   @media (min-width: 64rem) {
     .front { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .front > :global(.page-cover) { grid-column: 1 / -1; }
   }
   .ctas {
     display: flex;

@@ -1,0 +1,93 @@
+---
+import { t } from '@hwdojo/shared';
+---
+
+<figure class="home-tour" data-home-tour>
+  <video
+    muted
+    playsinline
+    controls
+    preload="none"
+    width="1280"
+    height="720"
+    poster="/videos/hwdojo-tour.jpg"
+    aria-label={t('landing.tour.label')}
+    aria-describedby="tour-description"
+  >
+    <source src="/videos/hwdojo-tour.webm" type="video/webm" />
+    <source src="/videos/hwdojo-tour.mp4" type="video/mp4" />
+  </video>
+  <div class="controls" hidden>
+    <button type="button" data-play aria-label={t('landing.tour.play')} data-pause={t('landing.tour.pause')}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="off" d="M6 3v18l15-9Z" />
+        <path class="on" d="M5 4h5v16H5zm9 0h5v16h-5z" />
+      </svg>
+    </button>
+    <button type="button" data-replay aria-label={t('landing.tour.replay')}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 1 5m-1-12v7h7" /></svg>
+    </button>
+    <input type="range" min="0" max="32" step="0.25" value="0" aria-label={t('landing.tour.seek')} />
+    <span aria-hidden="true">0:00 / 0:32</span>
+    <button type="button" data-sound aria-label={t('landing.tour.unmute')} data-mute={t('landing.tour.mute')}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 9h4l5-5v16l-5-5H3z" />
+        <path class="off" d="m16 10 5 5m0-5-5 5" />
+        <path class="on" d="M16 9a5 5 0 0 1 0 6m2.5-9a9 9 0 0 1 0 12" />
+      </svg>
+    </button>
+    <button type="button" data-screen aria-label={t('landing.tour.enlarge')} data-exit={t('landing.tour.shrink')}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="off" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" />
+        <path class="on" d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5" />
+      </svg>
+    </button>
+  </div>
+  <figcaption id="tour-description" class="visually-hidden">{t('landing.tour.description')}</figcaption>
+</figure>
+
+<script>
+  import '../scripts/home-tour.ts';
+</script>
+
+<style>
+  .home-tour {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+    background: #000;
+    border: 1px solid var(--line);
+  }
+  video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; }
+  :fullscreen { grid-template-rows: minmax(0, 1fr) auto; }
+  :fullscreen video { height: 100%; }
+  .controls {
+    display: flex;
+    align-items: center;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  button {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    background: transparent;
+    color: var(--fg);
+    border: none;
+    cursor: pointer;
+  }
+  button:hover, button:focus-visible { color: var(--colour); }
+  button:focus-visible { outline-offset: -3px; }
+  svg { width: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; }
+  [data-play] svg { fill: currentColor; stroke: none; }
+  button:not(.active) .on, button.active .off { display: none; }
+  span { font: 500 var(--text-xs) var(--font-mono); white-space: nowrap; }
+  input { flex: 1; min-width: 0; margin: 0 .75rem 0 .25rem; accent-color: var(--colour); cursor: pointer; }
+  @media (max-width: 27rem) {
+    button { width: 2.5rem; }
+    span { display: none; }
+  }
+</style>
