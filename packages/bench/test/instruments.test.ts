@@ -5,6 +5,7 @@ import { I2cBus } from '../src/i2c.ts';
 import type { BenchEvent } from '../src/protocol.ts';
 import { BENCH_METERS, BOARDS } from '../src/registry.ts';
 import { ToolRack, type ToolTarget } from '../src/tools.ts';
+import { receive } from '../src/uart.ts';
 import { BenchState, newlyMet } from '../src/view.ts';
 
 function desk(board: string, target: Partial<ToolTarget> = {}) {
@@ -197,6 +198,47 @@ describe('digital instruments', () => {
       rack.retarget({ ...target, millis: () => 0, cycles: () => 0 });
       send('login: ');
       expect(capture().measurements?.decoded).toBe('login: ');
+    });
+  });
+
+  describe('text typed into the UART adapter', () => {
+    /** The Camera's console, recording each byte that arrives on its RX pin. */
+    function typist(leads: Record<string, string>) {
+      const got: number[] = [];
+      const { rack, wire } = desk('hwdojo-cam', { frequency: 16e6, uartBaud: () => 115_200, writeRx: (bytes) => got.push(...bytes) });
+      wire('uart-adapter', leads);
+      rack.set('uart-adapter', 'baud', 115_200);
+      const type = (text: string) => {
+        got.length = 0;
+        rack.input('uart-adapter', text);
+        return [...got];
+      };
+      return { rack, type };
+    }
+    const LEADS = { GND: 'P3', RX: 'P2', TX: 'P1' };
+
+    it('sends ASCII and Enter as one byte each', () => {
+      expect(typist(LEADS).type('root\r')).toEqual([0x72, 0x6f, 0x6f, 0x74, 0x0d]);
+    });
+
+    it('sends other characters as all their UTF-8 bytes, in order', () => {
+      const { type } = typist(LEADS);
+      expect(type('é')).toEqual([0xc3, 0xa9]);
+      expect(type('€')).toEqual([0xe2, 0x82, 0xac]);
+      expect(type('🔧')).toEqual([0xf0, 0x9f, 0x94, 0xa7]);
+      expect(type('aé€🔧\r')).toEqual([0x61, 0xc3, 0xa9, 0xe2, 0x82, 0xac, 0xf0, 0x9f, 0x94, 0xa7, 0x0d]);
+    });
+
+    it('still garbles or drops bytes at the wrong baud rate', () => {
+      const { rack, type } = typist(LEADS);
+      rack.set('uart-adapter', 'baud', 9600);
+      const sent = [0xc3, 0xa9, 0xe2, 0x82, 0xac];
+      expect(type('é€')).toEqual(sent.map((b) => receive(b, 9600, 115_200, 16e6)).filter((b) => b !== null));
+      expect(type('é€')).not.toEqual(sent);
+    });
+
+    it('sends nothing without the ground lead', () => {
+      expect(typist({ RX: 'P2', TX: 'P1' }).type('root é€🔧\r')).toEqual([]);
     });
   });
 

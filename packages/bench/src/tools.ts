@@ -305,8 +305,9 @@ export class ToolRack {
     // A 1.8 V adapter's highs don't reach a 3.3 V input's threshold: the Board hears nothing.
     if (this.adapterVolts < 0.65 * this.boardVolts) return;
     const deviceBaud = this.engine.uartBaud?.() || 9600;
-    const bytes = [...text]
-      .map((c) => receive(c.charCodeAt(0) & 0xff, this.adapterBaud, deviceBaud, this.engine.frequency))
+    // As a UTF-8 terminal does: a character outside ASCII goes out as two to four bytes.
+    const bytes = [...new TextEncoder().encode(text)]
+      .map((b) => receive(b, this.adapterBaud, deviceBaud, this.engine.frequency))
       .filter((b): b is number => b !== null);
     this.engine.writeRx?.(bytes);
   }
