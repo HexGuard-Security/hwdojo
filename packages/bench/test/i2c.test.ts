@@ -31,7 +31,7 @@ function adapter({ wired = true } = {}) {
     return events.slice(from).flatMap((e) => e.type === 'serial' ? [e.text] : []).join('');
   };
   const writes = () => events.filter((e) => e.type === 'write');
-  return { run, writes, traffic, data, contents };
+  return { bus, tool, run, writes, traffic, data, contents };
 }
 
 describe('I2C adapter commands', () => {
@@ -104,5 +104,65 @@ describe('I2C adapter commands', () => {
     const { run } = adapter();
     expect(run('help')).toContain('i2cset -y 1 <address> <register> <value>');
     expect(run('i2ctransfer -y 1')).toContain('i2ctransfer: command not found (try help)');
+  });
+});
+
+describe('I2C adapter sniff', () => {
+  const LEGEND = 'S start, Sr repeated start, P stop; addresses are 7-bit; ACK/NACK after each byte';
+  const partial = (total: number) => `Showing the latest 8 of ${total} transactions since the adapter was wired`;
+  const line = (register: number) => `S 0x50 W ACK 0x${register.toString(16).padStart(2, '0')} ACK P`;
+  /** The transaction lines for registers first to last. */
+  const lines = (first: number, last: number) => Array.from({ length: last - first + 1 }, (_, i) => line(first + i));
+  const printed = (...rows: string[]) => `$ sniff\n${rows.join('\n')}\n`;
+
+  function sniffer() {
+    const { bus, tool, run } = adapter();
+    /** The board's processor addresses registers first to last, one finished transaction each. */
+    const talk = (first: number, last: number) => {
+      for (let register = first; register <= last; register++) {
+        bus.start(false);
+        bus.connect(0x50, false);
+        bus.write(register);
+        bus.stop();
+      }
+    };
+    return { bus, talk, rewire: () => tool.wiringChanged(), sniff: () => run('sniff') };
+  }
+
+  it.each([1, 7, 8])('shows all of %i transactions without a count', (total) => {
+    const { talk, sniff } = sniffer();
+    talk(1, total);
+    expect(sniff()).toBe(printed(LEGEND, ...lines(1, total)));
+  });
+
+  it.each([9, 23, 64])('says it shows the latest 8 of %i transactions', (total) => {
+    const { talk, sniff } = sniffer();
+    talk(1, total);
+    expect(sniff()).toBe(printed(LEGEND, partial(total), ...lines(total - 7, total)));
+  });
+
+  it.each([65, 200])('counts all %i transactions after the bus log has overflowed', (total) => {
+    const { bus, talk, sniff } = sniffer();
+    talk(1, total);
+    expect(bus.log).toHaveLength(64);
+    expect(sniff()).toBe(printed(LEGEND, partial(total), ...lines(total - 7, total)));
+  });
+
+  it('starts the count again after rewiring', () => {
+    const { talk, rewire, sniff } = sniffer();
+    talk(1, 70);
+    expect(sniff()).toContain(partial(70));
+    rewire();
+    expect(sniff()).toContain('No traffic yet');
+    talk(71, 78);
+    expect(sniff()).toBe(printed(LEGEND, ...lines(71, 78)));
+    talk(79, 80);
+    expect(sniff()).toBe(printed(LEGEND, partial(10), ...lines(73, 80)));
+    talk(81, 150);
+    expect(sniff()).toBe(printed(LEGEND, partial(80), ...lines(143, 150)));
+  });
+
+  it('says in help that sniff shows the latest traffic', () => {
+    expect(adapter().run('help')).toMatch(/^ {2}sniff +show the latest bus traffic since the adapter was wired$/m);
   });
 });
