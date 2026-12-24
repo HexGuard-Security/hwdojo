@@ -341,8 +341,8 @@ export function setUpDebug(opts: {
     if (!chosen) return;
     showOpenProblem('');
     const name = benchFileName(chosen.name);
-    if (chosen.size > 2 * 1024 * 1024) {
-      const text = t('tools.openTooBig', { name });
+    if (chosen.size === 0 || chosen.size > 2 * 1024 * 1024) {
+      const text = t(chosen.size === 0 ? 'tools.openEmpty' : 'tools.openTooBig', { name });
       showOpenProblem(text);
       announce(text);
       return;
