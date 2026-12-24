@@ -11,11 +11,37 @@ test('the landing page is served by the server', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Sign In' })).toHaveAttribute('href', '/sign-in?next=%2Fmy-dojo');
 });
 
+test('the first Lab tour plays muted and respects a manual pause', async ({ page }) => {
+  await page.goto('/');
+  const tour = page.locator('[data-home-tour]');
+  const video = tour.locator('video');
+  await expect(video).toHaveJSProperty('muted', true);
+  await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(0);
+  await tour.getByRole('button', { name: 'Turn sound on' }).click();
+  await expect(video).toHaveJSProperty('muted', false);
+  await tour.getByRole('button', { name: 'Pause the tour' }).click();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(video).not.toBeInViewport();
+  await video.scrollIntoViewIfNeeded();
+  await expect(video).toHaveJSProperty('paused', true);
+});
+
+test('with reduced motion, the tour waits for Play and does not loop', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const video = page.locator('[data-home-tour] video');
+  await expect(video).toHaveJSProperty('paused', true);
+  await expect(video).toHaveJSProperty('loop', false);
+  await page.getByRole('button', { name: 'Play the tour' }).click();
+  await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(0);
+});
+
 test.describe('the scope capture hero', () => {
   test.use({ javaScriptEnabled: false });
 
   test('renders without JavaScript, with a text alternative, decode and readouts', async ({ page }) => {
     await page.goto('/');
+    await expect(page.locator('[data-home-tour] video')).toHaveJSProperty('controls', true);
     const capture = page.getByRole('img', { name: /serial capture of the bytes 0x68 and 0x77/ });
     await expect(capture).toBeVisible();
     await expect(page.locator('.decode')).toContainText("0x68 'h'");
