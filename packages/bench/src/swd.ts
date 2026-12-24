@@ -23,10 +23,31 @@ const HELP = [
   '  mdw <address> [count]             read 32-bit words',
   '  mww <address> <value> [count]     write a 32-bit word (count times)',
   '  dump_image <file> <address> <size> save memory to a file (see Downloads)',
-  '  flash write_image [erase] <file> <address>',
+  '  flash write_image [erase] <file> <address> [bin]',
   '                                    program a file into flash (halted only)',
-  '  reset [run|halt]                  reset the target',
+  '  reset [run|halt|init]             reset the target (halt and init stop it)',
 ].join('\n');
+
+/** How each command is typed, and the most arguments it takes. `flash` checks its own. */
+const SYNTAX: Record<string, { usage: string; max: number }> = {
+  init: { usage: 'usage: init', max: 0 },
+  connect: { usage: 'usage: connect', max: 0 },
+  halt: { usage: 'usage: halt', max: 0 },
+  resume: { usage: 'usage: resume', max: 0 },
+  reg: { usage: 'usage: reg [name]', max: 1 },
+  mdw: { usage: 'usage: mdw <address> [count]', max: 2 },
+  mww: { usage: 'usage: mww <address> <value> [count]', max: 3 },
+  dump_image: { usage: 'usage: dump_image <file> <address> <size>', max: 3 },
+  reset: { usage: 'usage: reset [run|halt|init]', max: 1 },
+};
+/** What `reset` accepts. This target has no init script, so init only stops it, like halt. */
+const RESET_MODES = ['run', 'halt', 'init'];
+
+/** The first argument the probe doesn't support: one too many, or an unknown way to reset. */
+function unsupported(cmd: string, args: string[]): string | undefined {
+  const { max } = SYNTAX[cmd]!;
+  return args.find((a, i) => i >= max || (cmd === 'reset' && !RESET_MODES.includes(a)));
+}
 
 /**
  * The SWD probe, modelled at the transaction level (no bit-banged wire protocol):
@@ -90,9 +111,11 @@ export class SwdProbe {
     if (!cmd) return;
     this.say(`> ${line.trim()}`);
     const t = this.target();
+    if (cmd === 'help') return this.say(HELP);
+    const usage = Object.hasOwn(SYNTAX, cmd) ? SYNTAX[cmd]!.usage : '';
+    const extra = usage && unsupported(cmd, args);
+    if (extra) return this.say(`Error: ${extra} is not supported here\n${usage}`);
     switch (cmd) {
-      case 'help':
-        return this.say(HELP);
       case 'init':
       case 'connect':
         if (!t || !this.wiredOk()) {
@@ -125,7 +148,7 @@ export class SwdProbe {
       case 'mdw': {
         const address = parseNumber(args[0]);
         const count = args[1] === undefined ? 1 : parseNumber(args[1]);
-        if (address === null || count === null || count < 1) return this.say('usage: mdw <address> [count]');
+        if (address === null || count === null || count < 1) return this.say(usage);
         if (count > MAX_MDW) return this.say(`Error: at most ${MAX_MDW} words at a time (use dump_image for more)`);
         if (address % 4) return this.say('Error: address must be 4-byte aligned');
         const rows: string[] = [];
@@ -147,7 +170,7 @@ export class SwdProbe {
         const [file, a, s] = args;
         const address = parseNumber(a);
         const size = parseNumber(s);
-        if (!file || address === null || size === null || size < 1) return this.say('usage: dump_image <file> <address> <size>');
+        if (!file || address === null || size === null || size < 1) return this.say(usage);
         if (!/^[\w.-]{1,64}$/.test(file)) return this.say('Error: file names use letters, digits, dots, dashes and underscores');
         if (size > MAX_DUMP) return this.say(`Error: at most ${MAX_DUMP} bytes per dump`);
         const data = t.read(address, size);
@@ -159,7 +182,7 @@ export class SwdProbe {
         const address = parseNumber(args[0]);
         const value = parseNumber(args[1]);
         const count = args[2] === undefined ? 1 : parseNumber(args[2]);
-        if (address === null || value === null || count === null || count < 1) return this.say('usage: mww <address> <value> [count]');
+        if (address === null || value === null || count === null || count < 1) return this.say(usage);
         if (count > MAX_MWW) return this.say(`Error: at most ${MAX_MWW} words at a time`);
         if (address % 4) return this.say('Error: address must be 4-byte aligned');
         for (let i = 0; i < count; i++) {
@@ -180,7 +203,7 @@ export class SwdProbe {
       case 'flash':
         return this.flash(t, args);
       case 'reset': {
-        const halt = args[0] === 'halt';
+        const halt = args[0] === 'halt' || args[0] === 'init';
         this.resetTarget(halt);
         this.say(halt ? 'target halted due to debug-request, current mode: Thread' : 'Info : rp2040.core0: target state: running');
         return this.state();
@@ -190,13 +213,15 @@ export class SwdProbe {
     }
   }
 
-  /** `flash write_image [erase] <file> <address>`: OpenOCD's flash programming, for the one flash bank. */
+  /** `flash write_image [erase] <file> <address> [bin]`: OpenOCD's flash programming, for the one flash bank. Every file is binary, so the type changes nothing. */
   private flash(t: DebugPort, args: string[]): void {
-    const usage = 'usage: flash write_image [erase] <file> <address>';
+    const usage = 'usage: flash write_image [erase] <file> <address> [bin]';
     if (args[0] !== 'write_image') return this.say(`Error: only flash write_image is supported here\n${usage}`);
     const rest = args.slice(1);
     const erase = rest[0] === 'erase';
     if (erase) rest.shift();
+    const extra = rest.find((arg, i) => i > 2 || (i === 2 && arg !== 'bin'));
+    if (extra) return this.say(`Error: ${extra} is not supported here\n${usage}`);
     const [name, a] = rest;
     if (!name) return this.say(usage);
     const data = this.file(name);
