@@ -40,6 +40,12 @@ export function parseHexBytes(text: string): Uint8Array | null {
   return Uint8Array.from(digits.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
 }
 
+/** "0x1000", "1000" or " 1F00 " → the address, always read as hex; null for anything else. */
+export function parseAddress(text: string): number | null {
+  const digits = /^(?:0x)?([0-9a-f]+)$/i.exec(text.trim())?.[1];
+  return digits ? Number.parseInt(digits, 16) : null;
+}
+
 /** The name a patched copy of a file gets: config.bin → config-patched.bin (patching that again keeps the name). */
 export function patchedName(name: string): string {
   const dot = name.lastIndexOf('.');
@@ -202,6 +208,21 @@ export function setUpDebug(opts: {
     announce(text);
   };
 
+  /** Where a typed address falls in this dump; null, after saying why, when it is not hex or is outside. */
+  const offsetIn = (dump: Dump, typed: string): number | null => {
+    const target = parseAddress(typed);
+    if (target === null) {
+      say(t('tools.dumpBadAddress'));
+      return null;
+    }
+    const rel = target - dump.address;
+    if (rel >= 0 && rel < dump.data.length) return rel;
+    // As typed, but always with 0x, so it reads as hex like the range beside it.
+    const address = typed.trim().replace(/^(0x)?/i, '0x');
+    say(t('tools.dumpOutside', { address, start: hex(dump.address), end: hex(dump.address + dump.data.length - 1) }));
+    return null;
+  };
+
   const showOpenProblem = (text: string) => {
     if (!openProblem) return;
     openProblem.textContent = text;
@@ -290,15 +311,8 @@ export function setUpDebug(opts: {
   $<HTMLFormElement>('[data-dump-goto]')?.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!current) return;
-    const raw = ($<HTMLInputElement>('#dump-goto')?.value ?? '').trim();
-    const target = /^0x[0-9a-f]+$/i.test(raw) ? Number.parseInt(raw, 16) : Number.NaN;
-    const rel = target - current.address;
-    if (!(rel >= 0 && rel < current.data.length)) {
-      const text = t('tools.dumpOutside', { address: raw || '?', start: hex(current.address), end: hex(current.address + current.data.length - 1) });
-      if (viewStatus) viewStatus.textContent = text;
-      announce(text);
-      return;
-    }
+    const rel = offsetIn(current, $<HTMLInputElement>('#dump-goto')?.value ?? '');
+    if (rel === null) return;
     offset = rel;
     mark = { from: rel, to: rel + 1 };
     renderHex();
@@ -354,20 +368,17 @@ export function setUpDebug(opts: {
   $<HTMLFormElement>('[data-dump-patch]')?.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!current) return;
-    const rawAddress = ($<HTMLInputElement>('#patch-address')?.value ?? '').trim();
     const bytes = parseHexBytes($<HTMLInputElement>('#patch-bytes')?.value ?? '');
-    const end = hex(current.address + current.data.length - 1);
     if (!bytes) return say(t('tools.patchBadBytes'));
-    const target = /^0x[0-9a-f]+$/i.test(rawAddress) ? Number.parseInt(rawAddress, 16) : Number.NaN;
-    const rel = target - current.address;
-    if (!(rel >= 0 && rel < current.data.length)) return say(t('tools.dumpOutside', { address: rawAddress || '?', start: hex(current.address), end }));
-    if (rel + bytes.length > current.data.length) return say(t('tools.patchOutside', { start: hex(current.address), end }));
+    const rel = offsetIn(current, $<HTMLInputElement>('#patch-address')?.value ?? '');
+    if (rel === null) return;
+    if (rel + bytes.length > current.data.length) return say(t('tools.patchOutside', { start: hex(current.address), end: hex(current.address + current.data.length - 1) }));
     const data = current.data.slice();
     data.set(bytes, rel);
     const name = patchedName(current.name);
     pendingMark = { name, from: rel, to: rel + bytes.length };
     send({ type: 'add-file', name, source: 'patched', address: current.address, data });
-    say(t('tools.patched', { name, address: hex(target) }));
+    say(t('tools.patched', { name, address: hex(current.address + rel) }));
   });
 
   const addDump = (e: Extract<BenchEvent, { type: 'artifact' }>) => {
