@@ -153,4 +153,10 @@ const secondary = moreSections.find((s) => s.id === current);
       display: none;
     }
   }
+  @media (forced-colors: active) {
+    .sections a[aria-current], #more-sections a[aria-current] {
+      text-decoration: underline;
+      text-underline-offset: .2em;
+    }
+  }
 </style>

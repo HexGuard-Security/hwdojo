@@ -188,6 +188,9 @@ const search = siteSearch('pricing');
   .switch label:has(input:focus-visible) {
     outline: 3px solid var(--accent);
   }
+  @media (forced-colors: active) {
+    .switch input:checked + span { text-decoration: underline; text-underline-offset: .2em; }
+  }
   .prices {
     display: grid;
     gap: 1.25rem;
