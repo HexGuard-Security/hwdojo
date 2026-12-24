@@ -635,6 +635,8 @@ export const en = {
   'tools.decoder.wiegand': 'Wiegand (D0 on CH0, D1 on CH1)',
   'tools.decoderUsed': 'Decoder',
   'tools.decodedBus': 'Decoded',
+  'tools.shortened': 'Shortened',
+  'tools.shortenedBytes': 'Transaction {n}: first {shown} of {total} bytes shown',
   'tools.nothingDecoded': 'Nothing decoded: check the leads are on the right pads for this decoder, and capture just after the bus is busy.',
   'tools.channels': 'Captured channels',
   'tools.waveform': 'Captured waveform',

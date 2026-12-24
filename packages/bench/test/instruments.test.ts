@@ -285,6 +285,94 @@ describe('digital instruments', () => {
     expect(sample()).toMatchObject({ level: 0, rises: 32 });
   });
 
+  describe('SPI captures of long transactions', () => {
+    const LEADS = { GND: 'J2', CH0: 'U3-1', CH1: 'U3-6', CH2: 'U3-5', CH3: 'U3-2' };
+    const ID = [0x9f, 0, 0, 0];
+    const REPLY = [0, 0xef, 0x40, 0x15];
+    const CHIP_ID = 'CS↓ 0x9f/0x00 0x00/0xef 0x00/0x40 0x00/0x15 CS↑';
+    /** A read command and address, then zeros, as the wires carry the first 16 bytes. */
+    const CUT = `CS↓ 0x03/0x00${' 0x00/0x00'.repeat(15)} CS↑`;
+    /** The Router's flash chip on a clip, answering the ID command and reading as zeros. */
+    function flash(size: number) {
+      let sent: number[] = [];
+      const chip = {
+        size,
+        select() { sent = []; },
+        transfer(out: number) {
+          sent.push(out);
+          return sent[0] === ID[0] ? REPLY[sent.length - 1]! : 0;
+        },
+      };
+      const { rack, wire, capture } = desk('hwdojo-router', { spiFlash: () => chip });
+      wire('spi-programmer', { GND: 'U3-4', VCC: 'U3-8', CLK: 'U3-6', CS: 'U3-1', MOSI: 'U3-5', MISO: 'U3-2', RST: 'TP1' });
+      wire('logic-analyzer', LEADS);
+      rack.set('logic-analyzer', 'decoder', 2);
+      const detect = () => rack.input('spi-programmer', 'flashrom -p ch341a_spi');
+      const read = () => rack.input('spi-programmer', 'flashrom -p ch341a_spi -r dump.bin');
+      return { rack, wire, capture, detect, read };
+    }
+
+    it('says nothing about short transactions', () => {
+      const { capture, detect } = flash(100);
+      expect(capture()).not.toHaveProperty('shortened');
+      detect();
+      detect();
+      const event = capture();
+      expect(event.decoded).toBe(`${CHIP_ID} ${CHIP_ID}`);
+      expect(event).not.toHaveProperty('shortened');
+    });
+
+    it('treats exactly 16 bytes as whole, and 17 as shortened', () => {
+      // The read command and its address are 4 bytes; the chip's contents are the rest.
+      const whole = flash(12);
+      whole.read();
+      const cut = flash(13);
+      cut.read();
+      expect(whole.capture()).not.toHaveProperty('shortened');
+      expect(cut.capture().shortened).toEqual([{ transaction: 2, shown: 16, total: 17 }]);
+      expect(cut.capture().decoded).toBe(whole.capture().decoded);
+    });
+
+    it('gives the real total of either or both transactions, leaving the trace as it was', () => {
+      const { rack, capture, detect, read } = flash(1000);
+      read();
+      const event = capture();
+      expect(event.shortened).toEqual([{ transaction: 2, shown: 16, total: 1004 }]);
+      expect(event.decoded).toBe(`${CHIP_ID} ${CUT}`);
+      expect(event.annotations).toHaveLength(6 + 18);
+      expect(event.channels![1]!.edges).toHaveLength((4 + 16) * 8 * 2);
+      detect();
+      expect(capture().shortened).toEqual([{ transaction: 1, shown: 16, total: 1004 }]);
+      // flashrom always reads the ID first, so two long transfers in a row need the recorder itself.
+      const chip = rack['recorded']({ size: 0, select() {}, transfer: () => 0 })!;
+      for (const total of [20, 30]) {
+        chip.select(true);
+        for (let i = 0; i < total; i++) chip.transfer(0);
+        chip.select(false);
+      }
+      expect(capture().shortened).toEqual([{ transaction: 1, shown: 16, total: 20 }, { transaction: 2, shown: 16, total: 30 }]);
+    });
+
+    it('reveals nothing without the SPI decoder, ground, CS on CH0 and CLK on CH1', () => {
+      const { rack, wire, capture, read } = flash(1000);
+      read();
+      for (const wrong of [{ GND: null }, { GND: 'U3-8' }, { CH0: null }, { CH1: null }, { CH0: 'U3-6', CH1: 'U3-1' }, { CH0: 'U3-5' }, { CH1: 'U3-2' }]) {
+        wire('logic-analyzer', wrong);
+        expect(capture(), JSON.stringify(wrong)).not.toHaveProperty('shortened');
+        wire('logic-analyzer', LEADS);
+        expect(capture().shortened).toHaveLength(1);
+      }
+      for (const decoder of [0, 1, 3]) {
+        rack.set('logic-analyzer', 'decoder', decoder);
+        expect(capture()).not.toHaveProperty('shortened');
+      }
+      // The data lines aren't needed to count bytes.
+      rack.set('logic-analyzer', 'decoder', 2);
+      wire('logic-analyzer', { CH2: null, CH3: null });
+      expect(capture().shortened).toHaveLength(1);
+    });
+  });
+
   it('samples only the most recent Wiegand frame', () => {
     const { rack, wire, sample } = desk('hwdojo-door');
     wire('logic-probe', { GND: 'X1-3', IN: 'X1-4' });
