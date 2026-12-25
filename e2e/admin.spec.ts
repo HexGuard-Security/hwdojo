@@ -118,6 +118,48 @@ test('an Admin reads the metrics tables, switches range, downloads a CSV, and se
   await adminContext.close();
 });
 
+test('after one confirmed moderation action, Escape in the next dialog sends nothing, and confirming still works', async ({ page }) => {
+  const email = await signIn(page, '/');
+  makeAdmin(email);
+  await signIn(page, '/admin', email);
+  // Every Community request is answered here: empty lists, and each action is recorded and accepted.
+  const actions: { path: string; reason: string }[] = [];
+  await page.route('**/api/admin/community/**', (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST') return route.fulfill({ json: { items: [], actions: [], villages: [], invites: [] } });
+    const { reason } = request.postDataJSON() as { reason: string };
+    actions.push({ path: new URL(request.url()).pathname.replace('/api/admin/community', ''), reason });
+    return route.fulfill({ json: {} });
+  });
+  await page.goto('/admin/community');
+  await page.getByLabel('Thread address or number').fill('7');
+  const open = async (name: string) => {
+    await page.getByRole('button', { name, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name, exact: true });
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
+  const locked = { path: '/threads/7/lock', reason: 'Synthetic lock' };
+  const unlocked = { path: '/threads/7/unlock', reason: 'Synthetic unlock' };
+
+  const lock = await open('Lock Thread');
+  await lock.getByLabel('Reason').fill(locked.reason);
+  await lock.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.locator('[data-community-status]')).toHaveText('Done.');
+  expect(actions).toEqual([locked]);
+
+  const cancelled = await open('Unlock Thread');
+  await page.keyboard.press('Escape');
+  await expect(cancelled).toBeHidden();
+
+  // Opening the dialog again gives a wrongly sent request time to be counted.
+  const unlock = await open('Unlock Thread');
+  expect(actions).toEqual([locked]);
+  await unlock.getByLabel('Reason').fill(unlocked.reason);
+  await unlock.getByRole('button', { name: 'Confirm' }).click();
+  await expect.poll(() => actions).toEqual([locked, unlocked]);
+});
+
 test('an Admin sees Account counts and browses every real Account, filtered and opened from the table', async ({ browser }) => {
   // A real (non-test-domain) Learner with a Grant, straight in the e2e database.
   const email = `table-${Date.now()}@example.com`;

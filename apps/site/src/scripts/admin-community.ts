@@ -68,6 +68,7 @@ function ask(title: string, extra: Extra = null): Promise<Answer | null> {
   $<HTMLElement>('[data-category-field]').hidden = extra !== 'category';
   $<HTMLElement>('[data-badge-field]').hidden = extra !== 'badge';
   form.reset();
+  dialog.returnValue = '';
   dialog.showModal();
   return new Promise((resolve) => {
     dialog.addEventListener(
