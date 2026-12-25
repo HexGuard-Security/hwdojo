@@ -24,6 +24,12 @@ describe('t', () => {
     expect(t('retired.lab')).toBe('This Lab is retired. It stays here for reference, but it is no longer listed.');
   });
 
+  it('says who can read the Steps on a small screen: a Paid Lab also needs a Pass', () => {
+    const start = 'Running this Lab needs a computer or a tablet in landscape.';
+    expect(t('lab.largerScreen', { access: 'free' })).toBe(`${start} Signed-in Learners can still read the Steps on this screen.`);
+    expect(t('lab.largerScreen', { access: 'paid' })).toBe(`${start} Signed-in Learners with a Pass can still read the Steps on this screen.`);
+  });
+
   it('pluralises counts', () => {
     expect(t('paths.counts', { modules: 1, items: 3 })).toBe('1 Module · 3 Items');
   });
