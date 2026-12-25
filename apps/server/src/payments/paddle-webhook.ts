@@ -4,11 +4,12 @@ import { z } from 'zod';
 import type { PaymentEvent } from './provider.ts';
 
 /*
- * Reads signed Paddle Billing webhooks (ADR 0004). Only paddle.ts uses this, and it is not connected.
+ * Reads signed Paddle Billing webhooks (ADR 0004). Only paddle.ts uses this: with the sandbox, never
+ * in production.
  *
  * NOT CHECKED AGAINST PADDLE. The header format and field names come from general knowledge of Paddle
  * Billing, not from its current documentation or a real webhook. Check them against the Paddle sandbox
- * before connecting this to anything.
+ * before production uses this.
  *
  * A Paddle adjustment carries no Purchase ID, only the transaction it adjusts. The Purchase learns that
  * transaction when its payment completes, so the service can't match a Refund that arrives first. It

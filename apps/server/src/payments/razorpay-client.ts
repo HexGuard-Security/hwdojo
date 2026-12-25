@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { CheckoutRequest, RefundRequest } from './provider.ts';
 
 /*
- * Starts Razorpay checkouts and asks for full Refunds (ADR 0004). Only razorpay.ts uses this, and it is not connected.
+ * Starts Razorpay checkouts and asks for full Refunds (ADR 0004). Only razorpay.ts uses this: in test
+ * mode, never in production.
  *
  * NOT CHECKED AGAINST RAZORPAY. Everything below comes from general knowledge of Razorpay, not from its
  * current documentation or a real response.
@@ -11,7 +12,7 @@ import type { CheckoutRequest, RefundRequest } from './provider.ts';
  * payment.captured webhook unchanged. razorpay-webhook.ts reads `notes.purchaseId` there. Without it, a buyer
  * could pay and the payment could not be matched to its Purchase, so no Pass would start.
  *
- * Confirm each of these in test mode too, before connecting this:
+ * Confirm each of these in test mode too, before production uses this:
  *
  * - Endpoints: RAZORPAY_API for both modes, with POST /payment_links and POST /payments/{id}/refund.
  * - Sign-in: HTTP basic authentication, with the key ID as the username and the key secret as the password.
