@@ -23,6 +23,8 @@ const strings = {
   unavailable: t('pricing.unavailable'),
   failed: t('pricing.failed'),
 };
+// The Labs a ?lab= in the address may name: the script keeps no other value.
+const labs = live.map(({ slug }) => ({ slug }));
 const search = siteSearch('pricing');
 ---
 
@@ -137,6 +139,7 @@ const search = siteSearch('pricing');
     </div>
   </section>
   <script type="application/json" id="pricing-messages" set:html={JSON.stringify(strings)} />
+  <script type="application/json" id="pricing-labs" set:html={JSON.stringify(labs)} />
 </AppLayout>
 
 <script>

@@ -1,3 +1,4 @@
+import { knownLab, pricingUrl, rememberLab } from './lab-return.ts';
 import { currentUser, messages } from './session.ts';
 
 type Currency = 'INR' | 'USD';
@@ -7,6 +8,8 @@ const status = document.querySelector<HTMLElement>('[data-pricing-status]');
 // Sent here from a Paid Lab's Bench without a Pass: say why.
 const fromLab = new URLSearchParams(location.search).get('lab');
 if (fromLab) document.querySelector<HTMLElement>('[data-lab-needs-pass]')?.removeAttribute('hidden');
+const labs = JSON.parse(document.getElementById('pricing-labs')?.textContent ?? '[]') as { slug: string }[];
+const lab = knownLab(labs, fromLab);
 const radios = [...document.querySelectorAll<HTMLInputElement>('input[name="currency"]')];
 const checked = () => (radios.find((r) => r.checked)?.value as Currency | undefined) ?? null;
 
@@ -40,7 +43,7 @@ const user = await currentUser();
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-buy]')) {
   button.addEventListener('click', async () => {
     if (!user) {
-      location.assign(`/sign-in?next=${encodeURIComponent('/pricing')}`);
+      location.assign(`/sign-in?next=${encodeURIComponent(pricingUrl(lab))}`);
       return;
     }
     button.disabled = true;
@@ -52,6 +55,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-buy]'))
     }).catch(() => null);
     button.disabled = false;
     if (res?.ok) {
+      rememberLab(lab);
       location.assign(((await res.json()) as { redirectUrl: string }).redirectUrl);
       return;
     }

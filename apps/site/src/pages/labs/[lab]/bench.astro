@@ -61,6 +61,7 @@ const messages = Object.fromEntries(
 messages['bench.newLines.one'] = t('bench.newLines', { port: '{port}', count: 1 }).replace('1', '{count}');
 messages['bench.newLines.other'] = t('bench.newLines', { port: '{port}', count: 2 }).replace('2', '{count}');
 const signIn = `/sign-in?next=${encodeURIComponent(lab.benchUrl)}`;
+const passOptions = `/pricing?lab=${encodeURIComponent(lab.slug)}`;
 const board = BOARDS[lab.board.id]!;
 // The lesson supplies the initial kit. Additional instruments only listen to
 // signals the simulated board exposes, and never add extra console ports.
@@ -139,7 +140,7 @@ const flagMessages = Object.fromEntries(
       <ol>{lab.steps.map((s) => <li data-step={s.slug}>{s.title}</li>)}</ol>
       <a class="back" href={lab.url}>‹ {t('bench.backToLab')}</a>
       <p class="narrow-only pass-offer" data-narrow-pass hidden>
-        {t('pass.needed')} <a href="/pricing">{t('pass.seeOptions')}</a>
+        {t('pass.needed')} <a href={passOptions}>{t('pass.seeOptions')}</a>
       </p>
       <div class="narrow-only"><FlagForm id="flag-narrow" lab={lab.slug} /></div>
     </section>
@@ -204,7 +205,7 @@ const flagMessages = Object.fromEntries(
           <div class="overlay" data-overlay>
             <p data-overlay-text>{t('bench.loading')}</p>
             <a class="button primary" href={signIn} data-overlay-signin hidden>{t('account.signIn')}</a>
-            <a class="button primary" href="/pricing" data-overlay-pass hidden>{t('pass.seeOptions')}</a>
+            <a class="button primary" href={passOptions} data-overlay-pass hidden>{t('pass.seeOptions')}</a>
             <button class="button" type="button" data-overlay-reset hidden>{t('bench.reset')}</button>
           </div>
         </section>
