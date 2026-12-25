@@ -1,8 +1,9 @@
-import { mkdtempSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { buildContent, type ContentSet, filesSource, secretsOf } from '@hwdojo/content';
 import { eq, sql } from 'drizzle-orm';
+import sharp from 'sharp';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { draftLeaks, importContent, postgresSource } from '../src/content/store.ts';
 import { contentItems, contentRevisions, media } from '../src/schema.ts';
@@ -39,6 +40,47 @@ describe("today's content, through Postgres", { timeout: 120_000 }, () => {
       expect(fromDb.warnings).toEqual(files.warnings);
     });
   }
+
+  it.each(['test', 'production'] as const)('builds without the real Path and Lesson files (%s)', async (set) => {
+    const db = database.current.db;
+    const answer = 'synthetic-console-code';
+    const contentDir = tree(
+      validTree({
+        'paths/p/lessons/a/index.md': lessonMd('![Console pins](./pins.png)', { title: 'Lesson A' }),
+        'paths/p/lessons/a/checkpoint.yaml': `questions:\n  - id: code\n    kind: short\n    prompt: What code appears?\n    accepted: [${answer}]\n    explanation: Read the console.\n`,
+        'fixtures/catalogue.yaml': 'CHH:\n  - fx\n',
+        'fixtures/paths/fx/path.md': pathMd({ title: 'Fixture Path', modules: oneModule('one') }),
+        'fixtures/paths/fx/lessons/one/index.md': lessonMd('Fixture words.', { title: 'Fixture Lesson' }),
+      }),
+    );
+    try {
+      const png = await sharp({ create: { width: 80, height: 60, channels: 3, background: '#2a6' } }).png().toBuffer();
+      writeFileSync(join(contentDir, 'paths/p/lessons/a/pins.png'), png);
+      const build = async (source: ReturnType<typeof filesSource>) => {
+        const dir = mkdtempSync(join(contentDir, 'media-'));
+        const result = await buildContent({ contentDir, contentSet: set, media: { dir, urlPrefix: '/media' }, source });
+        const media = readdirSync(dir).sort().map((name) => ({ name, bytes: readFileSync(join(dir, name)) }));
+        return { content: result.content, manifest: result.manifest, media };
+      };
+      const before = await build(filesSource(contentDir, set, { withholdDrafts: true }));
+      // Include Fixtures in the database so production must filter them out.
+      await importContent(db, contentDir, 'test', NOW);
+      rmSync(join(contentDir, 'paths/p'), { recursive: true });
+
+      const after = await build(await postgresSource(db, contentDir, set));
+      expect(after).toEqual(before);
+      expect(after.media.length).toBeGreaterThan(0);
+      expect(after.content.lessons.find((l) => l.slug === 'a')?.html).toContain('/media/');
+      expect(JSON.stringify(after.manifest.checkpoints)).toContain(answer);
+      expect(JSON.stringify(after.content)).not.toContain(answer);
+      expect(after.manifest.urls).toContain('/paths/p');
+      expect(after.manifest.urls.includes('/paths/fx')).toBe(set === 'test');
+      expect(after.manifest.urls.includes('/paths/fx/one')).toBe(set === 'test');
+      expect(JSON.stringify(after.content).includes('Fixture words.')).toBe(set === 'test');
+    } finally {
+      rmSync(contentDir, { recursive: true, force: true });
+    }
+  });
 
   it('keeps Checkpoint answers server-only', async () => {
     const { fromDb } = await bothWays(REPO_CONTENT, 'production');
