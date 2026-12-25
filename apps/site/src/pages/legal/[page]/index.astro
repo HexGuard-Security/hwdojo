@@ -2,6 +2,7 @@
 import { t } from '@hwdojo/shared';
 import { formatDate } from '@hwdojo/shared/format';
 import { content } from '../../../content.ts';
+import { policyVersions } from '../../../lib/legal.ts';
 import DocumentView from '../../../components/DocumentView.astro';
 
 /** The version of a policy in effect, with links to earlier versions. */
@@ -9,7 +10,7 @@ export function getStaticPaths() {
   return content.legal.map((page) => ({ params: { page: page.id }, props: { page } }));
 }
 const { page } = Astro.props;
-const [current, ...earlier] = page.versions;
+const { upcoming, current, earlier } = policyVersions(page.versions);
 ---
 
 <DocumentView
@@ -21,6 +22,13 @@ const [current, ...earlier] = page.versions;
   current={page.url}
   {...current ? { meta: t('legal.effective', { date: formatDate(new Date(current.effective)) }) } : {}}
 >
+  {
+    upcoming.map((v) => (
+      <p slot="notice" class="card note" role="note">
+        {t('legal.upcoming', { date: formatDate(new Date(v.effective)) })} <a href={v.url}>{t('legal.readUpcoming')}</a>
+      </p>
+    ))
+  }
   {
     earlier.length > 0 && (
       <section class="card" aria-labelledby="earlier-h">
