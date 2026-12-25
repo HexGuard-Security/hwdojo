@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { PaymentEvent } from './provider.ts';
 
 /*
- * Reads signed Razorpay webhooks (ADR 0004). Nothing uses this yet.
+ * Reads signed Razorpay webhooks (ADR 0004). Only razorpay.ts uses this, and it is not connected.
  *
  * NOT CHECKED AGAINST RAZORPAY. The header names, event names and fields come from general knowledge of
  * Razorpay, not from its current documentation or a real webhook. Check them in Razorpay test mode before
