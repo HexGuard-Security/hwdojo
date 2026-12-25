@@ -33,6 +33,8 @@ export function paymentRoutes(opts: {
     const result = await opts.payments.handleWebhook(c.req.param('provider'), c.req.raw);
     if (result === 'unknown-provider') return c.json({ code: 'NOT_FOUND' }, 404);
     if (result === 'bad-signature') return c.json({ code: 'BAD_SIGNATURE' }, 400);
+    // Not a 2xx, so the provider delivers it again later.
+    if (result === 'retry') return c.json({ code: 'RETRY_LATER' }, 503);
     return c.json({ ok: true });
   });
 
