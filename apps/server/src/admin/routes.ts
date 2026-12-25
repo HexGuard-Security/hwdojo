@@ -852,10 +852,11 @@ export function adminRoutes(
       return d ? c.json(d) : c.json({ code: 'NOT_FOUND' }, 404);
     });
     app.post('/payments/:id{pur_[A-Za-z0-9]+}/refund', async (c) => {
-      const parsed = z.object({ reason }).safeParse(await c.req.json().catch(() => null));
+      // previousRequest: the earlier request the Admin was shown, when asking again on purpose.
+      const parsed = z.object({ reason, previousRequest: z.number().int().positive().optional() }).safeParse(await c.req.json().catch(() => null));
       if (!parsed.success) return c.json({ code: 'BAD_REQUEST', message: parsed.error.issues[0]?.message }, 400);
-      const result = await refunds.refund(c.req.param('id'), c.get('viewer').id, parsed.data.reason);
-      return result === 'REQUESTED' ? c.json({ ok: true }, 202) : c.json({ code: result }, result === 'NOT_FOUND' ? 404 : 409);
+      const result = await refunds.refund(c.req.param('id'), c.get('viewer').id, parsed.data.reason, parsed.data.previousRequest);
+      return result === 'REQUESTED' ? c.json({ ok: true }, 202) : c.json({ code: result }, result === 'NOT_FOUND' ? 404 : result === 'NOT_CONFIRMED' ? 502 : 409);
     });
     app.post('/payments/:id{pur_[A-Za-z0-9]+}/receipt/resend', async (c) => {
       const error = await refunds.resendReceipt(c.req.param('id'));

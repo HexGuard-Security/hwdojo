@@ -44,14 +44,22 @@ if (viewer) {
   // ---- Refund… and Receipts (#168) ----
   const dialog = $<HTMLDialogElement>('[data-refund-dialog]');
   let refunding: string | null = null;
+  // The earlier request the dialog shows, sent back when the Admin asks again on purpose.
+  let earlier: number | null = null;
   const refundButton = (r: Row) => {
     const b = el('button', { type: 'button', className: 'button', textContent: r.status === 'paid' ? t('admin.refund.open') : t('admin.refund.details') });
     b.setAttribute('aria-label', `${b.textContent}: ${r.email ?? r.id}, ${formatDateTime(new Date(r.at), tz)}`);
     b.addEventListener('click', async () => {
       const res = await fetch(`/api/admin/payments/${r.id}`, { credentials: 'same-origin' }).catch(() => null);
       if (!res?.ok) return;
-      const d = (await res.json()) as { status: string; currency: Currency; amountMinor: number; months: number; paidAt: string | null; windowEnds: string | null; withinWindow: boolean; receipt: { viewUrl: string; canResend: boolean } | null };
+      const d = (await res.json()) as { status: string; currency: Currency; amountMinor: number; months: number; paidAt: string | null; windowEnds: string | null; withinWindow: boolean; lastRequest: { id: number; at: string } | null; receipt: { viewUrl: string; canResend: boolean } | null };
       refunding = d.status === 'paid' ? r.id : null;
+      const last = d.status === 'paid' ? d.lastRequest : null;
+      earlier = last?.id ?? null;
+      $<HTMLElement>('[data-refund-earlier]').hidden = !last;
+      $('[data-refund-earlier-text]').textContent = last ? t('admin.refund.earlier', { at: formatDateTime(new Date(last.at), tz) }) : '';
+      $<HTMLInputElement>('[data-refund-again]').checked = false;
+      $('[data-refund-go]').textContent = t(last ? 'admin.refund.againGo' : 'admin.refund.go');
       $('[data-refund-amount]').textContent = t('admin.refund.amount', { amount: formatMoney(d.amountMinor, d.currency), months: String(d.months) });
       $('[data-refund-window]').textContent = d.paidAt && d.windowEnds ? t(d.withinWindow ? 'admin.refund.within' : 'admin.refund.outside', { paid: formatDateTime(new Date(d.paidAt), tz), ends: formatDateTime(new Date(d.windowEnds), tz) }) : '';
       // INR Receipts: View and Resend once they exist, else "None yet". USD: the provider's invoice, once there is one.
@@ -82,10 +90,17 @@ if (viewer) {
     e.preventDefault();
     const reason = $<HTMLInputElement>('[data-refund-reason]').value.trim();
     if (reason.length < 3) return void ($('[data-refund-error]').textContent = t('admin.reasonRequired'));
+    if (earlier !== null && !$<HTMLInputElement>('[data-refund-again]').checked) return void ($('[data-refund-error]').textContent = t('admin.refund.againRequired'));
     if (!refunding) return;
-    const res = await fetch(`/api/admin/payments/${refunding}/refund`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reason }) }).catch(() => null);
-    const code = res && !res.ok ? (((await res.json().catch(() => ({}))) as { code?: string }).code ?? '') : '';
-    dialog.close();
+    const id = refunding;
+    const go = $<HTMLButtonElement>('[data-refund-go]');
+    go.disabled = true;
+    const res = await fetch(`/api/admin/payments/${id}/refund`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reason, ...(earlier !== null && { previousRequest: earlier }) }) }).catch(() => null);
+    // No answer, or a server error, doesn't say whether the refund was asked for.
+    const code = !res || res.status >= 500 ? 'NOT_CONFIRMED' : res.ok ? '' : (((await res.json().catch(() => ({}))) as { code?: string }).code ?? '');
+    go.disabled = false;
+    // The Admin may have opened another Purchase meanwhile: leave that one open.
+    if (refunding === id) dialog.close();
     $('[data-refund-status]').textContent = res?.ok ? t('admin.refund.requested') : (s[`admin.refund.error.${code}`] ?? t('admin.error.generic'));
     await load();
   });
