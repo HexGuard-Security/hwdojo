@@ -66,6 +66,25 @@ describe('redirects', { timeout: 60_000 }, () => {
     expect(await db.select({ from: redirects.from, kind: redirects.kind }).from(redirects)).toEqual([{ from: '/paths/old-a', kind: 'imported' }]);
   });
 
+  it('builds imported and admin-created redirects from Postgres after redirects.yaml is removed', async () => {
+    const { dir, admin, build } = await setup({
+      'redirects.yaml': '- from: /paths/old-a\n  to: /paths/p/a\n- from: /paths/old-b\n  to: /paths/p/b\n',
+    });
+    try {
+      rmSync(join(dir, 'redirects.yaml'));
+      await admin.add({ from: '/paths/older', to: '/paths/old-a', reason: 'Earlier address' }, 'admin-1');
+
+      const { manifest } = await build();
+      expect(Object.fromEntries(manifest.redirects.map(({ from, to }) => [from, to]))).toEqual({
+        '/paths/old-a': '/paths/p/a',
+        '/paths/old-b': '/paths/p/b',
+        '/paths/older': '/paths/p/a',
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('by hand: collapse chains onto the final address, refuse loops, outside and dead targets, and live sources', async () => {
     const { db, admin } = await setup();
     expect(await admin.add({ from: '/paths/old-one', to: '/paths/p/a', reason: 'Renamed in v1' }, 'admin-1')).toEqual({ from: '/paths/old-one', to: '/paths/p/a' });
