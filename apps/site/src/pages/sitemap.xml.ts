@@ -1,3 +1,4 @@
+import { policyVersions } from '../lib/legal.ts';
 import type { APIRoute } from 'astro';
 import { content, listedArticles, listedTerms } from '../content.ts';
 
@@ -11,7 +12,7 @@ const PAGES = ['/', '/paths', '/labs', '/arsenal', '/arsenal/shuriken-mk1', '/si
 export const GET: APIRoute = () => {
   const entries: { loc: string; lastmod: string | null }[] = [
     ...PAGES.map((p) => ({ loc: p, lastmod: null })),
-    ...content.legal.map((l) => ({ loc: l.url, lastmod: l.versions[0]?.effective ?? null })),
+    ...content.legal.map((l) => ({ loc: l.url, lastmod: policyVersions(l.versions).current?.effective ?? null })),
     ...(content.accessibility ? [{ loc: '/accessibility', lastmod: content.accessibility.updated }] : []),
     ...content.paths.filter((p) => p.status === 'published' && !p.search.hidden).map((p) => ({ loc: p.url, lastmod: p.updatedAt })),
     ...content.lessons.filter((l) => l.status === 'published' && !l.search.hidden).map((l) => ({ loc: l.url, lastmod: l.updatedAt })),

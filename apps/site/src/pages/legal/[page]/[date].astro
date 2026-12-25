@@ -2,15 +2,20 @@
 import { t } from '@hwdojo/shared';
 import { formatDate } from '@hwdojo/shared/format';
 import { content } from '../../../content.ts';
+import { policyVersions } from '../../../lib/legal.ts';
 import DocumentView from '../../../components/DocumentView.astro';
 
 /** Every version of a policy at its effective date, readable for good. Not indexed: the current page is. */
 export function getStaticPaths() {
-  return content.legal.flatMap((page) =>
-    page.versions.map((version, i) => ({ params: { page: page.id, date: version.effective }, props: { page, version, current: i === 0 } })),
-  );
+  return content.legal.flatMap((page) => {
+    const { current, upcoming } = policyVersions(page.versions);
+    return page.versions.map((version) => ({
+      params: { page: page.id, date: version.effective },
+      props: { page, version, current: version === current, upcoming: upcoming.includes(version) },
+    }));
+  });
 }
-const { page, version, current } = Astro.props;
+const { page, version, current, upcoming } = Astro.props;
 const date = formatDate(new Date(version.effective));
 ---
 
@@ -24,7 +29,7 @@ const date = formatDate(new Date(version.effective));
   noindex
 >
   <p slot="notice" class="card note" role="note">
-    {current ? t('legal.versionCurrent') : t('legal.versionOld', { date })}
+    {current ? t('legal.versionCurrent') : t(upcoming ? 'legal.versionUpcoming' : 'legal.versionOld', { date })}
     {!current && <a href={page.url}>{t('legal.readCurrent')}</a>}
   </p>
 </DocumentView>
