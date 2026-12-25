@@ -1,8 +1,13 @@
 import type { Currency } from '@hwdojo/content';
 
-/** What a provider tells us, once its webhook signature checks out. */
+/**
+ * What a provider tells us, once its webhook signature checks out. A completed Purchase carries what was
+ * paid: `amountMinor` is the Pass price in the currency's smallest unit (paise, cents), a positive integer,
+ * before any tax the provider adds on top. Every adapter must supply that figure, not the total charged:
+ * Pass time is given only when it and the currency match the Purchase.
+ */
 export type PaymentEvent =
-  | { eventId: string; type: 'purchase-completed'; purchaseId: string; providerRef: string }
+  | { eventId: string; type: 'purchase-completed'; purchaseId: string; providerRef: string; amountMinor: number; currency: Currency }
   | { eventId: string; type: 'refund'; purchaseId?: string; providerRef?: string };
 
 export interface CheckoutRequest {

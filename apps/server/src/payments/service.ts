@@ -66,9 +66,13 @@ export class Payments {
     return provider.createCheckout({ purchaseId, plan: plan.id, months: plan.months, currency, amountMinor, account });
   }
 
-  async ownerOf(purchaseId: string): Promise<string | null> {
-    const [row] = await this.db.select({ userId: purchases.userId }).from(purchases).where(eq(purchases.id, purchaseId));
-    return row?.userId ?? null;
+  /** Who a Purchase belongs to and the price stored at checkout, for the fake checkout. */
+  async purchaseToPay(purchaseId: string): Promise<{ userId: string | null; amountMinor: number; currency: string } | null> {
+    const [row] = await this.db
+      .select({ userId: purchases.userId, amountMinor: purchases.amountMinor, currency: purchases.currency })
+      .from(purchases)
+      .where(eq(purchases.id, purchaseId));
+    return row ?? null;
   }
 
   /** Verifies and applies a provider webhook. Each event applies at most once. */
@@ -95,6 +99,21 @@ export class Payments {
         : and(eq(purchases.provider, provider), eq(purchases.providerRef, event.providerRef ?? ''));
       const [purchase] = await tx.select().from(purchases).where(where).for('update');
       if (!purchase) return null;
+
+      // Not the price stored at checkout: change nothing. A pending Purchase stays pending, where the admin lists it after an hour.
+      if (event.type === 'purchase-completed' && (event.amountMinor !== purchase.amountMinor || event.currency !== purchase.currency)) {
+        console.error(
+          JSON.stringify({
+            msg: 'payment does not match purchase',
+            provider,
+            event: event.eventId,
+            purchase: purchase.id,
+            expected: { amountMinor: purchase.amountMinor, currency: purchase.currency },
+            received: { amountMinor: event.amountMinor, currency: event.currency },
+          }),
+        );
+        return null;
+      }
 
       if (event.type === 'purchase-completed' && purchase.status === 'pending' && purchase.userId) {
         await tx

@@ -74,8 +74,10 @@ export function paymentRoutes(opts: {
     signedIn.post('/payments/fake/pay', async (c) => {
       const form = await c.req.parseBody();
       const purchaseId = String(form.purchase ?? '');
-      if ((await opts.payments.ownerOf(purchaseId)) !== c.get('account').id) return c.json({ code: 'NOT_FOUND' }, 404);
-      const body = JSON.stringify({ eventId: `fake_${crypto.randomUUID()}`, type: 'purchase-completed', purchaseId, providerRef: `fake_ref_${purchaseId}` });
+      const purchase = await opts.payments.purchaseToPay(purchaseId);
+      if (!purchase || purchase.userId !== c.get('account').id) return c.json({ code: 'NOT_FOUND' }, 404);
+      const { amountMinor, currency } = purchase;
+      const body = JSON.stringify({ eventId: `fake_${crypto.randomUUID()}`, type: 'purchase-completed', purchaseId, providerRef: `fake_ref_${purchaseId}`, amountMinor, currency });
       const webhook = new Request('http://internal/api/webhooks/fake', {
         method: 'POST',
         headers: { [FAKE_SIGNATURE_HEADER]: signFake(secret, body), 'content-type': 'application/json' },

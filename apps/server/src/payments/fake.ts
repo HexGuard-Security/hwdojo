@@ -3,7 +3,14 @@ import { z } from 'zod';
 import type { PaymentEvent, PaymentProvider } from './provider.ts';
 
 const fakeEvent = z.union([
-  z.object({ eventId: z.string().min(1), type: z.literal('purchase-completed'), purchaseId: z.string().min(1), providerRef: z.string().min(1) }),
+  z.object({
+    eventId: z.string().min(1),
+    type: z.literal('purchase-completed'),
+    purchaseId: z.string().min(1),
+    providerRef: z.string().min(1),
+    amountMinor: z.number().int().positive(),
+    currency: z.enum(['INR', 'USD']),
+  }),
   z.object({ eventId: z.string().min(1), type: z.literal('refund'), purchaseId: z.string().min(1) }),
 ]);
 
