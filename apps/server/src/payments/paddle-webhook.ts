@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { PaymentEvent } from './provider.ts';
 
 /*
- * Reads signed Paddle Billing webhooks (ADR 0004). Nothing uses this yet.
+ * Reads signed Paddle Billing webhooks (ADR 0004). Only paddle.ts uses this, and it is not connected.
  *
  * NOT CHECKED AGAINST PADDLE. The header format and field names come from general knowledge of Paddle
  * Billing, not from its current documentation or a real webhook. Check them against the Paddle sandbox
