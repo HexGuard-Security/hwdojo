@@ -44,6 +44,7 @@ import { marketingWebhookRoutes } from './marketing/webhook.ts';
 import { campaignStack } from './marketing/campaigns.ts';
 import { CampaignSender } from './marketing/sender.ts';
 import { marketingRoutes } from './marketing/routes.ts';
+import { supportDeskRoutes } from './support/desk-routes.ts';
 import { Support } from './support/service.ts';
 import { EmailProblems } from './support/email-problems.ts';
 import { PaymentsReport } from './payments/report.ts';
@@ -271,6 +272,7 @@ export async function createServices(
       locks: new ContentLocks(database.db, clock, { quietMs: config.lockQuietMs }),
     }),
     metrics: metricsRoutes({ tokens: new AgentTokens(database.db, clock), report: new MetricsReport(database.db, manifest, clock), clock }),
+    supportDesk: supportDeskRoutes({ tokens: new AgentTokens(database.db, clock), support: new Support(database.db, clock, mailer, adminService) }),
     marketing: marketingRoutes({ consent, origin: config.baseUrl }),
     account: accountRoutes(new AccountService(database.db, mailer, clock), {
       consent,

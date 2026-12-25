@@ -45,6 +45,17 @@ export class Support {
     return rows.map((r) => ({ id: r.id, email: r.email, topic: TOPICS[r.topic] ?? r.topic, preview: r.message.slice(0, 140), state: r.state as State, createdAt: r.createdAt.toISOString(), lastActivityAt: (r.lastActivityAt ?? r.createdAt).toISOString(), site: r.site }));
   }
 
+  /** New messages in full, oldest first, for the founder's desk. HW101 invites are answered elsewhere. */
+  async waiting() {
+    const rows = await this.db
+      .select({ id: contactMessages.id, email: contactMessages.email, topic: contactMessages.topic, message: contactMessages.message, createdAt: contactMessages.createdAt })
+      .from(contactMessages)
+      .where(and(eq(contactMessages.state, 'new'), ne(contactMessages.site, 'hw101')))
+      .orderBy(contactMessages.id)
+      .limit(50);
+    return rows.map((r) => ({ ...r, private: r.topic === 'privacy', topic: TOPICS[r.topic] ?? r.topic, createdAt: r.createdAt.toISOString() }));
+  }
+
   async newCount(): Promise<number> {
     const [row] = await this.db.select({ n: sql<number>`count(*)::int` }).from(contactMessages).where(eq(contactMessages.state, 'new'));
     return row?.n ?? 0;
