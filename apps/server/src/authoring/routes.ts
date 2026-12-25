@@ -26,7 +26,7 @@ export function authoringRoutes(opts: { tokens: AgentTokens; content: ContentAdm
     c.header('X-Robots-Tag', 'noindex, nofollow');
     const header = c.req.header('authorization') ?? '';
     const token = /^Bearer (\S+)$/.exec(header)?.[1];
-    const found = token ? await tokens.verify(token) : null;
+    const found = token ? await tokens.verify(token, 'authoring') : null;
     if (!found) return c.json({ code: 'AGENT_TOKEN_REQUIRED' }, 401, { 'WWW-Authenticate': 'Bearer realm="hwdojo-authoring"' });
     c.set('token', found);
     await next();

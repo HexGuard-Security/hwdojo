@@ -32,6 +32,7 @@ import { recordEmails } from './email/record.ts';
 import { createMailer, createMarketingMailer, type Mailer } from './email/index.ts';
 import { Counting } from './metrics/counting.ts';
 import { MetricsReport } from './metrics/report.ts';
+import { metricsRoutes } from './metrics/routes.ts';
 import { ingestOrigin, sentryReporter } from './monitoring.ts';
 import { accountRoutes } from './account/routes.ts';
 import { AccountService } from './account/service.ts';
@@ -269,6 +270,7 @@ export async function createServices(
       releases: new Releases(database.db, clock),
       locks: new ContentLocks(database.db, clock, { quietMs: config.lockQuietMs }),
     }),
+    metrics: metricsRoutes({ tokens: new AgentTokens(database.db, clock), report: new MetricsReport(database.db, manifest, clock), clock }),
     marketing: marketingRoutes({ consent, origin: config.baseUrl }),
     account: accountRoutes(new AccountService(database.db, mailer, clock), {
       consent,
