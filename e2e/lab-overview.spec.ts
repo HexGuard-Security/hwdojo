@@ -65,3 +65,29 @@ for (const [device, viewport] of Object.entries({ desktop: { width: 1440, height
     }
   });
 }
+
+test.describe('the larger-screen note, signed out and without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  for (const { slug, readers } of [
+    { slug: 'blink-serial', readers: 'Signed-in Learners can' },
+    { slug: 'swd-dump', readers: 'Signed-in Learners with a Pass can' },
+  ]) {
+    // 1023 and 1024 are either side of the Bench's own breakpoint (64rem).
+    for (const width of [320, 390, 768, 1023, 1024, 1440]) {
+      test(`${slug} at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`/labs/${slug}`);
+        const note = page.getByRole('main').getByText(`Running this Lab needs a computer or a tablet in landscape. ${readers} still read the Steps on this screen.`);
+        await expect(note).toHaveCount(1);
+        await expect(note).toBeVisible({ visible: width < 1024 });
+
+        const action = page.getByRole('link', { name: 'Open the Bench', exact: true }).filter({ visible: true });
+        await expect(action).toHaveCount(1);
+        await expect(action).toBeEnabled();
+        await expect(action).toHaveAttribute('href', `/labs/${slug}/bench`);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+      });
+    }
+  }
+});
