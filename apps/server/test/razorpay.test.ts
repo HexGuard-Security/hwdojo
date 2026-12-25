@@ -129,7 +129,9 @@ describe('buying a Pass through the Razorpay adapter', () => {
     const given = await entries(account.id);
     expect(given).toEqual([expect.objectContaining({ purchaseId, months: 3, cancelledAt: null })]);
     expect(await passes.endsAt(account.id)).toEqual(PASS_END);
-    expect(await latestEmail(database.current.db, account.email, 'purchase-confirmation')).toBeTruthy();
+    const mail = await latestEmail(database.current.db, account.email, 'purchase-confirmation');
+    expect(mail).toBeTruthy();
+    for (const part of [mail?.text, mail?.html]) expect(part).not.toMatch(/paddle|invoice|receipt/i);
 
     expect(await deliver(captured(payment))).toBe('ok');
     // The event ID isn't signed, so a replay can carry a new one.

@@ -79,6 +79,14 @@ describe('buying a Pass', () => {
     expect(mail?.text).toContain('₹1,499');
   });
 
+  it("a USD Purchase through the fake provider doesn't mention Paddle's invoice: the provider decides, not the currency", async () => {
+    const { browser, email } = await learner();
+    await buy(browser, '12m', 'USD');
+    const mail = await latestEmail(database.current.db, email, 'purchase-confirmation');
+    expect(mail?.text).toContain('Your Pass now runs until');
+    for (const part of [mail?.text, mail?.html]) expect(part).not.toMatch(/paddle|invoice/i);
+  });
+
   it('buying again while the Pass is current extends it from its end', async () => {
     const { browser } = await learner();
     await buy(browser, '3m');

@@ -195,7 +195,14 @@ export class Payments {
     if (already) return;
     const end = await this.passes.endsAt(paid.userId);
     if (!end) return;
-    const email = await purchaseConfirmationEmail({ months: paid.months, currency: event.currency, amountMinor: event.amountMinor, endsOn: formatDate(end) });
+    const email = await purchaseConfirmationEmail({
+      months: paid.months,
+      currency: event.currency,
+      amountMinor: event.amountMinor,
+      endsOn: formatDate(end),
+      // By provider, not currency: the provider is who sold it.
+      soldByPaddle: provider === 'paddle',
+    });
     await this.mailer.send({ to: paid.email, kind: 'purchase-confirmation', idempotencyKey: `purchase-confirmation-${paid.id}`, ...email });
     await this.db.insert(webhookEvents).values({ ...sent, receivedAt: this.clock.now() }).onConflictDoNothing();
   }
