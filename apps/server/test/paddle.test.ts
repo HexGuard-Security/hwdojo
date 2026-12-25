@@ -144,7 +144,8 @@ describe('buying a Pass through the Paddle adapter', () => {
     const given = await entries(account.id);
     expect(given).toEqual([expect.objectContaining({ purchaseId: payment.purchaseId, months: 3, cancelledAt: null })]);
     expect(await passes.endsAt(account.id)).toEqual(PASS_END);
-    expect(await latestEmail(database.current.db, account.email, 'purchase-confirmation')).toBeTruthy();
+    const mail = await latestEmail(database.current.db, account.email, 'purchase-confirmation');
+    for (const part of [mail?.text, mail?.html]) expect(part).toContain('Paddle handled this payment and sends your invoice in a separate email.');
 
     expect(await deliver(completed(payment))).toBe('ok');
     // The same payment under another event ID gives nothing more either.
