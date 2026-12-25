@@ -104,9 +104,14 @@ export class Payments {
         await this.passes.addFromPurchase(tx, purchase.userId, purchase.id, purchase.months);
         return { userId: purchase.userId, purchase };
       }
-      if (event.type === 'refund' && purchase.status === 'paid') {
+      // The Refund arrived first: record the payment for the reports, but the money is back, so no Pass time and no email.
+      if (event.type === 'purchase-completed' && purchase.status === 'refunded' && !purchase.paidAt) {
+        await tx.update(purchases).set({ paidAt: this.clock.now(), providerRef: event.providerRef }).where(eq(purchases.id, purchase.id));
+      }
+      // Webhooks can arrive out of order, so a Refund also closes a pending Purchase (which has no Pass time to cancel).
+      if (event.type === 'refund' && (purchase.status === 'paid' || purchase.status === 'pending')) {
         await tx.update(purchases).set({ status: 'refunded', refundedAt: this.clock.now() }).where(eq(purchases.id, purchase.id));
-        await this.passes.cancelForPurchase(tx, purchase.id, 'refund');
+        if (purchase.status === 'paid') await this.passes.cancelForPurchase(tx, purchase.id, 'refund');
       }
       return null;
     });
