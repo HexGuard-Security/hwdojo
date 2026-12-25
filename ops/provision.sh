@@ -196,6 +196,8 @@ if [ -n "$SECRETS" ]; then
     fill "$ETC/$env.deploy.env" PUBLIC_TURNSTILE_SITE_KEY "$(get TURNSTILE_SITE_KEY)"
     fill "$ETC/$env.env" MAIL_STAGING_ALLOWLIST "$(get MAIL_STAGING_ALLOWLIST)"
     fill "$ETC/$env.env" RESEND_WEBHOOK_SECRET "$(get "RESEND_WEBHOOK_SECRET_$(echo "$env" | tr a-z A-Z)")"
+    # Reads answers to Support replies (full access; docs/ops/runbook.md). Without it they go to support@ only.
+    fill "$ETC/$env.env" RESEND_RECEIVING_API_KEY "$(get "RESEND_RECEIVING_API_KEY_$(echo "$env" | tr a-z A-Z)")"
     # Campaigns (#170): the second Resend account, one key for both environments, a webhook each.
     fill "$ETC/$env.env" MARKETING_RESEND_API_KEY "$(get MARKETING_RESEND_API_KEY)"
     fill "$ETC/$env.env" MARKETING_RESEND_WEBHOOK_SECRET "$(get "MARKETING_RESEND_WEBHOOK_SECRET_$(echo "$env" | tr a-z A-Z)")"

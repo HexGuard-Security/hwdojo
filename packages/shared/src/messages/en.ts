@@ -1410,7 +1410,7 @@ export const en = {
   'admin.support.wrote': '{who} wrote, {when}',
   'admin.support.replied': '{who} replied, {when}',
   'admin.support.replyLabel': 'Reply',
-  'admin.support.replyHint': 'Sent from support@ with their message quoted. Their answer comes back to the support@ mailbox.',
+  'admin.support.replyHint': 'Sent from support@ with their message quoted. Their answer comes to the support@ mailbox, and here when receiving is set up.',
   'admin.support.send': 'Send reply',
   'admin.support.sending': 'Sending…',
   'admin.support.sent': 'Reply sent.',

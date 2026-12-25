@@ -2,7 +2,7 @@ import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import type { Clock } from '@hwdojo/shared';
 import { removeWritings } from '../community/forum.ts';
 import { imageUrl } from '../community/images.ts';
-import { and, asc, count, eq, gte, ilike, like, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gte, ilike, inArray, like, ne, or, sql } from 'drizzle-orm';
 import { parseRoles } from '../admin/roles.ts';
 import { EMAIL_LIMITS } from '../auth/guard.ts';
 import type { Db } from '../db.ts';
@@ -14,6 +14,7 @@ import { consentHistory,
   benchOpens,
   checkpointAnswers,
   contactMessages,
+  supportReplies,
   emailCodeRequests,
   flagAttempts,
   itemProgress,
@@ -151,6 +152,7 @@ export class AccountService {
     const entries = await this.db.select().from(passEntries).where(eq(passEntries.userId, userId)).orderBy(asc(passEntries.acquiredAt));
     const bought = await this.db.select().from(purchases).where(eq(purchases.userId, userId)).orderBy(asc(purchases.createdAt));
     const messages = await this.db.select().from(contactMessages).where(eq(contactMessages.userId, userId)).orderBy(asc(contactMessages.createdAt));
+    const supportAnswers = messages.length ? await this.db.select().from(supportReplies).where(and(inArray(supportReplies.messageId, messages.map((m) => m.id)), eq(supportReplies.inbound, true))).orderBy(asc(supportReplies.id)) : [];
     const admin = await this.db.select().from(adminActions).where(eq(adminActions.targetId, userId)).orderBy(asc(adminActions.createdAt));
     const consent = await this.db.select().from(consentHistory).where(eq(consentHistory.userId, userId)).orderBy(asc(consentHistory.createdAt), asc(consentHistory.id));
     const [member] = await this.db.select().from(communityMembers).where(eq(communityMembers.userId, userId));
@@ -197,7 +199,7 @@ export class AccountService {
       sharingEvents: sharing.map((e) => ({ lab: e.lab, at: iso(e.createdAt) })),
       passes: entries.map((e) => ({ source: e.source, months: e.months, days: e.days, acquiredAt: iso(e.acquiredAt), cancelledAt: iso(e.cancelledAt), cancelReason: e.cancelReason })),
       purchases: bought.map((p) => ({ id: p.id, plan: p.plan, months: p.months, currency: p.currency, amountMinor: p.amountMinor, provider: p.provider, status: p.status, createdAt: iso(p.createdAt), paidAt: iso(p.paidAt), refundedAt: iso(p.refundedAt) })),
-      contactMessages: messages.map((m) => ({ topic: m.topic, message: m.message, sentAt: iso(m.createdAt) })),
+      contactMessages: messages.map((m) => ({ topic: m.topic, message: m.message, sentAt: iso(m.createdAt), answers: supportAnswers.filter((a) => a.messageId === m.id).map((a) => ({ message: a.body, sentAt: iso(a.sentAt) })) })),
       // Marketing consent (#169): the setting and every change to it.
       marketing: { subscribed: u.marketingConsent, history: consent.map((h) => ({ granted: h.granted, method: h.method, wording: h.wording, at: iso(h.createdAt) })) },
       // HW101 on hw101.me (plan 2): the Member's profile and what they accepted on joining.

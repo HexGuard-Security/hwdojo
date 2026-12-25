@@ -30,7 +30,7 @@ export interface Config {
   authSecret: string;
   google?: { clientId: string; clientSecret: string };
   github?: { clientId: string; clientSecret: string };
-  mail: { transport: MailTransport; resendApiKey?: string; stagingAllowlist: string[]; resendWebhookSecret?: string };
+  mail: { transport: MailTransport; resendApiKey?: string; stagingAllowlist: string[]; resendWebhookSecret?: string; /** Full access, to read answers to Support replies. Absent: answers go to support@ only. */ receivingApiKey?: string };
   /** Campaigns (#170): the second Resend account, sending from news.hwdojo.com. Absent until the owner sets it up. */
   marketing?: { resendApiKey: string; webhookSecret?: string };
   /** Campaigns (#171): the Privacy Policy version covering marketing email (Send is off until it's in effect), and the plan's daily cap. */
@@ -129,6 +129,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       ...(resendApiKey ? { resendApiKey } : {}),
       stagingAllowlist: (env.MAIL_STAGING_ALLOWLIST ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
       ...(resendWebhookSecret ? { resendWebhookSecret } : {}),
+      // Without the webhook nothing would arrive, so both are needed.
+      ...(resendWebhookSecret && env.RESEND_RECEIVING_API_KEY ? { receivingApiKey: env.RESEND_RECEIVING_API_KEY } : {}),
     },
     ...(turnstileSecret ? { turnstileSecret } : {}),
     termsVersion: env.TERMS_VERSION ?? '2026-12-01',

@@ -48,6 +48,19 @@ The check changes nothing: it runs in one read-only transaction. It prints addre
 
 A pass is one requirement. Before files are removed you also need a tested backup and a successful build from Postgres. The check looks for images in the media library's records, not on disk, so only the backup and the build cover the image files. Record the commit, the submodule pin, the environment and the time with the result, and run it again if any of them, or the content, has changed.
 
+## Answers to Support replies
+
+Support replies carry their own Reply-To address on `mail.hwdojo.com`. Resend receives the answer and calls `/api/webhooks/resend`. The server fetches the text, adds it to the conversation, marks it New and sends a copy to support@. Until `RESEND_RECEIVING_API_KEY` is set, replies use support@ as before.
+
+To turn it on:
+
+1. In Resend, check that receiving is **verified** for `mail.hwdojo.com`.
+2. Add `email.received` to the events of the existing webhook for `/api/webhooks/resend`.
+3. Create an API key with full access. A sending key can't read mail.
+4. Set `RESEND_RECEIVING_API_KEY` in the environment's settings and restart the server.
+
+A delivery that can't be read answers 503, and Resend tries again for about a day. `support answer not read` in the log says why. Resend keeps received mail for 30 days. To turn it off, remove the key: later replies use support@, but answers to addresses already sent out stay in Resend only, so check there. Changing `AUTH_SECRET` has the same effect on addresses already sent out.
+
 ## Reporting problems
 
 Provide the commit, the affected feature, the expected result and a minimal synthetic example. Remove personal data and identifiers from diagnostic output. Follow the [issue guide](../agents/issue-tracker.md) for sensitive reports.

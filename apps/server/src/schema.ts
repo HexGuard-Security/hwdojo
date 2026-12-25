@@ -512,7 +512,7 @@ export const contactMessages = pgTable(
   (t) => [index('contact_messages_email_created_idx').on(t.email, t.createdAt), index('contact_messages_created_idx').on(t.createdAt)],
 );
 
-/** Support replies (#163): what an Admin sent, kept with the message it answers. */
+/** The rest of a Support conversation (#163): what an Admin sent, and the sender's answers by email. */
 export const supportReplies = pgTable(
   'support_replies',
   {
@@ -523,6 +523,10 @@ export const supportReplies = pgTable(
     authorId: text('author_id').references(() => users.id, { onDelete: 'set null' }),
     body: text('body').notNull(),
     sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+    /** An answer that came in by email. `sender` is its address, `providerId` Resend's id for it. */
+    inbound: boolean('inbound').notNull().default(false),
+    sender: text('sender'),
+    providerId: text('provider_id'),
   },
   (t) => [index('support_replies_message_idx').on(t.messageId)],
 );

@@ -45,6 +45,7 @@ import { campaignStack } from './marketing/campaigns.ts';
 import { CampaignSender } from './marketing/sender.ts';
 import { marketingRoutes } from './marketing/routes.ts';
 import { supportDeskRoutes } from './support/desk-routes.ts';
+import { type FetchReceived, replyAddresses, resendReceived } from './support/inbound.ts';
 import { Support } from './support/service.ts';
 import { EmailProblems } from './support/email-problems.ts';
 import { PaymentsReport } from './payments/report.ts';
@@ -102,7 +103,7 @@ export function loadManifest(config: Config): ServerManifest {
 export async function createServices(
   config: Config,
   database: Database,
-  overrides: { mailer?: Mailer; turnstile?: TurnstileVerifier; clock?: Clock; manifest?: ServerManifest } = {},
+  overrides: { mailer?: Mailer; turnstile?: TurnstileVerifier; clock?: Clock; manifest?: ServerManifest; fetchReceived?: FetchReceived } = {},
 ): Promise<Omit<AppDeps, 'staticDir'> & { hw101: { invite: Hono; auth: NonNullable<AppDeps['auth']>; community: Hono; profiles: Community; forumPages: ForumPages; forumImages: ForumImages; notifications: Notifications; publicOrigin: string } }> {
   const clock = overrides.clock ?? systemClock;
   // Every email goes through the undeliverable-address check, whatever the transport.
@@ -164,6 +165,9 @@ export async function createServices(
     CampaignSender,
   );
   const adminService = new Admin(database.db, clock, { passes, mailer, paidLabs: manifest.labs.filter((l) => l.access === 'paid').map((l) => l.slug) });
+  // Answers to Support replies come back to their conversation only when receiving is set up.
+  const replies = config.mail.receivingApiKey ? replyAddresses(config.authSecret) : null;
+  const support = new Support(database.db, clock, mailer, adminService, replies);
   const deps: Omit<AppDeps, 'staticDir'> = {
     database,
     clock,
@@ -210,7 +214,7 @@ export async function createServices(
     },
     admin: adminRoutes(adminService, {
       // The Support inbox (#163).
-      support: new Support(database.db, clock, mailer, adminService),
+      support,
       campaigns,
       moderation: new Moderation(database.db, clock, config.hw101.baseUrl, villages),
       emailProblems: new EmailProblems(database.db, clock),
@@ -272,7 +276,7 @@ export async function createServices(
       locks: new ContentLocks(database.db, clock, { quietMs: config.lockQuietMs }),
     }),
     metrics: metricsRoutes({ tokens: new AgentTokens(database.db, clock), report: new MetricsReport(database.db, manifest, clock), clock }),
-    supportDesk: supportDeskRoutes({ tokens: new AgentTokens(database.db, clock), support: new Support(database.db, clock, mailer, adminService) }),
+    supportDesk: supportDeskRoutes({ tokens: new AgentTokens(database.db, clock), support: support }),
     marketing: marketingRoutes({ consent, origin: config.baseUrl }),
     account: accountRoutes(new AccountService(database.db, mailer, clock), {
       consent,
@@ -291,7 +295,7 @@ export async function createServices(
       },
     }),
     contact: contactRoutes({ contact: new Contact(database.db, mailer, clock), turnstile, origin: config.baseUrl, now: () => clock.now().getTime(), accountOf }),
-    ...(config.mail.resendWebhookSecret ? { resendWebhook: resendWebhookRoutes({ db: database.db, secret: config.mail.resendWebhookSecret }) } : {}),
+    ...(config.mail.resendWebhookSecret ? { resendWebhook: resendWebhookRoutes({ db: database.db, secret: config.mail.resendWebhookSecret, ...(replies && config.mail.receivingApiKey ? { answers: { addresses: replies, fetch: overrides.fetchReceived ?? resendReceived(config.mail.receivingApiKey), support } } : {}) }) } : {}),
     ...(config.marketing?.webhookSecret ? { marketingWebhook: marketingWebhookRoutes({ db: database.db, clock, consent, secret: config.marketing.webhookSecret }) } : {}),
     emailPreviews: config.appEnv === 'development' || config.appEnv === 'test',
     payments: paymentRoutes({ payments, passes, origin: config.baseUrl, accountOf, ...(fakeSecret ? { fake: { secret: fakeSecret } } : {}) }),
