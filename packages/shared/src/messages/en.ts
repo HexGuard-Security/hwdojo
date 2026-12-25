@@ -330,6 +330,7 @@ export const en = {
   'status.published': 'Published',
   'retired.path': 'This Path is retired. It stays here for reference, but it is no longer in the catalogue.',
   'retired.lesson': 'This Lesson is retired. It stays here for reference, but it is no longer part of its Path.',
+  'retired.lab': 'This Lab is retired. It stays here for reference, but it is no longer listed.',
   'retired.term': 'This Glossary term is retired. It stays here for reference, but it is no longer listed.',
   'retired.article': 'This Article is retired. It stays here for reference, but it is no longer listed.',
 
