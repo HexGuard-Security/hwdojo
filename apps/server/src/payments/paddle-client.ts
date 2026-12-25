@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { CheckoutRequest, RefundRequest } from './provider.ts';
 
 /*
- * Starts Paddle Billing checkouts and asks for full Refunds (ADR 0004). Nothing uses this yet.
+ * Starts Paddle Billing checkouts and asks for full Refunds (ADR 0004). Only paddle.ts uses this, and it is not connected.
  *
  * NOT CHECKED AGAINST PADDLE. Everything below comes from general knowledge of Paddle Billing, not from its
  * current documentation or a real response. Confirm each of these in the Paddle sandbox before connecting this:
