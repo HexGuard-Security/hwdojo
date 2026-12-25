@@ -88,3 +88,55 @@ test('a wrong code is refused with a message', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign In' }).click();
   await expect(page.getByRole('status')).toHaveText(/That code didn’t work/);
 });
+
+test('a dropped connection while asking for a code can be retried', async ({ page }) => {
+  const email = `e2e-retry-${Date.now()}@test.hwdojo.com`;
+  await page.route('**/api/auth/email-otp/send-verification-otp', (route) => route.abort('internetdisconnected'), { times: 1 });
+  await page.goto('/sign-in');
+  await page.getByLabel('Email address').fill(email);
+  const send = page.getByRole('button', { name: 'Email Me a Code' });
+  await send.click();
+  await expect(page.getByRole('status')).toHaveText('Something went wrong. Please try again.');
+  await expect(send).toBeEnabled();
+  await expect(page.getByLabel('Email address')).toHaveValue(email);
+
+  await send.click();
+  await expect(page.getByText(`We sent a 6-digit code to ${email}`)).toBeVisible();
+  await expect(page.getByLabel('Sign-in code')).toBeFocused();
+});
+
+test('a dropped connection or server failure keeps the code and does not call it wrong', async ({ page }) => {
+  const email = `e2e-retry-code-${Date.now()}@test.hwdojo.com`;
+  let calls = 0;
+  await page.route('**/api/auth/sign-in/email-otp', (route) => {
+    calls += 1;
+    if (calls === 1) return route.abort('internetdisconnected');
+    if (calls === 2) return route.fulfill({ status: 500, json: { message: 'Internal Server Error' } });
+    return route.continue();
+  });
+  await page.goto('/sign-in?next=%2Fpaths');
+  await page.getByLabel('Email address').fill(email);
+  await page.getByRole('button', { name: 'Email Me a Code' }).click();
+  const code = await codeFor(page, email);
+  await page.getByLabel('Sign-in code').fill(code);
+  const submit = page.getByRole('button', { name: 'Sign In' });
+  for (const attempt of [1, 2]) {
+    await submit.click();
+    await expect.poll(() => calls).toBe(attempt);
+    await expect(page.getByRole('status')).toHaveText('Something went wrong. Please try again.');
+    await expect(submit).toBeEnabled();
+    await expect(page.getByLabel('Sign-in code')).toHaveValue(code);
+  }
+
+  await submit.click();
+  await expect(page).toHaveURL(/\/paths$/);
+});
+
+test('a provider button works again after a dropped connection', async ({ page }) => {
+  await page.route('**/api/auth/sign-in/social', (route) => route.abort('internetdisconnected'));
+  await page.goto('/sign-in');
+  const github = page.getByRole('button', { name: 'Continue with GitHub' });
+  await github.click();
+  await expect(page.getByRole('status')).toHaveText(/Signing in with that provider didn’t work/);
+  await expect(github).toBeEnabled();
+});

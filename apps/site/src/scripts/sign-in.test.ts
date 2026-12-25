@@ -1,0 +1,128 @@
+// @vitest-environment jsdom
+import { t } from '@hwdojo/shared';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The real page script and the real Better Auth client, on the parts of sign-in.astro they use.
+// Only the network and the address bar are stand-ins; e2e/sign-in.spec.ts covers the whole page.
+const keys = ['signIn.working', 'signIn.codeSent', 'signIn.error.generic', 'signIn.error.code', 'signIn.error.tooMany', 'signIn.error.disabled', 'signIn.error.oauth'] as const;
+const page = `
+  <p data-status></p>
+  <button data-provider="github"></button>
+  <form data-step="email" novalidate><input id="email" type="email" required /><div class="cf-turnstile"></div><button type="submit"></button></form>
+  <form data-step="code" hidden novalidate><p data-code-sent></p><input id="code" /><button type="submit"></button><button type="button" data-restart></button></form>
+  <form data-step="two-step" hidden novalidate><input id="two-step-code" /><button type="submit"></button></form>
+  <form data-step="terms" hidden novalidate><button type="submit"></button></form>
+  <script type="application/json" id="sign-in-messages">${JSON.stringify(Object.fromEntries(keys.map((k) => [k, t(k, { email: '{email}' })])))}</script>`;
+
+const SEND = '/api/auth/email-otp/send-verification-otp';
+const CODE = '/api/auth/sign-in/email-otp';
+const SOCIAL = '/api/auth/sign-in/social';
+const user = { id: 'u', name: 'Ada', email: 'ada@example.com' };
+
+type Answer = 'dropped' | { status: number; body: unknown };
+/** What the server answers next, by path; the last answer for a path repeats. */
+let answers: Record<string, Answer[]>;
+const assign = vi.fn();
+const reset = vi.fn();
+
+const el = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector) as T;
+const form = (step: string) => el<HTMLFormElement>(`form[data-step="${step}"]`);
+const button = (step: string) => el<HTMLButtonElement>(`form[data-step="${step}"] button[type="submit"]`);
+const submit = (step: string) => form(step).dispatchEvent(new Event('submit', { cancelable: true }));
+const says = (text: string) => vi.waitFor(() => expect(el('[data-status]').textContent).toBe(text));
+
+beforeEach(async () => {
+  vi.resetModules();
+  vi.clearAllMocks();
+  document.body.innerHTML = page;
+  answers = {
+    [SEND]: [{ status: 200, body: { success: true } }],
+    [CODE]: [{ status: 200, body: { token: 't', user } }],
+    '/api/account/mfa/challenge': [{ status: 200, body: { pending: false } }],
+    '/api/auth/get-session': [{ status: 200, body: { user } }],
+  };
+  vi.stubGlobal('location', { origin: 'http://localhost', href: 'http://localhost/sign-in?next=%2Fpaths', pathname: '/sign-in', search: '?next=%2Fpaths', assign });
+  vi.stubGlobal('turnstile', { getResponse: () => 'token', reset });
+  vi.stubGlobal('fetch', async (input: string | URL | Request) => {
+    const { pathname } = new URL(input instanceof Request ? input.url : input, 'http://localhost');
+    const queue = answers[pathname] ?? [];
+    const answer = queue.length > 1 ? queue.shift() : queue[0];
+    if (!answer) throw new Error(`unexpected request: ${pathname}`);
+    if (answer === 'dropped') throw new TypeError('Failed to fetch');
+    return new Response(JSON.stringify(answer.body), { status: answer.status, headers: { 'content-type': 'application/json' } });
+  });
+  await import('./sign-in.ts');
+});
+
+async function askForCode() {
+  el<HTMLInputElement>('#email').value = user.email;
+  submit('email');
+  await vi.waitFor(() => expect(form('code').hidden).toBe(false));
+  el<HTMLInputElement>('#code').value = '123456';
+}
+
+describe('asking for an email code', () => {
+  it('can be retried after the connection drops, with the address kept', async () => {
+    answers[SEND]?.unshift('dropped');
+    el<HTMLInputElement>('#email').value = user.email;
+    submit('email');
+    expect(button('email').disabled).toBe(true);
+    await says(t('signIn.error.generic'));
+    expect(button('email').disabled).toBe(false);
+    expect(el<HTMLInputElement>('#email').value).toBe(user.email);
+    expect(reset).toHaveBeenCalledOnce();
+
+    submit('email');
+    await vi.waitFor(() => expect(form('code').hidden).toBe(false));
+    expect(el('[data-code-sent]').textContent).toBe(t('signIn.codeSent', { email: user.email }));
+  });
+});
+
+describe('signing in with the code', () => {
+  it.each<[string, Answer, (typeof keys)[number]]>([
+    ['a dropped connection', 'dropped', 'signIn.error.generic'],
+    ['a server failure', { status: 500, body: {} }, 'signIn.error.generic'],
+    ['too many requests', { status: 429, body: {} }, 'signIn.error.tooMany'],
+    ['a disabled Account', { status: 403, body: { code: 'BANNED_USER' } }, 'signIn.error.disabled'],
+    ['a wrong code', { status: 400, body: { code: 'INVALID_OTP' } }, 'signIn.error.code'],
+  ])('says what happened after %s, keeps the code and can be retried', async (_, answer, key) => {
+    answers[CODE]?.unshift(answer);
+    await askForCode();
+    submit('code');
+    expect(button('code').disabled).toBe(true);
+    await says(t(key));
+    expect(button('code').disabled).toBe(false);
+    expect(el<HTMLInputElement>('#code').value).toBe('123456');
+    expect(assign).not.toHaveBeenCalled();
+
+    submit('code');
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith('/paths'));
+  });
+
+  it('still asks for the second step when the Account has one', async () => {
+    await askForCode();
+    answers['/api/account/mfa/challenge'] = [{ status: 200, body: { pending: true } }];
+    submit('code');
+    await vi.waitFor(() => expect(form('two-step').hidden).toBe(false));
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('still asks for the Terms when the Account hasn’t accepted them', async () => {
+    await askForCode();
+    answers['/api/auth/get-session'] = [{ status: 200, body: { user: { ...user, termsVersion: null } } }];
+    submit('code');
+    await vi.waitFor(() => expect(form('terms').hidden).toBe(false));
+    expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe('signing in with a provider', () => {
+  it('can be retried after the connection drops', async () => {
+    answers[SOCIAL] = ['dropped'];
+    const github = el<HTMLButtonElement>('[data-provider="github"]');
+    github.click();
+    expect(github.disabled).toBe(true);
+    await says(t('signIn.error.oauth'));
+    expect(github.disabled).toBe(false);
+  });
+});

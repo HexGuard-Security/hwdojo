@@ -1,6 +1,6 @@
 import { authClient, safeNext } from './auth-client.ts';
 import { fill, lookupSession, messages } from './session.ts';
-import { signInError } from './sign-in-error.ts';
+import { codeError, signInError } from './sign-in-error.ts';
 
 type MessageKey =
   | 'signIn.working'
@@ -170,7 +170,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-provide
       provider,
       callbackURL: next,
       errorCallbackURL: `/sign-in?next=${encodeURIComponent(next)}`,
-    });
+    }).catch(() => ({ error: true }));
     if (error) {
       button.disabled = false;
       say('signIn.error.oauth');
@@ -192,11 +192,11 @@ emailForm?.addEventListener('submit', async (event) => {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-turnstile-token': token },
     body: JSON.stringify({ email, type: 'sign-in' }),
-  });
+  }).catch(() => null);
   busy(emailForm, false);
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { code?: string };
-    say(errorKey(body.code, res.status));
+  if (!res?.ok) {
+    const code = res ? ((await res.json().catch(() => ({}))) as { code?: string }).code : undefined;
+    say(errorKey(code, res?.status ?? 0));
     if (widget) window.turnstile?.reset(widget);
     return;
   }
@@ -219,10 +219,11 @@ codeForm?.addEventListener('submit', async (event) => {
   }
   busy(codeForm, true);
   say('signIn.working');
-  const { error } = await authClient.signIn.emailOtp({ email, otp });
+  // The client returns the server's refusals but throws when the connection drops: no status then.
+  const { error } = await authClient.signIn.emailOtp({ email, otp }).catch(() => ({ error: { code: undefined, status: undefined } }));
   busy(codeForm, false);
   if (error) {
-    say(error.code === 'BANNED_USER' ? 'signIn.error.disabled' : 'signIn.error.code');
+    say(codeError(error));
     return;
   }
   if (await twoStepPending()) {
