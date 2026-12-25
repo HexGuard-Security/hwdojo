@@ -516,6 +516,7 @@ export const en = {
   'labProgress.complete': 'Lab complete',
   'labProgress.browse': 'Browse labs',
   'lab.needsPass': 'The Bench for this Lab needs a Pass. Reading about it is free.',
+  'lab.largerScreen': 'Running this Lab needs a computer or a tablet in landscape. Signed-in Learners {access, select, paid {with a Pass can} other {can}} still read the Steps on this screen.',
   'lab.stepsNote': 'Each Step’s guidance and hints are on the Bench.',
   'lab.access': 'Access',
   'lab.time': 'Time',

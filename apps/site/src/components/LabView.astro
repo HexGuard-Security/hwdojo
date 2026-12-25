@@ -71,6 +71,7 @@ const learningResource = {
         <p class="note" data-progress-note></p>
       </div>
       {lab.access === 'paid' && <p class="pass-note">{t('lab.needsPass')}</p>}
+      <p class="note screen-note">{t('lab.largerScreen', { access: lab.access })}</p>
       <a class="button primary mobile" href={lab.benchUrl} data-lab-action><span>{t('lab.open')}</span> <Icon name="arrow" /></a>
       {!preview && lab.status !== 'retired' && <LabProgress surface="overview" lab={lab} />}
     </PageCover>
@@ -157,6 +158,7 @@ const learningResource = {
   .mobile { display: none; }
   .pass-note, .note { font-size: var(--text-s); color: var(--muted); }
   .intro :is(.pass-note, .note) { color: #f1eee8; }
+  .screen-note { display: none; max-width: 52ch; }
   .details { gap: clamp(1.5rem, 4vw, 3.75rem); align-items: start; }
   .about { display: grid; gap: 1.75rem; padding-block: 0.5rem; }
   h2 { margin-bottom: 1rem; }
@@ -215,6 +217,10 @@ const learningResource = {
   ol li[aria-current] { grid-template-columns: auto minmax(0, 1fr) auto; }
   ol li small { color: var(--colour); font: 500 var(--text-xs) var(--font-mono); }
   .steps .note { margin-top: 1rem; }
+  /* Where the Bench page shows the Steps without the Bench. */
+  @media (max-width: 63.99rem) {
+    .screen-note { display: block; }
+  }
   @media (max-width: 58rem) {
     .desktop { padding-inline: 0.625rem; }
     .desktop :global(svg) { display: none; }
