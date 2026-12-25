@@ -15,7 +15,7 @@ import { AgentTokens, SCOPES, type Scope } from './tokens.ts';
 const { positionals, values } = parseArgs({ allowPositionals: true, options: { name: { type: 'string' }, reason: { type: 'string' }, scope: { type: 'string', default: 'authoring' }, id: { type: 'string' } } });
 const command = positionals[0];
 const usage = () => {
-  console.error('usage: token-cli.ts create --name <name> --reason <why> [--scope authoring|metrics] | list | revoke --id <n> --reason <why>');
+  console.error('usage: token-cli.ts create --name <name> --reason <why> [--scope authoring|metrics|support] | list | revoke --id <n> --reason <why>');
   process.exit(2);
 };
 const reason = values.reason?.trim() ?? '';

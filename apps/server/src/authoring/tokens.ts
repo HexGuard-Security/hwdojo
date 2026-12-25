@@ -5,8 +5,8 @@ import type { Db } from '../db.ts';
 import { adminActions, agentTokens, users } from '../schema.ts';
 
 /**
- * Agent credentials (spec #139, ticket #154). Each token has one scope: authoring, or reading the
- * metrics totals. A token is shown once when it's made and
+ * Agent credentials (spec #139, ticket #154). Each token has one scope: authoring, reading the
+ * metrics totals, or the founder's support desk. A token is shown once when it's made and
  * only its hash is kept. Every token acts as the one Agent Account, so agents' work shows as
  * "Agent" in history, and that Account has no role: the token opens the authoring API only.
  */
@@ -15,7 +15,7 @@ export const AGENT_NAME = 'Agent';
 /** A reserved, undeliverable address, so the Agent never receives mail. */
 const AGENT_EMAIL = 'agent@agents.hwdojo.invalid';
 const PREFIX = 'hwa_';
-export const SCOPES = ['authoring', 'metrics'] as const;
+export const SCOPES = ['authoring', 'metrics', 'support'] as const;
 export type Scope = (typeof SCOPES)[number];
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
