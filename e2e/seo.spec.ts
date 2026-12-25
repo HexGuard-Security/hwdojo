@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 test('a Lesson has an absolute canonical URL, its own OG image, breadcrumbs and a LearningResource', async ({ page, request }) => {
@@ -21,6 +22,18 @@ test('a Path is a Course and the landing page names the Organization and WebSite
   const types = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((s) => (JSON.parse(s) as { '@type': string })['@type']);
   expect(types).toEqual(['Organization', 'WebSite']);
 });
+
+for (const [slug, source, access] of [
+  ['blink-serial', '../content/labs/blink-serial/lab.md', 'free'],
+  ['fixture-paid-lab', '../content/fixtures/labs/fixture-paid-lab/lab.md', 'paid'],
+] as const) {
+  test(`the ${access} Lab ${slug} says whether it is free in its LearningResource`, async ({ page }) => {
+    expect(readFileSync(new URL(source, import.meta.url), 'utf8')).toMatch(new RegExp(`^access: ${access}$`, 'm'));
+    await page.goto(`/labs/${slug}`);
+    const lab = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((s) => JSON.parse(s) as Record<string, unknown>).find((d) => d['@type'] === 'LearningResource');
+    expect(lab).toMatchObject({ learningResourceType: 'Lab', url: `https://hwdojo.com/labs/${slug}`, isAccessibleForFree: access === 'free' });
+  });
+}
 
 test('Retired pages are noindex and, like Drafts, stay out of the sitemap', async ({ page, request }) => {
   await page.goto('/paths/fixture-firmware/old-tools');

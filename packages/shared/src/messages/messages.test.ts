@@ -20,6 +20,10 @@ describe('t', () => {
     }
   });
 
+  it('calls a Retired Lab a Lab, not a Lesson in a Path', () => {
+    expect(t('retired.lab')).toBe('This Lab is retired. It stays here for reference, but it is no longer listed.');
+  });
+
   it('pluralises counts', () => {
     expect(t('paths.counts', { modules: 1, items: 3 })).toBe('1 Module · 3 Items');
   });
