@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { AgentTokens } from '../src/authoring/tokens.ts';
 import { MetricsReport } from '../src/metrics/report.ts';
 import { metricsRoutes } from '../src/metrics/routes.ts';
-import { dailyCounters, users } from '../src/schema.ts';
+import { dailyCounters, itemProgress, users } from '../src/schema.ts';
 import { authApp } from './auth-harness.ts';
 import { useTestDatabase } from './test-database.ts';
 
@@ -50,11 +50,17 @@ describe('the metrics API', { timeout: 60_000 }, () => {
     const { db, get } = await setup();
     await db.insert(users).values({ id: 'learner-1', name: 'Zelda Learner', email: 'zelda@example.org', createdAt: NOW, updatedAt: NOW });
     await db.insert(dailyCounters).values({ day: '2026-12-26', metric: 'bench_open', key: 'uart', count: 3 });
+    // Two Items are still one Learner, and older progress is outside the range.
+    const progress = (item: string, updatedAt = NOW) => ({ userId: 'learner-1', kind: 'lesson', path: 'start', item, state: 'in_progress', updatedAt });
+    await db.insert(itemProgress).values([progress('one'), progress('two')]);
     const res = await get('/?days=7');
     expect(res.headers.get('cache-control')).toBe('no-store');
     const text = await res.text();
-    const body = JSON.parse(text) as { days: number; tables: { id: string; rows: (string | number)[][] }[] };
+    const body = JSON.parse(text) as { days: number; activeLearners: number; tables: { id: string; rows: (string | number)[][] }[] };
     expect(body.days).toBe(7);
+    expect(body.activeLearners).toBe(1);
+    await db.update(itemProgress).set({ updatedAt: new Date('2026-12-01T00:00:00Z') });
+    expect(((await (await get('/?days=7')).json()) as { activeLearners: number }).activeLearners).toBe(0);
     expect(body.tables.find((t) => t.id === 'lab-health')?.rows[0]).toEqual(['UART', 'Free', 3, 0, 0, 0, 0]);
     expect(body.tables.find((t) => t.id === 'sign-ups')?.rows[0]).toEqual(['2026-12-26', 1]);
     expect(text).not.toMatch(/zelda|learner-1/i);
