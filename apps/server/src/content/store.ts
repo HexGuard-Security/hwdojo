@@ -42,8 +42,10 @@ function revisionFor(item: Item, revisions: Map<number, Revision>, set: ContentS
 }
 
 /**
- * A ContentSource over Postgres for Paths, Lessons and the catalogue. Labs' text, redirects,
- * pricing and Published URLs still come from the content files until their own tickets move them.
+ * A ContentSource over Postgres: Paths, Lessons, the catalogue, Articles, Glossary terms, Labs'
+ * text, redirects, pricing, the Site notice and the site pages' search fields. From git it still
+ * reads the Lab packages (with their text for a Lab or Step not in Postgres yet) and
+ * published-urls.txt, added to the addresses in Postgres. The build reads the legal pages from git.
  * Media is written to a fresh folder per build so relative image references resolve as before.
  */
 /**
@@ -203,18 +205,27 @@ export async function postgresSource(db: Db, contentDir: string, set: ContentSet
         }
         return [{ ...labWithText(lab, item.state, rev.fields as Fields, rev.body), updatedAt: rev.contentUpdatedAt?.toISOString() ?? null }];
       }),
-    // Pass prices and checkout open/closed (#164): the setting item, once imported; else the file.
+    // Pass prices and checkout open/closed (#164): the setting's Published Revision, never the file.
     pricing: () => {
       const setting = (fixture: boolean) => items.find((i) => i.kind === 'setting' && i.slug === 'pricing' && i.fixture === fixture);
       const item = (set === 'test' ? setting(true) : undefined) ?? setting(false);
       const rev = item ? (item.publishedRevisionId ? revisions.get(item.publishedRevisionId) : undefined) : undefined;
-      return rev ? { name: 'settings:pricing', text: stringify(rev.fields) } : files.pricing();
+      return rev ? { name: 'settings:pricing', text: stringify(rev.fields) } : null;
     },
     // Redirects live in Postgres (#158); every address that has been live must stay live or redirect.
     redirects: () => ({ name: 'redirects', text: stringify(redirectRows.map((r) => ({ from: r.from, to: r.to }))) }),
     sitePages: () => ({ name: 'site-pages', text: sitePagesText }),
     publishedUrls: () => [...new Set([...files.publishedUrls(), ...liveRows.map((r) => r.url)])].sort(),
   };
+}
+
+/**
+ * Why a build that will be released must not start: the source has no pricing. buildContent would
+ * put an empty placeholder with checkout closed in its place. Null when there are prices.
+ */
+export function missingPricing(source: Pick<ContentSource, 'pricing'>): string | null {
+  if (source.pricing()) return null;
+  return 'No Published prices were found in Postgres, so nothing was built. The import (import-cli.ts) sets them the first time; it leaves a pricing setting that already exists alone, even one with no Published Revision.';
 }
 
 export interface ImportReport {
