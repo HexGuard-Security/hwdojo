@@ -51,3 +51,52 @@ test('an Admin writes a Campaign, sees who gets it and previews it, and sends a 
   await page.goto('/admin/campaigns');
   await expect(page.getByRole('link', { name: 'New Lab: dump firmware over SWD' }).first()).toBeVisible();
 });
+
+test('after a refused send, Escape sends and deletes nothing, and confirming again still sends', async ({ page }) => {
+  const email = await signIn(page, '/');
+  makeAdmin(email);
+  await signIn(page, '/admin', email);
+  // Every Campaign request is answered here, so nothing reaches the server and no email can go out.
+  const actions: string[] = [];
+  await page.route('**/api/admin/campaigns/**', (route) => {
+    const action = new URL(route.request().url()).pathname.split('/')[5];
+    if (action === 'render') return route.fulfill({ json: { html: '<p>Synthetic body</p>', text: 'Synthetic body' } });
+    if (action) {
+      actions.push(action);
+      return route.fulfill({ status: 409, json: { code: 'EMPTY' } });
+    }
+    return route.fulfill({ json: {
+      id: 1, subject: 'Synthetic Campaign', preview: '', body: 'Synthetic body', audience: { kind: 'everyone' }, state: 'draft',
+      scheduledAt: null, startedAt: null, finishedAt: null, count: 2, results: { queued: 0, sent: 0, skipped: 0, failed: 0, visits: 0 },
+      tag: 'synthetic', sendAllowed: true, privacyVersion: 'test', configured: true, cap: null,
+    } });
+  });
+  await page.goto('/admin/campaigns/edit?id=1');
+  const dialog = page.getByRole('dialog', { name: 'Send this Campaign now?' });
+  const open = async () => {
+    await page.getByRole('button', { name: 'Send now' }).click();
+    await expect(dialog).toBeVisible();
+  };
+
+  await open();
+  await dialog.getByRole('button', { name: 'Send now' }).click();
+  await expect(page.locator('[data-status]')).toHaveText('Write a subject and a body first.');
+  expect(actions).toEqual(['send']);
+
+  await open();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  const deleting = page.getByRole('dialog', { name: 'Delete this draft?' });
+  await page.getByRole('button', { name: 'Delete draft' }).click();
+  await expect(deleting).toBeVisible();
+  expect(actions).toEqual(['send']);
+  await page.keyboard.press('Escape');
+  await expect(deleting).toBeHidden();
+
+  // Opening the dialog again gives a wrongly sent request time to be counted.
+  await open();
+  expect(actions).toEqual(['send']);
+  await dialog.getByRole('button', { name: 'Send now' }).click();
+  await expect.poll(() => actions).toEqual(['send', 'send']);
+});

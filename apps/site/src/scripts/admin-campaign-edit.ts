@@ -132,6 +132,7 @@ if (viewer) {
         $<HTMLElement>('[data-confirm-lede]').textContent = lede;
         $<HTMLElement>('[data-confirm-go]').textContent = go;
         dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), { once: true });
+        dialog.returnValue = '';
         dialog.showModal();
       });
     const failed = (code: string | undefined) => say(t(`admin.camp.error.${code ?? 'OFFLINE'}`) === `admin.camp.error.${code}` ? t('admin.camp.failed') : t(`admin.camp.error.${code ?? 'OFFLINE'}`));
