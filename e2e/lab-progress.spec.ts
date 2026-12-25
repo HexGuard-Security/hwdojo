@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { needsDatabase, signIn } from './helpers.ts';
 
+const session = '**/api/auth/get-session';
 const summary = '**/api/learning/labs';
 const lab = '/labs/blink-serial';
 const resume = `${lab}/bench#resume`;
@@ -8,6 +9,7 @@ const card = (page: Page) => page.locator('li[data-lab="blink-serial"]');
 const action = (page: Page) => page.locator('[data-resume]').getByRole('link', { name: 'Resume lab' });
 
 test('visitors can browse and open a Lab without requesting personal progress', async ({ page }) => {
+  await page.route(session, (route) => route.fulfill({ body: 'null', contentType: 'application/json' }));
   let requests = 0;
   await page.route(summary, (route) => {
     requests++;
@@ -15,10 +17,12 @@ test('visitors can browse and open a Lab without requesting personal progress', 
   });
   await page.goto('/labs');
   await expect(page.getByRole('banner').getByRole('link', { name: 'Sign In' })).toBeVisible();
+  await expect(page.locator('[data-lab-notice]')).toBeHidden();
   await expect(action(page)).toBeHidden();
   await card(page).getByRole('link').click();
   await expect(page.getByRole('banner').getByRole('link', { name: 'Sign In' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open the Bench' })).toHaveAttribute('href', `${lab}/bench`);
+  await expect(page.locator('[data-lab-notice]')).toBeHidden();
   expect(requests).toBe(0);
 });
 
@@ -199,3 +203,29 @@ test.describe('signed-in Lab progress', () => {
     await expect(retry).toBeHidden();
   });
 });
+
+for (const path of ['/labs', lab]) {
+  test(`a failed session check on ${path} keeps public links usable and retries in place`, async ({ page }) => {
+    await page.route(session, (route) => route.fulfill({ json: {
+      user: { id: 'test', name: 'Test', email: 'test@example.com' },
+    } }));
+    // Fail both the initial lookup and its automatic retry.
+    await page.route(session, (route) => route.fulfill({ status: 503, body: '{}' }), { times: 2 });
+    await page.route(summary, (route) => route.fulfill({ json: { items: [
+      { slug: 'blink-serial', state: 'in-progress', met: ['watch-the-led'], accessible: true },
+    ] } }));
+    await page.goto(path);
+    const notice = page.locator('[data-lab-notice]');
+    const retry = notice.getByRole('button', { name: 'Try Again' });
+    await expect(retry).toBeVisible({ timeout: 10000 });
+    await expect(notice.getByRole('status')).toBeVisible();
+    const publicLink = path === lab ? page.getByRole('link', { name: 'Open the Bench' }) : card(page).getByRole('link');
+    await expect(publicLink).toBeVisible();
+    await expect(publicLink).toHaveAttribute('href', path === lab ? `${lab}/bench` : lab);
+    const resumeLink = path === lab ? page.getByRole('link', { name: 'Resume lab' }) : action(page);
+    await expect(resumeLink).toBeHidden();
+    await retry.press('Enter');
+    await expect(resumeLink).toHaveAttribute('href', resume);
+    await expect(notice).toBeHidden();
+  });
+}
