@@ -1,0 +1,96 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import type { Clock } from '@hwdojo/shared';
+import { z } from 'zod';
+import type { PaymentEvent } from './provider.ts';
+
+/*
+ * Reads signed Paddle Billing webhooks (ADR 0004). Nothing uses this yet.
+ *
+ * NOT CHECKED AGAINST PADDLE. The header format and field names come from general knowledge of Paddle
+ * Billing, not from its current documentation or a real webhook. Check them against the Paddle sandbox
+ * before connecting this to anything.
+ *
+ * A Paddle adjustment carries no Purchase ID, only the transaction it adjusts. The Purchase learns that
+ * transaction when its payment completes, so the current service can't match a Refund that arrives
+ * first. The adapter that connects this must solve that.
+ */
+
+export const PADDLE_SIGNATURE_HEADER = 'paddle-signature';
+
+/** How far a webhook's timestamp may be from our clock, in either direction. */
+export const PADDLE_TIMESTAMP_TOLERANCE_MS = 5 * 60_000;
+
+const paddleEvent = z.object({ event_id: z.string().min(1), event_type: z.string(), data: z.unknown() });
+
+const minorUnits = z.string().regex(/^\d+$/).transform(BigInt);
+
+const completedTransaction = z.object({
+  id: z.string().min(1),
+  currency_code: z.enum(['INR', 'USD']),
+  custom_data: z.object({ purchaseId: z.string().min(1) }),
+  details: z.object({ totals: z.object({ subtotal: minorUnits, discount: minorUnits }) }),
+});
+
+const approvedAdjustment = z.object({
+  status: z.literal('approved'),
+  action: z.enum(['refund', 'chargeback']),
+  type: z.unknown().optional(),
+  transaction_id: z.string().min(1),
+});
+
+/** Verifies a Paddle webhook and turns it into events; null when the signature is wrong, as in `parseWebhook`. */
+export async function parsePaddleWebhook(secret: string, clock: Clock, request: Request): Promise<PaymentEvent[] | null> {
+  const signature = readSignature(request.headers.get(PADDLE_SIGNATURE_HEADER) ?? '');
+  // Anyone can sign with an empty secret, so a missing one must never verify.
+  if (!secret || !signature) return null;
+  if (Math.abs(clock.now().getTime() - Number(signature.ts) * 1000) > PADDLE_TIMESTAMP_TOLERANCE_MS) return null;
+
+  // The bytes as sent: decoding them to text first could change what was signed.
+  const body = Buffer.from(await request.arrayBuffer());
+  const expected = createHmac('sha256', secret).update(`${signature.ts}:`).update(body).digest();
+  if (!signature.hashes.some((given) => given.length === expected.length && timingSafeEqual(given, expected))) return null;
+
+  // A signed body we can't understand changes nothing.
+  let json: unknown;
+  try {
+    json = JSON.parse(body.toString('utf8'));
+  } catch {
+    return [];
+  }
+  const event = paddleEvent.safeParse(json);
+  if (!event.success) return [];
+  const { event_id: eventId, event_type: type, data } = event.data;
+  if (type === 'transaction.completed') return purchaseCompleted(eventId, data);
+  if (type === 'adjustment.created' || type === 'adjustment.updated') return refund(eventId, data);
+  return [];
+}
+
+/** `ts=<unix seconds>;h1=<hex>`, with one h1 for each secret while Paddle rotates them. */
+function readSignature(header: string): { ts: string; hashes: Buffer[] } | null {
+  const parts = header.split(';').map((part) => part.trim());
+  const times = parts.filter((part) => part.startsWith('ts='));
+  const ts = times[0]?.slice('ts='.length) ?? '';
+  const hashes = parts.filter((part) => /^h1=[0-9a-f]{64}$/i.test(part)).map((part) => Buffer.from(part.slice('h1='.length), 'hex'));
+  return times.length === 1 && /^\d+$/.test(ts) && hashes.length > 0 ? { ts, hashes } : null;
+}
+
+function purchaseCompleted(eventId: string, data: unknown): PaymentEvent[] {
+  const transaction = completedTransaction.safeParse(data);
+  if (!transaction.success) return [];
+  const { id: providerRef, currency_code: currency, custom_data, details } = transaction.data;
+  // The Pass price as paid: after any discount, and never with the tax Paddle adds.
+  const amountMinor = Number(details.totals.subtotal - details.totals.discount);
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) return [];
+  return [{ eventId, type: 'purchase-completed', purchaseId: custom_data.purchaseId, providerRef, amountMinor, currency }];
+}
+
+function refund(eventId: string, data: unknown): PaymentEvent[] {
+  const adjustment = approvedAdjustment.safeParse(data);
+  if (!adjustment.success) return [];
+  // A Refund ends all the Pass time a Purchase gave, so money back in part needs a person to look at it.
+  if (adjustment.data.action === 'refund' && adjustment.data.type !== 'full') {
+    console.error(JSON.stringify({ msg: 'paddle refund is not marked full', event: eventId }));
+    return [];
+  }
+  return [{ eventId, type: 'refund', providerRef: adjustment.data.transaction_id }];
+}
