@@ -347,7 +347,12 @@ async function startDesk(root: HTMLElement) {
       showOverlay(t('bench.loading'));
       host.reset();
     };
-    resetButton?.addEventListener('click', () => dialog?.showModal());
+    resetButton?.addEventListener('click', () => {
+      if (!dialog) return;
+      // Escape leaves returnValue as it was: clear the last answer, or backing out would reset again.
+      dialog.returnValue = '';
+      dialog.showModal();
+    });
     root.querySelector('[data-model-reset]')?.addEventListener('click', () => resetButton?.click());
     dialog?.addEventListener('close', () => {
       if (dialog.returnValue === 'reset') reset();

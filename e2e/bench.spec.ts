@@ -54,6 +54,53 @@ test.describe('signed in', () => {
     await expect(stepsPane.locator('[data-step="read-the-serial-console"]')).toHaveAttribute('data-met', 'true');
   });
 
+  test('after one reset, Escape and Cancel still leave the Bench alone, and confirming again still resets', async ({ page }) => {
+    await signIn(page, BENCH);
+    const terminal = page.getByRole('tabpanel', { name: 'USB serial' }).locator('[data-terminal]');
+    const count = async (text: string) => ((await terminal.textContent()) ?? '').split(text).length - 1;
+    const dialog = page.getByRole('dialog', { name: 'Reset the Bench?' });
+    const open = async () => {
+      await page.getByRole('button', { name: 'Reset Bench' }).click();
+      await expect(dialog).toBeVisible();
+    };
+    // A reset removes every line, so the first line of a boot stays on the page only while that boot runs.
+    const firstLine = async () => {
+      await expect.poll(() => count('hello from hwdojo'), { timeout: 10_000 }).toBeGreaterThan(2);
+      const line = await terminal.evaluateHandle((el) => el.firstElementChild);
+      return () => line.evaluate((el) => el?.isConnected ?? false);
+    };
+    const moreLinesArrive = async () => {
+      const before = await count('hello from hwdojo');
+      await expect.poll(() => count('hello from hwdojo'), { timeout: 10_000 }).toBeGreaterThan(before);
+    };
+
+    const firstBoot = await firstLine();
+    await open();
+    await dialog.getByRole('button', { name: 'Reset Bench' }).click();
+    await expect.poll(firstBoot).toBe(false);
+    await expect(terminal).toContainText('hwdojo blink-serial v2');
+
+    const secondBoot = await firstLine();
+    await open();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await moreLinesArrive();
+    expect(await secondBoot()).toBe(true);
+
+    await open();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    await moreLinesArrive();
+    expect(await secondBoot()).toBe(true);
+    expect(await count('hwdojo blink-serial v2')).toBe(1);
+
+    await open();
+    await dialog.getByRole('button', { name: 'Reset Bench' }).click();
+    await expect.poll(secondBoot).toBe(false);
+    await expect.poll(() => count('hwdojo blink-serial v2')).toBe(1);
+    await moreLinesArrive();
+  });
+
   test('returning with the Back button loads a fresh, working Bench; a first load is left alone', async ({ page }) => {
     await signIn(page, BENCH);
     const terminal = page.getByRole('tabpanel', { name: 'USB serial' }).locator('[data-terminal]');
