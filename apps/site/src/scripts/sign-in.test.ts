@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The real page script and the real Better Auth client, on the parts of sign-in.astro they use.
 // Only the network and the address bar are stand-ins; e2e/sign-in.spec.ts covers the whole page.
-const keys = ['signIn.working', 'signIn.codeSent', 'signIn.error.generic', 'signIn.error.code', 'signIn.error.tooMany', 'signIn.error.disabled', 'signIn.error.oauth'] as const;
+const keys = ['signIn.working', 'signIn.codeSent', 'signIn.error.generic', 'signIn.error.code', 'signIn.error.turnstile', 'signIn.error.tooMany', 'signIn.error.disabled', 'signIn.error.oauth'] as const;
 const page = `
   <p data-status></p>
   <button data-provider="github"></button>
@@ -75,6 +75,93 @@ describe('asking for an email code', () => {
     submit('email');
     await vi.waitFor(() => expect(form('code').hidden).toBe(false));
     expect(el('[data-code-sent]').textContent).toBe(t('signIn.codeSent', { email: user.email }));
+  });
+});
+
+describe('choosing a different email', () => {
+  const other = 'grace@example.com';
+  /** Each request for a code that reached the server: its address and its token. */
+  let sent: { email: string; token: string }[];
+  /** The widget's current token; empty while a check is running. */
+  let token: string;
+  /** Whether the email form was showing at each reset. */
+  let showing: boolean[];
+  let finishCheck: () => void;
+
+  beforeEach(() => {
+    sent = [];
+    showing = [];
+    let checks = 1;
+    token = 'token-1';
+    finishCheck = () => {
+      // Only a reset starts a check, so without one the old token stays.
+      if (!token) token = `token-${++checks}`;
+    };
+    // Like the real widget, it keeps returning the same token until it is reset and a new check finishes.
+    vi.stubGlobal('turnstile', {
+      getResponse: () => token || undefined,
+      reset: () => {
+        token = '';
+        showing.push(!form('email').hidden);
+      },
+    });
+    // Like the real server, it accepts each token once.
+    const seen = new Set<string>();
+    const answer = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
+      if (input !== SEND) return answer(input, init);
+      const used = new Headers(init?.headers).get('x-turnstile-token') ?? '';
+      sent.push({ email: (JSON.parse(String(init?.body)) as { email: string }).email, token: used });
+      if (!used || seen.has(used)) return new Response(JSON.stringify({ code: 'TURNSTILE_FAILED' }), { status: 403 });
+      seen.add(used);
+      return answer(input, init);
+    });
+  });
+
+  async function chooseAnother() {
+    await askForCode();
+    el('[data-restart]').click();
+    expect(form('email').hidden).toBe(false);
+    expect(form('code').hidden).toBe(true);
+    expect(document.activeElement).toBe(el('#email'));
+    el<HTMLInputElement>('#email').value = other;
+  }
+
+  it('sends a new token with the next request', async () => {
+    await chooseAnother();
+    finishCheck();
+    submit('email');
+    await vi.waitFor(() => expect(form('code').hidden).toBe(false));
+    expect(sent).toEqual([{ email: user.email, token: 'token-1' }, { email: other, token: 'token-2' }]);
+    expect(el('[data-code-sent]').textContent).toBe(t('signIn.codeSent', { email: other }));
+    expect(showing).toEqual([true]);
+  });
+
+  it('can be retried when the new check hasn’t finished, with the address kept', async () => {
+    await chooseAnother();
+    submit('email');
+    await says(t('signIn.error.turnstile'));
+    expect(button('email').disabled).toBe(false);
+    expect(el<HTMLInputElement>('#email').value).toBe(other);
+
+    finishCheck();
+    submit('email');
+    await vi.waitFor(() => expect(form('code').hidden).toBe(false));
+    expect(sent.map((request) => request.token)).toEqual(['token-1', '', 'token-2']);
+  });
+
+  it('works on a page without the widget', async () => {
+    vi.resetModules();
+    document.body.innerHTML = page;
+    el('.cf-turnstile').remove();
+    vi.stubGlobal('turnstile', undefined);
+    // Without a site key the server doesn't check tokens.
+    vi.stubGlobal('fetch', async (input: string) =>
+      new Response(JSON.stringify(input === SEND ? { success: true } : { pending: false }), { status: 200 }));
+    await import('./sign-in.ts');
+    await chooseAnother();
+    submit('email');
+    await vi.waitFor(() => expect(el('[data-code-sent]').textContent).toBe(t('signIn.codeSent', { email: other })));
   });
 });
 
