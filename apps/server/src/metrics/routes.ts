@@ -8,7 +8,7 @@ import { type MetricsReport, RANGES, type Range } from './report.ts';
  * token made for metrics opens this route and nothing else. The tables are totals: no row names or
  * identifies a Learner.
  */
-export function metricsRoutes(opts: { tokens: AgentTokens; report: Pick<MetricsReport, 'tables'>; clock: Clock }) {
+export function metricsRoutes(opts: { tokens: AgentTokens; report: Pick<MetricsReport, 'tables' | 'activeLearners'>; clock: Clock }) {
   const app = new Hono();
   app.get('/', async (c) => {
     c.header('Cache-Control', 'no-store');
@@ -17,7 +17,7 @@ export function metricsRoutes(opts: { tokens: AgentTokens; report: Pick<MetricsR
     if (!token || !(await opts.tokens.verify(token, 'metrics'))) return c.json({ code: 'METRICS_TOKEN_REQUIRED' }, 401, { 'WWW-Authenticate': 'Bearer realm="hwdojo-metrics"' });
     const days = Number(c.req.query('days') ?? 30);
     if (!(RANGES as readonly number[]).includes(days)) return c.json({ code: 'BAD_REQUEST' }, 400);
-    return c.json({ days, generatedAt: opts.clock.now().toISOString(), tables: await opts.report.tables(days as Range) });
+    return c.json({ days, generatedAt: opts.clock.now().toISOString(), activeLearners: await opts.report.activeLearners(days as Range), tables: await opts.report.tables(days as Range) });
   });
   return app;
 }
