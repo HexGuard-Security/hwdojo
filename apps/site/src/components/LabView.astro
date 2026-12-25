@@ -30,6 +30,7 @@ const learningResource = {
   description: lab.summary,
   url: absolute(lab.url),
   learningResourceType: 'Lab',
+  isAccessibleForFree: lab.access === 'free',
   inLanguage: 'en',
   timeRequired: `PT${lab.minutes}M`,
   provider: organization,
@@ -49,7 +50,7 @@ const learningResource = {
   actionInContentOnPhone
 >
   <a slot="actions" class="button primary desktop" href={lab.benchUrl} data-lab-action><span>{t('lab.open')}</span> <Icon name="arrow" /></a>
-  {lab.status === 'retired' && <RetiredBanner kind="lesson" />}
+  {lab.status === 'retired' && <RetiredBanner kind="lab" />}
 
   <div class="intro">
     <PageCover title={lab.title} accent={cover?.accent} tag={boardName(lab.board.name)} line={cover?.line} photo={labPhoto(lab.slug)}>
