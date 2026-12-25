@@ -274,6 +274,13 @@
       "when": 1797438200249,
       "tag": "0038_community",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798219481884,
+      "tag": "0039_agent_token_scope",
+      "breakpoints": true
     }
   ]
 }

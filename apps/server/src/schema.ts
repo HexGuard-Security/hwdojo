@@ -912,13 +912,16 @@ export const contentComments = pgTable(
 
 /**
  * Agent authoring (spec #139, ticket #154): bearer tokens for the authoring API, stored as a
- * SHA-256 hash. They act as the one "Agent" Account, with an Editor's content permissions only.
+ * SHA-256 hash. Each opens one thing: authoring, as the one "Agent" Account with an Editor's content
+ * permissions, or reading the metrics totals.
  */
 export const agentTokens = pgTable('agent_tokens', {
   id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
   /** Which agent or job it's for, e.g. "content-bot". */
   name: text('name').notNull(),
   tokenHash: text('token_hash').notNull().unique(),
+  /** What it opens: 'authoring' or 'metrics' (authoring/tokens.ts). */
+  scope: text('scope').notNull().default('authoring'),
   reason: text('reason').notNull(),
   createdAt: createdAt(),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),

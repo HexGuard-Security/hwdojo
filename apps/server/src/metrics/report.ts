@@ -1,6 +1,7 @@
 import type { ServerManifest } from '@hwdojo/content';
 import { type Clock, formatMoney } from '@hwdojo/shared';
 import { type SQL, sql } from 'drizzle-orm';
+import { AGENT_ID } from '../authoring/tokens.ts';
 import type { Db } from '../db.ts';
 import { TEST_EMAIL_DOMAIN } from '../email/mailer.ts';
 import { passEnd } from '../passes/ledger.ts';
@@ -61,7 +62,7 @@ export class MetricsReport {
       select to_char(d, 'YYYY-MM-DD') as day,
              (select count(*) from users u
                where u.created_at >= d and u.created_at < d + interval '1 day'
-                 and u.email not like ${`%@${TEST_EMAIL_DOMAIN}`}) as n
+                 and u.email not like ${`%@${TEST_EMAIL_DOMAIN}`} and u.id <> ${AGENT_ID}) as n
         from generate_series(date_trunc('day', ${since.toISOString()}::timestamptz at time zone 'UTC'),
                              date_trunc('day', ${now.toISOString()}::timestamptz at time zone 'UTC'), interval '1 day') as d
        order by d desc`);
@@ -185,7 +186,7 @@ export class MetricsReport {
       { a: iso(from), b: iso(today), t0: new Date(from).toISOString(), t1: now.toISOString() },
       { a: iso(prevFrom), b: iso(from - dayMs), t0: new Date(prevFrom).toISOString(), t1: new Date(from).toISOString() },
     ];
-    const notTest = sql`email not like ${`%@${TEST_EMAIL_DOMAIN}`}`;
+    const notTest = sql`email not like ${`%@${TEST_EMAIL_DOMAIN}`} and id <> ${AGENT_ID}`;
     const one = async (query: SQL) => Number((await this.rows<{ n: string | null }>(query))[0]?.n ?? 0);
     const totals = async (r: typeof cur) => ({
       views: await one(sql`select coalesce(sum(views), 0) as n from page_views_daily where day between ${r.a}::date and ${r.b}::date`),
@@ -214,7 +215,7 @@ export class MetricsReport {
     const daily = await this.rows<{ day: string; views: string; sign_ups: string }>(sql`
       select to_char(d, 'YYYY-MM-DD') as day,
              (select coalesce(sum(v.views), 0) from page_views_daily v where v.day = d::date) as views,
-             (select count(*) from users u where u.email not like ${`%@${TEST_EMAIL_DOMAIN}`}
+             (select count(*) from users u where u.email not like ${`%@${TEST_EMAIL_DOMAIN}`} and u.id <> ${AGENT_ID}
                 and u.created_at >= d and u.created_at < d + interval '1 day') as sign_ups
         from generate_series(${cur.a}::date::timestamp, ${cur.b}::date::timestamp, interval '1 day') as d
        order by d`);

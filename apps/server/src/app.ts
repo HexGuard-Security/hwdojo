@@ -49,6 +49,8 @@ export interface AppDeps {
   /** The authoring API for agents (#154), bearer-token only. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   authoring?: Hono<any, BlankSchema, '/'>;
+  /** /api/metrics: the metrics totals, for a bearer token made for them. */
+  metrics?: Hono;
   /** /api/payments, /api/account/pass, /api/webhooks/:provider. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sub-apps carry their own Variables
   payments?: Hono<any, BlankSchema, '/'>;
@@ -99,7 +101,7 @@ async function withNotice(res: Response, text: string | null): Promise<Response>
   return new Response(filled, { status: res.status, headers });
 }
 
-export function createApp({ database, staticDir, clock = systemClock, auth, learning, magazine, labs, payments, admin, staffOf, benchAccess, authoring, marketing, account, siteNotice, contact, resendWebhook, marketingWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
+export function createApp({ database, staticDir, clock = systemClock, auth, learning, magazine, labs, payments, admin, staffOf, benchAccess, authoring, metrics, marketing, account, siteNotice, contact, resendWebhook, marketingWebhook, emailPreviews, counting, testSink, canonicalHost, redirects = [], indexable = true, reportError, errorReportingOrigin }: AppDeps) {
   const notFoundPage = readFileSync(join(staticDir, '404.html'), 'utf8');
   const errorPage = readFileSync(join(staticDir, '500.html'), 'utf8');
   const app = new Hono<AppEnv>();
@@ -183,6 +185,7 @@ export function createApp({ database, staticDir, clock = systemClock, auth, lear
     app.use('/labs/:lab/bench/', gateBench);
   }
   if (authoring) app.route('/api/authoring', authoring);
+  if (metrics) app.route('/api/metrics', metrics);
   if (marketing) app.route('/api/marketing', marketing);
   if (contact) app.route('/api/contact', contact);
   // Before the payments sub-app, which also serves /api/account/pass.
