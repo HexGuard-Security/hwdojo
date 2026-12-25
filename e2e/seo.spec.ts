@@ -27,11 +27,16 @@ for (const [slug, source, access] of [
   ['blink-serial', '../content/labs/blink-serial/lab.md', 'free'],
   ['fixture-paid-lab', '../content/fixtures/labs/fixture-paid-lab/lab.md', 'paid'],
 ] as const) {
-  test(`the ${access} Lab ${slug} says whether it is free in its LearningResource`, async ({ page }) => {
+  test(`the ${access} Lab ${slug} says whether it is free and what it teaches in its LearningResource`, async ({ page }) => {
     expect(readFileSync(new URL(source, import.meta.url), 'utf8')).toMatch(new RegExp(`^access: ${access}$`, 'm'));
     await page.goto(`/labs/${slug}`);
     const lab = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((s) => JSON.parse(s) as Record<string, unknown>).find((d) => d['@type'] === 'LearningResource');
     expect(lab).toMatchObject({ learningResourceType: 'Lab', url: `https://hwdojo.com/labs/${slug}`, isAccessibleForFree: access === 'free' });
+    // The same as a reader sees: the Free or Pass label, and the "what you'll learn" list.
+    await expect(page.locator('.facts .access')).toHaveText(access === 'free' ? 'Free' : 'Pass');
+    const outcomes = (await page.locator('.outcomes li').allTextContents()).map((s) => s.trim());
+    expect(outcomes.length).toBeGreaterThan(0);
+    expect(lab?.teaches).toEqual(outcomes);
   });
 }
 
