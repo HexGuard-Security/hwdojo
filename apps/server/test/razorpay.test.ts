@@ -1,0 +1,212 @@
+import { createHmac } from 'node:crypto';
+import { fixedClock } from '@hwdojo/shared';
+import { eq } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { latestEmail, sinkMailer } from '../src/email/sink.ts';
+import { Passes } from '../src/passes/service.ts';
+import { RAZORPAY_EVENT_ID_HEADER, RAZORPAY_SIGNATURE_HEADER } from '../src/payments/razorpay-webhook.ts';
+import { razorpayProvider } from '../src/payments/razorpay.ts';
+import { Refunds } from '../src/payments/refunds.ts';
+import { Payments } from '../src/payments/service.ts';
+import { adminActions, passEntries, purchases, users, webhookEvents } from '../src/schema.ts';
+import { useTestDatabase } from './test-database.ts';
+
+// The real Razorpay adapter through Payments and Refunds, with a fake fetch, so nothing leaves this machine.
+// Every key, ID, answer and webhook here is synthetic: written by hand from the expected field names, never
+// recorded from Razorpay. This shows that our own parts fit together, not that Razorpay behaves this way.
+const database = useTestDatabase();
+const NOW = new Date('2026-12-01T10:00:00Z');
+const PASS_END = new Date('2027-03-01T10:00:00Z');
+const AMOUNT = 149_900;
+const WEBHOOK_SECRET = 'synthetic-webhook-secret';
+const CHECKOUT_URL = 'https://checkout.example.test/synthetic';
+const API = 'https://api.razorpay.com/v1';
+
+let n = 0;
+/** A Learner and an Admin, with the adapter behind Payments and Refunds. `sent` lists what reached the fake Razorpay. */
+async function setup() {
+  n += 1;
+  const db = database.current.db;
+  const userId = `razorpay-${n}`;
+  const adminId = `razorpay-admin-${n}`;
+  const account = { id: userId, email: `${userId}@test.hwdojo.com` };
+  await db.insert(users).values([
+    { id: userId, name: 'Bo', email: account.email },
+    { id: adminId, name: 'Asha', email: `${adminId}@test.hwdojo.com`, role: 'admin' },
+  ]);
+  const sent: { url: string; body: Record<string, unknown> }[] = [];
+  const provider = razorpayProvider({
+    keyId: 'rzp_test_synthetic',
+    keySecret: 'synthetic-key-secret',
+    mode: 'test',
+    returnUrl: 'https://site.example.test/account',
+    webhookSecret: WEBHOOK_SECRET,
+    fetch: async (input, init) => {
+      const url = String(input);
+      sent.push({ url, body: JSON.parse(String(init?.body)) as Record<string, unknown> });
+      if (url === `${API}/payment_links`) return Response.json({ id: 'plink_synthetic', short_url: CHECKOUT_URL });
+      if (url.endsWith('/refund')) return Response.json({ id: 'rfnd_synthetic', status: 'pending' });
+      throw new Error(`Unexpected request to ${url}`);
+    },
+  });
+  const clock = fixedClock(NOW);
+  const passes = new Passes(db, clock);
+  const payments = new Payments({
+    db, passes, clock,
+    mailer: sinkMailer(db),
+    pricing: { placeholder: true, checkoutOpen: true, plans: [{ id: '3m', months: 3, prices: { INR: AMOUNT, USD: 1_900 } }] },
+    providers: [provider],
+    routing: { INR: provider.id, USD: null },
+  });
+  const refunds = new Refunds(db, clock, [provider]);
+
+  /** Starts a checkout and returns the Purchase ID that Razorpay was given. */
+  const checkout = async () => {
+    expect(await payments.checkout(account, '3m', 'INR')).toEqual({ redirectUrl: CHECKOUT_URL });
+    return (sent.at(-1)!.body.notes as { purchaseId: string }).purchaseId;
+  };
+  const deliver = (webhook: Request) => payments.handleWebhook(provider.id, webhook);
+  /** A Purchase paid through a signed webhook. */
+  const buy = async (name: string) => {
+    const purchaseId = await checkout();
+    const payment = { id: `pay_synthetic_${n}_${name}`, purchaseId };
+    expect(await deliver(captured(payment))).toBe('ok');
+    expect(await stored(purchaseId)).toMatchObject({ status: 'paid', providerRef: payment.id });
+    return payment;
+  };
+  return { account, adminId, sent, provider, passes, refunds, checkout, deliver, buy };
+}
+
+interface Payment {
+  id: string;
+  purchaseId: string;
+}
+
+/** A synthetic webhook, signed over its exact body as we expect Razorpay to. */
+function syntheticWebhook(event: string, payload: object, { eventId, secret = WEBHOOK_SECRET }: { eventId: string; secret?: string }) {
+  const body = JSON.stringify({ event, payload });
+  const signature = createHmac('sha256', secret).update(body).digest('hex');
+  return new Request('https://site.example.test/api/webhooks/razorpay', {
+    method: 'POST',
+    headers: { [RAZORPAY_SIGNATURE_HEADER]: signature, [RAZORPAY_EVENT_ID_HEADER]: eventId },
+    body,
+  });
+}
+const entity = ({ id, purchaseId }: Payment, change: object = {}) => ({ entity: { id, amount: AMOUNT, currency: 'INR', notes: { purchaseId }, ...change } });
+const captured = (payment: Payment, { change, eventId = `paid-${payment.id}`, secret }: { change?: object; eventId?: string; secret?: string } = {}) =>
+  syntheticWebhook('payment.captured', { payment: entity(payment, change) }, { eventId, ...(secret && { secret }) });
+const refunded = (payment: Payment, secret?: string) =>
+  syntheticWebhook('refund.processed', { payment: entity(payment, { refund_status: 'full', amount_refunded: AMOUNT }) }, { eventId: `refund-${payment.id}`, ...(secret && { secret }) });
+const disputeLost = (payment: Payment) => syntheticWebhook('payment.dispute.lost', { payment: entity(payment) }, { eventId: `dispute-${payment.id}` });
+
+const stored = async (id: string) => (await database.current.db.select().from(purchases).where(eq(purchases.id, id)))[0];
+const entries = (userId: string) => database.current.db.select().from(passEntries).where(eq(passEntries.userId, userId)).orderBy(passEntries.id);
+const allEvents = () => database.current.db.select().from(webhookEvents).orderBy(webhookEvents.provider, webhookEvents.eventId);
+
+let logged: ReturnType<typeof vi.spyOn>;
+beforeEach(() => {
+  logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => logged.mockRestore());
+
+describe('buying a Pass through the Razorpay adapter', () => {
+  it('stores a pending Purchase and names it in the notes sent to Razorpay', async () => {
+    const { account, sent, checkout } = await setup();
+    const purchaseId = await checkout();
+    const rows = await database.current.db.select().from(purchases).where(eq(purchases.userId, account.id));
+    expect(rows).toEqual([expect.objectContaining({ id: purchaseId, provider: 'razorpay', status: 'pending', currency: 'INR', amountMinor: AMOUNT, providerRef: null, paidAt: null })]);
+    expect(sent).toEqual([{ url: `${API}/payment_links`, body: expect.objectContaining({ amount: AMOUNT, currency: 'INR', notes: { purchaseId } }) }]);
+    expect(await entries(account.id)).toEqual([]);
+  });
+
+  it('a signed payment gives Pass time once, even when delivered twice', async () => {
+    const { account, passes, checkout, deliver } = await setup();
+    const purchaseId = await checkout();
+    const payment = { id: `pay_synthetic_${n}`, purchaseId };
+    expect(await deliver(captured(payment))).toBe('ok');
+    const paid = await stored(purchaseId);
+    expect(paid).toMatchObject({ status: 'paid', paidAt: NOW, providerRef: payment.id });
+    const given = await entries(account.id);
+    expect(given).toEqual([expect.objectContaining({ purchaseId, months: 3, cancelledAt: null })]);
+    expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+    expect(await latestEmail(database.current.db, account.email, 'purchase-confirmation')).toBeTruthy();
+
+    expect(await deliver(captured(payment))).toBe('ok');
+    // The event ID isn't signed, so a replay can carry a new one.
+    expect(await deliver(captured(payment, { eventId: `replayed-${payment.id}` }))).toBe('ok');
+    expect(await stored(purchaseId)).toEqual(paid);
+    expect(await entries(account.id)).toEqual(given);
+  });
+
+  it('a bad signature changes nothing, for a payment or a refund', async () => {
+    const { account, checkout, deliver, buy } = await setup();
+    const paid = await buy('paid');
+    const pendingId = await checkout();
+    const snapshot = async () => ({ paid: await stored(paid.purchaseId), pending: await stored(pendingId), entries: await entries(account.id), events: await allEvents() });
+    const before = await snapshot();
+    expect(before.pending).toMatchObject({ status: 'pending' });
+    expect(await deliver(captured({ id: `pay_synthetic_${n}_forged`, purchaseId: pendingId }, { secret: 'another-secret' }))).toBe('bad-signature');
+    expect(await deliver(refunded(paid, 'another-secret'))).toBe('bad-signature');
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it.each([AMOUNT - 1, AMOUNT + 1])('a payment of %d paise, not the price, gives no Pass time', async (amount) => {
+    const { account, passes, checkout, deliver } = await setup();
+    const purchaseId = await checkout();
+    const before = await stored(purchaseId);
+    expect(await deliver(captured({ id: `pay_synthetic_${n}`, purchaseId }, { change: { amount } }))).toBe('ok');
+    expect(await stored(purchaseId)).toEqual(before);
+    expect(await entries(account.id)).toEqual([]);
+    expect(await passes.endsAt(account.id)).toBeNull();
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(logged.mock.calls[0]![0]))).toMatchObject({ msg: 'payment does not match purchase', purchase: purchaseId });
+  });
+});
+
+describe('returning money through the Razorpay adapter', () => {
+  it('offers Refunds but no Receipts', async () => {
+    const { provider, refunds, buy } = await setup();
+    const { purchaseId } = await buy('only');
+    expect(provider).not.toHaveProperty('receipt');
+    expect(provider).not.toHaveProperty('resendReceipt');
+    expect(await refunds.details(purchaseId)).toMatchObject({ refundConnected: true, receipt: null });
+    expect(await refunds.resendReceipt(purchaseId)).toBe('NOT_AVAILABLE');
+  });
+
+  it("an Admin's request reaches the refund endpoint, and the Purchase stays paid until the webhook arrives", async () => {
+    const { account, adminId, sent, passes, refunds, deliver, buy } = await setup();
+    const payment = await buy('only');
+    const before = await stored(payment.purchaseId);
+    sent.length = 0;
+    expect(await refunds.refund(payment.purchaseId, adminId, 'Bought by mistake')).toBe('REQUESTED');
+    expect(sent).toEqual([{ url: `${API}/payments/${payment.id}/refund`, body: { amount: AMOUNT } }]);
+    expect(await database.current.db.select().from(adminActions).where(eq(adminActions.actorId, adminId))).toEqual([
+      expect.objectContaining({ action: 'refund-request', targetId: account.id, reason: 'Bought by mistake' }),
+    ]);
+    expect(await stored(payment.purchaseId)).toEqual(before);
+    expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+
+    expect(await deliver(refunded(payment))).toBe('ok');
+    expect(await stored(payment.purchaseId)).toMatchObject({ status: 'refunded', refundedAt: NOW });
+    expect(await passes.endsAt(account.id)).toBeNull();
+  });
+
+  it.each([
+    ['a full refund', refunded],
+    ['a lost dispute', disputeLost],
+  ])("%s ends that Purchase's Pass time and leaves another Purchase's alone", async (_, webhook) => {
+    const { account, passes, deliver, buy } = await setup();
+    const returned = await buy('returned');
+    const kept = await buy('kept');
+    const keptBefore = await stored(kept.purchaseId);
+    const [, keptEntry] = await entries(account.id);
+    expect(keptEntry).toMatchObject({ purchaseId: kept.purchaseId, cancelledAt: null });
+    expect(await passes.endsAt(account.id)).toEqual(new Date('2027-06-01T10:00:00Z'));
+
+    expect(await deliver(webhook(returned))).toBe('ok');
+    expect(await stored(returned.purchaseId)).toMatchObject({ status: 'refunded', refundedAt: NOW });
+    expect(await entries(account.id)).toEqual([expect.objectContaining({ purchaseId: returned.purchaseId, cancelledAt: NOW, cancelReason: 'refund' }), keptEntry]);
+    expect(await stored(kept.purchaseId)).toEqual(keptBefore);
+    expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+  });
+});

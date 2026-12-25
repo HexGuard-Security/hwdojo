@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { CheckoutRequest, RefundRequest } from './provider.ts';
 
 /*
- * Starts Razorpay checkouts and asks for full Refunds (ADR 0004). Nothing uses this yet.
+ * Starts Razorpay checkouts and asks for full Refunds (ADR 0004). Only razorpay.ts uses this, and it is not connected.
  *
  * NOT CHECKED AGAINST RAZORPAY. Everything below comes from general knowledge of Razorpay, not from its
  * current documentation or a real response.
