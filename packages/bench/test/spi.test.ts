@@ -55,11 +55,51 @@ describe('SPI flash programmer commands', () => {
     [`${DETECT} --wp-status`, '--wp-status'],
     [`${DETECT} -r dump.bin -v dump.bin`, '-v'],
     [`${DETECT} -c W25Q16.V -w new.bin`, '-w'],
+    [`${DETECT} old.bin -w new.bin`, '-w'],
     ['flashrom -w new.bin -p ch341a_spi', '-w'],
     ['flashrom -w new.bin', '-w'],
   ])('refuses %s without touching the chip', (line, option) => {
     const { run, files, traffic } = programmer();
     expect(run(line)).toBe(`$ ${line}\nError: ${option} is not available: this Bench programmer can only detect and read chips (try help)\n`);
+    expect(files()).toEqual([]);
+    expect(traffic).toEqual([]);
+  });
+
+  it.each([
+    [`${DETECT} dump.bin`, 'dump.bin'],
+    ['flashrom dump.bin -p ch341a_spi', 'dump.bin'],
+    [`${DETECT} -c W25Q16.V dump.bin`, 'dump.bin'],
+    ['flashrom dump.bin', 'dump.bin'],
+  ])('refuses the stray word in %s and points to -r', (line, word) => {
+    const { run, files, traffic } = programmer();
+    expect(run(line)).toBe(`$ ${line}\nError: ${word} is not expected here: on this Bench programmer, -r <file> reads the chip into a file (try help)\n`);
+    expect(files()).toEqual([]);
+    expect(traffic).toEqual([]);
+  });
+
+  it.each([
+    [`${DETECT} -r a.bin b.bin`, 'b.bin'],
+    [`${DETECT} -r a.bin b.bin c.bin`, 'b.bin'],
+    ['flashrom b.bin -p ch341a_spi -r a.bin', 'b.bin'],
+    ['flashrom -r a.bin b.bin -p ch341a_spi', 'b.bin'],
+    [`${DETECT} -c -r a.bin b.bin`, 'b.bin'],
+  ])('refuses the extra word in %s', (line, word) => {
+    const { run, files, traffic } = programmer();
+    expect(run(line)).toBe(`$ ${line}\nError: ${word} is not expected here: this Bench programmer reads the chip into one file per command (try help)\n`);
+    expect(files()).toEqual([]);
+    expect(traffic).toEqual([]);
+  });
+
+  it.each([
+    [`${DETECT} -r a.bin -r b.bin`, '-r'],
+    [`${DETECT} -r a.bin -r`, '-r'],
+    [`${DETECT} -p ch341a_spi`, '-p'],
+    [`${DETECT} -r a.bin -p ch341a_spi`, '-p'],
+    [`${DETECT} -c W25Q16.V -c W25Q32.V`, '-c'],
+    [`${DETECT} -r a.bin -r b.bin c.bin`, '-r'],
+  ])('refuses the repeated option in %s', (line, option) => {
+    const { run, files, traffic } = programmer();
+    expect(run(line)).toBe(`$ ${line}\nError: ${option} is given twice: this Bench programmer takes each option once (try help)\n`);
     expect(files()).toEqual([]);
     expect(traffic).toEqual([]);
   });
@@ -90,6 +130,7 @@ describe('SPI flash programmer commands', () => {
     `${DETECT} -r dump.bin`,
     'flashrom -r dump.bin -p ch341a_spi',
     `${DETECT} -c W25Q16.V -r dump.bin`,
+    'flashrom -c W25Q16.V -r dump.bin -p ch341a_spi',
   ])('reads the whole chip with %s', (line) => {
     const { run, files, contents } = programmer();
     const out = run(line);

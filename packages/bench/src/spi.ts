@@ -34,6 +34,18 @@ function unsupported(args: string[]): string | undefined {
   return undefined;
 }
 
+/** The first word that is neither an option nor an option's value, or the first option given again. An option right after another is never its value. */
+function extra(args: string[]): string | undefined {
+  const seen = new Set<string>();
+  for (let i = 0; i < args.length; i++) {
+    const word = args[i]!;
+    if (!OPTIONS.includes(word) || seen.has(word)) return word;
+    seen.add(word);
+    if (!OPTIONS.includes(args[i + 1] ?? '')) i += 1;
+  }
+  return undefined;
+}
+
 /**
  * A CH341A-style SPI flash programmer on an SOIC-8 test clip, modelled at the command level: it
  * talks to the chip only with all six clip leads on the right pins, sending real SPI commands
@@ -97,11 +109,19 @@ export class SpiProgrammer {
 
     const option = unsupported(args);
     if (option) return this.say(`Error: ${option} is not available: this Bench programmer can only detect and read chips (try help)`);
-    const p = args.indexOf('-p');
-    if (p < 0 || args[p + 1] !== 'ch341a_spi') return this.say('Error: no programmer given: use -p ch341a_spi');
     const r = args.indexOf('-r');
     const name = r >= 0 ? args[r + 1] : undefined;
-    if (r >= 0 && (!name || name.startsWith('-'))) return this.say('Error: -r needs a file name');
+    const nameless = r >= 0 && (!name || name.startsWith('-'));
+    // Without its file name, -r is the mistake to report (below), not the words after it.
+    const surplus = nameless ? undefined : extra(args);
+    if (surplus && OPTIONS.includes(surplus)) return this.say(`Error: ${surplus} is given twice: this Bench programmer takes each option once (try help)`);
+    if (surplus) {
+      const why = r < 0 ? 'on this Bench programmer, -r <file> reads the chip into a file' : 'this Bench programmer reads the chip into one file per command';
+      return this.say(`Error: ${surplus} is not expected here: ${why} (try help)`);
+    }
+    const p = args.indexOf('-p');
+    if (p < 0 || args[p + 1] !== 'ch341a_spi') return this.say('Error: no programmer given: use -p ch341a_spi');
+    if (nameless) return this.say('Error: -r needs a file name');
     if (name && !/^[\w.-]{1,64}$/.test(name)) return this.say('Error: file names use letters, digits, dots, dashes and underscores');
 
     this.say('flashrom v1.3.0 on Linux (x86_64)\nUsing clock_gettime for delay loops (clk_id: 1, resolution: 1ns).\nFound CH341A programmer.');
