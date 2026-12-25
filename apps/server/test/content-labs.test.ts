@@ -1,10 +1,12 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { buildContent } from '@hwdojo/content';
+import { buildContent, splitFrontmatter } from '@hwdojo/content';
 import { fixedClock } from '@hwdojo/shared';
 import { and, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { stringify } from 'yaml';
+import { LAB_TEXT } from '../src/content/labs.ts';
 import { ContentAdmin, publishCheck } from '../src/content/admin.ts';
 import { RedirectsAdmin } from '../src/content/redirects.ts';
 import { MAX_WAIT_MS, Releases } from '../src/content/releases.ts';
@@ -54,6 +56,48 @@ async function setup() {
 }
 
 describe('Labs in the admin', { timeout: 120_000 }, () => {
+  it('builds published instructions and hints from Postgres in package order without the files’ text', async () => {
+    const db = database.current.db;
+    const root = mkdtempSync(join(tmpdir(), 'hwdojo-labs-'));
+    try {
+      const contentDir = join(root, 'content');
+      cpSync(REPO_CONTENT, contentDir, { recursive: true });
+      const slug = 'uart-console';
+      const lab = join(contentDir, 'labs', slug, 'lab.md');
+      const steps = join(contentDir, 'labs', slug, 'steps');
+      const names = readdirSync(steps).filter((name) => name.endsWith('.md')).sort();
+      const settings = splitFrontmatter(readFileSync(lab, 'utf8'))!.data as Record<string, unknown>;
+      expect(settings.status).toBe('published');
+      writeFileSync(lab, `---\n${stringify(settings)}---\nExplore the test board.\n`);
+      for (const name of names) {
+        const id = name.slice(3, -3);
+        writeFileSync(join(steps, name), `---\ntitle: Inspect ${id}\nhints: [Look near ${id}.]\n---\nCheck ${id} now.\n`);
+      }
+      await importContent(db, contentDir, 'production', NOW);
+
+      // Only package settings and numbered filenames remain. Reverse the order
+      // so following the imported Revision's array would fail.
+      for (const key of [...LAB_TEXT, 'access', 'status']) delete settings[key];
+      rmSync(lab);
+      writeFileSync(lab, `---\n${stringify(settings)}---\n`);
+      for (const name of names) rmSync(join(steps, name));
+      const order = names.map((name) => name.slice(3, -3)).reverse();
+      order.forEach((id, i) => writeFileSync(join(steps, `${names[i]!.slice(0, 3)}${id}.md`), ''));
+
+      const source = await postgresSource(db, contentDir, 'production');
+      const built = await buildContent({ contentDir, contentSet: 'production', media: { dir: join(root, 'media'), urlPrefix: '/media' }, source });
+      const page = built.content.labs.find((l) => l.slug === slug)!;
+      expect(page.status).toBe('published');
+      expect(page.introHtml).toContain('Explore the test board.');
+      expect(page.steps.map((s) => s.slug)).toEqual(order);
+      expect(built.manifest.labs.find((l) => l.slug === slug)!.steps).toEqual(order.map((id) => ({
+        slug: id, title: `Inspect ${id}`, hints: [`Look near ${id}.`], html: expect.stringContaining(`Check ${id} now.`),
+      })));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('today’s Lab text is imported once and listed as editable; the package’s Steps come in package order', async () => {
     const { db, content, idOf } = await setup();
     const labs = (await content.list('ed-1')).filter((i) => i.kind === 'lab');
