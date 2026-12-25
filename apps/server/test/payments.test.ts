@@ -1,6 +1,6 @@
 import type { ServerManifest } from '@hwdojo/content';
 import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { latestEmail } from '../src/email/sink.ts';
 import { FAKE_SIGNATURE_HEADER, signFake } from '../src/payments/fake.ts';
 import { passEntries, purchases, users } from '../src/schema.ts';
@@ -133,7 +133,7 @@ describe('webhooks', () => {
     const { browser, id } = await learner();
     const res = await checkout(browser, '3m', 'INR');
     const purchaseId = ((await res.json()) as { redirectUrl: string }).redirectUrl.split('/').at(-1) ?? '';
-    const event = { eventId: `evt-${Date.now()}`, type: 'purchase-completed', purchaseId, providerRef: 'ref-1' };
+    const event = { eventId: `evt-${Date.now()}`, type: 'purchase-completed', purchaseId, providerRef: 'ref-1', amountMinor: 149_900, currency: 'INR' };
     expect((await webhook(browser, event)).status).toBe(200);
     expect((await webhook(browser, event)).status).toBe(200);
     expect(await database.current.db.select().from(passEntries).where(eq(passEntries.userId, id))).toHaveLength(1);
@@ -143,11 +143,50 @@ describe('webhooks', () => {
     const { browser, id } = await learner();
     const res = await checkout(browser, '3m', 'INR');
     const purchaseId = ((await res.json()) as { redirectUrl: string }).redirectUrl.split('/').at(-1) ?? '';
-    const forged = await webhook(browser, { eventId: 'evt-x', type: 'purchase-completed', purchaseId, providerRef: 'r' }, 'wrong-secret');
+    const forged = await webhook(browser, { eventId: 'evt-x', type: 'purchase-completed', purchaseId, providerRef: 'r', amountMinor: 149_900, currency: 'INR' }, 'wrong-secret');
     expect(forged.status).toBe(400);
     expect(await database.current.db.select().from(passEntries).where(eq(passEntries.userId, id))).toEqual([]);
     expect((await webhook(browser, {})).status).toBe(200); // a signed but empty event changes nothing either
     expect((await browser.fetch('/api/webhooks/nope', { method: 'POST', body: '{}' })).status).toBe(404);
+  });
+
+  it.each([
+    { wrong: 'amount', price: { amountMinor: 149_900, currency: 'INR' }, received: { amountMinor: 149_899, currency: 'INR' } },
+    { wrong: 'currency', price: { amountMinor: 1_900, currency: 'USD' }, received: { amountMinor: 1_900, currency: 'INR' } },
+  ])('a payment with the wrong $wrong changes nothing and is logged; a correct one then gives the time once', async ({ price, received }) => {
+    const { browser, email, id } = await learner();
+    const res = await checkout(browser, '3m', price.currency);
+    const purchaseId = ((await res.json()) as { redirectUrl: string }).redirectUrl.split('/').at(-1) ?? '';
+    const stored = async () => (await database.current.db.select().from(purchases).where(eq(purchases.id, purchaseId)))[0];
+    const entries = () => database.current.db.select().from(passEntries).where(eq(passEntries.userId, id));
+    const before = await stored();
+    expect(before).toMatchObject({ status: 'pending', ...price });
+
+    const wrong = { eventId: `wrong-${purchaseId}`, type: 'purchase-completed', purchaseId, providerRef: 'ref-wrong', ...received };
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect((await webhook(browser, wrong)).status).toBe(200); // so the provider stops retrying
+      expect((await webhook(browser, wrong)).status).toBe(200);
+      // One line for both deliveries, with nothing that identifies the Learner.
+      expect(logged.mock.calls.map(([line]) => JSON.parse(String(line)) as unknown)).toEqual([
+        { msg: 'payment does not match purchase', provider: 'fake', event: wrong.eventId, purchase: purchaseId, expected: price, received },
+      ]);
+    } finally {
+      logged.mockRestore();
+    }
+    expect(await stored()).toEqual(before);
+    expect(await entries()).toEqual([]);
+    expect(await latestEmail(database.current.db, email, 'purchase-confirmation')).toBeFalsy();
+
+    const right = { ...wrong, ...price, eventId: `right-${purchaseId}`, providerRef: 'ref-right' };
+    expect((await webhook(browser, right)).status).toBe(200);
+    expect((await webhook(browser, right)).status).toBe(200);
+    // The same payment under another event id gives nothing more.
+    expect((await webhook(browser, { ...right, eventId: `right-again-${purchaseId}` })).status).toBe(200);
+    expect(await stored()).toMatchObject({ status: 'paid', paidAt: NOW, providerRef: 'ref-right', ...price });
+    expect(await entries()).toEqual([expect.objectContaining({ purchaseId, months: 3 })]);
+    expect(await pass(browser)).toMatchObject({ endsAt: '2027-03-01T10:00:00.000Z', active: true });
+    expect((await latestEmail(database.current.db, email, 'purchase-confirmation'))?.text).toContain('Your Pass now runs until 1 Mar 2027.');
   });
 
   it('a Refund ends the time that Purchase gave, and later time moves up', async () => {
@@ -168,7 +207,7 @@ describe('webhooks', () => {
     const res = await checkout(browser, '3m', 'INR');
     const purchaseId = ((await res.json()) as { redirectUrl: string }).redirectUrl.split('/').at(-1) ?? '';
     const refund = { eventId: `early-refund-${purchaseId}`, type: 'refund', purchaseId };
-    const completed = { eventId: `late-completed-${purchaseId}`, type: 'purchase-completed', purchaseId, providerRef: 'ref-late' };
+    const completed = { eventId: `late-completed-${purchaseId}`, type: 'purchase-completed', purchaseId, providerRef: 'ref-late', amountMinor: 149_900, currency: 'INR' };
     const stored = async () => (await database.current.db.select().from(purchases).where(eq(purchases.id, purchaseId)))[0];
     const expectNoPass = async () => {
       expect(await database.current.db.select().from(passEntries).where(eq(passEntries.userId, id))).toEqual([]);
@@ -177,6 +216,17 @@ describe('webhooks', () => {
     };
 
     expect((await webhook(browser, refund)).status).toBe(200);
+    expect(await stored()).toMatchObject({ status: 'refunded', refundedAt: NOW, paidAt: null, providerRef: null });
+    await expectNoPass();
+
+    // A late payment that doesn't match the Purchase isn't recorded either.
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect((await webhook(browser, { ...completed, eventId: `late-wrong-${purchaseId}`, amountMinor: 100 })).status).toBe(200);
+      expect(logged).toHaveBeenCalledTimes(1);
+    } finally {
+      logged.mockRestore();
+    }
     expect(await stored()).toMatchObject({ status: 'refunded', refundedAt: NOW, paidAt: null, providerRef: null });
     await expectNoPass();
 
