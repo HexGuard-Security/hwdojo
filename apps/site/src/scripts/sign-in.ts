@@ -240,4 +240,6 @@ codeForm?.querySelector('[data-restart]')?.addEventListener('click', () => {
   if (codeInput) codeInput.value = '';
   say(null);
   emailInput?.focus();
+  // The last request used up the check's token. Start a new check now that the widget is showing again.
+  if (widget) window.turnstile?.reset(widget);
 });
