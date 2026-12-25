@@ -14,6 +14,9 @@ export type CheckoutResult = { redirectUrl: string } | { error: 'UNKNOWN_PLAN' |
 /** Thrown inside an event's transaction to roll it back, so its event ID isn't stored and it can be delivered again. */
 class RefundBeforePayment extends Error {}
 
+/** The webhook_events row that says a Purchase's confirmation email was sent. No provider's event ID starts like this. */
+const confirmationSentId = (purchaseId: string) => `purchase-confirmation-sent:${purchaseId}`;
+
 /**
  * Payments: checkouts and provider webhooks. Money only ever moves through here,
  * and Pass time only ever changes through the Passes ledger.
@@ -80,7 +83,8 @@ export class Payments {
 
   /**
    * Verifies and applies a provider webhook. Each event applies at most once. 'retry' means a Refund named
-   * a payment no Purchase has yet: the provider must deliver the webhook again. Its other events stay applied.
+   * a payment no Purchase has yet, or a confirmation email failed: the provider must deliver the webhook
+   * again. Whatever was applied stays applied.
    */
   async handleWebhook(providerId: string, request: Request): Promise<'ok' | 'retry' | 'bad-signature' | 'unknown-provider'> {
     const provider = this.providers.get(providerId);
@@ -96,18 +100,26 @@ export class Payments {
         console.error(JSON.stringify({ msg: 'refund matches no payment yet', provider: provider.id, event: event.eventId }));
         result = 'retry';
       }
+      if (event.type !== 'purchase-completed') continue;
+      try {
+        await this.sendConfirmation(provider.id, event);
+      } catch {
+        // The error itself stays out of the log: it can quote the address.
+        console.error(JSON.stringify({ msg: 'purchase confirmation not sent', provider: provider.id, event: event.eventId, purchase: event.purchaseId }));
+        result = 'retry';
+      }
     }
     return result;
   }
 
   private async apply(provider: string, event: PaymentEvent): Promise<void> {
-    const completed = await this.db.transaction(async (tx) => {
+    await this.db.transaction(async (tx) => {
       const fresh = await tx
         .insert(webhookEvents)
         .values({ provider, eventId: event.eventId, receivedAt: this.clock.now() })
         .onConflictDoNothing()
         .returning({ id: webhookEvents.eventId });
-      if (fresh.length === 0) return null; // already applied
+      if (fresh.length === 0) return; // already applied
 
       const where = event.purchaseId
         ? and(eq(purchases.id, event.purchaseId), eq(purchases.provider, provider))
@@ -116,7 +128,7 @@ export class Payments {
       if (!purchase) {
         // A Purchase learns its providerRef when its payment completes, so this Refund may only be early.
         if (event.type === 'refund' && !event.purchaseId) throw new RefundBeforePayment();
-        return null;
+        return;
       }
 
       // Not the price stored at checkout: change nothing. A pending Purchase stays pending, where the admin lists it after an hour.
@@ -131,7 +143,7 @@ export class Payments {
             received: { amountMinor: event.amountMinor, currency: event.currency },
           }),
         );
-        return null;
+        return;
       }
 
       if (event.type === 'purchase-completed' && purchase.status === 'pending' && purchase.userId) {
@@ -140,7 +152,7 @@ export class Payments {
           .set({ status: 'paid', paidAt: this.clock.now(), providerRef: event.providerRef })
           .where(eq(purchases.id, purchase.id));
         await this.passes.addFromPurchase(tx, purchase.userId, purchase.id, purchase.months);
-        return { userId: purchase.userId, purchase };
+        return;
       }
       // The Refund arrived first: record the payment for the reports, but the money is back, so no Pass time and no email.
       if (event.type === 'purchase-completed' && purchase.status === 'refunded' && !purchase.paidAt) {
@@ -151,21 +163,40 @@ export class Payments {
         await tx.update(purchases).set({ status: 'refunded', refundedAt: this.clock.now() }).where(eq(purchases.id, purchase.id));
         if (purchase.status === 'paid') await this.passes.cancelForPurchase(tx, purchase.id, 'refund');
       }
-      return null;
     });
+  }
 
-    if (completed) {
-      const [user] = await this.db.select({ email: users.email }).from(users).where(eq(users.id, completed.userId));
-      const end = await this.passes.endsAt(completed.userId);
-      if (user && end) {
-        const email = await purchaseConfirmationEmail({
-          months: completed.purchase.months,
-          currency: completed.purchase.currency as Currency,
-          amountMinor: completed.purchase.amountMinor,
-          endsOn: formatDate(end),
-        });
-        await this.mailer.send({ to: user.email, kind: 'purchase-confirmation', ...email });
-      }
-    }
+  /**
+   * Emails the buyer once per Purchase. Runs on every delivery of a payment, applied just now or before, so a
+   * delivery after a failed send tries again. The send is recorded only once it worked; the idempotency key
+   * covers a crash in between. A Purchase refunded meanwhile gets nothing.
+   */
+  private async sendConfirmation(provider: string, event: Extract<PaymentEvent, { type: 'purchase-completed' }>): Promise<void> {
+    const [paid] = await this.db
+      .select({ id: purchases.id, months: purchases.months, userId: users.id, email: users.email })
+      .from(purchases)
+      .innerJoin(users, eq(users.id, purchases.userId))
+      .where(
+        and(
+          eq(purchases.id, event.purchaseId),
+          eq(purchases.provider, provider),
+          eq(purchases.status, 'paid'),
+          eq(purchases.providerRef, event.providerRef),
+          eq(purchases.amountMinor, event.amountMinor),
+          eq(purchases.currency, event.currency),
+        ),
+      );
+    if (!paid) return;
+    const sent = { provider, eventId: confirmationSentId(paid.id) };
+    const [already] = await this.db
+      .select({ id: webhookEvents.eventId })
+      .from(webhookEvents)
+      .where(and(eq(webhookEvents.provider, sent.provider), eq(webhookEvents.eventId, sent.eventId)));
+    if (already) return;
+    const end = await this.passes.endsAt(paid.userId);
+    if (!end) return;
+    const email = await purchaseConfirmationEmail({ months: paid.months, currency: event.currency, amountMinor: event.amountMinor, endsOn: formatDate(end) });
+    await this.mailer.send({ to: paid.email, kind: 'purchase-confirmation', idempotencyKey: `purchase-confirmation-${paid.id}`, ...email });
+    await this.db.insert(webhookEvents).values({ ...sent, receivedAt: this.clock.now() }).onConflictDoNothing();
   }
 }
