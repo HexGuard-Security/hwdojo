@@ -93,12 +93,13 @@ export function receiptPdf(input: ReceiptInput): Uint8Array {
   return pdf(`Receipt ${number}`, text.join('\n'));
 }
 
-function checkFields(fields: ReceiptField[] | undefined): void {
+/** The rules for the fields, shared with receipt-mode.ts. The errors never repeat a label or value. */
+export function checkFields(fields: ReceiptField[] | undefined): void {
   if (!fields?.length) throw new Error('A Receipt after GST registration needs its approved fields, and none were supplied');
-  for (const { label, value } of fields) {
+  for (const [i, { label, value }] of fields.entries()) {
     if (!label?.trim() || !value?.trim()) throw new Error('A Receipt after GST registration has a field with no label or no value');
-    // These are printed as given, so a stand-in character is not good enough.
-    if ([...`${label}${value}`.normalize('NFC')].some((c) => winAnsiCode(c) === null)) throw new Error(`Receipt field "${label}" has a character the font cannot show`);
+    // These are printed as given, so a stand-in character is not good enough. Each is drawn on its own, so checked on its own.
+    if ([label, value].some((text) => [...text.normalize('NFC')].some((c) => winAnsiCode(c) === null))) throw new Error(`Receipt field ${i + 1} has a character the font cannot show`);
   }
 }
 
