@@ -113,7 +113,7 @@ describe('The Postgres build takes prices only from Postgres (issue #3)', { time
     return doc && (parse(doc.text) as { prices: { INR: Record<string, number> } }).prices.INR['3m'];
   };
 
-  it('a fresh import then a build gives the imported prices, and changing the file afterwards changes nothing', async () => {
+  it('keeps the imported prices after the pricing file is changed and then removed', async () => {
     const { db, dir, built } = await setup();
     const imported = { placeholder: true, checkoutOpen: false, plans: [{ id: '3m', months: 3, prices: { INR: 149900, USD: 1900 } }, { id: '12m', months: 12, prices: { INR: 399900, USD: 4900 } }] };
     expect(missingPricing(await postgresSource(db, dir, 'production'))).toBeNull();
@@ -123,6 +123,14 @@ describe('The Postgres build takes prices only from Postgres (issue #3)', { time
     const after = await built();
     expect(after.content.pricing).toEqual(imported);
     expect(after.manifest.pricing).toEqual(imported);
+
+    rmSync(join(dir, 'pricing.yaml'));
+    const withoutFile = await built();
+    expect(withoutFile.content.pricing).toEqual(imported);
+    expect(withoutFile.manifest.pricing).toEqual(imported);
+
+    await db.delete(contentItems).where(thePricing);
+    expect(missingPricing(await postgresSource(db, dir, 'production'))).toMatch(REFUSED);
   });
 
   it('with no pricing setting, the pricing file is not used and the build is refused', async () => {
