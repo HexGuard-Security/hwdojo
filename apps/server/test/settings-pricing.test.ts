@@ -1,23 +1,27 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { buildContent } from '@hwdojo/content';
+import { join, resolve } from 'node:path';
+import { buildContent, type ContentSet } from '@hwdojo/content';
 import { fixedClock } from '@hwdojo/shared';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { publishCheck } from '../src/content/admin.ts';
 import { MAX_WAIT_MS, Releases } from '../src/content/releases.ts';
 import { Schedules } from '../src/content/schedules.ts';
-import { importContent, postgresSource } from '../src/content/store.ts';
-import { adminActions, users } from '../src/schema.ts';
+import { importContent, missingPricing, postgresSource } from '../src/content/store.ts';
+import { adminActions, contentItems, users } from '../src/schema.ts';
 import { PricingSettingsAdmin } from '../src/settings/pricing.ts';
 import { tree, validTree } from './content-tree.ts';
+import { withDatabase } from './db-urls.ts';
 import { useTestDatabase } from './test-database.ts';
 
 // Pass prices and Checkout in Settings (spec #139, ticket #164).
 const database = useTestDatabase();
 const NOW = new Date('2026-12-05T09:00:00Z');
 const ok = { build: async () => ({ ok: true as const, releaseDir: '/x' }), rollback: async () => ({ ok: true as const }) };
+const CLI = resolve(import.meta.dirname, '../src/content/build-cli.ts');
 const PRICING = 'placeholder: true\ncheckoutOpen: false\nplans:\n  - id: 3m\n    months: 3\n  - id: 12m\n    months: 12\nprices:\n  INR:\n    3m: 149900\n    12m: 399900\n  USD:\n    3m: 1900\n    12m: 4900\n';
 
 beforeEach(async () => {
@@ -97,5 +101,67 @@ describe('Pass prices in Settings', { timeout: 60_000 }, () => {
     await schedules.runDue(releases, (ids) => publishCheck(db, dir, ids));
     await goLive();
     expect((await built()).content.pricing).toMatchObject({ checkoutOpen: true, plans: [{ prices: { INR: 199900 } }, expect.anything()] });
+  });
+});
+
+describe('The Postgres build takes prices only from Postgres (issue #3)', { timeout: 60_000 }, () => {
+  const REFUSED = /No Published prices were found in Postgres.*import-cli\.ts/;
+  const OTHER_PRICING = PRICING.replace('149900', '99900').replace('checkoutOpen: false', 'checkoutOpen: true');
+  const thePricing = and(eq(contentItems.kind, 'setting'), eq(contentItems.slug, 'pricing'));
+  const inrOf = async (dir: string, set: ContentSet) => {
+    const doc = (await postgresSource(database.current.db, dir, set)).pricing();
+    return doc && (parse(doc.text) as { prices: { INR: Record<string, number> } }).prices.INR['3m'];
+  };
+
+  it('a fresh import then a build gives the imported prices, and changing the file afterwards changes nothing', async () => {
+    const { db, dir, built } = await setup();
+    const imported = { placeholder: true, checkoutOpen: false, plans: [{ id: '3m', months: 3, prices: { INR: 149900, USD: 1900 } }, { id: '12m', months: 12, prices: { INR: 399900, USD: 4900 } }] };
+    expect(missingPricing(await postgresSource(db, dir, 'production'))).toBeNull();
+    expect((await built()).content.pricing).toEqual(imported);
+
+    writeFileSync(join(dir, 'pricing.yaml'), OTHER_PRICING);
+    const after = await built();
+    expect(after.content.pricing).toEqual(imported);
+    expect(after.manifest.pricing).toEqual(imported);
+  });
+
+  it('with no pricing setting, the pricing file is not used and the build is refused', async () => {
+    const { db, dir } = await setup();
+    await db.delete(contentItems).where(thePricing);
+    for (const set of ['production', 'staging', 'test'] as const) {
+      const source = await postgresSource(db, dir, set);
+      expect(source.pricing(), set).toBeNull();
+      expect(missingPricing(source), set).toMatch(REFUSED);
+    }
+  });
+
+  it('with a pricing setting but no Published Revision, the same happens, and an import leaves it so', async () => {
+    const { db, dir } = await setup();
+    const [setting] = await db.select().from(contentItems).where(thePricing);
+    // Its prices are only unpublished changes now.
+    await db.update(contentItems).set({ publishedRevisionId: null, workingRevisionId: setting!.publishedRevisionId }).where(thePricing);
+    await importContent(db, dir, 'production', NOW);
+    const source = await postgresSource(db, dir, 'production');
+    expect(source.pricing()).toBeNull();
+    expect(missingPricing(source)).toMatch(REFUSED);
+  });
+
+  it('the test set prefers the Fixture prices, else the real ones; other sets never use a Fixture', async () => {
+    const db = database.current.db;
+    const both = tree(validTree({ 'pricing.yaml': PRICING, 'fixtures/pricing.yaml': OTHER_PRICING }));
+    await importContent(db, both, 'test', NOW);
+    expect(await inrOf(both, 'test')).toBe(99900);
+    expect(await inrOf(both, 'production')).toBeNull();
+
+    await db.delete(contentItems).where(thePricing);
+    await importContent(db, both, 'production', NOW);
+    expect(await inrOf(both, 'test')).toBe(149900);
+  });
+
+  it('the build command exits 1 and says why', async () => {
+    const [row] = (await database.current.db.execute(sql`select current_database() as name`)).rows as { name: string }[];
+    const run = spawnSync(process.execPath, [CLI, '--set', 'production'], { env: { ...process.env, DATABASE_URL: withDatabase(row!.name) }, encoding: 'utf8' });
+    expect(run.stderr).toMatch(REFUSED);
+    expect(run.status).toBe(1);
   });
 });
