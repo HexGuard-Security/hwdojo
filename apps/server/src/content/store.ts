@@ -22,7 +22,7 @@ type Revision = typeof contentRevisions.$inferSelect;
 type Fields = Record<string, unknown>;
 
 /** JSON with object keys sorted, so values compare equal whatever order jsonb stored them in. */
-const stable = (v: unknown): string =>
+export const stable = (v: unknown): string =>
   JSON.stringify(v, (_k, x: unknown) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
 
 /** The document the build reads: the Revision's fields as frontmatter, with the item's state as its status. */
