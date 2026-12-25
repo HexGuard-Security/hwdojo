@@ -162,6 +162,42 @@ describe('webhooks', () => {
     const [row] = await database.current.db.select({ status: purchases.status }).from(purchases).where(eq(purchases.id, first));
     expect(row?.status).toBe('refunded');
   });
+
+  it('a Refund that arrives before its payment confirmation leaves no Pass time and sends no confirmation', async () => {
+    const { browser, email, id } = await learner();
+    const res = await checkout(browser, '3m', 'INR');
+    const purchaseId = ((await res.json()) as { redirectUrl: string }).redirectUrl.split('/').at(-1) ?? '';
+    const refund = { eventId: `early-refund-${purchaseId}`, type: 'refund', purchaseId };
+    const completed = { eventId: `late-completed-${purchaseId}`, type: 'purchase-completed', purchaseId, providerRef: 'ref-late' };
+    const stored = async () => (await database.current.db.select().from(purchases).where(eq(purchases.id, purchaseId)))[0];
+    const expectNoPass = async () => {
+      expect(await database.current.db.select().from(passEntries).where(eq(passEntries.userId, id))).toEqual([]);
+      expect(await pass(browser)).toMatchObject({ endsAt: null, active: false });
+      expect(await latestEmail(database.current.db, email, 'purchase-confirmation')).toBeFalsy();
+    };
+
+    expect((await webhook(browser, refund)).status).toBe(200);
+    expect(await stored()).toMatchObject({ status: 'refunded', refundedAt: NOW, paidAt: null, providerRef: null });
+    await expectNoPass();
+
+    expect((await webhook(browser, completed)).status).toBe(200);
+    const settled = await stored();
+    expect(settled).toMatchObject({ status: 'refunded', refundedAt: NOW, paidAt: NOW, providerRef: 'ref-late' });
+    await expectNoPass();
+
+    // The provider delivers both again: nothing changes.
+    expect((await webhook(browser, refund)).status).toBe(200);
+    expect((await webhook(browser, completed)).status).toBe(200);
+    expect(await stored()).toEqual(settled);
+    await expectNoPass();
+
+    // A separate Purchase still gives its full time.
+    const second = await buy(browser, '3m');
+    expect(await pass(browser)).toMatchObject({ endsAt: '2027-03-01T10:00:00.000Z', active: true });
+    const entries = await database.current.db.select().from(passEntries).where(eq(passEntries.userId, id));
+    expect(entries).toEqual([expect.objectContaining({ purchaseId: second, months: 3, cancelledAt: null })]);
+    expect((await latestEmail(database.current.db, email, 'purchase-confirmation'))?.text).toContain('Your Pass now runs until 1 Mar 2027.');
+  });
 });
 
 describe('Paid Labs', () => {
@@ -218,5 +254,3 @@ describe('region', () => {
     expect(await (await b.fetch('/api/payments/region', { headers: { 'cf-ipcountry': 'DE' } })).json()).toEqual({ currency: 'USD' });
   });
 });
-
-void NOW;
