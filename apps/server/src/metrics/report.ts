@@ -57,6 +57,15 @@ export class MetricsReport {
     ];
   }
 
+  /** How many Learners made progress in the range: whether the other totals say anything yet. */
+  async activeLearners(days: Range): Promise<number> {
+    const since = new Date(this.clock.now().getTime() - days * 86_400_000);
+    const [r] = await this.rows<{ n: string }>(sql`
+      select count(distinct p.user_id) as n from item_progress p
+       where p.updated_at >= ${since.toISOString()}::timestamptz and ${real(sql`p.user_id`)}`);
+    return Number(r?.n ?? 0);
+  }
+
   private async signUps(since: Date, now: Date): Promise<MetricsTable> {
     const rows = await this.rows<{ day: string; n: string }>(sql`
       select to_char(d, 'YYYY-MM-DD') as day,
