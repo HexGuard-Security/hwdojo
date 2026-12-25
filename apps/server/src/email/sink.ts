@@ -6,6 +6,7 @@ import type { Email, Mailer } from './mailer.ts';
 /**
  * Test mail sink: writes email to the outbox table instead of sending it.
  * Never used in production (the config refuses it there).
+ * Attachments are dropped: the outbox keeps only the text columns.
  */
 export function sinkMailer(db: Db): Mailer {
   return {

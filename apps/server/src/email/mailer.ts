@@ -1,3 +1,12 @@
+/** A file sent with an email. */
+export interface EmailAttachment {
+  /** The name the recipient sees: a plain file name, never a path. */
+  filename: string;
+  /** E.g. "application/pdf". */
+  contentType: string;
+  content: Uint8Array;
+}
+
 /** The one email interface the platform sends through. Transports are swapped per environment. */
 export interface Email {
   to: string;
@@ -14,6 +23,8 @@ export interface Email {
   headers?: Record<string, string>;
   /** Sent at most once per key, even when retried (Resend keeps keys for 24 hours; #170). */
   idempotencyKey?: string;
+  /** Files to send with it. No email carries one yet. */
+  attachments?: EmailAttachment[];
 }
 
 /** What happened to a send: the provider's email id when it went out, or why it didn't. */
