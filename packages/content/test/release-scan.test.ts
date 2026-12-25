@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { scanRelease, unpublishedUrls } from '../src/release-scan.ts';
-import { build, lessonMd, pathMd, oneModule, tree, validTree } from './tree.ts';
+import { knownUrls, scanRelease, unpublishedUrls } from '../src/release-scan.ts';
+import { build, labFiles, lessonMd, pathMd, oneModule, tree, validTree } from './tree.ts';
 
 function out(files: Record<string, string>) {
   const dir = mkdtempSync(join(tmpdir(), 'hwdojo-dist-'));
@@ -13,6 +13,38 @@ function out(files: Record<string, string>) {
   }
   return dir;
 }
+
+describe('knownUrls', () => {
+  // "p" is Published, "d" is a Draft, and "fixture-f" with its Lab exists only in fixtures/.
+  const root = tree(
+    validTree({
+      'catalogue.yaml': 'CHH:\n  - p\n  - d\n',
+      'paths/d/path.md': pathMd({ status: 'draft', modules: oneModule('x') }),
+      'paths/d/lessons/x/index.md': lessonMd('Draft.'),
+      'fixtures/catalogue.yaml': 'CHH:\n  - fixture-f\n',
+      'fixtures/paths/fixture-f/path.md': pathMd({ modules: oneModule('y') }),
+      'fixtures/paths/fixture-f/lessons/y/index.md': lessonMd('Fixture.'),
+      ...Object.fromEntries(Object.entries(labFiles('fixture-lab')).map(([name, data]) => [`fixtures/${name}`, data])),
+    }),
+  );
+  const known = () => knownUrls(root, mkdtempSync(join(tmpdir(), 'hwdojo-scan-media-')));
+
+  it('holds Published, Draft and Fixture pages, each once', async () => {
+    expect((await known()).sort()).toEqual(['/labs/fixture-lab', '/paths/d', '/paths/d/x', '/paths/fixture-f', '/paths/fixture-f/y', '/paths/p', '/paths/p/a', '/paths/p/b']);
+  });
+
+  it('lets the scan catch links to Drafts and Fixtures, and never to a Published page', async () => {
+    const unpublished = unpublishedUrls(await known(), (await build(root, 'production')).manifest.urls);
+    expect(unpublished).toEqual(['/labs/fixture-lab', '/paths/d', '/paths/d/x', '/paths/fixture-f', '/paths/fixture-f/y']);
+    const dir = out({ 'index.html': '<a href="/paths/p">P</a>', 'draft.html': '<a href="/paths/d">D</a>', 'fixture.html': '<a href="/labs/fixture-lab">F</a>' });
+    expect(scanRelease(dir, unpublished).sort()).toEqual(['draft.html refers to /paths/d, which is not Published', 'fixture.html refers to /labs/fixture-lab, which is not Published']);
+  });
+
+  it('does not report a Fixture address this build publishes', async () => {
+    const unpublished = unpublishedUrls(await known(), ['/paths/p', '/paths/fixture-f', '/paths/fixture-f/y']);
+    expect(scanRelease(out({ 'index.html': '<a href="/paths/fixture-f/y">F</a>' }), unpublished)).toEqual([]);
+  });
+});
 
 describe('unpublishedUrls', () => {
   it('lists what staging has and production does not', () => {

@@ -1,15 +1,29 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
+import { buildContent } from './build.ts';
 
 const SCANNED = new Set(['.html', '.js', '.mjs', '.json', '.txt', '.xml']);
 
 /** The test mail sink's API. Nothing in a production build may refer to it. */
 export const MAIL_SINK_PATH = '/api/test/';
 
-/** URLs that exist in the staging content set (Drafts and Fixtures) but are not Published in production. */
-export function unpublishedUrls(stagingUrls: readonly string[], productionUrls: readonly string[]): string[] {
+/**
+ * Every page URL the content files hold, each once: the staging set's (Drafts included) and the
+ * test set's, the only one that reads `content/fixtures/`. The builds' media goes under `mediaDir`.
+ */
+export async function knownUrls(contentDir: string, mediaDir: string): Promise<string[]> {
+  const urls = new Set<string>();
+  for (const contentSet of ['staging', 'test'] as const) {
+    const { manifest } = await buildContent({ contentDir, contentSet, media: { dir: join(mediaDir, contentSet), urlPrefix: '/media' } });
+    for (const url of manifest.urls) urls.add(url);
+  }
+  return [...urls];
+}
+
+/** URLs the content files hold (Drafts and Fixtures included) but production doesn't publish. */
+export function unpublishedUrls(known: readonly string[], productionUrls: readonly string[]): string[] {
   const published = new Set(productionUrls);
-  return stagingUrls.filter((u) => !published.has(u)).sort();
+  return known.filter((u) => !published.has(u)).sort();
 }
 
 function* files(dir: string): Generator<string> {
@@ -23,7 +37,7 @@ function* files(dir: string): Generator<string> {
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * Scans a production static build for anything that must stay on staging (ADR 0007):
+ * Scans a production static build for anything that must stay out of production (ADR 0007):
  * a link to a Draft or Fixture page, and any reference to the test mail sink.
  * Returns one message per problem found.
  */
