@@ -101,13 +101,13 @@ function syntheticWebhook(event: { event_id: string; event_type: string; data: o
   const h1 = createHmac('sha256', secret).update(`${ts}:${body}`).digest('hex');
   return new Request('https://site.example.test/api/webhooks/paddle', { method: 'POST', headers: { [PADDLE_SIGNATURE_HEADER]: `ts=${ts};h1=${h1}` }, body });
 }
-/** Tax goes on top: the buyer is charged 2280, and the Pass price stays 1900. */
-const completed = ({ id, purchaseId }: Payment, { eventId = `evt_paid_${id}`, ...signing }: Signing & { eventId?: string } = {}) =>
+/** By default, tax goes on top: the buyer is charged 2280, and the Pass price stays 1900. */
+const completed = ({ id, purchaseId }: Payment, { eventId = `evt_paid_${id}`, subtotal = AMOUNT, currency = 'USD', ...signing }: Signing & { eventId?: string; subtotal?: number; currency?: string } = {}) =>
   syntheticWebhook(
     {
       event_id: eventId,
       event_type: 'transaction.completed',
-      data: { id, currency_code: 'USD', custom_data: { purchaseId }, details: { totals: { subtotal: String(AMOUNT), discount: '0', tax: '380', total: '2280' } } },
+      data: { id, currency_code: currency, custom_data: { purchaseId }, details: { totals: { subtotal: String(subtotal), discount: '0', tax: '380', total: String(subtotal + 380) } } },
     },
     signing,
   );
@@ -153,6 +153,21 @@ describe('buying a Pass through the Paddle adapter', () => {
     expect(await stored(payment.purchaseId)).toEqual(paid);
     expect(await entries(account.id)).toEqual(given);
     expect(logged).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an underpayment', AMOUNT - 1, 'USD'],
+    ['an overpayment', AMOUNT + 1, 'USD'],
+    ['the wrong currency', AMOUNT, 'INR'],
+  ])('a signed payment with %s gives no Pass time or confirmation', async (_, subtotal, currency) => {
+    const { account, passes, checkout, deliver } = await setup();
+    const payment = await checkout();
+    expect(await deliver(completed(payment, { subtotal, currency }))).toBe('ok');
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('payment does not match purchase'));
+    expect(await stored(payment.purchaseId)).toMatchObject({ status: 'pending', paidAt: null, providerRef: null });
+    expect(await entries(account.id)).toEqual([]);
+    expect(await passes.endsAt(account.id)).toBeNull();
+    expect(await latestEmail(database.current.db, account.email, 'purchase-confirmation')).toBeUndefined();
   });
 
   it.each([
