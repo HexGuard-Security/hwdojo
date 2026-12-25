@@ -10,7 +10,7 @@ interface Message {
   message: string;
   state: 'new' | 'replied' | 'closed';
   createdAt: string;
-  replies: { id: number; body: string; sentAt: string; by: string }[];
+  replies: { id: number; body: string; sentAt: string; by: string; inbound: boolean }[];
   account: { id: string; email: string; name: string; matchedBy: 'sign-in' | 'email'; progress: { lessonsComplete: number; lessonsInProgress: number; labsComplete: number }; pass?: { active: boolean; endsAt: string | null }; audit: { action: string; at: string; reason: string }[] } | null;
   earlier: { id: number; topic: string; state: string; createdAt: string }[];
 }
@@ -36,7 +36,7 @@ if (viewer) {
     document.title = `${m.topic} · ${t('admin.section.support')} · hwdojo`;
     $<HTMLElement>('[data-thread]').replaceChildren(
       el('li', {}, el('p', { className: 'who', textContent: t('admin.support.wrote', { who: m.email, when: formatDateTime(new Date(m.createdAt), tz) }) }), el('p', { className: 'body', textContent: m.message })),
-      ...m.replies.map((r) => el('li', { className: 'ours' }, el('p', { className: 'who', textContent: t('admin.support.replied', { who: r.by, when: formatDateTime(new Date(r.sentAt), tz) }) }), el('p', { className: 'body', textContent: r.body }))),
+      ...m.replies.map((r) => el('li', { className: r.inbound ? '' : 'ours' }, el('p', { className: 'who', textContent: t(r.inbound ? 'admin.support.wrote' : 'admin.support.replied', { who: r.by, when: formatDateTime(new Date(r.sentAt), tz) }) }), el('p', { className: 'body', textContent: r.body }))),
     );
     $<HTMLButtonElement>('[data-close]').hidden = m.state === 'closed';
     $<HTMLButtonElement>('[data-reopen]').hidden = m.state !== 'closed';

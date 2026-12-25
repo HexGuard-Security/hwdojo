@@ -5,6 +5,8 @@ import type { Db } from '../db.ts';
 import { users } from '../schema.ts';
 import type { Email, Mailer } from './mailer.ts';
 import { recordDelivery } from './record.ts';
+import type { FetchReceived, ReplyAddresses } from '../support/inbound.ts';
+import type { Support } from '../support/service.ts';
 
 /** Always attempted, even to an undeliverable address: it is how a Learner proves the address works again, on either site. */
 const ALWAYS_SENT = new Set(['sign-in-code', 'hw101-sign-in-code']);
@@ -56,7 +58,7 @@ export async function clearMarketingBounce(db: Db, userId: string): Promise<void
 
 export interface ResendEvent {
   type?: string;
-  data?: { to?: unknown; bounce?: { type?: string }; email_id?: string };
+  data?: { to?: unknown; received_for?: unknown; bounce?: { type?: string }; email_id?: string };
 }
 
 // The client is used only to verify signatures; it never sends with this key.
@@ -79,16 +81,40 @@ export async function verifiedEvent(request: Request, secret: string): Promise<R
 /** Resend's bounce events are permanent; one explicitly marked temporary is ignored anyway. */
 export const isHardBounce = (event: ResendEvent) => event.type === 'email.bounced' && !/^(temporary|transient)$/i.test(event.data?.bounce?.type ?? '');
 
+/** Where mail to a Support reply address goes. The webhook carries no text, so it is fetched. */
+export interface Answers {
+  addresses: ReplyAddresses;
+  fetch: FetchReceived;
+  support: Pick<Support, 'receive'>;
+}
+const strings = (v: unknown) => (Array.isArray(v) ? v.filter((a): a is string => typeof a === 'string') : []);
+
 /**
  * POST /api/webhooks/resend: hard bounces and spam complaints mark the Account
- * undeliverable. Authenticated by the Standard Webhooks (Svix) signature only.
+ * undeliverable, and answers to Support replies join their conversation. Authenticated by the
+ * Standard Webhooks (Svix) signature only.
  */
-export function resendWebhookRoutes({ db, secret }: { db: Db; secret: string }) {
+export function resendWebhookRoutes({ db, secret, answers }: { db: Db; secret: string; answers?: Answers }) {
   const app = new Hono();
   app.post('/', async (c) => {
     const event = await verifiedEvent(c.req.raw, secret);
     if (!event) return c.json({ code: 'BAD_SIGNATURE' }, 400);
-    const to = Array.isArray(event.data?.to) ? event.data.to.filter((a): a is string => typeof a === 'string') : [];
+    if (event.type === 'email.received') {
+      const providerId = event.data?.email_id;
+      const message = answers?.addresses.find([...strings(event.data?.received_for), ...strings(event.data?.to)]) ?? null;
+      // Mail to any other address on the domain is not read.
+      if (!answers || !providerId || message === null) return c.json({ ok: true });
+      try {
+        const result = await answers.support.receive(message, providerId, await answers.fetch(providerId));
+        console.log(JSON.stringify({ msg: 'support answer received', message, result }));
+      } catch (e) {
+        // Resend tries again for about a day.
+        console.error(JSON.stringify({ msg: 'support answer not read', message, error: String(e) }));
+        return c.json({ code: 'NOT_READ' }, 503);
+      }
+      return c.json({ ok: true });
+    }
+    const to = strings(event.data?.to);
     const hard = isHardBounce(event);
     if (hard || event.type === 'email.complained') {
       const changed = await markUndeliverable(db, to);

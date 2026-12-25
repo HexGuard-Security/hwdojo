@@ -57,8 +57,8 @@ describe('the support desk API', { timeout: 60_000 }, () => {
     await contact.submitInvite({ email: 'c@example.org', name: 'C', event: 'Con', message: 'Come along to our event.' });
     const { messages } = (await (await call('/messages')).json()) as { messages: Record<string, unknown>[] };
     expect(messages).toEqual([
-      { id: 1, email: 'a@example.org', topic: 'Labs and Lessons', message: 'The Bench is blank.', private: false, createdAt: NOW.toISOString() },
-      { id: 2, email: 'b@example.org', topic: 'Privacy', message: 'What do you keep?', private: true, createdAt: NOW.toISOString() },
+      { id: 1, turn: 0, email: 'a@example.org', sender: null, topic: 'Labs and Lessons', message: 'The Bench is blank.', private: false, createdAt: NOW.toISOString(), thread: [{ id: 0, from: 'them', body: 'The Bench is blank.', at: NOW.toISOString() }] },
+      expect.objectContaining({ id: 2, topic: 'Privacy', private: true }),
     ]);
   });
 
