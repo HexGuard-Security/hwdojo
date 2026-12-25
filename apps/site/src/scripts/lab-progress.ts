@@ -145,7 +145,11 @@ function setUp({ surface, labs, labels }: Config) {
     if (notice) notice.hidden = true;
     const session = await (first ? sessionState() : lookupSession());
     if (request !== id) return;
-    if (session.kind !== 'signed-in') return render([]);
+    if (session.kind !== 'signed-in') {
+      render([]);
+      if (notice && session.kind === 'unknown') notice.hidden = false;
+      return;
+    }
     try {
       const result = await learningApi.labs();
       if (id === request) render(result.items, true);
