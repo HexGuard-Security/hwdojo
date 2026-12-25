@@ -11,6 +11,9 @@ import type { PaymentEvent, PaymentProvider } from './provider.ts';
 
 export type CheckoutResult = { redirectUrl: string } | { error: 'UNKNOWN_PLAN' | 'UNAVAILABLE' };
 
+/** Thrown inside an event's transaction to roll it back, so its event ID isn't stored and it can be delivered again. */
+class RefundBeforePayment extends Error {}
+
 /**
  * Payments: checkouts and provider webhooks. Money only ever moves through here,
  * and Pass time only ever changes through the Passes ledger.
@@ -75,14 +78,26 @@ export class Payments {
     return row ?? null;
   }
 
-  /** Verifies and applies a provider webhook. Each event applies at most once. */
-  async handleWebhook(providerId: string, request: Request): Promise<'ok' | 'bad-signature' | 'unknown-provider'> {
+  /**
+   * Verifies and applies a provider webhook. Each event applies at most once. 'retry' means a Refund named
+   * a payment no Purchase has yet: the provider must deliver the webhook again. Its other events stay applied.
+   */
+  async handleWebhook(providerId: string, request: Request): Promise<'ok' | 'retry' | 'bad-signature' | 'unknown-provider'> {
     const provider = this.providers.get(providerId);
     if (!provider) return 'unknown-provider';
     const events = await provider.parseWebhook(request);
     if (!events) return 'bad-signature';
-    for (const event of events) await this.apply(provider.id, event);
-    return 'ok';
+    let result: 'ok' | 'retry' = 'ok';
+    for (const event of events) {
+      try {
+        await this.apply(provider.id, event);
+      } catch (error) {
+        if (!(error instanceof RefundBeforePayment)) throw error;
+        console.error(JSON.stringify({ msg: 'refund matches no payment yet', provider: provider.id, event: event.eventId }));
+        result = 'retry';
+      }
+    }
+    return result;
   }
 
   private async apply(provider: string, event: PaymentEvent): Promise<void> {
@@ -98,7 +113,11 @@ export class Payments {
         ? and(eq(purchases.id, event.purchaseId), eq(purchases.provider, provider))
         : and(eq(purchases.provider, provider), eq(purchases.providerRef, event.providerRef ?? ''));
       const [purchase] = await tx.select().from(purchases).where(where).for('update');
-      if (!purchase) return null;
+      if (!purchase) {
+        // A Purchase learns its providerRef when its payment completes, so this Refund may only be early.
+        if (event.type === 'refund' && !event.purchaseId) throw new RefundBeforePayment();
+        return null;
+      }
 
       // Not the price stored at checkout: change nothing. A pending Purchase stays pending, where the admin lists it after an hour.
       if (event.type === 'purchase-completed' && (event.amountMinor !== purchase.amountMinor || event.currency !== purchase.currency)) {

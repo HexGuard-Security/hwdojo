@@ -11,8 +11,10 @@ import type { PaymentEvent } from './provider.ts';
  * before connecting this to anything.
  *
  * A Paddle adjustment carries no Purchase ID, only the transaction it adjusts. The Purchase learns that
- * transaction when its payment completes, so the current service can't match a Refund that arrives
- * first. The adapter that connects this must solve that.
+ * transaction when its payment completes, so the service can't match a Refund that arrives first. It
+ * then stores nothing and answers 503, and the Refund applies when it is delivered again after the
+ * payment. That relies on Paddle retrying after a non-2xx answer: confirm it in the Paddle sandbox. A
+ * refund for a payment this site never took also gets 503, until Paddle gives up.
  */
 
 export const PADDLE_SIGNATURE_HEADER = 'paddle-signature';
