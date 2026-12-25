@@ -31,6 +31,7 @@ const learningResource = {
   url: absolute(lab.url),
   learningResourceType: 'Lab',
   isAccessibleForFree: lab.access === 'free',
+  ...(lab.learn.length ? { teaches: lab.learn } : {}),
   inLanguage: 'en',
   timeRequired: `PT${lab.minutes}M`,
   provider: organization,
