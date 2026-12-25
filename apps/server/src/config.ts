@@ -42,7 +42,16 @@ export interface Config {
   /** Per-environment secret Flags are derived from (ADR 0003). Never in git. */
   flagKey: string;
   /** Which provider takes each currency: off until its provider is set up. */
-  payments: { INR: 'fake' | 'razorpay' | 'paddle' | 'off'; USD: 'fake' | 'razorpay' | 'paddle' | 'off'; fakeSecret?: string };
+  payments: {
+    INR: 'fake' | 'razorpay' | 'paddle' | 'off';
+    USD: 'fake' | 'razorpay' | 'paddle' | 'off';
+    fakeSecret?: string;
+    /** Razorpay test mode and the Paddle sandbox, each present only when all its values are. payments/providers.ts never uses them in production. */
+    razorpay?: { keyId: string; keySecret: string; webhookSecret: string };
+    paddle?: { apiKey: string; webhookSecret: string };
+    /** The names, never the values, of each one's variables that aren't set. */
+    missing: { razorpay: string[]; paddle: string[] };
+  };
   /** Shared secret for reading the test mail sink (never set in production). */
   testSinkToken?: string;
   /** Sentry project DSN: errors from the server and the browser are reported there (scrubbed). */
@@ -61,6 +70,19 @@ function pair(env: NodeJS.ProcessEnv, prefix: string) {
   const clientId = env[`${prefix}_CLIENT_ID`];
   const clientSecret = env[`${prefix}_CLIENT_SECRET`];
   return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+}
+
+function providerSettings(env: NodeJS.ProcessEnv): Pick<Config['payments'], 'razorpay' | 'paddle' | 'missing'> {
+  const { RAZORPAY_KEY_ID: keyId, RAZORPAY_KEY_SECRET: keySecret, RAZORPAY_WEBHOOK_SECRET: razorpayWebhook, PADDLE_API_KEY: apiKey, PADDLE_WEBHOOK_SECRET: paddleWebhook } = env;
+  const unset = (...names: string[]) => names.filter((name) => !env[name]);
+  return {
+    ...(keyId && keySecret && razorpayWebhook ? { razorpay: { keyId, keySecret, webhookSecret: razorpayWebhook } } : {}),
+    ...(apiKey && paddleWebhook ? { paddle: { apiKey, webhookSecret: paddleWebhook } } : {}),
+    missing: {
+      razorpay: unset('RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET'),
+      paddle: unset('PADDLE_API_KEY', 'PADDLE_WEBHOOK_SECRET'),
+    },
+  };
 }
 
 function hw101Settings(env: NodeJS.ProcessEnv, appEnv: AppEnv): Config['hw101'] {
@@ -138,6 +160,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       INR: routeFor('INR'),
       USD: routeFor('USD'),
       ...(appEnv !== 'production' ? { fakeSecret: env.FAKE_PAYMENTS_SECRET ?? 'development-only-fake-payments-secret' } : {}),
+      ...providerSettings(env),
     },
     flagKey: deployed ? required(env, 'FLAG_KEY') : (env.FLAG_KEY ?? 'development-only-flag-key-not-for-deploys'),
     ...(testSinkToken ? { testSinkToken } : {}),

@@ -3,19 +3,20 @@ import { z } from 'zod';
 import type { PaymentEvent } from './provider.ts';
 
 /*
- * Reads signed Razorpay webhooks (ADR 0004). Only razorpay.ts uses this, and it is not connected.
+ * Reads signed Razorpay webhooks (ADR 0004). Only razorpay.ts uses this: in test mode, never in
+ * production.
  *
  * NOT CHECKED AGAINST RAZORPAY. The header names, event names and fields come from general knowledge of
  * Razorpay, not from its current documentation or a real webhook. Check them in Razorpay test mode before
- * connecting this to anything. Check too that `amount` is the Pass price alone, with no fee or tax added.
+ * production uses this. Check too that `amount` is the Pass price alone, with no fee or tax added.
  *
  * The signature carries no timestamp, so an old webhook verifies forever. Replay protection depends on the
  * service storing event IDs. The event ID header is not signed either, so a replay can carry a changed ID:
  * the Purchase's own status must make that harmless.
  *
  * The service finds a Purchase by its ID first and doesn't compare the payment ID. If one Purchase were
- * ever paid twice, refunding the extra payment would end its Pass time. The adapter that connects this
- * must solve that.
+ * ever paid twice, refunding the extra payment would end its Pass time. That must be solved before
+ * production uses this.
  */
 
 export const RAZORPAY_SIGNATURE_HEADER = 'x-razorpay-signature';
