@@ -8,7 +8,7 @@ import { RAZORPAY_EVENT_ID_HEADER, RAZORPAY_SIGNATURE_HEADER } from '../src/paym
 import { razorpayProvider } from '../src/payments/razorpay.ts';
 import { Refunds } from '../src/payments/refunds.ts';
 import { Payments } from '../src/payments/service.ts';
-import { adminActions, passEntries, purchases, users, webhookEvents } from '../src/schema.ts';
+import { adminActions, emailOutbox, passEntries, purchases, users, webhookEvents } from '../src/schema.ts';
 import { useTestDatabase } from './test-database.ts';
 
 // The real Razorpay adapter through Payments and Refunds, with a fake fetch, so nothing leaves this machine.
@@ -166,6 +166,52 @@ describe('buying a Pass through the Razorpay adapter', () => {
 });
 
 describe('returning money through the Razorpay adapter', () => {
+  it.each([
+    ['refund.processed', { refund_status: 'full', amount_refunded: AMOUNT }],
+    ['payment.dispute.lost', {}],
+  ] as const)('%s without Purchase notes retries until capture and cancels only that payment once', async (event, change) => {
+    const { account, passes, deliver, buy, checkout } = await setup();
+    const kept = await buy('kept');
+    const keptBefore = await stored(kept.purchaseId);
+    const before = await entries(account.id);
+    const purchaseId = await checkout();
+    const payment = { id: `pay_synthetic_${n}_returned`, purchaseId };
+    const returned = () => syntheticWebhook(event, { payment: entity(payment, { ...change, notes: undefined }) }, { eventId: `return-${payment.id}` });
+    const emails = () => database.current.db.select().from(emailOutbox).where(eq(emailOutbox.to, account.email)).orderBy(emailOutbox.id);
+    const pending = await stored(purchaseId);
+    const events = await allEvents();
+    const initialMail = await emails();
+
+    expect(await deliver(returned())).toBe('retry');
+    expect(await allEvents()).toEqual(events);
+    expect(await stored(purchaseId)).toEqual(pending);
+    expect(await entries(account.id)).toEqual(before);
+    expect(await emails()).toEqual(initialMail);
+
+    expect(await deliver(captured(payment))).toBe('ok');
+    expect(await deliver(captured(payment))).toBe('ok');
+    expect(await stored(purchaseId)).toMatchObject({ status: 'paid', paidAt: NOW, providerRef: payment.id });
+    const given = await entries(account.id);
+    expect(given).toEqual([...before, expect.objectContaining({ purchaseId, months: 3, cancelledAt: null })]);
+    expect(await passes.endsAt(account.id)).toEqual(new Date('2027-06-01T10:00:00Z'));
+    const confirmations = await emails();
+
+    expect(await deliver(returned())).toBe('ok');
+    const cancelled = await entries(account.id);
+    expect(cancelled).toEqual([...before, { ...given.at(-1), cancelledAt: NOW, cancelReason: 'refund' }]);
+    const refundedPurchase = await stored(purchaseId);
+    expect(refundedPurchase).toMatchObject({ status: 'refunded', refundedAt: NOW });
+    expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+    const applied = await allEvents();
+
+    expect(await deliver(returned())).toBe('ok');
+    expect(await allEvents()).toEqual(applied);
+    expect(await entries(account.id)).toEqual(cancelled);
+    expect(await stored(purchaseId)).toEqual(refundedPurchase);
+    expect(await stored(kept.purchaseId)).toEqual(keptBefore);
+    expect(await emails()).toEqual(confirmations);
+  });
+
   it('offers Refunds but no Receipts', async () => {
     const { provider, refunds, buy } = await setup();
     const { purchaseId } = await buy('only');
