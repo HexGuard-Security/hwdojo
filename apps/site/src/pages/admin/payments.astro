@@ -81,6 +81,10 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       <p class="hint">{t('admin.refund.effect')}</p>
       <p class="hint" data-receipt></p>
       <div data-receipt-actions></div>
+      <div class="earlier" data-refund-earlier hidden>
+        <p id="refund-earlier" data-refund-earlier-text></p>
+        <div class="check"><input type="checkbox" id="refund-again" aria-describedby="refund-earlier refund-error" data-refund-again /> <label for="refund-again">{t('admin.refund.again')}</label></div>
+      </div>
       <label for="refund-reason">{t('admin.reason')}</label>
       <input id="refund-reason" maxlength="500" aria-describedby="refund-error" data-refund-reason />
       <p class="error" id="refund-error" role="alert" data-refund-error></p>
@@ -134,6 +138,13 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   .refund-form h2,
   .refund-form p {
     margin: 0;
+  }
+  .earlier {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius-m);
   }
   .dialog-actions {
     display: flex;

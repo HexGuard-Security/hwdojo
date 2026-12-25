@@ -31,6 +31,13 @@ test('an Admin sees Purchases and Grants with per-currency totals and exports a 
   await expect(exportForm.getByRole('status')).toContainText('Downloaded hwdojo-payments-2020-01-01-to-2030-12-31.csv');
 });
 
+/** Runs SQL on the end-to-end database. */
+function runSql(statements: string) {
+  const url = new URL(process.env.TEST_DATABASE_URL ?? '');
+  url.pathname = `/${process.env.E2E_DB ?? 'hwdojo_e2e'}`;
+  execFileSync('psql', [url.toString(), '-v', 'ON_ERROR_STOP=1', '-qc', statements], { stdio: 'pipe' });
+}
+
 test('Refund… on a paid Purchase shows the window and, with no provider connected, refunds nothing', async ({ page }) => {
   // A paid INR Purchase through the fake provider (which has no refunds, as Razorpay and Paddle don't yet).
   const buyer = `buyer-${Date.now()}@test.hwdojo.com`;
@@ -54,4 +61,42 @@ test('Refund… on a paid Purchase shows the window and, with no provider connec
   await dialog.getByRole('button', { name: 'Refund' }).click();
   await expect(page.locator('[data-refund-status]')).toHaveText('Payment provider not connected yet. Nothing was refunded.');
   await expect(page.locator('[data-rows] tr').filter({ hasText: buyer })).toContainText('Paid');
+});
+
+test('Refund… warns about an earlier request, and asking again needs its own confirmation', async ({ page }) => {
+  const id = `pur_e2eagain${Date.now()}`;
+  const buyer = `again-${Date.now()}@test.hwdojo.com`;
+  // A made-up earlier request: the fake provider has no refunds, so the page can't make one here.
+  runSql(`insert into users (id, name, email, email_verified, created_at, updated_at) values ('${id}_u', 'Buyer', '${buyer}', true, now(), now());
+    insert into purchases (id, user_id, plan, months, currency, amount_minor, provider, provider_ref, status, created_at, paid_at) values ('${id}', '${id}_u', '3m', 3, 'INR', 149900, 'fake', 'fake_ref', 'paid', now(), now());
+    insert into admin_actions (target_id, action, details, reason, created_at) values ('${id}_u', 'refund-request', '{"purchase": "${id}"}', 'Made up for this test', now())`);
+
+  const email = await signIn(page, '/');
+  makeAdmin(email);
+  await signIn(page, '/admin/payments', email);
+  await page.locator('[data-rows] tr').filter({ hasText: buyer }).getByRole('button', { name: /^Refund…/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Refund' });
+  await expect(dialog.getByText(/A refund was already asked for on .+\. Check the payment provider first/)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Refund', exact: true })).toHaveCount(0);
+
+  const sent: unknown[] = [];
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(`**/api/admin/payments/${id}/refund`, async (route) => {
+    sent.push(route.request().postDataJSON());
+    await held;
+    await route.continue();
+  });
+  const again = dialog.getByRole('button', { name: 'Ask for the refund again' });
+  await dialog.getByLabel('Reason (kept in the audit log)').fill('The provider rejected it');
+  await again.click();
+  await expect(dialog.getByRole('alert')).toHaveText('Check the provider first, then tick the box to ask again.');
+  expect(sent).toEqual([]);
+
+  await dialog.getByRole('checkbox', { name: 'I checked the provider, and this Purchase still needs a refund' }).check();
+  await again.click();
+  await expect(again).toBeDisabled();
+  answer();
+  await expect(page.locator('[data-refund-status]')).toHaveText('Payment provider not connected yet. Nothing was refunded.');
+  expect(sent).toEqual([{ reason: 'The provider rejected it', previousRequest: expect.any(Number) }]);
 });
