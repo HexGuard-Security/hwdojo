@@ -796,6 +796,7 @@ export const en = {
   'pass.refund': 'Refunded: {months} months removed',
   'pass.revoked': 'Grant revoked',
   'pass.purchased': 'Thanks! Your Pass is active.',
+  'pass.backToLab': 'Go back to {lab}',
   'admin.title': 'Admin',
   'admin.signIn': 'Sign in to use Admin.',
   'admin.signInAgain': 'For safety, Admin needs a sign-in from the last 12 hours. Sign in again to continue.',

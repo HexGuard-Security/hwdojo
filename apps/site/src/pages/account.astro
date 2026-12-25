@@ -11,6 +11,8 @@ import { pagePhoto, splitTitle } from '../lib/covers.ts';
 // "Your learning": the first Path in the catalogue is where a new Learner starts (Getting started).
 const paths = content.paths.filter((p) => p.status === 'published').map((p) => ({ slug: p.slug, title: p.title, url: p.url }));
 const firstPath = content.catalogue.flatMap((l) => l.paths)[0];
+// The Labs the purchase message may link back to.
+const labs = content.labs.filter((l) => l.status === 'published').map(({ slug, title, benchUrl }) => ({ slug, title, benchUrl }));
 const accountStrings = Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWith('account.')));
 const sections = [
   ['learning', 'overview', 'account.overview'],
@@ -36,7 +38,7 @@ const photo = pagePhoto('account');
     </PageCover>
   </header>
 
-  <p class="done card" role="status" data-purchased hidden>✓ {t('pass.purchased')}</p>
+  <p class="done card" role="status" data-purchased hidden>✓ {t('pass.purchased')} <a data-purchased-lab hidden></a></p>
   <p class="card" role="status" data-session-failed hidden>{t('account.sessionFailed')}</p>
 
   <div class="workspace" data-colour={photo.colour}>
@@ -84,9 +86,9 @@ const photo = pagePhoto('account');
         id="pass-messages"
         set:html={JSON.stringify(
           Object.fromEntries(
-            (['pass.until', 'pass.ended', 'pass.none', 'pass.purchase', 'pass.grant', 'pass.refund', 'pass.revoked'] as const).map((k) => [
+            (['pass.until', 'pass.ended', 'pass.none', 'pass.purchase', 'pass.grant', 'pass.refund', 'pass.revoked', 'pass.backToLab'] as const).map((k) => [
               k,
-              t(k, { date: '{date}', months: '{months}', amount: '{amount}', length: '{length}' }),
+              t(k, { date: '{date}', months: '{months}', amount: '{amount}', length: '{length}', lab: '{lab}' }),
             ]),
           ),
         )}
@@ -234,11 +236,13 @@ const photo = pagePhoto('account');
     </form>
   </dialog>
   <script type="application/json" id="account-messages" set:html={JSON.stringify(accountStrings)} />
+  <script type="application/json" id="account-labs" set:html={JSON.stringify(labs).replaceAll('<', '\\u003c')} />
   <script type="application/json" id="account-paths" set:html={JSON.stringify({ paths, first: firstPath ? { title: firstPath.title, url: firstPath.url } : null })} />
 </AppLayout>
 
 <script>
   import { authClient } from '../scripts/auth-client.ts';
+  import { showPurchase } from '../scripts/purchase-message.ts';
   import { fill, initials, messages, sessionState } from '../scripts/session.ts';
   import { formatDate, formatMoney } from '@hwdojo/shared/format';
 
@@ -285,9 +289,7 @@ const photo = pagePhoto('account');
     badge.classList.toggle('active', pass.active);
     badge.hidden = false;
     if (pass.history.length) $('[data-history]')?.removeAttribute('hidden');
-    if (pass.active && new URLSearchParams(location.search).get('purchase') === 'complete') {
-      $('[data-purchased]')?.removeAttribute('hidden');
-    }
+    showPurchase(pass.active);
     if (summary) {
       summary.textContent = !pass.endsAt
         ? (strings['pass.none'] ?? '')
