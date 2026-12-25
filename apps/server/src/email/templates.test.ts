@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMAIL_PREVIEWS } from './previews.ts';
-import { DARK_CSS, EMAIL_LOGO, hw101SignInCodeEmail, inviteForwardEmail } from './templates.ts';
+import { DARK_CSS, EMAIL_LOGO, hw101SignInCodeEmail, inviteForwardEmail, purchaseConfirmationEmail } from './templates.ts';
 
 // Every template's subject, plain-text part and HTML part, as sent. Review snapshot diffs like copy changes.
 describe('email templates', () => {
@@ -34,6 +34,22 @@ describe('email templates', () => {
   it('the dark-mode block covers the page, React Email’s inner table, the card, text and the code panel', () => {
     for (const selector of ['.b>table>tbody>tr>td', '.card{', '.t,', '.m{', '.code{']) expect(DARK_CSS).toContain(selector);
     expect(DARK_CSS).toContain('#121212');
+  });
+});
+
+describe('the purchase confirmation', () => {
+  const purchase = { months: 3, currency: 'USD' as const, amountMinor: 1_900, endsOn: '1 March 2027' };
+  const sentence = 'Paddle handled this payment and sends your invoice in a separate email.';
+
+  it('says once, in both parts, that Paddle sends the invoice for a Paddle Purchase', async () => {
+    const email = await purchaseConfirmationEmail({ ...purchase, soldByPaddle: true });
+    for (const part of [email.text, email.html]) expect(part.split(sentence)).toHaveLength(2);
+  });
+
+  it.each(['USD', 'INR'] as const)('says nothing about Paddle, an invoice or a Receipt for any other %s Purchase', async (currency) => {
+    const email = await purchaseConfirmationEmail({ ...purchase, currency });
+    expect(await purchaseConfirmationEmail({ ...purchase, currency, soldByPaddle: false })).toEqual(email);
+    for (const part of [email.text, email.html]) expect(part).not.toMatch(/paddle|invoice|receipt/i);
   });
 });
 

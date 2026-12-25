@@ -19,6 +19,7 @@ export const EMAIL_PREVIEWS: Record<string, () => Promise<RenderedEmail>> = {
     }),
   'purchase-confirmation-inr': () => purchaseConfirmationEmail({ months: 6, currency: 'INR', amountMinor: 249900, endsOn: '1 June 2027' }),
   'purchase-confirmation-usd': () => purchaseConfirmationEmail({ months: 12, currency: 'USD', amountMinor: 4900, endsOn: '1 December 2027' }),
+  'purchase-confirmation-paddle': () => purchaseConfirmationEmail({ months: 3, currency: 'USD', amountMinor: 1900, endsOn: '1 March 2027', soldByPaddle: true }),
   'pass-granted': () => passGrantedEmail({ months: 1, days: 14, endsOn: '15 January 2027' }),
   'pass-revoked': () => passRevokedEmail({ months: 0, days: 30, endsOn: '1 March 2027' }),
   'two-step-reset': () => twoStepResetEmail(),

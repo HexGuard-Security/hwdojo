@@ -88,13 +88,18 @@ export async function signInCodeEmail(code: string, minutes: number): Promise<Re
   return { subject, text, html };
 }
 
-export async function purchaseConfirmationEmail(p: { months: number; currency: Currency; amountMinor: number; endsOn: string }): Promise<RenderedEmail> {
+/**
+ * A Purchase was paid. `soldByPaddle` says Paddle is the seller of record, so the invoice comes from Paddle, not
+ * from us. That line has to stay true whichever email arrives first: ours can be sent late, on a retry.
+ */
+export async function purchaseConfirmationEmail(p: { months: number; currency: Currency; amountMinor: number; endsOn: string; soldByPaddle?: boolean }): Promise<RenderedEmail> {
   const subject = 'Your hwdojo Pass is active';
   const paid = formatMoney(p.amountMinor, p.currency);
   const lines = [
     `Thanks for buying a ${p.months}-month Pass (${paid}).`,
     `Your Pass now runs until ${p.endsOn}. Every Paid Lab is open to you until then.`,
     'This Pass doesn’t renew automatically. We’ll remind you before it ends.',
+    ...(p.soldByPaddle ? ['Paddle handled this payment and sends your invoice in a separate email.'] : []),
   ];
   const html = await frame({ preview: `Your Pass runs until ${p.endsOn}`, heading: 'Your Pass is active', children: [...lines.map(line), muted('Questions? Reply to this email.')] });
   return { subject, text: ['Your Pass is active', '', ...lines, '', 'Questions? Reply to this email.'].join('\n'), html };

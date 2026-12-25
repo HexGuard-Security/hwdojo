@@ -69,7 +69,7 @@ import { policyHeader, sitePolicy } from './csp.ts';
 import { Admin } from './admin/service.ts';
 import { Flags } from './flags/service.ts';
 import { Passes } from './passes/service.ts';
-import { fakeProvider } from './payments/fake.ts';
+import { paymentProviders } from './payments/providers.ts';
 import { paymentRoutes } from './payments/routes.ts';
 import { Payments } from './payments/service.ts';
 import { labRoutes } from './labs/routes.ts';
@@ -136,7 +136,7 @@ export async function createServices(
   const learning = new Learning(database.db, manifest, clock, passes);
   const counting = new Counting(database.db, clock, config.baseUrl);
   const fakeSecret = config.payments.fakeSecret;
-  const providers = fakeSecret ? [fakeProvider(fakeSecret)] : [];
+  const providers = paymentProviders(config, clock, fetch);
   const route = (v: string) => (v === 'off' ? null : v);
   const payments = new Payments({
     db: database.db,

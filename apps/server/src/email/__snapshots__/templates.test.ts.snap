@@ -282,6 +282,28 @@ This Pass doesn’t renew automatically. We’ll remind you before it ends.
 Questions? Reply to this email."
 `;
 
+exports[`email templates > purchase-confirmation-paddle > html 1`] = `
+"<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/><meta name="color-scheme" content="light dark"/><meta name="supported-color-schemes" content="light dark"/><style>:root{color-scheme:light dark;supported-color-schemes:light dark}
+@media (prefers-color-scheme: dark){
+.b,.b>table,.b>table>tbody>tr>td{background:#121212!important;color:#ede9e1!important}
+.card{background:#1c1b19!important;box-shadow:0 1px 0 #34312c!important}
+.t,.brand{color:#ede9e1!important}.m{color:#a39c90!important}.code{background:#2a1a12!important;color:#ede9e1!important}
+.cta{background:#ff5a1f!important;color:#121212!important}.a{color:#ff5a1f!important}}</style></head><body class="b" style="background-color:#ede9e1;margin:0;padding:0"><!--$--><!--html--><!--head--><div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0" data-skip-in-text="true">Your Pass runs until 1 March 2027<div> ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿</div></div><!--body--><table border="0" width="100%" cellPadding="0" cellSpacing="0" role="presentation" align="center"><tbody><tr><td style="background-color:#ede9e1;font-family:&#x27;Archivo&#x27;, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, Roboto, Helvetica, Arial, sans-serif;color:#121212;margin:0;padding:32px 12px"><table align="center" width="100%" class="card" border="0" cellPadding="0" cellSpacing="0" role="presentation" style="max-width:480px;background-color:#f7f5f0;border-radius:4px;padding:28px;box-shadow:0 1px 0 #d3ccbf"><tbody><tr style="width:100%"><td><p class="brand" style="font-size:17px;line-height:20px;margin:0 0 20px;font-weight:800;letter-spacing:0.04em;color:#121212;margin-top:0;margin-right:0;margin-bottom:20px;margin-left:0"><img srcSet="https://hwdojo.com/email/logo.png 1x, https://hwdojo.com/email/logo@2x.png 2x" alt="" height="20" src="https://hwdojo.com/email/logo@2x.png" style="display:inline-block;outline:none;border:0;text-decoration:none;vertical-align:-4px;margin-right:8px" width="20"/>HWDOJO</p><h1 class="t" style="font-size:22px;line-height:1.25;margin:0 0 12px;color:#121212">Your Pass is active</h1><p class="t" style="font-size:17px;line-height:1.5;margin:0 0 12px;color:#121212;margin-top:0;margin-right:0;margin-bottom:12px;margin-left:0">Thanks for buying a 3-month Pass (US$19).</p><p class="t" style="font-size:17px;line-height:1.5;margin:0 0 12px;color:#121212;margin-top:0;margin-right:0;margin-bottom:12px;margin-left:0">Your Pass now runs until 1 March 2027. Every Paid Lab is open to you until then.</p><p class="t" style="font-size:17px;line-height:1.5;margin:0 0 12px;color:#121212;margin-top:0;margin-right:0;margin-bottom:12px;margin-left:0">This Pass doesn’t renew automatically. We’ll remind you before it ends.</p><p class="t" style="font-size:17px;line-height:1.5;margin:0 0 12px;color:#121212;margin-top:0;margin-right:0;margin-bottom:12px;margin-left:0">Paddle handled this payment and sends your invoice in a separate email.</p><p class="m" style="font-size:15px;line-height:1.5;color:#4d4840;margin:0;margin-top:0;margin-bottom:0;margin-left:0;margin-right:0">Questions? Reply to this email.</p></td></tr></tbody></table></td></tr></tbody></table><!--/$--></body></html>"
+`;
+
+exports[`email templates > purchase-confirmation-paddle > subject 1`] = `"Your hwdojo Pass is active"`;
+
+exports[`email templates > purchase-confirmation-paddle > text 1`] = `
+"Your Pass is active
+
+Thanks for buying a 3-month Pass (US$19).
+Your Pass now runs until 1 March 2027. Every Paid Lab is open to you until then.
+This Pass doesn’t renew automatically. We’ll remind you before it ends.
+Paddle handled this payment and sends your invoice in a separate email.
+
+Questions? Reply to this email."
+`;
+
 exports[`email templates > purchase-confirmation-usd > html 1`] = `
 "<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/><meta name="color-scheme" content="light dark"/><meta name="supported-color-schemes" content="light dark"/><style>:root{color-scheme:light dark;supported-color-schemes:light dark}
 @media (prefers-color-scheme: dark){
