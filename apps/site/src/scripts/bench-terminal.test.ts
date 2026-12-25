@@ -84,6 +84,11 @@ describe('Terminal lines', () => {
     expect(shown()).toEqual(['red', '\u00a0', 'ls']);
   });
 
+  it('keeps the tabs in a line', () => {
+    expect(write('pin\tlevel\nP2\t')).toEqual(['pin\tlevel']);
+    expect(shown()).toEqual(['pin\tlevel', 'P2\t']);
+  });
+
   it('applies every backspace in order on a completed line', () => {
     expect(write('ab\b \b\b \b\nabc\b\bd\n')).toEqual(['ab\b \b\b \b', 'abc\b\bd']);
     expect(shown()).toEqual(['\u00a0', 'ad']);

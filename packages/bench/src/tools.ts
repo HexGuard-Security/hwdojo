@@ -268,8 +268,9 @@ export class ToolRack {
       // A receiver sees a high only above its input-high threshold (about 0.65 × its own supply): a
       // 1.8 V console's highs never reach a 3.3 V adapter's, so every byte arrives as noise.
       const got = this.boardVolts >= 0.65 * this.adapterVolts ? receive(byte, deviceBaud, this.adapterBaud, this.engine.frequency) : null;
-      const ch = got === null ? '·' : got === 10 || got === 13 || got === 8 || (got >= 32 && got < 127) ? String.fromCharCode(got) : '·';
-      this.emit({ type: 'serial', port: 'uart-adapter', text: ch, at: this.engine.millis() });
+      // Backspace, tab, line feed, carriage return and escape pass through, as the terminal handles them.
+      const shown = got !== null && ([8, 9, 10, 13, 27].includes(got) || (got >= 32 && got < 127));
+      this.emit({ type: 'serial', port: 'uart-adapter', text: shown ? String.fromCharCode(got) : '·', at: this.engine.millis() });
     }
   }
 
