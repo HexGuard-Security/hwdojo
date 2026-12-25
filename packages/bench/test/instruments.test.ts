@@ -201,6 +201,42 @@ describe('digital instruments', () => {
     });
   });
 
+  describe('bytes the UART adapter receives', () => {
+    /** The Camera's console: what the adapter shows for these bytes at its own baud rate. */
+    function show(bytes: number[], baud = 115_200) {
+      const { rack, events, wire } = desk('hwdojo-cam', { frequency: 16e6, uartBaud: () => 115_200 });
+      wire('uart-adapter', { GND: 'P3', RX: 'P2' });
+      rack.set('uart-adapter', 'baud', baud);
+      for (const byte of bytes) rack.onDeviceTx(byte, 0);
+      return events.flatMap((e) => e.type === 'serial' && e.port === 'uart-adapter' ? [e.text] : []).join('');
+    }
+    const codes = (text: string) => [...text].map((c) => c.charCodeAt(0));
+
+    it('passes tabs and colour codes unchanged', () => {
+      expect(show([9, 27])).toBe('\t\x1b');
+      const text = 'pin\tlevel\r\n\x1b[31mP2\x1b[0m\t1\r\n';
+      expect(show(codes(text))).toBe(text);
+    });
+
+    it('still passes line feed, carriage return and backspace', () => {
+      expect(show([10, 13, 8])).toBe('\n\r\b');
+    });
+
+    it('shows every other unprintable byte as a middle dot', () => {
+      const passed = [8, 9, 10, 13, 27];
+      const others = Array.from({ length: 256 }, (_, i) => i).filter((b) => (b < 32 || b > 126) && !passed.includes(b));
+      expect(others).toEqual(expect.arrayContaining([0, 7, 127, 200]));
+      expect(show(others)).toBe('·'.repeat(others.length));
+    });
+
+    it('shows a broken frame as a middle dot, even for a printable character', () => {
+      // At twice the device's baud rate, the adapter finds a low data bit of the "f" where it expects the stop bit.
+      const byte = 'f'.charCodeAt(0);
+      expect(receive(byte, 115_200, 230_400, 16e6)).toBeNull();
+      expect(show([byte], 230_400)).toBe('·');
+    });
+  });
+
   describe('text typed into the UART adapter', () => {
     /** The Camera's console, recording each byte that arrives on its RX pin. */
     function typist(leads: Record<string, string>) {
