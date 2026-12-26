@@ -30,6 +30,29 @@ const say = (sel: string, text: string) => {
   delete el.dataset.failure;
 };
 
+/**
+ * Saves a notification switch each time it changes; `save` resolves to whether the new value was kept.
+ * Native disabled can drop keyboard focus, so while a save is pending the switch is only aria-disabled
+ * and ignores presses. A failed save puts the old value back.
+ */
+const saveOnChange = (input: HTMLInputElement, save: (on: boolean) => Promise<boolean>) => {
+  // Mouse, touch, Space and the label all arrive as a click; cancelling it leaves the value alone.
+  input.addEventListener('click', (event) => {
+    if (input.getAttribute('aria-disabled') === 'true') event.preventDefault();
+  });
+  input.addEventListener('change', async () => {
+    const on = input.checked;
+    input.setAttribute('aria-disabled', 'true');
+    let saved = false;
+    try {
+      saved = await save(on);
+    } finally {
+      if (!saved) input.checked = !on;
+      input.removeAttribute('aria-disabled');
+    }
+  });
+};
+
 export async function start() {
   const res = await fetch('/api/account/settings', { credentials: 'same-origin' }).catch(() => null);
   if (!res?.ok) {
@@ -80,12 +103,11 @@ export async function start() {
   if (reminders) {
     reminders.checked = settings.passReminders;
     reminders.disabled = false;
-    reminders.addEventListener('change', async () => {
-      reminders.disabled = true;
-      const r = await post('/settings', { passReminders: reminders.checked }, '[data-notifications-status]');
-      reminders.disabled = false;
-      if (r?.ok) say('[data-notifications-status]', t(reminders.checked ? 'account.remindersOn' : 'account.remindersOff'));
-      else reminders.checked = !reminders.checked;
+    saveOnChange(reminders, async (on) => {
+      const r = await post('/settings', { passReminders: on }, '[data-notifications-status]');
+      if (!r?.ok) return false;
+      say('[data-notifications-status]', t(on ? 'account.remindersOn' : 'account.remindersOff'));
+      return true;
     });
   }
   // Product news and new Labs (#169): off until the Learner turns it on; each change is recorded.
@@ -96,12 +118,11 @@ export async function start() {
       marketing.checked = ((await m.json()) as { subscribed: boolean }).subscribed;
       marketing.disabled = false;
     } else say('[data-notifications-status]', t('account.settingsFailed'));
-    marketing.addEventListener('change', async () => {
-      marketing.disabled = true;
-      const r = await post('/marketing', { subscribed: marketing.checked, method: 'settings' }, '[data-notifications-status]');
-      marketing.disabled = false;
-      if (r?.ok) say('[data-notifications-status]', t(marketing.checked ? 'account.marketingOn' : 'account.marketingOff'));
-      else marketing.checked = !marketing.checked;
+    saveOnChange(marketing, async (on) => {
+      const r = await post('/marketing', { subscribed: on, method: 'settings' }, '[data-notifications-status]');
+      if (!r?.ok) return false;
+      say('[data-notifications-status]', t(on ? 'account.marketingOn' : 'account.marketingOff'));
+      return true;
     });
   }
   for (const el of nameForm?.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button') ?? []) el.disabled = false;

@@ -535,9 +535,9 @@ const photo = pagePhoto('account');
   input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .button, .learning-action :global(.button) { font-size: 1rem; font-weight: 600; text-align: center; }
   .button:not(.primary) { background: #1c1b19; border-color: #49453e; }
-  .button:enabled, .switch input:enabled, .switch label { cursor: pointer; }
+  .button:enabled, .switch input:enabled:not([aria-disabled="true"]), .switch label { cursor: pointer; }
   .button:not(:disabled):hover, .learning-action :global(a:hover) { border-color: var(--accent); filter: brightness(1.13); }
-  .button:disabled, input:disabled { opacity: 0.55; }
+  .button:disabled, input:disabled, .switch input[aria-disabled="true"] { opacity: 0.55; }
   .row .button { min-width: 10.5rem; min-height: 2.875rem; }
   .switch {
     grid-template-columns: minmax(0,1fr) auto;
