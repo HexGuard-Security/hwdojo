@@ -325,6 +325,60 @@ describe('returning money through the Paddle adapter', () => {
   });
 
   it.each([
+    ['a full refund', 'a chargeback', 'refund', 'chargeback'],
+    ['a chargeback', 'a full refund', 'chargeback', 'refund'],
+  ])('%s, then %s, for the same payment cancels its Pass time once', async (_first, _second, firstAction, secondAction) => {
+    const { account, clock, passes, deliver, buy } = await setup();
+    const returned = await buy('returned');
+    const kept = await buy('kept');
+    const first = adjusted(returned, { action: firstAction });
+    const second = adjusted(returned, { action: secondAction });
+    const eventIds = await Promise.all([first, second].map(async (webhook) => ((await webhook.clone().json()) as { event_id: string }).event_id));
+    expect(new Set(eventIds).size).toBe(2);
+
+    const state = async () => ({
+      returned: await stored(returned.purchaseId),
+      kept: await stored(kept.purchaseId),
+      entries: await entries(account.id),
+      history: await passes.history(account.id),
+      emails: await database.current.db.select().from(emailOutbox).orderBy(emailOutbox.id),
+    });
+    const allEvents = () => database.current.db.select().from(webhookEvents).orderBy(webhookEvents.provider, webhookEvents.eventId);
+    const before = await state();
+    const [returnedEntry, keptEntry] = before.entries;
+    expect(before.history.endsAt).toBe(TWO_PASSES_END.toISOString());
+
+    // The clock moves before every delivery, so a second cancellation would show as a later time. All four
+    // deliveries stay within the timestamp tolerance.
+    clock.advance(60_000);
+    const firstAt = clock.now();
+    expect(await deliver(first.clone())).toBe('ok');
+    const cancelled = await state();
+    expect(cancelled.returned).toEqual({ ...before.returned, status: 'refunded', refundedAt: firstAt });
+    expect(cancelled.kept).toEqual(before.kept);
+    expect(cancelled.entries).toEqual([{ ...returnedEntry, cancelledAt: firstAt, cancelReason: 'refund' }, keptEntry]);
+    expect(cancelled.history.endsAt).toBe(PASS_END.toISOString());
+    // The Account page is where the Learner is told, once. A Refund sends no email.
+    expect(cancelled.history.history.filter(({ kind }) => kind === 'refund')).toEqual([expect.objectContaining({ at: firstAt.toISOString(), months: 3 })]);
+    expect(cancelled.emails).toEqual(before.emails);
+
+    clock.advance(60_000);
+    const secondAt = clock.now();
+    expect(await deliver(second.clone())).toBe('ok');
+    expect(await state()).toEqual(cancelled);
+    // The second event was new, not a replay: both are stored, each at its own time.
+    const applied = await allEvents();
+    expect(eventIds.map((id) => applied.find(({ eventId }) => eventId === id)?.receivedAt)).toEqual([firstAt, secondAt]);
+
+    for (const replay of [first, second]) {
+      clock.advance(60_000);
+      expect(await deliver(replay)).toBe('ok');
+      expect(await state()).toEqual(cancelled);
+      expect(await allEvents()).toEqual(applied);
+    }
+  });
+
+  it.each([
     ['pending refund', { status: 'pending_approval' }],
     ['rejected refund', { status: 'rejected' }],
     ['pending chargeback', { action: 'chargeback', status: 'pending_approval' }],
