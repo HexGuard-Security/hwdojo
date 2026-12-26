@@ -102,15 +102,19 @@ function syntheticWebhook(event: { event_id: string; event_type: string; data: o
   return new Request('https://site.example.test/api/webhooks/paddle', { method: 'POST', headers: { [PADDLE_SIGNATURE_HEADER]: `ts=${ts};h1=${h1}` }, body });
 }
 /** By default, tax goes on top: the buyer is charged 2280, and the Pass price stays 1900. */
-const completed = ({ id, purchaseId }: Payment, { eventId = `evt_paid_${id}`, subtotal = AMOUNT, currency = 'USD', ...signing }: Signing & { eventId?: string; subtotal?: number; currency?: string } = {}) =>
-  syntheticWebhook(
+const completed = ({ id, purchaseId }: Payment, { eventId = `evt_paid_${id}`, subtotal = AMOUNT, discount = 0, currency = 'USD', ...signing }: Signing & { eventId?: string; subtotal?: number; discount?: number; currency?: string } = {}) => {
+  const net = subtotal - discount;
+  const tax = Math.round(net * 0.2);
+  const totals = { subtotal: String(subtotal), discount: String(discount), tax: String(tax), total: String(net + tax) };
+  return syntheticWebhook(
     {
       event_id: eventId,
       event_type: 'transaction.completed',
-      data: { id, currency_code: currency, custom_data: { purchaseId }, details: { totals: { subtotal: String(subtotal), discount: '0', tax: '380', total: String(subtotal + 380) } } },
+      data: { id, currency_code: currency, custom_data: { purchaseId }, details: { totals } },
     },
     signing,
   );
+};
 const adjusted = ({ id }: Payment, change: { action?: string; status?: string; type?: string } = {}, signing?: Signing) => {
   const data = { id: `adj_${id}`, transaction_id: id, action: 'refund', type: 'full', status: 'approved', ...change };
   return syntheticWebhook({ event_id: `evt_${data.action}_${data.status}_${id}`, event_type: 'adjustment.updated', data }, signing);
@@ -135,24 +139,44 @@ describe('buying a Pass through the Paddle adapter', () => {
     expect(await entries(account.id)).toEqual([]);
   });
 
-  it('a signed payment with tax on top gives Pass time once, even when delivered twice', async () => {
+  it.each([
+    ['tax on top', AMOUNT, 0],
+    ['a discount and tax on top', AMOUNT + 400, 400],
+  ])('a signed payment with %s gives Pass time once, even when delivered twice', async (_, subtotal, discount) => {
     const { account, passes, checkout, deliver } = await setup();
     const payment = await checkout();
-    expect(await deliver(completed(payment))).toBe('ok');
+    expect(await deliver(completed(payment, { subtotal, discount }))).toBe('ok');
     const paid = await stored(payment.purchaseId);
     expect(paid).toMatchObject({ status: 'paid', paidAt: NOW, amountMinor: AMOUNT, providerRef: payment.id });
     const given = await entries(account.id);
     expect(given).toEqual([expect.objectContaining({ purchaseId: payment.purchaseId, months: 3, cancelledAt: null })]);
     expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+    const emails = () => database.current.db.select().from(emailOutbox).where(eq(emailOutbox.to, account.email));
+    const confirmations = await emails();
+    expect(confirmations).toEqual([expect.objectContaining({ kind: 'purchase-confirmation' })]);
     const mail = await latestEmail(database.current.db, account.email, 'purchase-confirmation');
     for (const part of [mail?.text, mail?.html]) expect(part).toContain('Paddle handled this payment and sends your invoice in a separate email.');
 
-    expect(await deliver(completed(payment))).toBe('ok');
+    expect(await deliver(completed(payment, { subtotal, discount }))).toBe('ok');
     // The same payment under another event ID gives nothing more either.
-    expect(await deliver(completed(payment, { eventId: `evt_again_${payment.id}` }))).toBe('ok');
+    expect(await deliver(completed(payment, { subtotal, discount, eventId: `evt_again_${payment.id}` }))).toBe('ok');
     expect(await stored(payment.purchaseId)).toEqual(paid);
     expect(await entries(account.id)).toEqual(given);
+    expect(await emails()).toEqual(confirmations);
     expect(logged).not.toHaveBeenCalled();
+  });
+
+  it('a discount that leaves the payment one cent short gives no Pass time or confirmation on either delivery', async () => {
+    const { account, passes, checkout, deliver } = await setup();
+    const payment = await checkout();
+    for (let delivery = 0; delivery < 2; delivery++) {
+      expect(await deliver(completed(payment, { subtotal: AMOUNT + 400, discount: 401 }))).toBe('ok');
+      expect(logged).toHaveBeenCalledWith(expect.stringContaining('payment does not match purchase'));
+      expect(await stored(payment.purchaseId)).toMatchObject({ status: 'pending', paidAt: null, providerRef: null });
+      expect(await entries(account.id)).toEqual([]);
+      expect(await passes.endsAt(account.id)).toBeNull();
+      expect(await latestEmail(database.current.db, account.email, 'purchase-confirmation')).toBeUndefined();
+    }
   });
 
   it.each([
