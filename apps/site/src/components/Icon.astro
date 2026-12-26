@@ -19,6 +19,7 @@ export type IconName =
   | 'campaigns'
   | 'support'
   | 'payments'
+  | 'unplug'
   | 'settings';
 interface Props {
   name: IconName;
@@ -40,6 +41,7 @@ const { name, size = 18 } = Astro.props;
   aria-hidden="true"
   focusable="false"
 >
+  {name === 'unplug' && <path d="m3 21 3-3m-2-2 4-4 4 4-4 4zM21 3l-3 3m2 2-4 4-4-4 4-4zM13 9l-2 2m4 0-2 2M4 8H2m6-4V2m8 18v2m4-6h2" />}
   {
     name === 'account' && (
       <>

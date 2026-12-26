@@ -688,6 +688,10 @@ const flagMessages = Object.fromEntries(
     text-align: center;
     cursor: auto;
   }
+  .board-area :global([data-drop='invalid'] .pad-copper) {
+    stroke: #ed5555;
+    stroke-width: 4;
+  }
   .wires {
     position: absolute;
     inset: 0;

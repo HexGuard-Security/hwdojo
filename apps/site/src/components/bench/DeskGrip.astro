@@ -1,4 +1,5 @@
 ---
+import Icon from '../Icon.astro';
 import { t } from '@hwdojo/shared';
 
 interface Props {
@@ -23,6 +24,11 @@ const { label, inspect, port, removable } = Astro.props;
   {inspect === 'logic-analyzer' && <button type="button" data-quick-capture aria-label={t('bench.capture')} title={t('tools.capture')}>
     <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M1 14h4V6h5v8h5V6h4" /></svg>
   </button>}
+  {inspect && (
+    <button type="button" data-disconnect-all={inspect} disabled aria-label={t('tools.disconnectAll', { name: label })} title={t('tools.disconnectHint')}>
+      <Icon name="unplug" size={17} />
+    </button>
+  )}
   {inspect && (
     <button type="button" data-inspect-tool={inspect} aria-label={t('bench.inspect', { name: label })} title={t('bench.inspect', { name: label })}>
       <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -70,7 +76,9 @@ const { label, inspect, port, removable } = Astro.props;
   [data-grip] svg {
     color: #99abb5;
   }
-  button:hover, button:focus-visible {
+  [data-disconnect-all]:disabled { color: #74858e; cursor: default; }
+  [data-disconnect-all]:enabled:hover { color: #ffaea3; background: #42262a; border-color: #a85958; }
+  button:enabled:hover, button:focus-visible {
     color: white;
     border-color: #687b86;
     background: #202d34;
