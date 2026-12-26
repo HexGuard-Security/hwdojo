@@ -72,6 +72,8 @@ const set = {
 </AppLayout>
 
 <script>
+  import { normalise } from '../../lib/search-text.ts';
+
   const search = document.querySelector<HTMLElement>('[data-glossary-search]');
   if (search) {
     const input = search.querySelector('input')!;
@@ -79,7 +81,6 @@ const set = {
     const status = search.querySelector<HTMLElement>('[data-counts]')!;
     const counts: string[] = JSON.parse(status.dataset.counts!);
     const letters = document.querySelector<HTMLElement>('[data-glossary-letters]')!;
-    const normalise = (value: string) => value.normalize('NFD').replace(/\p{Mark}/gu, '').toLowerCase();
     const groups = Array.from(document.querySelectorAll<HTMLElement>('[data-glossary-group]'), (group) => ({
       group,
       initial: letters.querySelector<HTMLAnchorElement>(`a[href="#${group.getAttribute('aria-labelledby')}"]`)!.parentElement!,

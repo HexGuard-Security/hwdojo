@@ -1,3 +1,4 @@
+import { normalise } from '../lib/search-text.ts';
 import { savedArticlesKey as key, savedSlugs } from './saved-articles.ts';
 
 const buttons = document.querySelectorAll<HTMLButtonElement>('[data-save-article]');
@@ -25,8 +26,8 @@ function library(root: HTMLElement) {
   const rack = cards[0]!.parentElement!;
   const controls = root.querySelector<HTMLElement>('.controls')!;
   const pick = root.querySelector<HTMLElement>('.featured')!;
-  const text = cards.map((card) => [card.dataset.author, card.dataset.articleCard?.replaceAll('-', ' '),
-    ...[...card.querySelectorAll('h2, .summary, .topic')].map((el) => el.textContent)].join(' ').toLowerCase());
+  const text = cards.map((card) => normalise([card.dataset.author, card.dataset.articleCard?.replaceAll('-', ' '),
+    ...[...card.querySelectorAll('h2, .summary, .topic')].map((el) => el.textContent)].join(' ')));
   const params = new URL(location.href).searchParams;
   search.value = (params.get('q') ?? '').slice(0, search.maxLength);
   let topic = topics.find((t) => t.dataset.topicFilter === params.get('topic'))?.dataset.topicFilter ?? '';
@@ -35,7 +36,7 @@ function library(root: HTMLElement) {
   for (const el of root.querySelectorAll<HTMLElement>('[data-library-controls]')) el.hidden = false;
   let layout = '';
   function display() {
-    const query = search.value.toLowerCase().trim().split(/\s+/);
+    const query = normalise(search.value).trim().split(/\s+/);
     const featured = !topic && !query[0] && !onlySaved && sort.value === 'newest';
     const order = featured ? 'featured' : sort.value;
     if (layout !== order) {

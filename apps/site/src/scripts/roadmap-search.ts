@@ -1,3 +1,5 @@
+import { normalise } from '../lib/search-text.ts';
+
 /** Native disclosures remain usable without JS. Search can reveal a matching lesson inside a closed module. */
 function enableSearch(root: HTMLElement) {
   const tools = root.querySelector<HTMLElement>('[data-tools]')!;
@@ -10,7 +12,7 @@ function enableSearch(root: HTMLElement) {
   const paths = Array.from(root.querySelectorAll<HTMLElement>('[data-roadmap-path]'), (card) => {
     const modules = Array.from(card.querySelectorAll<HTMLDetailsElement>('[data-roadmap-module]'));
     const terms = [card.querySelector('h2')?.textContent, card.querySelector('.description')?.textContent, ...modules.map((m) => m.dataset.terms)];
-    return { card, modules, terms: terms.join(' ').toLowerCase() };
+    return { card, modules, terms: normalise(terms.join(' ')) };
   });
   let visible: HTMLDetailsElement[] = [];
   let original: Set<HTMLDetailsElement> | undefined;
@@ -21,7 +23,7 @@ function enableSearch(root: HTMLElement) {
   }
 
   function filter() {
-    const words = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const words = normalise(search.value).trim().split(/\s+/).filter(Boolean);
     if (words.length && !original) original = new Set(visible.filter((m) => m.open));
     let matches = 0;
     visible = [];
@@ -32,7 +34,7 @@ function enableSearch(root: HTMLElement) {
       visible.push(...modules);
       if (original) {
         for (const m of modules) {
-          m.open = words.length ? words.every((word) => m.dataset.terms!.toLowerCase().includes(word)) : original.has(m);
+          m.open = words.length ? words.every((word) => normalise(m.dataset.terms!).includes(word)) : original.has(m);
         }
       }
     }
