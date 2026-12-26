@@ -6,7 +6,7 @@ import { eq, sql } from 'drizzle-orm';
 import sharp from 'sharp';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { draftLeaks, importContent, postgresSource } from '../src/content/store.ts';
-import { contentItems, contentRevisions, media } from '../src/schema.ts';
+import { contentItems, contentRevisions, media, publishedUrls } from '../src/schema.ts';
 import { lessonMd, oneModule, pathMd, tree, validTree } from './content-tree.ts';
 import { useTestDatabase } from './test-database.ts';
 
@@ -77,6 +77,24 @@ describe("today's content, through Postgres", { timeout: 120_000 }, () => {
       expect(after.manifest.urls.includes('/paths/fx')).toBe(set === 'test');
       expect(after.manifest.urls.includes('/paths/fx/one')).toBe(set === 'test');
       expect(JSON.stringify(after.content).includes('Fixture words.')).toBe(set === 'test');
+    } finally {
+      rmSync(contentDir, { recursive: true, force: true });
+    }
+  });
+
+  it.each(['file', 'database'])('rejects a missing Published URL known only to the %s after retirement', async (origin) => {
+    const db = database.current.db;
+    const contentDir = tree(validTree());
+    try {
+      await importContent(db, contentDir, 'production', NOW);
+      rmSync(join(contentDir, 'paths'), { recursive: true });
+      rmSync(join(contentDir, 'catalogue.yaml'));
+      const url = '/paths/gone';
+      await db.insert(publishedUrls).values({ url: origin === 'database' ? url : '/paths/p', firstLiveAt: NOW });
+      writeFileSync(join(contentDir, 'published-urls.txt'), origin === 'file' ? `${url}\n` : '/paths/p\n');
+      const source = await postgresSource(db, contentDir, 'production');
+      const media = { dir: join(contentDir, 'output'), urlPrefix: '/media' };
+      await expect(buildContent({ contentDir, contentSet: 'production', source, media })).rejects.toThrow(`${url} was Published in the last Release but is gone`);
     } finally {
       rmSync(contentDir, { recursive: true, force: true });
     }
