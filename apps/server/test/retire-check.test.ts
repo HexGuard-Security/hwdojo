@@ -217,6 +217,26 @@ describe('the check that content files are safe to retire', () => {
     expect(await snapshot(db)).toEqual(before);
   });
 
+  it('reports changed Lab Step wording as different without revealing it or changing the Revision', async () => {
+    const db = database.current.db;
+    const dir = await setup();
+    expect(different(await check(dir))).toEqual([]);
+    const lab = eq(contentRevisions.itemId, (await item('lab', 'l')).id);
+    await db.update(contentRevisions).set({
+      fields: sql`jsonb_set(${contentRevisions.fields}, '{steps,0,body}', '"Stored instructions."', false)`,
+    }).where(lab);
+    const before = await snapshot(db);
+    const report = await check(dir);
+    expect(report.types.lab.different).toEqual(['/labs/l']);
+    expect(different(report)).toEqual(['/labs/l']);
+    expect(missing(report)).toEqual([]);
+    expect(exitCodeOf(report)).toBe(0);
+    const text = describeReport(report);
+    expect(text).toContain('different: /labs/l');
+    expect(text + JSON.stringify(report)).not.toMatch(/Do it\.|Stored instructions/);
+    expect(await snapshot(db)).toEqual(before);
+  });
+
   it('reports a lost Checkpoint, Lab Step and image', async () => {
     const db = database.current.db;
     const dir = await setup();
