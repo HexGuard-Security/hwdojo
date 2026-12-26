@@ -74,7 +74,8 @@ const [ratherBefore, ratherAfter] = t('signIn.termsRather', { export: '\u0000' }
         <form data-step="code" hidden novalidate>
           <p data-code-sent></p>
           <label for="code">{t('signIn.code')}</label>
-          <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+          {/* No maxlength: the browser would cut a code pasted with spaces, or cut a longer number down to six digits. */}
+          <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern=" *([0-9] *){6}" required />
           <button class="button primary" type="submit">{t('signIn.submit')} <Icon name="arrow" /></button>
           <button class="link-button" type="button" data-restart>{t('signIn.differentEmail')}</button>
         </form>
