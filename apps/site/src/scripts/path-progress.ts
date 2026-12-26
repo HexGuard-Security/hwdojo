@@ -1,7 +1,7 @@
 import type { PathPage } from '@hwdojo/content';
 import { deriveProgress } from '@hwdojo/content/progress';
 import { learningApi } from './learning-api.ts';
-import { fill, messages, sessionState } from './session.ts';
+import { fill, lookupSession, messages, sessionState } from './session.ts';
 
 /**
  * Path Progress, honestly (spec #95): never "0 of N" while unknown, never a jump. The meter and the
@@ -24,18 +24,14 @@ if (dataEl?.textContent && meter) {
     meter.setAttribute('aria-busy', String(state === 'loading' || state === 'idle'));
   };
 
-  const load = async () => {
-    const pending = setTimeout(() => {
-      setMeter('loading');
-      for (const item of items) {
-        const el = stateEl(item.kind, item.slug);
-        if (el) el.dataset.state = 'loading';
-      }
-    }, PLACEHOLDER_DELAY_MS);
-    const result = await learningApi
-      .progress(path.slug)
-      .catch(() => null)
-      .finally(() => clearTimeout(pending));
+  const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-continue]'), (link) => ({
+    link,
+    href: link.getAttribute('href') ?? '',
+    label: link.textContent,
+  }));
+
+  /** The page as built: no Item states, an empty meter and the original Start links. */
+  const reset = () => {
     for (const item of items) {
       const el = stateEl(item.kind, item.slug);
       if (el) {
@@ -43,6 +39,45 @@ if (dataEl?.textContent && meter) {
         el.textContent = '';
       }
     }
+    meter.querySelector('progress')?.removeAttribute('value');
+    const label = meter.querySelector('[data-meter-label]');
+    if (label) label.textContent = '';
+    for (const { link, href, label } of links) {
+      link.setAttribute('href', href);
+      link.textContent = label;
+    }
+    setMeter('idle');
+  };
+
+  // Only the newest load may change the page.
+  let request = 0;
+  const load = async (first = false) => {
+    const id = ++request;
+    reset();
+    const placeholder = () =>
+      setTimeout(() => {
+        if (id !== request) return;
+        setMeter('loading');
+        for (const item of items) {
+          const el = stateEl(item.kind, item.slug);
+          if (el) el.dataset.state = 'loading';
+        }
+      }, PLACEHOLDER_DELAY_MS);
+    // A first visit shows no placeholder until the Learner is known to be signed in.
+    let pending = first ? undefined : placeholder();
+    const session = await (first ? sessionState() : lookupSession());
+    if (id !== request) return;
+    if (session.kind !== 'signed-in') {
+      clearTimeout(pending);
+      reset();
+      if (session.kind === 'signed-out' || !first) setMeter(session.kind === 'unknown' ? 'failed' : 'visitor');
+      return;
+    }
+    pending ??= placeholder();
+    const result = await learningApi.progress(path.slug).catch(() => null);
+    if (id !== request) return;
+    clearTimeout(pending);
+    reset();
     if (!result) {
       setMeter('failed');
       return;
@@ -69,7 +104,7 @@ if (dataEl?.textContent && meter) {
     }
     setMeter('ready');
     // Start → Continue (the next Item) or Review (a complete Path), in the bar and under the breadcrumbs.
-    for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-continue]')) {
+    for (const { link } of links) {
       if (progress.next) {
         link.href = progress.next.url;
         if (items.some((item) => progress.stateOf(item) !== 'not-started')) link.textContent = t('progress.continue');
@@ -79,13 +114,12 @@ if (dataEl?.textContent && meter) {
     }
   };
 
-  const session = await sessionState();
-  if (session.kind === 'signed-out') setMeter('visitor');
-  else if (session.kind === 'signed-in') {
-    meter.querySelector<HTMLButtonElement>('[data-progress-retry]')?.addEventListener('click', () => {
-      setMeter('idle');
-      void load();
-    });
-    await load();
-  }
+  meter.querySelector('[data-progress-retry]')?.addEventListener('click', () => void load());
+  // The browser may restore this page after a Lesson is finished or the Learner signs out.
+  window.addEventListener('pagehide', (event) => {
+    request++;
+    if (event.persisted) reset();
+  });
+  window.addEventListener('pageshow', (event) => { if (event.persisted) void load(); });
+  void load(true);
 }
