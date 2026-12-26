@@ -18,6 +18,13 @@ const widget = document.querySelector('.cf-turnstile') ?? undefined;
 const fields = { email: '#contact-email', topic: '#contact-topic', message: '#contact-message' } as const;
 const field = (name: keyof typeof fields) => document.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(fields[name]);
 
+/** Says how the send ended, scrolling only if needed. The page's scroll-padding keeps it clear of the top bar and tab bar. */
+function finish(text: string) {
+  if (!status) return;
+  status.textContent = text;
+  status.scrollIntoView({ block: 'nearest' });
+}
+
 // Arriving from the 404 page's "Tell us about a broken link": the topic is chosen and the missing
 // address (the page the Learner came from) starts the message.
 const params = new URLSearchParams(location.search);
@@ -28,7 +35,11 @@ if (params.get('about') === 'broken-link' && message && !message.value) message.
 
 form?.addEventListener('submit', async (event) => {
   event.preventDefault();
-  for (const name of Object.keys(fields) as (keyof typeof fields)[]) field(name)?.removeAttribute('aria-invalid');
+  for (const name of Object.keys(fields) as (keyof typeof fields)[]) {
+    field(name)?.removeAttribute('aria-invalid');
+    field(name)?.removeAttribute('aria-describedby');
+  }
+  status?.setAttribute('aria-live', 'polite');
   const email = field('email')?.value.trim() ?? '';
   if (button) button.disabled = true;
   if (status) status.textContent = t('contact.sending');
@@ -41,21 +52,34 @@ form?.addEventListener('submit', async (event) => {
     });
     if (res.ok) {
       form.reset();
-      if (status) status.textContent = t('contact.sent', { email });
+      finish(t('contact.sent', { email }));
       return;
     }
     const body = (await res.json().catch(() => ({}))) as { code?: string; fields?: string[] };
     if (body.code === 'BAD_REQUEST') {
       const bad = (body.fields ?? []).filter((f): f is keyof typeof fields => f in fields);
-      for (const name of bad) field(name)?.setAttribute('aria-invalid', 'true');
-      if (bad[0]) field(bad[0])?.focus();
+      const first = bad[0] && field(bad[0]);
+      if (status && first) {
+        // Moving to the field reads the reason as its description, so the live region stays quiet:
+        // it would say the same thing twice. Already in that field, nothing is read, so it speaks.
+        if (document.activeElement !== first) status.setAttribute('aria-live', 'off');
+        // The text goes in before the focus, so its height can't push the focused field out of view.
+        status.textContent = t('contact.error.fields');
+        for (const name of bad) {
+          field(name)?.setAttribute('aria-invalid', 'true');
+          field(name)?.setAttribute('aria-describedby', status.id);
+        }
+        first.focus();
+        return;
+      }
     }
-    if (status)
-      status.textContent = t(
+    finish(
+      t(
         body.code === 'BAD_REQUEST' ? 'contact.error.fields' : body.code === 'TURNSTILE_FAILED' ? 'contact.error.turnstile' : body.code === 'TOO_MANY' ? 'contact.error.tooMany' : 'contact.error.generic',
-      );
+      ),
+    );
   } catch {
-    if (status) status.textContent = t('contact.error.generic');
+    finish(t('contact.error.generic'));
   } finally {
     if (button) button.disabled = false;
     if (widget) window.turnstile?.reset(widget);
