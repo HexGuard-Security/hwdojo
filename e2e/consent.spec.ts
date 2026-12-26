@@ -1,11 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
-import { expect, test } from '@playwright/test';
-import { downloadExport, needsDatabase, signIn } from './helpers.ts';
+import { expect, test, type Route } from '@playwright/test';
+import { codeFor, downloadExport, needsDatabase, signIn, tabTo } from './helpers.ts';
 
 // Marketing consent and Unsubscribe (spec #139, ticket #169).
 test.skip(needsDatabase, 'needs the dev/test Postgres cluster (TEST_DATABASE_URL)');
 
+const MARKETING = '**/api/account/marketing';
 const DEV_SECRET = 'development-only-secret-not-for-deploys-000';
 /** The link a Campaign carries, signed as the server signs it (the e2e server uses the development secret). */
 const unsubscribeQuery = (userId: string) => {
@@ -41,6 +42,89 @@ test('asked once after the first sign-in, never pre-ticked; Account settings cha
     [true, 'settings'],
   ]);
   expect(email).toBeTruthy();
+});
+
+for (const [name, fail] of [
+  ['a server error', (route: Route) => route.fulfill({ status: 500, body: '{}' })],
+  ['a dropped connection', (route: Route) => route.abort('internetdisconnected')],
+] as const) {
+  test(`${name} while answering says so, keeps keyboard focus and lets the Learner try again`, async ({ page }) => {
+    await signIn(page, '/paths');
+    const ask = page.getByRole('complementary', { name: 'Product news and new Labs?' });
+    const yes = ask.getByRole('button', { name: 'Yes, email me' });
+    const no = ask.getByRole('button', { name: 'No thanks' });
+    await expect(ask.getByRole('status')).toBeEmpty();
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route(MARKETING, async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      await held;
+      return fail(route);
+    });
+
+    await tabTo(page, yes);
+    await page.keyboard.press('Enter');
+    await expect(yes).toBeDisabled();
+    release();
+    await expect(ask.getByRole('status')).toHaveText('That didn’t go through. Try again.');
+    await expect(yes).toBeEnabled();
+    await expect(no).toBeEnabled();
+    await expect(yes).toBeFocused();
+    expect(await page.evaluate(() => localStorage.getItem('hwdojo.consentAsked'))).toBeNull();
+
+    await page.unroute(MARKETING);
+    await page.keyboard.press('Enter');
+    await expect(ask.getByText('Thanks. You can change this in your Account.')).toBeVisible();
+    await expect(ask.getByText('That didn’t go through. Try again.')).toHaveCount(0);
+    await page.goto('/account');
+    const data = (await downloadExport(page)) as unknown as { marketing: { history: { granted: boolean; method: string }[] } };
+    expect(data.marketing.history.map((h) => [h.granted, h.method])).toEqual([[true, 'question']]);
+  });
+}
+
+test('an ended session while answering links to sign-in and back, and the card fits a 320 px screen', async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const email = await signIn(page, '/paths');
+  const ask = page.getByRole('complementary', { name: 'Product news and new Labs?' });
+  const status = ask.getByRole('status');
+  const fits = async () => {
+    const box = await ask.boundingBox();
+    expect(box?.x).toBeGreaterThanOrEqual(0);
+    expect(box?.y).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(320);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(568);
+    expect(await ask.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    for (const button of await ask.getByRole('button').all()) await expect(button).toBeInViewport({ ratio: 1 });
+    await expect(status).toBeInViewport({ ratio: 1 });
+  };
+
+  let code = 500;
+  await page.route(MARKETING, (route) => (route.request().method() === 'POST' ? route.fulfill({ status: code, body: '{}' }) : route.continue()));
+  await ask.getByRole('button', { name: 'No thanks' }).click();
+  await expect(status).toHaveText('That didn’t go through. Try again.');
+  await fits();
+  code = 401;
+  await ask.getByRole('button', { name: 'No thanks' }).click();
+  await expect(status).toHaveText('Your session ended. Sign in again');
+  await fits();
+  for (const button of await ask.getByRole('button').all()) await expect(button).toBeEnabled();
+  expect(await page.evaluate(() => localStorage.getItem('hwdojo.consentAsked'))).toBeNull();
+  const link = status.getByRole('link', { name: 'Sign in again' });
+  await expect(link).toHaveAttribute('href', '/sign-in?next=%2Fpaths');
+
+  // Through sign-in and back: the question is still open and can be answered.
+  await page.unroute(MARKETING);
+  await context.clearCookies();
+  await link.click();
+  await page.getByLabel('Email address').fill(email);
+  await page.getByRole('button', { name: 'Email Me a Code' }).click();
+  await expect(page.getByLabel('Sign-in code')).toBeFocused();
+  await page.getByLabel('Sign-in code').fill(await codeFor(page, email));
+  await page.getByRole('button', { name: 'Sign In' }).click();
+  await page.waitForURL((url) => url.pathname === '/paths');
+  await ask.getByRole('button', { name: 'No thanks' }).click();
+  await expect(ask.getByText('No problem. You can change this in your Account.')).toBeVisible();
 });
 
 test('an Unsubscribe link works without signing in, offers Resubscribe, and a forged link is refused', async ({ page, browser }) => {
