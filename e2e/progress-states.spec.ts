@@ -124,3 +124,24 @@ test('a Lesson whose saved answers fail to load still lets the Learner answer th
   await expect(checkpoint.getByRole('alert')).toContainText('Couldn’t load your Progress.');
   await expect(checkpoint.getByRole('button', { name: 'Check Answers' })).toBeEnabled();
 });
+
+test('a failed session check never tells a signed-in Learner to sign in, and Try Again recovers', async ({ page }) => {
+  const SESSION = '**/api/auth/get-session';
+  await signIn(page, '/');
+  await page.route(SESSION, (route) => route.fulfill({ status: 500, body: '{}' }));
+  await page.goto('/paths/getting-started/legal-and-ethics');
+  const checkpoint = page.getByRole('region', { name: 'Checkpoint' });
+  const check = checkpoint.getByRole('button', { name: 'Check Answers' });
+  const prompt = checkpoint.getByText('Sign in to track your Progress and answer the Checkpoint.');
+  // The page retries the check by itself after 3 seconds before it gives up.
+  await expect(checkpoint.getByRole('alert')).toContainText('Couldn’t load your Progress.', { timeout: 10_000 });
+  await expect(prompt).toBeHidden();
+  await expect(check).toBeVisible();
+  await expect(check).toBeDisabled();
+
+  await page.unroute(SESSION);
+  await checkpoint.getByRole('button', { name: 'Try Again' }).click();
+  await expect(check).toBeEnabled();
+  await expect(checkpoint.getByRole('alert')).toBeHidden();
+  await expect(prompt).toBeHidden();
+});

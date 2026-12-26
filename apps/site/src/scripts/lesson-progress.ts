@@ -1,6 +1,6 @@
 import { failureOf, showFailure } from './failure.ts';
 import { learningApi } from './learning-api.ts';
-import { currentUser, fill, messages } from './session.ts';
+import { fill, lookupSession, messages, sessionState, termsStep, type SessionState } from './session.ts';
 
 const PLACEHOLDER_DELAY_MS = 300;
 
@@ -51,43 +51,53 @@ if (root) {
     showFailure(status, failureOf(problem));
   };
 
-  const user = await currentUser();
-  if (!user) {
-    // Visitors read everything; the Checkpoint is replaced by a sign-in prompt.
-    form?.closest('.checkpoint')?.setAttribute('hidden', '');
-    root.querySelector('[data-visitor]')?.removeAttribute('hidden');
-  } else {
+  const questions = [...(form?.querySelectorAll<HTMLFieldSetElement>('fieldset[data-question]') ?? [])];
+  const count = form?.querySelector<HTMLElement>('[data-answered]');
+  const meter = form?.querySelector<HTMLProgressElement>('[data-answered-meter]');
+  const edited = new Set<string>();
+  /** Questions edited since the last submission; its verdicts no longer describe their answers. */
+  const editedSinceSubmit = new Set<string>();
+  const resultFor = (id: string) => form?.querySelector<HTMLElement>(`[data-result-for="${CSS.escape(id)}"]`);
+  const clearResult = (id: string) => {
+    const el = resultFor(id);
+    if (!el) return;
+    el.hidden = true;
+    el.textContent = '';
+    delete el.dataset.correct;
+  };
+  const showCount = () => {
+    const answered = questions.filter((question) => question.dataset.kind === 'short'
+      ? question.querySelector<HTMLInputElement>('input')?.value.trim()
+      : question.querySelector('input:checked')).length;
+    if (count) count.textContent = t('checkpoint.answered', { answered: String(answered), total: String(questions.length) });
+    if (meter) meter.value = answered;
+  };
+  // Listens before the session is known, so saved answers never overwrite one entered while waiting.
+  form?.addEventListener('input', (event) => {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    edited.add(event.target.name);
+    editedSinceSubmit.add(event.target.name);
+    clearResult(event.target.name);
+    showCount();
+  });
+
+  /** What Try Again repeats: the session check until the Learner is known, then loading what was saved. */
+  let retry: () => Promise<void>;
+  let retrying = false;
+  const retryButton = root.querySelector<HTMLButtonElement>('[data-progress-retry]');
+  retryButton?.addEventListener('click', () => {
+    if (retrying) return;
+    retrying = true;
+    void retry().finally(() => {
+      retrying = false;
+    });
+  });
+
+  /** Everything only a signed-in Learner can use. Runs once: it replaces the session check in Try Again. */
+  const setUp = () => {
     if (root.dataset.retired !== 'true') void learningApi.open(path, lesson).catch(() => {});
 
     if (form) {
-      const questions = [...form.querySelectorAll<HTMLFieldSetElement>('fieldset[data-question]')];
-      const count = form.querySelector<HTMLElement>('[data-answered]');
-      const meter = form.querySelector<HTMLProgressElement>('[data-answered-meter]');
-      const edited = new Set<string>();
-      /** Questions edited since the last submission; its verdicts no longer describe their answers. */
-      const editedSinceSubmit = new Set<string>();
-      const resultFor = (id: string) => form.querySelector<HTMLElement>(`[data-result-for="${CSS.escape(id)}"]`);
-      const clearResult = (id: string) => {
-        const el = resultFor(id);
-        if (!el) return;
-        el.hidden = true;
-        el.textContent = '';
-        delete el.dataset.correct;
-      };
-      const showCount = () => {
-        const answered = questions.filter((question) => question.dataset.kind === 'short'
-          ? question.querySelector<HTMLInputElement>('input')?.value.trim()
-          : question.querySelector('input:checked')).length;
-        if (count) count.textContent = t('checkpoint.answered', { answered: String(answered), total: String(questions.length) });
-        if (meter) meter.value = answered;
-      };
-      form.addEventListener('input', (event) => {
-        if (!(event.target instanceof HTMLInputElement)) return;
-        edited.add(event.target.name);
-        editedSinceSubmit.add(event.target.name);
-        clearResult(event.target.name);
-        showCount();
-      });
       const restore = async () => {
         const saved = await withPlaceholder(() => learningApi.checkpoint(path, lesson));
         if (!saved) return;
@@ -103,7 +113,7 @@ if (root) {
         showCount();
         if (saved.complete) say(t('checkpoint.passed'), true);
       };
-      root.querySelector('[data-progress-retry]')?.addEventListener('click', () => void restore());
+      retry = restore;
       // The Checkpoint works whether or not saved answers load.
       const submitButton = form.querySelector<HTMLButtonElement>('[data-checkpoint-submit]');
       void restore().finally(() => {
@@ -166,7 +176,7 @@ if (root) {
         const result = await withPlaceholder(() => learningApi.progress(path));
         if (result?.items.some((i) => i.kind === 'lesson' && i.slug === lesson && i.state === 'complete')) showDone();
       };
-      root.querySelector('[data-progress-retry]')?.addEventListener('click', () => void restoreDone());
+      retry = restoreDone;
       void restoreDone();
       button?.addEventListener('click', async () => {
         // Native disabled can drop keyboard focus while the save is pending.
@@ -184,5 +194,39 @@ if (root) {
         }
       });
     }
-  }
+  };
+
+  const visitor = root.querySelector<HTMLElement>('[data-visitor]');
+  const show = (session: SessionState) => {
+    if (session.kind === 'unknown') {
+      // The Checkpoint stays readable, but nothing can be saved until the check succeeds.
+      setLoad('failed');
+    } else if (session.kind === 'signed-in') {
+      setUp();
+    } else {
+      // Visitors read everything; the Checkpoint is replaced by a sign-in prompt.
+      form?.closest('.checkpoint')?.setAttribute('hidden', '');
+      visitor?.removeAttribute('hidden');
+    }
+  };
+  retry = async () => {
+    const hadFocus = document.activeElement === retryButton;
+    // sessionState() keeps its answer for the page, so ask again.
+    const session = await withPlaceholder(async () => {
+      const state = await lookupSession();
+      if (state.kind === 'unknown') throw new Error('The session is still unknown');
+      return state;
+    });
+    if (session) {
+      const to = termsStep(session, location.pathname + location.search);
+      if (to) location.replace(to);
+      show(session);
+    }
+    // The placeholder hides the focused button; keep a keyboard user's place unless they moved on.
+    if (hadFocus && (document.activeElement === document.body || document.activeElement === retryButton)) {
+      if (!session) retryButton?.focus();
+      else if (session.kind === 'signed-out') visitor?.querySelector('a')?.focus();
+    }
+  };
+  show(await sessionState());
 }
