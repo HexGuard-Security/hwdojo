@@ -234,6 +234,22 @@ describe('returning money through the Razorpay adapter', () => {
     expect(await emails()).toEqual(confirmations);
   });
 
+  it('a failed refund leaves the Purchase paid and the Pass and email unchanged on both deliveries', async () => {
+    const { account, adminId, passes, refunds, deliver, buy } = await setup();
+    const payment = await buy('only');
+    const emails = () => database.current.db.select().from(emailOutbox).where(eq(emailOutbox.to, account.email)).orderBy(emailOutbox.id);
+    const confirmations = await emails();
+    expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+    expect(await refunds.refund(payment.purchaseId, adminId, 'Bought by mistake')).toBe('REQUESTED');
+
+    for (let delivery = 0; delivery < 2; delivery++) {
+      expect(await deliver(syntheticWebhook('refund.failed', { refund: { entity: { payment_id: payment.id } } }, { eventId: `failed-${payment.id}` }))).toBe('ok');
+      expect(await stored(payment.purchaseId)).toMatchObject({ status: 'paid', refundedAt: null });
+      expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+      expect(await emails()).toEqual(confirmations);
+    }
+  });
+
   it('offers Refunds but no Receipts', async () => {
     const { provider, refunds, buy } = await setup();
     const { purchaseId } = await buy('only');

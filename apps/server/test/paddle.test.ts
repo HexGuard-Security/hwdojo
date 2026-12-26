@@ -187,6 +187,26 @@ describe('buying a Pass through the Paddle adapter', () => {
 });
 
 describe('returning money through the Paddle adapter', () => {
+  it('a rejected refund leaves the Purchase paid and the Pass and email unchanged on both deliveries', async () => {
+    const { account, adminId, passes, refunds, deliver, buy } = await setup();
+    const payment = await buy();
+    const emails = () => database.current.db.select().from(emailOutbox).where(eq(emailOutbox.to, account.email)).orderBy(emailOutbox.id);
+    const confirmations = await emails();
+    expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+    expect(await refunds.refund(payment.purchaseId, adminId, 'Bought by mistake')).toBe('REQUESTED');
+
+    for (let delivery = 0; delivery < 2; delivery++) {
+      expect(await deliver(adjusted(payment, { status: 'rejected' }))).toBe('ok');
+      expect(await stored(payment.purchaseId)).toMatchObject({ status: 'paid', refundedAt: null });
+      expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+      expect(await emails()).toEqual(confirmations);
+    }
+
+    expect(await deliver(adjusted(payment))).toBe('ok');
+    expect(await stored(payment.purchaseId)).toMatchObject({ status: 'refunded', refundedAt: NOW });
+    expect(await passes.endsAt(account.id)).toBeNull();
+  });
+
   it('offers Refunds but no Receipts', async () => {
     const { provider, refunds, buy } = await setup();
     const { purchaseId } = await buy();
