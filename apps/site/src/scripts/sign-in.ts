@@ -162,21 +162,32 @@ twoStepForm?.querySelector('[data-two-step-cancel]')?.addEventListener('click', 
 const failed = signInError(location.search);
 if (failed) say(failed);
 
-for (const button of document.querySelectorAll<HTMLButtonElement>('[data-provider]')) {
+const providerButtons = document.querySelectorAll<HTMLButtonElement>('[data-provider]');
+/** How many times Back has restored this page: a provider request from before the last one is out of date. */
+let restores = 0;
+for (const button of providerButtons) {
   button.addEventListener('click', async () => {
     const provider = button.dataset.provider as 'google' | 'github';
+    const startedAt = restores;
     button.disabled = true;
     const { error } = await authClient.signIn.social({
       provider,
       callbackURL: next,
       errorCallbackURL: `/sign-in?next=${encodeURIComponent(next)}`,
     }).catch(() => ({ error: true }));
-    if (error) {
+    if (error && startedAt === restores) {
       button.disabled = false;
       say('signIn.error.oauth');
     }
   });
 }
+window.addEventListener('pageshow', (event) => {
+  // Back can restore this page as it was left, with the button that led to Google or GitHub still disabled.
+  if (!event.persisted) return;
+  restores++;
+  for (const button of providerButtons) button.disabled = false;
+  if (status?.textContent === t('signIn.working')) say(null);
+});
 
 emailForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
