@@ -1,7 +1,7 @@
-import { lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 import { buildContent } from './build.ts';
-import { filesSource } from './source.ts';
+import { filesSource, rootPathsRetired } from './source.ts';
 
 const SCANNED = new Set(['.html', '.js', '.mjs', '.json', '.txt', '.xml']);
 
@@ -15,14 +15,11 @@ export const MAIL_SINK_PATH = '/api/test/';
  */
 export async function knownUrls(contentDir: string, mediaDir: string): Promise<string[]> {
   const urls = new Set<string>();
-  const catalogue = lstatSync(join(contentDir, 'catalogue.yaml'), { throwIfNoEntry: false });
-  const paths = lstatSync(join(contentDir, 'paths'), { throwIfNoEntry: false });
-  if (catalogue && !paths) throw new Error('paths missing alongside catalogue.yaml');
-  if (paths && !catalogue) throw new Error('catalogue.yaml missing alongside paths');
+  const retired = rootPathsRetired(contentDir);
 
   for (const contentSet of ['staging', 'test'] as const) {
     const source = filesSource(contentDir, contentSet);
-    if (!catalogue && !paths) {
+    if (retired) {
       source.catalogues = () => {
         if (contentSet === 'staging') return [];
         const name = 'fixtures/catalogue.yaml';

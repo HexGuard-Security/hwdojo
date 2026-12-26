@@ -82,6 +82,64 @@ describe("today's content, through Postgres", { timeout: 120_000 }, () => {
     }
   });
 
+  it.each(['production', 'test'] as const)('re-imports after retiring the root catalogue and Paths (%s)', async (set) => {
+    const db = database.current.db;
+    const fixtureLesson = 'fixtures/paths/fx/lessons/one/index.md';
+    const dir = tree(validTree({
+      'catalogue.yaml': 'CHH: [q, p]',
+      'paths/q/path.md': pathMd({ title: 'Second Path', modules: oneModule('c') }),
+      'paths/q/lessons/c/index.md': lessonMd('Third.', { title: 'Lesson C' }),
+      'fixtures/catalogue.yaml': 'CHH: [fx]',
+      'fixtures/paths/fx/path.md': pathMd({ title: 'Fixture Path', modules: oneModule('one') }),
+      [fixtureLesson]: lessonMd('Fixture words.', { title: 'Fixture Lesson' }),
+    }));
+    const options = { contentDir: dir, contentSet: set, media: { dir: join(dir, 'output'), urlPrefix: '/media' } };
+    const build = async () => buildContent({ ...options, source: await postgresSource(db, dir, set) });
+    const rows = async () => ({
+      items: await db.select().from(contentItems).orderBy(contentItems.id),
+      revisions: await db.select().from(contentRevisions).orderBy(contentRevisions.id),
+    });
+    try {
+      await importContent(db, dir, set, NOW);
+      const before = await build();
+      const stored = await rows();
+      rmSync(join(dir, 'paths'), { recursive: true });
+      rmSync(join(dir, 'catalogue.yaml'));
+      await expect(buildContent(options)).rejects.toThrow('catalogue.yaml: missing');
+
+      for (let run = 1; run <= 2; run++) {
+        expect(await importContent(db, dir, set, new Date(NOW.getTime() + run * 1000))).toMatchObject({ imported: 0, fixturesSynced: 0, differs: [] });
+        expect(await rows()).toEqual(stored);
+        const after = await build();
+        expect(after.content).toEqual(before.content);
+        expect(after.manifest).toEqual(before.manifest);
+        expect(after.content.catalogue.flatMap((level) => level.paths.map((p) => p.slug))).toEqual(set === 'test' ? ['q', 'p', 'fx'] : ['q', 'p']);
+      }
+      if (set === 'test') {
+        writeFileSync(join(dir, fixtureLesson), lessonMd('Changed fixture words.', { title: 'Fixture Lesson' }));
+        expect(await importContent(db, dir, set, NOW)).toMatchObject({ fixturesSynced: 1 });
+        expect((await build()).content.lessons.find((l) => l.slug === 'one')?.html).toContain('Changed fixture words.');
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  for (const set of ['production', 'test'] as const) {
+    it.each(['paths', 'catalogue.yaml'])('refuses a missing %s before writing (' + set + ')', async (missing) => {
+      const db = database.current.db;
+      const dir = tree(validTree());
+      try {
+        rmSync(join(dir, missing), { recursive: true });
+        await expect(importContent(db, dir, set, NOW)).rejects.toThrow(missing + ' missing alongside');
+        expect(await db.select().from(contentItems)).toEqual([]);
+        expect(await db.select().from(contentRevisions)).toEqual([]);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  }
+
   it('keeps Checkpoint answers server-only', async () => {
     const { fromDb } = await bothWays(REPO_CONTENT, 'production');
     expect(Object.keys(fromDb.manifest.checkpoints).length).toBeGreaterThan(0);

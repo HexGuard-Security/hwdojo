@@ -144,13 +144,21 @@ function checkpointIndex(contentDir: string) {
   return { keys, errors };
 }
 
+export function rootPathsRetired(contentDir: string): boolean {
+  const catalogue = lstatSync(join(contentDir, 'catalogue.yaml'), { throwIfNoEntry: false });
+  const paths = lstatSync(join(contentDir, 'paths'), { throwIfNoEntry: false });
+  if (catalogue && !paths) throw new Error('paths missing alongside catalogue.yaml');
+  if (paths && !catalogue) throw new Error('catalogue.yaml missing alongside paths');
+  return !catalogue && !paths;
+}
+
 /**
  * The content files in git: `content/`, plus `content/fixtures/` for the test set only (the suites'
  * own content; staging shows only real content, so its admin stays clean).
  * Folder names, missing files and media listings are this source's business; it reports
  * problems about them under paths relative to the content directory.
  */
-export function filesSource(contentDir: string, contentSet: ContentSet, opts: { withholdDrafts?: boolean } = {}): ContentSource {
+export function filesSource(contentDir: string, contentSet: ContentSet, opts: { withholdDrafts?: boolean; rootPathsRetired?: boolean } = {}): ContentSource {
   const roots = contentSet === 'test' ? [contentDir, join(contentDir, 'fixtures')] : [contentDir];
   /**
    * withholdDrafts: build as Postgres does (store.ts). Real Drafts, outside fixtures/, are never
@@ -225,7 +233,7 @@ export function filesSource(contentDir: string, contentSet: ContentSet, opts: { 
           const kept = Object.fromEntries(Object.entries(listed).map(([level, slugs]) => [level, Array.isArray(slugs) ? slugs.filter((s) => !draftPaths.has(String(s))) : slugs]));
           out.push({ name: rel(file), text: JSON.stringify(kept) });
         } else if (existsSync(file)) out.push(text(file));
-        else if (root === contentDir) problems.error('catalogue.yaml', 'missing');
+        else if (root === contentDir && !opts.rootPathsRetired) problems.error('catalogue.yaml', 'missing');
       }
       return out;
     },

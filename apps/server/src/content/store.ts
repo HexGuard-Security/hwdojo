@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { type ContentSet, type ContentSource, type SourceArticle, filesSource, LEVELS, Problems, type SourceLesson, type SourceMedia, type SourcePath, splitFrontmatter } from '@hwdojo/content';
-import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { type ContentSet, type ContentSource, type SourceArticle, filesSource, LEVELS, Problems, rootPathsRetired, type SourceLesson, type SourceMedia, type SourcePath, splitFrontmatter } from '@hwdojo/content';
+import { and, asc, eq, inArray, isNotNull, max, sql } from 'drizzle-orm';
 import { parse, stringify } from 'yaml';
 import type { Db } from '../db.ts';
 import { contentItems, contentRevisions, publishedUrls, redirects, releaseItems, users } from '../schema.ts';
@@ -249,7 +249,8 @@ export interface ImportReport {
  */
 export async function importContent(db: Db, contentDir: string, set: ContentSet, now: Date): Promise<ImportReport> {
   const problems = new Problems();
-  const source = filesSource(contentDir, set);
+  const retired = rootPathsRetired(contentDir);
+  const source = filesSource(contentDir, set, { rootPathsRetired: retired });
   const sourcePaths = source.paths(problems);
   const sourceArticles = source.articles?.(problems) ?? [];
   const sourceTerms = source.terms?.(problems) ?? [];
@@ -316,7 +317,7 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
         }
         // catalogue.yaml owns the Path order (the admin can't edit it): a Path imported before it
         // was listed, or listed in a new place, takes its position from the file on every run.
-        if (kind === 'path' && existing.position !== extra.position) {
+        if (kind === 'path' && (!retired || existing.fixture) && existing.position !== extra.position) {
           await tx.update(contentItems).set({ position: extra.position }).where(eq(contentItems.id, existing.id));
         }
         if (same) return;
@@ -360,6 +361,15 @@ export async function importContent(db: Db, contentDir: string, set: ContentSet,
       report.imported += 1;
     };
 
+    // The remaining Fixture catalogue starts after the last real Path, including any gaps.
+    if (retired && order.size) {
+      const [last] = await tx
+        .select({ position: max(contentItems.position) })
+        .from(contentItems)
+        .where(and(eq(contentItems.kind, 'path'), eq(contentItems.fixture, false)));
+      const offset = (last?.position ?? -1) + 1;
+      for (const [slug, position] of order) order.set(slug, offset + position);
+    }
     for (const path of sourcePaths) {
       const fixture = path.doc.name.startsWith('fixtures/');
       await importItem('path', '', path.slug, path.doc.text, { checkpoint: null, media: path.media, updatedAt: path.updatedAt, fixture, position: order.get(path.slug) ?? null });
