@@ -1,7 +1,8 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { buildContent } from '../src/build.ts';
 import { knownUrls, scanRelease, unpublishedUrls } from '../src/release-scan.ts';
 import { build, labFiles, lessonMd, pathMd, oneModule, tree, validTree } from './tree.ts';
 
@@ -15,6 +16,34 @@ function out(files: Record<string, string>) {
 }
 
 describe('knownUrls', () => {
+  const fixtures = Object.fromEntries(Object.entries(validTree(labFiles('fixture-only'))).map(([name, data]) => [`fixtures/${name}`, data]));
+
+  it('keeps Fixture and Lab addresses after the root catalogue and Paths move', async () => {
+    const dir = tree({ ...fixtures, ...labFiles('remaining') });
+    cpSync(new URL('../../../content/legal', import.meta.url), join(dir, 'legal'), { recursive: true });
+    const urls = await knownUrls(dir, join(dir, '.media'));
+    expect(urls.sort()).toEqual(['/labs/fixture-only', '/labs/remaining', '/paths/p', '/paths/p/a', '/paths/p/b']);
+    const dist = out({ 'index.html': '<a href="/paths/p/a">Fixture</a>', 'app.js': 'fetch("/api/test/emails")' });
+    expect(scanRelease(dist, unpublishedUrls(urls, ['/labs/remaining'])).sort()).toEqual([
+      'app.js refers to the test mail sink (/api/test/)',
+      'index.html refers to /paths/p, which is not Published',
+      'index.html refers to /paths/p/a, which is not Published',
+    ]);
+  });
+
+  it('rejects either half of a move', async () => {
+    const dir = tree(fixtures);
+    mkdirSync(join(dir, 'paths'));
+    await expect(knownUrls(dir, join(dir, '.media'))).rejects.toThrow(/catalogue.yaml/);
+    const other = tree({ ...fixtures, 'catalogue.yaml': 'CHH: []' });
+    await expect(knownUrls(other, join(other, '.media'))).rejects.toThrow(/paths/);
+  });
+
+  it('still validates Fixtures after the move', async () => {
+    const dir = tree({ ...fixtures, 'fixtures/catalogue.yaml': 'CHH: [missing]' });
+    await expect(knownUrls(dir, join(dir, '.media'))).rejects.toThrow(/Path "missing" does not exist/);
+  });
+
   // "p" is Published, "d" is a Draft, and "fixture-f" with its Lab exists only in fixtures/.
   const root = tree(
     validTree({
@@ -28,6 +57,27 @@ describe('knownUrls', () => {
     }),
   );
   const known = () => knownUrls(root, mkdtempSync(join(tmpdir(), 'hwdojo-scan-media-')));
+
+  const contentDir = resolve(import.meta.dirname, '../../../content');
+  it.runIf(existsSync(join(contentDir, 'catalogue.yaml')))('matches both builds of the repository files before retirement', { timeout: 180_000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hwdojo-scan-media-'));
+    try {
+      const expected = new Set<string>();
+      for (const contentSet of ['staging', 'test'] as const) {
+        const { manifest } = await buildContent({ contentDir, contentSet, media: { dir: join(dir, contentSet), urlPrefix: '/media' } });
+        for (const url of manifest.urls) expected.add(url);
+      }
+      expect(await knownUrls(contentDir, join(dir, 'scan'))).toEqual([...expected]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('matches the original staging and test union in order', async () => {
+    const staging = await build(root, 'staging');
+    const test = await build(root, 'test');
+    expect(await known()).toEqual([...new Set([...staging.manifest.urls, ...test.manifest.urls])]);
+  });
 
   it('holds Published, Draft and Fixture pages, each once', async () => {
     expect((await known()).sort()).toEqual(['/labs/fixture-lab', '/paths/d', '/paths/d/x', '/paths/fixture-f', '/paths/fixture-f/y', '/paths/p', '/paths/p/a', '/paths/p/b']);
