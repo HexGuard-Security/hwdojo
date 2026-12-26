@@ -184,13 +184,18 @@ describe('Paddle completed transactions', () => {
 });
 
 describe('Paddle adjustments', () => {
+  const unreadable = { msg: 'paddle adjustment could not be read', event: 'evt_synthetic_2' };
+  const withRef = { ...unreadable, providerRef: 'txn_synthetic_1' };
+
   it.each(['adjustment.created', 'adjustment.updated'])('%s with a full approved refund is a Refund', async (type) => {
     expect(await parse(adjustment({}, type))).toEqual([refunded]);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it('a pending refund changes nothing until it is approved', async () => {
     expect(await parse(adjustment({ status: 'pending_approval' }, 'adjustment.created'))).toEqual([]);
     expect(await parse(adjustment())).toEqual([refunded]);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -203,6 +208,7 @@ describe('Paddle adjustments', () => {
 
   it('an approved chargeback is a Refund, whatever its type', async () => {
     expect(await parse(adjustment({ action: 'chargeback', type: undefined }))).toEqual([refunded]);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it.each(['adjustment.created', 'adjustment.updated'])('%s logs a rejected refund for follow-up', async (type) => {
@@ -216,10 +222,74 @@ describe('Paddle adjustments', () => {
     ['a credit', { action: 'credit' }],
     ['a chargeback warning', { action: 'chargeback_warning' }],
     ['a reversed chargeback', { action: 'chargeback_reverse' }],
-    ['no transaction ID', { transaction_id: undefined }],
-    ['an empty transaction ID', { transaction_id: '' }],
+    ['a pending refund', { status: 'pending_approval' }],
   ])('ignores %s without logging', async (_, change) => {
     expect(await parse(adjustment(change))).toEqual([]);
+    expect(await parse(adjustment({ ...change, transaction_id: undefined }))).toEqual([]);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  describe.each([
+    ['an approved refund', {}],
+    ['an approved partial refund', { type: 'partial' }],
+    ['an approved chargeback', { action: 'chargeback' }],
+    ['a rejected refund', { status: 'rejected' }],
+  ])('%s', (_, change) => {
+    it.each([
+      ['no transaction ID', undefined],
+      ['an empty transaction ID', ''],
+      ['a transaction ID that is not text', 42],
+    ])('with %s changes nothing and logs just the event ID', async (_, transaction_id) => {
+      expect(await parse(adjustment({ ...change, transaction_id }))).toEqual([]);
+      expect(log.mock.calls).toEqual([[JSON.stringify(unreadable)]]);
+    });
+  });
+
+  it('a one-character transaction ID is enough', async () => {
+    expect(await parse(adjustment({ transaction_id: 't' }))).toEqual([{ ...refunded, providerRef: 't' }]);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no status', { status: undefined }],
+    ['an empty status', { status: '' }],
+    ['a status that is not text', { status: 42 }],
+    ['no action', { action: undefined }],
+    ['an empty action', { action: '' }],
+    ['an action that is not text', { action: ['refund'] }],
+    ['no status on a credit', { action: 'credit', status: undefined }],
+    ['no action while pending', { action: undefined, status: 'pending_approval' }],
+  ])('an adjustment with %s changes nothing and logs the event ID and any transaction ID', async (_, change) => {
+    expect(await parse(adjustment(change))).toEqual([]);
+    expect(await parse(adjustment({ ...change, transaction_id: '' }))).toEqual([]);
+    expect(log.mock.calls).toEqual([[JSON.stringify(withRef)], [JSON.stringify(unreadable)]]);
+  });
+
+  it.each([
+    ['null', null],
+    ['missing', undefined],
+    ['a list', []],
+  ])('an adjustment whose data is %s changes nothing and logs just the event ID', async (_, data) => {
+    expect(await parse({ ...adjustment(), data })).toEqual([]);
+    expect(log.mock.calls).toEqual([[JSON.stringify(unreadable)]]);
+  });
+
+  it.each([
+    ['no transaction ID', { transaction_id: undefined }, unreadable],
+    ['a transaction ID that is not text', { transaction_id: { note: 'private-id' } }, unreadable],
+    ['an unreadable status and action', { status: ['private-status'], action: { note: 'private-action' } }, withRef],
+  ])('keeps private values out of the log with %s', async (_, change, line) => {
+    const personal = { id: 'private-adjustment', type: 'private-type', reason: 'private-reason', note: 'private-note', email: 'private@example.test', totals: { total: 'private-amount' } };
+    expect(await parse(adjustment({ ...personal, ...change }))).toEqual([]);
+    expect(log.mock.calls).toEqual([[JSON.stringify(line)]]);
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private');
+  });
+
+  it.each([
+    ['no transaction ID', { transaction_id: undefined }],
+    ['no status', { status: undefined }],
+  ])('logs nothing for an adjustment with %s and a bad signature', async (_, change) => {
+    expect(await receive(JSON.stringify(adjustment(change)), `ts=${NOW_S};h1=${h1('other')}`)).toBeNull();
     expect(log).not.toHaveBeenCalled();
   });
 });
@@ -228,11 +298,12 @@ describe('other signed Paddle bodies', () => {
   it.each([
     ['an unknown event', JSON.stringify({ ...transaction(), event_type: 'transaction.paid' })],
     ['no event ID', JSON.stringify({ ...transaction(), event_id: undefined })],
-    ['no data', JSON.stringify({ ...transaction(), data: undefined })],
+    ['a transaction with no data', JSON.stringify({ ...transaction(), data: undefined })],
     ['malformed JSON', '{"event_id":'],
     ['an empty body', ''],
     ['JSON that is not an object', 'null'],
-  ])('%s changes nothing', async (_, body) => {
+  ])('%s changes nothing and logs nothing', async (_, body) => {
     expect(await receive(body)).toEqual([]);
+    expect(log).not.toHaveBeenCalled();
   });
 });

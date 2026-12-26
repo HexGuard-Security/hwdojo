@@ -24,7 +24,7 @@ export const RAZORPAY_SIGNATURE_HEADER = 'x-razorpay-signature';
 /** Outside the signed body, so anyone holding a signed webhook can change it. Never treat it as proof. */
 export const RAZORPAY_EVENT_ID_HEADER = 'x-razorpay-event-id';
 
-const razorpayEvent = z.object({ event: z.string(), payload: z.unknown() });
+const razorpayEvent = z.object({ event: z.string(), payload: z.unknown().optional() });
 
 const paise = z.int().positive();
 const purchaseNotes = z.object({ purchaseId: z.string().min(1) });
@@ -37,6 +37,7 @@ const capturedPayment = paymentPayload(z.object({ id: z.string().min(1), amount:
 const returnedPayment = z.object({ id: z.string().min(1), notes: purchaseNotes.optional().catch(undefined) });
 const failedRefund = z.object({ refund: z.object({ entity: z.object({ payment_id: z.string().min(1) }) }) });
 const paymentWithId = paymentPayload(returnedPayment);
+const lostDispute = z.object({ dispute: z.object({ entity: z.object({ payment_id: z.string().min(1) }) }) });
 const refundedPayment = paymentPayload(
   returnedPayment.extend({ refund_status: z.literal('full'), amount: paise, amount_refunded: paise }).refine((payment) => payment.amount_refunded === payment.amount),
 );
@@ -69,6 +70,8 @@ export async function parseRazorpayWebhook(secret: string, request: Request): Pr
   const event = razorpayEvent.safeParse(json);
   if (!event.success) return [];
   const { event: type, payload } = event.data;
+  // A lost dispute is logged even with no payload at all; any other event without one is ignored.
+  if (payload === undefined && type !== 'payment.dispute.lost') return [];
   if (type === 'payment.captured') return purchaseCompleted(eventId, payload);
   if (type === 'refund.failed') {
     // No event is stored, so a repeated delivery may log again.
@@ -106,7 +109,14 @@ function refund(eventId: string, payload: unknown): PaymentEvent[] {
 /** A chargeback counts as a Refund, whatever its amount. */
 function disputeLost(eventId: string, payload: unknown): PaymentEvent[] {
   const disputed = paymentWithId.safeParse(payload);
-  return disputed.success ? [moneyReturned(eventId, disputed.data.payment.entity)] : [];
+  if (!disputed.success) {
+    // Someone may keep Pass time after a chargeback. The dispute's own payment ID only helps a person find it.
+    // No event is stored, so a repeated delivery may log again.
+    const providerRef = lostDispute.safeParse(payload).data?.dispute.entity.payment_id;
+    console.error(JSON.stringify({ msg: 'razorpay lost dispute could not be read', event: eventId, providerRef }));
+    return [];
+  }
+  return [moneyReturned(eventId, disputed.data.payment.entity)];
 }
 
 function moneyReturned(eventId: string, { id: providerRef, notes }: z.infer<typeof returnedPayment>): PaymentEvent {

@@ -23,7 +23,7 @@ export const PADDLE_SIGNATURE_HEADER = 'paddle-signature';
 /** How far a webhook's timestamp may be from our clock, in either direction. */
 export const PADDLE_TIMESTAMP_TOLERANCE_MS = 5 * 60_000;
 
-const paddleEvent = z.object({ event_id: z.string().min(1), event_type: z.string(), data: z.unknown() });
+const paddleEvent = z.object({ event_id: z.string().min(1), event_type: z.string(), data: z.unknown().optional() });
 
 const minorUnits = z.string().regex(/^\d+$/).transform(BigInt);
 
@@ -42,6 +42,12 @@ const refundAdjustment = z.object({
   type: z.unknown().optional(),
   transaction_id: z.string().min(1),
 });
+
+const adjustmentOutcome = z.object({ status: z.string().min(1), action: z.string().min(1) });
+const adjustedTransaction = z.object({ transaction_id: z.string().min(1) });
+
+/** The outcomes a person must see even when the transaction ID is unusable. */
+const OUTCOMES_TO_FOLLOW_UP = ['approved refund', 'approved chargeback', 'rejected refund'];
 
 /** Verifies a Paddle webhook and turns it into events; null when the signature is wrong, as in `parseWebhook`. */
 export async function parsePaddleWebhook(secret: string, clock: Clock, request: Request): Promise<PaymentEvent[] | null> {
@@ -65,8 +71,10 @@ export async function parsePaddleWebhook(secret: string, clock: Clock, request: 
   const event = paddleEvent.safeParse(json);
   if (!event.success) return [];
   const { event_id: eventId, event_type: type, data } = event.data;
-  if (type === 'transaction.completed') return purchaseCompleted(eventId, data);
   if (type === 'adjustment.created' || type === 'adjustment.updated') return refund(eventId, data);
+  // An adjustment is logged even with no data at all; any other event without it is ignored.
+  if (data === undefined) return [];
+  if (type === 'transaction.completed') return purchaseCompleted(eventId, data);
   return [];
 }
 
@@ -98,7 +106,7 @@ function unreadablePayment(eventId: string, data: unknown): PaymentEvent[] {
 
 function refund(eventId: string, data: unknown): PaymentEvent[] {
   const adjustment = refundAdjustment.safeParse(data);
-  if (!adjustment.success) return [];
+  if (!adjustment.success) return unreadableAdjustment(eventId, data);
   if (adjustment.data.status === 'rejected') {
     // No event is stored, so a repeated delivery may log again.
     if (adjustment.data.action === 'refund') {
@@ -112,4 +120,16 @@ function refund(eventId: string, data: unknown): PaymentEvent[] {
     return [];
   }
   return [{ eventId, type: 'refund', providerRef: adjustment.data.transaction_id }];
+}
+
+/**
+ * Someone may keep Pass time after getting their money back, or still be owed a refund. Other outcomes, such as
+ * a credit or a pending approval, stay silent. No event is stored, so a repeated delivery may log again.
+ */
+function unreadableAdjustment(eventId: string, data: unknown): PaymentEvent[] {
+  const outcome = adjustmentOutcome.safeParse(data).data;
+  if (outcome && !OUTCOMES_TO_FOLLOW_UP.includes(`${outcome.status} ${outcome.action}`)) return [];
+  const providerRef = adjustedTransaction.safeParse(data).data?.transaction_id;
+  console.error(JSON.stringify({ msg: 'paddle adjustment could not be read', event: eventId, providerRef }));
+  return [];
 }
