@@ -184,6 +184,42 @@ describe('buying a Pass through the Paddle adapter', () => {
     expect(await deliver(adjusted(paid, {}, signing))).toBe('bad-signature');
     expect(await snapshot()).toEqual(before);
   });
+
+  it('a bad signature cannot block a signed redelivery of the same payment or full refund', async () => {
+    const { account, passes, checkout, deliver, snapshot } = await setup();
+    const payment = await checkout();
+    const state = async () => ({
+      ...(await snapshot()),
+      endsAt: await passes.endsAt(account.id),
+      emails: await database.current.db.select().from(emailOutbox).where(eq(emailOutbox.to, account.email)).orderBy(emailOutbox.id),
+    });
+
+    const redeliver = async (webhook: (signing?: Signing) => Request, eventId: string) => {
+      const before = await state();
+      expect(await deliver(webhook({ secret: 'another-secret' }))).toBe('bad-signature');
+      expect(await state()).toEqual(before);
+
+      expect(await deliver(webhook())).toBe('ok');
+      const applied = await state();
+      expect(applied.events).toHaveLength(before.events.length + 1);
+      expect(applied.events).toContainEqual(expect.objectContaining({ eventId }));
+      expect(await deliver(webhook())).toBe('ok');
+      expect(await state()).toEqual(applied);
+      return applied;
+    };
+
+    const paid = await redeliver((signing) => completed(payment, signing), `evt_paid_${payment.id}`);
+    expect(paid.purchases).toMatchObject([{ status: 'paid', paidAt: NOW, providerRef: payment.id }]);
+    expect(paid.entries).toMatchObject([{ purchaseId: payment.purchaseId, months: 3, cancelledAt: null }]);
+    expect(paid.endsAt).toEqual(PASS_END);
+    expect(paid.emails).toMatchObject([{ kind: 'purchase-confirmation' }]);
+
+    const refunded = await redeliver((signing) => adjusted(payment, {}, signing), `evt_refund_approved_${payment.id}`);
+    expect(refunded.purchases).toMatchObject([{ status: 'refunded', refundedAt: NOW }]);
+    expect(refunded.entries).toEqual([{ ...paid.entries[0], cancelledAt: NOW, cancelReason: 'refund' }]);
+    expect(refunded.endsAt).toBeNull();
+    expect(refunded.emails).toEqual(paid.emails);
+  });
 });
 
 describe('returning money through the Paddle adapter', () => {
