@@ -194,6 +194,37 @@ describe('buying a Pass through the Paddle adapter', () => {
     expect(await latestEmail(database.current.db, account.email, 'purchase-confirmation')).toBeUndefined();
   });
 
+  it('a signed payment naming a Purchase that does not exist is stored and reported once, and changes nothing else', async () => {
+    const { account, clock, passes, checkout, deliver, snapshot } = await setup();
+    const pending = await checkout('pending');
+    const payment = { id: `txn_synthetic_${n}_unmatched`, purchaseId: `pur_${'0'.repeat(32)}` };
+    expect(await stored(payment.purchaseId)).toBeUndefined();
+    // Every row, not only this Learner's: an unmatched payment has no Learner to look under.
+    const everyone = async () => ({
+      purchases: await database.current.db.select().from(purchases).orderBy(purchases.id),
+      entries: await database.current.db.select().from(passEntries).orderBy(passEntries.id),
+      emails: await database.current.db.select().from(emailOutbox).orderBy(emailOutbox.id),
+    });
+    const before = await everyone();
+    const { events } = await snapshot();
+    const eventId = `evt_paid_${payment.id}`;
+
+    for (let delivery = 0; delivery < 2; delivery++) {
+      expect(await deliver(completed(payment))).toBe('ok');
+      const after = (await snapshot()).events;
+      expect(after).toHaveLength(events.length + 1);
+      expect(after).toEqual(expect.arrayContaining([...events, { provider: 'paddle', eventId, receivedAt: NOW }]));
+      expect(logged.mock.calls.map(([line]: unknown[]) => JSON.parse(String(line)) as unknown)).toEqual([
+        { msg: 'payment matches no purchase', provider: 'paddle', event: eventId, purchase: payment.purchaseId, providerRef: payment.id },
+      ]);
+      expect(await everyone()).toEqual(before);
+      expect(await stored(pending.purchaseId)).toMatchObject({ status: 'pending', paidAt: null, providerRef: null });
+      expect(await passes.endsAt(account.id)).toBeNull();
+      // Time moves on, so storing the event again would show in its date.
+      clock.advance(60_000);
+    }
+  });
+
   it.each([
     ['a bad signature', { secret: 'another-secret' }],
     ['a timestamp too old', { ts: NOW_S - TOO_FAR_S }],
