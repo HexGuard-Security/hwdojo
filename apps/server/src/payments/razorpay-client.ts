@@ -26,8 +26,8 @@ import type { CheckoutRequest, RefundRequest } from './provider.ts';
  * - Expiry: none is set. Check how long an unused link can still be paid.
  * - Return address: Razorpay adds its own query parameters. Coming back proves nothing: only the webhook does.
  * - Refund field names: `amount`; the answer's `id` and `status`, one of `pending`, `processed` or `failed`.
- *   Check what happens when a refund fails later: the webhook reader ignores that, so an Admin would have to
- *   see it in Razorpay.
+ * - Later failures: the reader logs them for follow-up. Confirm `refund.failed` and its fields in test mode:
+ *   `payload.refund.entity.payment_id` or `payload.payment.entity.id` and the `x-razorpay-event-id` header.
  * - Statuses: any 2xx is success, 4xx means nothing was done, 5xx leaves it unknown. Asking again for a
  *   Refund that already went through should give a 4xx.
  * - Repeats: we assume Razorpay can't recognise a repeated request, so nothing here retries.

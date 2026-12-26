@@ -22,7 +22,7 @@ import type { CheckoutRequest, RefundRequest } from './provider.ts';
  * - Refund field names: `action`, `type: 'full'` with no items, `transaction_id`, `reason`; the answer's `id`
  *   and `status`. Check that a full refund also returns the tax.
  * - Refund approval: Paddle may hold a refund as `pending_approval` and reject it later. The webhook reader
- *   ignores a rejection, so an Admin would have to see it in Paddle.
+ *   logs a rejection for an Admin to follow up.
  * - Repeats: we assume Paddle can't recognise a repeated request, so nothing here retries.
  */
 
