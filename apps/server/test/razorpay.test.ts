@@ -322,8 +322,8 @@ describe('returning money through the Razorpay adapter', () => {
   it.each([
     ['a full refund', refunded],
     ['a lost dispute', disputeLost],
-  ])("%s ends that Purchase's Pass time and leaves another Purchase's alone", async (_, webhook) => {
-    const { account, passes, deliver, buy } = await setup();
+  ])("%s ends only that Purchase's Pass time, even after capture replays", async (_, webhook) => {
+    const { account, clock, passes, deliver, buy } = await setup();
     const returned = await buy('returned');
     const kept = await buy('kept');
     const keptBefore = await stored(kept.purchaseId);
@@ -352,6 +352,17 @@ describe('returning money through the Razorpay adapter', () => {
     expect(await allEvents()).toEqual(applied);
     expect(await passes.endsAt(account.id)).toEqual(remaining);
     expect(await emails()).toEqual(confirmations);
+
+    // Retry the original capture, then deliver the same payment under a new event ID.
+    for (const replay of [captured(returned), captured(returned, { eventId: `again-${returned.id}` })]) {
+      clock.advance(60_000);
+      expect(await deliver(replay)).toBe('ok');
+      expect(await stored(returned.purchaseId)).toEqual(refundedPurchase);
+      expect(await stored(kept.purchaseId)).toEqual(keptBefore);
+      expect(await entries(account.id)).toEqual(cancelled);
+      expect(await passes.endsAt(account.id)).toEqual(remaining);
+      expect(await emails()).toEqual(confirmations);
+    }
   });
 
   it.each([
