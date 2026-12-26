@@ -26,12 +26,14 @@ export function setUpFlagForms(complete: boolean): void {
     };
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
+      // Native disabled can drop keyboard focus, so guard repeat presses and Enter in the field here.
+      if (!button || button.getAttribute('aria-disabled') === 'true') return;
       const flag = input?.value ?? '';
       if (!flag.trim()) {
         input?.focus();
         return;
       }
-      if (button) button.disabled = true;
+      button.setAttribute('aria-disabled', 'true');
       say(t('flag.checking'));
       try {
         const res = await fetch(`/api/labs/${encodeURIComponent(form.dataset.lab ?? '')}/flag`, {
@@ -57,7 +59,7 @@ export function setUpFlagForms(complete: boolean): void {
       } catch (problem) {
         fail(problem);
       } finally {
-        if (button) button.disabled = false;
+        button.removeAttribute('aria-disabled');
       }
     });
   }
