@@ -112,6 +112,20 @@ export class Payments {
     return result;
   }
 
+  // Only event IDs are durable. Remember recent alerts for deliveries with different IDs on this instance.
+  private readonly reportedPayments = new Set<string>();
+
+  private reportPayment(provider: string, event: Extract<PaymentEvent, { type: 'purchase-completed' }>, msg: string) {
+    const key = JSON.stringify([provider, event.providerRef]);
+    if (this.reportedPayments.has(key)) return;
+    console.error(JSON.stringify({ msg, provider, event: event.eventId, purchase: event.purchaseId, providerRef: event.providerRef }));
+    this.reportedPayments.add(key);
+    if (this.reportedPayments.size > 1000) {
+      const oldest = this.reportedPayments.values().next().value;
+      if (oldest !== undefined) this.reportedPayments.delete(oldest);
+    }
+  }
+
   private async apply(provider: string, event: PaymentEvent): Promise<void> {
     await this.db.transaction(async (tx) => {
       const fresh = await tx
@@ -126,6 +140,7 @@ export class Payments {
         : and(eq(purchases.provider, provider), eq(purchases.providerRef, event.providerRef ?? ''));
       const [purchase] = await tx.select().from(purchases).where(where).for('update');
       if (!purchase) {
+        if (event.type === 'purchase-completed') this.reportPayment(provider, event, 'payment matches no purchase');
         // A Purchase learns its providerRef when its payment completes, so this Refund may only be early.
         if (event.type === 'refund' && !event.purchaseId) throw new RefundBeforePayment();
         return;
@@ -153,6 +168,13 @@ export class Payments {
           .where(eq(purchases.id, purchase.id));
         await this.passes.addFromPurchase(tx, purchase.userId, purchase.id, purchase.months);
         return;
+      }
+      if (event.type === 'purchase-completed') {
+        if (purchase.status === 'pending' && purchase.userId === null) {
+          this.reportPayment(provider, event, 'payment for deleted account');
+        } else if (purchase.providerRef !== null && purchase.providerRef !== event.providerRef) {
+          this.reportPayment(provider, event, 'second payment for purchase');
+        }
       }
       // The Refund arrived first: record the payment for the reports, but the money is back, so no Pass time and no email.
       if (event.type === 'purchase-completed' && purchase.status === 'refunded' && !purchase.paidAt) {
