@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { fixedClock } from '@hwdojo/shared';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PADDLE_SIGNATURE_HEADER, PADDLE_TIMESTAMP_TOLERANCE_MS, parsePaddleWebhook } from './paddle-webhook.ts';
 
 // Every payload here is synthetic: written by hand from the expected field names, never recorded from Paddle.
@@ -38,6 +38,10 @@ const adjustment = (change: object = {}, event_type = 'adjustment.updated') => (
 const completed = { eventId: 'evt_synthetic_1', type: 'purchase-completed', purchaseId: 'pur_1', providerRef: 'txn_synthetic_1', amountMinor: 1900, currency: 'USD' };
 const refunded = { eventId: 'evt_synthetic_2', type: 'refund', providerRef: 'txn_synthetic_1' };
 
+let log: ReturnType<typeof vi.spyOn>;
+beforeEach(() => {
+  log = vi.spyOn(console, 'error').mockImplementation(() => {});
+});
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -47,6 +51,7 @@ describe('Paddle webhook signature', () => {
 
   it('accepts a valid signature', async () => {
     expect(await receive(body)).toEqual([completed]);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it('refuses a changed body, even if only the spacing changed', async () => {
@@ -107,12 +112,17 @@ describe('Paddle webhook signature', () => {
 });
 
 describe('Paddle completed transactions', () => {
+  const unreadable = { msg: 'paddle payment could not be read', event: 'evt_synthetic_1' };
+  const logged = () => log.mock.calls.map(([line]: unknown[]) => JSON.parse(String(line)) as unknown);
+
   it('leaves tax out and takes the discount off', async () => {
     expect(await parse(transaction({}, { subtotal: '1900', discount: '400', tax: '300', total: '1800' }))).toEqual([{ ...completed, amountMinor: 1500 }]);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it('accepts INR', async () => {
     expect(await parse(transaction({ currency_code: 'INR' }))).toEqual([{ ...completed, currency: 'INR' }]);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -128,18 +138,48 @@ describe('Paddle completed transactions', () => {
     ['nothing left to pay', { discount: '1900' }],
     ['a discount above the price', { discount: '1901' }],
     ['a result too large to be exact', { subtotal: '9007199254740992' }],
-  ])('ignores an amount with %s', async (_, totals) => {
+  ])('gives nothing for an amount with %s, and logs only the event and transaction IDs', async (_, totals) => {
     expect(await parse(transaction({}, totals))).toEqual([]);
+    expect(logged()).toEqual([{ ...unreadable, providerRef: 'txn_synthetic_1' }]);
   });
 
   it.each([
     ['an unsupported currency', { currency_code: 'EUR' }],
-    ['no custom data', { custom_data: null }],
+    ['null custom data', { custom_data: null }],
+    ['no custom data', { custom_data: undefined }],
     ['no Purchase ID', { custom_data: {} }],
     ['an empty Purchase ID', { custom_data: { purchaseId: '' } }],
-    ['no transaction ID', { id: undefined }],
-  ])('ignores a transaction with %s', async (_, change) => {
+  ])('gives nothing for a transaction with %s, and logs only the event and transaction IDs', async (_, change) => {
     expect(await parse(transaction(change))).toEqual([]);
+    expect(logged()).toEqual([{ ...unreadable, providerRef: 'txn_synthetic_1' }]);
+  });
+
+  it.each([
+    ['no transaction ID', transaction({ id: undefined })],
+    ['an empty transaction ID', transaction({ id: '' })],
+    ['a transaction ID that is not text', transaction({ id: 42 })],
+    ['no transaction ID and no Purchase ID', transaction({ id: undefined, custom_data: {} })],
+    ['null data', { ...transaction(), data: null }],
+  ])('gives nothing for %s, and logs just the event ID', async (_, event) => {
+    expect(await parse(event)).toEqual([]);
+    expect(logged()).toEqual([unreadable]);
+  });
+
+  it.each([
+    ['with', 'txn_synthetic_1', { ...unreadable, providerRef: 'txn_synthetic_1' }],
+    ['without', undefined, unreadable],
+  ])('keeps private values out of the log, %s a transaction ID', async (_, id, line) => {
+    const change = { id, currency_code: 'private-currency', custom_data: { purchaseId: 42, note: 'private-note' }, customer: { email: 'private@example.test' } };
+    expect(await parse(transaction(change, { subtotal: 'private-amount' }))).toEqual([]);
+    expect(logged()).toEqual([line]);
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private');
+  });
+
+  it('logs nothing for an unreadable payment with a bad signature, or for an event it ignores', async () => {
+    const event = transaction({ currency_code: 'EUR' });
+    expect(await receive(JSON.stringify(event), `ts=${NOW_S};h1=${h1('other')}`)).toBeNull();
+    expect(await parse({ ...event, event_type: 'transaction.paid' })).toEqual([]);
+    expect(log).not.toHaveBeenCalled();
   });
 });
 
@@ -157,7 +197,6 @@ describe('Paddle adjustments', () => {
     ['partial', 'partial'],
     ['unlabelled', undefined],
   ])('a %s refund changes nothing and logs only the event ID', async (_, type) => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await parse(adjustment({ type }))).toEqual([]);
     expect(log.mock.calls).toEqual([[JSON.stringify({ msg: 'paddle refund is not marked full', event: 'evt_synthetic_2' })]]);
   });
@@ -167,7 +206,6 @@ describe('Paddle adjustments', () => {
   });
 
   it.each(['adjustment.created', 'adjustment.updated'])('%s logs a rejected refund for follow-up', async (type) => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await parse(adjustment({ status: 'rejected', reason: 'private' }, type))).toEqual([]);
     expect(log.mock.calls).toEqual([[JSON.stringify({ msg: 'paddle refund was rejected', event: refunded.eventId, providerRef: refunded.providerRef })]]);
   });
@@ -181,7 +219,6 @@ describe('Paddle adjustments', () => {
     ['no transaction ID', { transaction_id: undefined }],
     ['an empty transaction ID', { transaction_id: '' }],
   ])('ignores %s without logging', async (_, change) => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await parse(adjustment(change))).toEqual([]);
     expect(log).not.toHaveBeenCalled();
   });

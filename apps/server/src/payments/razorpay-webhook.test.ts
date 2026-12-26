@@ -53,6 +53,7 @@ describe('Razorpay webhook signature', () => {
 
   it('accepts a valid signature', async () => {
     expect(await receive(body)).toEqual([completed]);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it('refuses a changed body, even if only the spacing changed', async () => {
@@ -108,8 +109,12 @@ describe('Razorpay event ID', () => {
 });
 
 describe('Razorpay captured payments', () => {
+  const unreadable = { msg: 'razorpay payment could not be read', event: EVENT_ID };
+  const logged = () => log.mock.calls.map(([line]: unknown[]) => JSON.parse(String(line)) as unknown);
+
   it.each([1, Number.MAX_SAFE_INTEGER])('accepts %d paise', async (amount) => {
     expect(await parse(captured({ amount }))).toEqual([{ ...completed, amountMinor: amount }]);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -120,8 +125,9 @@ describe('Razorpay captured payments', () => {
     ['too large to be exact', Number.MAX_SAFE_INTEGER + 1],
     ['missing', undefined],
     ['null', null],
-  ])('ignores an amount that is %s', async (_, amount) => {
+  ])('gives nothing for an amount that is %s, and logs only the event and payment IDs', async (_, amount) => {
     expect(await parse(captured({ amount }))).toEqual([]);
+    expect(logged()).toEqual([{ ...unreadable, providerRef: 'pay_synthetic_1' }]);
   });
 
   it.each([
@@ -132,10 +138,38 @@ describe('Razorpay captured payments', () => {
     ['notes as an empty list', { notes: [] }],
     ['no Purchase ID', { notes: {} }],
     ['an empty Purchase ID', { notes: { purchaseId: '' } }],
-    ['no payment ID', { id: undefined }],
-    ['an empty payment ID', { id: '' }],
-  ])('ignores a payment with %s', async (_, change) => {
+  ])('gives nothing for a payment with %s, and logs only the event and payment IDs', async (_, change) => {
     expect(await parse(captured(change))).toEqual([]);
+    expect(logged()).toEqual([{ ...unreadable, providerRef: 'pay_synthetic_1' }]);
+  });
+
+  it.each([
+    ['no payment ID', { payment: payment({ id: undefined }) }],
+    ['an empty payment ID', { payment: payment({ id: '' }) }],
+    ['a payment ID that is not text', { payment: payment({ id: 42 }) }],
+    ['no payment ID and no Purchase ID', { payment: payment({ id: undefined, notes: {} }) }],
+    ['a payment of the wrong shape', { payment: [] }],
+    ['a null payload', null],
+  ])('gives nothing for %s, and logs just the event ID', async (_, payload) => {
+    expect(await parse({ event: 'payment.captured', payload })).toEqual([]);
+    expect(logged()).toEqual([unreadable]);
+  });
+
+  it.each([
+    ['with', 'pay_synthetic_1', { ...unreadable, providerRef: 'pay_synthetic_1' }],
+    ['without', undefined, unreadable],
+  ])('keeps private values out of the log, %s a payment ID', async (_, id, line) => {
+    const change = { id, amount: 'private-amount', currency: 'private-currency', email: 'private@example.test', notes: { purchaseId: 42, note: 'private-note' } };
+    expect(await parse(captured(change))).toEqual([]);
+    expect(logged()).toEqual([line]);
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private');
+  });
+
+  it('logs nothing for an unreadable payment with a bad signature, or for an event it ignores', async () => {
+    const change = { currency: 'USD' };
+    expect(await receive(JSON.stringify(captured(change)), { signature: sign('other') })).toBeNull();
+    expect(await parse({ ...captured(change), event: 'payment.authorized' })).toEqual([]);
+    expect(log).not.toHaveBeenCalled();
   });
 });
 

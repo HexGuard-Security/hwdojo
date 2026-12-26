@@ -34,6 +34,8 @@ const completedTransaction = z.object({
   details: z.object({ totals: z.object({ subtotal: minorUnits, discount: minorUnits }) }),
 });
 
+const transactionWithId = z.object({ id: z.string().min(1) });
+
 const refundAdjustment = z.object({
   status: z.enum(['approved', 'rejected']),
   action: z.enum(['refund', 'chargeback']),
@@ -79,12 +81,19 @@ function readSignature(header: string): { ts: string; hashes: Buffer[] } | null 
 
 function purchaseCompleted(eventId: string, data: unknown): PaymentEvent[] {
   const transaction = completedTransaction.safeParse(data);
-  if (!transaction.success) return [];
+  if (!transaction.success) return unreadablePayment(eventId, data);
   const { id: providerRef, currency_code: currency, custom_data, details } = transaction.data;
   // The Pass price as paid: after any discount, and never with the tax Paddle adds.
   const amountMinor = Number(details.totals.subtotal - details.totals.discount);
-  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) return [];
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) return unreadablePayment(eventId, data);
   return [{ eventId, type: 'purchase-completed', purchaseId: custom_data.purchaseId, providerRef, amountMinor, currency }];
+}
+
+/** Someone may have paid and got no Pass time. No event is stored, so a repeated delivery may log again. */
+function unreadablePayment(eventId: string, data: unknown): PaymentEvent[] {
+  const providerRef = transactionWithId.safeParse(data).data?.id;
+  console.error(JSON.stringify({ msg: 'paddle payment could not be read', event: eventId, providerRef }));
+  return [];
 }
 
 function refund(eventId: string, data: unknown): PaymentEvent[] {

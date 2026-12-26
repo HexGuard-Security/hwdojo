@@ -83,7 +83,12 @@ export async function parseRazorpayWebhook(secret: string, request: Request): Pr
 
 function purchaseCompleted(eventId: string, payload: unknown): PaymentEvent[] {
   const captured = capturedPayment.safeParse(payload);
-  if (!captured.success) return [];
+  if (!captured.success) {
+    // Someone may have paid and got no Pass time. No event is stored, so a repeated delivery may log again.
+    const providerRef = paymentWithId.safeParse(payload).data?.payment.entity.id;
+    console.error(JSON.stringify({ msg: 'razorpay payment could not be read', event: eventId, providerRef }));
+    return [];
+  }
   const { id: providerRef, amount: amountMinor, currency, notes } = captured.data.payment.entity;
   return [{ eventId, type: 'purchase-completed', purchaseId: notes.purchaseId, providerRef, amountMinor, currency }];
 }
