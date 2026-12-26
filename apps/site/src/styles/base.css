@@ -254,6 +254,10 @@ p {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+/* No grid gap for the empty status line; display: none would take the live region away. */
+.consent-ask [role="status"]:empty {
+  position: absolute;
+}
 @media (max-width: 53.75rem) {
   .consent-ask {
     inset-block-end: calc(var(--tabbar-height) + 0.75rem + env(safe-area-inset-bottom));
