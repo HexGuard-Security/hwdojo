@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { t } from '@hwdojo/shared';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 // The real page script and the real Better Auth client, on the parts of sign-in.astro they use.
 // Only the network and the address bar are stand-ins; e2e/sign-in.spec.ts covers the whole page.
@@ -20,10 +20,13 @@ const SOCIAL = '/api/auth/sign-in/social';
 const user = { id: 'u', name: 'Ada', email: 'ada@example.com' };
 
 type Answer = 'dropped' | { status: number; body: unknown };
-/** What the server answers next, by path; the last answer for a path repeats. */
-let answers: Record<string, Answer[]>;
+/** What the server answers next, by path; the last answer for a path repeats. A promise keeps the request waiting. */
+let answers: Record<string, (Answer | Promise<Answer>)[]>;
+/** The path of each request sent. */
+let requests: string[];
 const assign = vi.fn();
 const reset = vi.fn();
+let listening: MockInstance<typeof window.addEventListener>;
 
 const el = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector) as T;
 const form = (step: string) => el<HTMLFormElement>(`form[data-step="${step}"]`);
@@ -35,6 +38,7 @@ beforeEach(async () => {
   vi.resetModules();
   vi.clearAllMocks();
   document.body.innerHTML = page;
+  requests = [];
   answers = {
     [SEND]: [{ status: 200, body: { success: true } }],
     [CODE]: [{ status: 200, body: { token: 't', user } }],
@@ -45,13 +49,23 @@ beforeEach(async () => {
   vi.stubGlobal('turnstile', { getResponse: () => 'token', reset });
   vi.stubGlobal('fetch', async (input: string | URL | Request) => {
     const { pathname } = new URL(input instanceof Request ? input.url : input, 'http://localhost');
+    requests.push(pathname);
     const queue = answers[pathname] ?? [];
-    const answer = queue.length > 1 ? queue.shift() : queue[0];
+    const answer = await (queue.length > 1 ? queue.shift() : queue[0]);
     if (!answer) throw new Error(`unexpected request: ${pathname}`);
     if (answer === 'dropped') throw new TypeError('Failed to fetch');
     return new Response(JSON.stringify(answer.body), { status: answer.status, headers: { 'content-type': 'application/json' } });
   });
+  listening = vi.spyOn(window, 'addEventListener');
   await import('./sign-in.ts');
+});
+
+// The window outlives each test: without this, scripts imported by earlier tests would still answer its events.
+afterEach(() => {
+  for (const [type, listener, options] of listening.mock.calls) {
+    if (type === 'pageshow') window.removeEventListener(type, listener, options);
+  }
+  listening.mockRestore();
 });
 
 async function askForCode() {
@@ -204,12 +218,101 @@ describe('signing in with the code', () => {
 });
 
 describe('signing in with a provider', () => {
+  const GITHUB = 'https://github.com/login/oauth/authorize';
+  const github = () => el<HTMLButtonElement>('[data-provider="github"]');
+  // jsdom has no PageTransitionEvent.
+  const pageshow = (persisted: boolean) => window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
+
+  /** Keeps the first two provider requests waiting until the test answers them. */
+  function holdRequests() {
+    const first = Promise.withResolvers<Answer>();
+    const second = Promise.withResolvers<Answer>();
+    answers[SOCIAL] = [first.promise, second.promise];
+    return [first.resolve, second.resolve] as const;
+  }
+  const sent = (count: number) => vi.waitFor(() => expect(requests.filter((path) => path === SOCIAL)).toHaveLength(count));
+  /** Long enough for the script to have handled an answer that should change nothing. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
   it('can be retried after the connection drops', async () => {
     answers[SOCIAL] = ['dropped'];
-    const github = el<HTMLButtonElement>('[data-provider="github"]');
-    github.click();
-    expect(github.disabled).toBe(true);
+    github().click();
+    expect(github().disabled).toBe(true);
     await says(t('signIn.error.oauth'));
-    expect(github.disabled).toBe(false);
+    expect(github().disabled).toBe(false);
+  });
+
+  it('can be used again when Back restores the page', async () => {
+    const [answerFirst] = holdRequests();
+    github().click();
+    await sent(1);
+    answerFirst({ status: 200, body: { url: GITHUB, redirect: true } });
+    await vi.waitFor(() => expect(location.href).toBe(GITHUB));
+    await settle();
+    expect(github().disabled).toBe(true);
+
+    pageshow(true);
+    expect(github().disabled).toBe(false);
+    github().click();
+    expect(github().disabled).toBe(true);
+    await sent(2);
+  });
+
+  it('is left alone when the page is shown without being restored', async () => {
+    const [answerFirst] = holdRequests();
+    github().click();
+    await sent(1);
+    el('[data-status]').textContent = t('signIn.working');
+    pageshow(false);
+    expect(github().disabled).toBe(true);
+    expect(el('[data-status]').textContent).toBe(t('signIn.working'));
+
+    // The request is still current, so its failure is still reported.
+    answerFirst('dropped');
+    await says(t('signIn.error.oauth'));
+    expect(github().disabled).toBe(false);
+  });
+
+  it('ignores a request from before the page was restored', async () => {
+    const [answerFirst] = holdRequests();
+    github().click();
+    await sent(1);
+    pageshow(true);
+    answerFirst('dropped');
+    await settle();
+    expect(el('[data-status]').textContent).toBe('');
+    expect(github().disabled).toBe(false);
+  });
+
+  it('keeps the button disabled for the new request when an older one fails late', async () => {
+    const [answerFirst, answerSecond] = holdRequests();
+    github().click();
+    await sent(1);
+    pageshow(true);
+    github().click();
+    await sent(2);
+    answerFirst('dropped');
+    await settle();
+    expect(el('[data-status]').textContent).toBe('');
+    expect(github().disabled).toBe(true);
+
+    answerSecond('dropped');
+    await says(t('signIn.error.oauth'));
+    expect(github().disabled).toBe(false);
+  });
+
+  it('clears only a leftover working message, and keeps the forms as they were', async () => {
+    await askForCode();
+    el('[data-status]').textContent = t('signIn.working');
+    pageshow(true);
+    expect(el('[data-status]').textContent).toBe('');
+    expect(form('email').hidden).toBe(true);
+    expect(form('code').hidden).toBe(false);
+    expect(el<HTMLInputElement>('#email').value).toBe(user.email);
+    expect(el<HTMLInputElement>('#code').value).toBe('123456');
+
+    el('[data-status]').textContent = t('signIn.error.code');
+    pageshow(true);
+    expect(el('[data-status]').textContent).toBe(t('signIn.error.code'));
   });
 });
