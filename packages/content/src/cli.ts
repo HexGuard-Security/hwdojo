@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { ContentSet } from './model.ts';
 import { runContentBuild } from './run.ts';
-import { filesSource } from './source.ts';
+import { filesSource, remainingFilesSource } from './source.ts';
 
 const { values } = parseArgs({ options: { set: { type: 'string' }, 'record-urls': { type: 'boolean' } } });
 const set = (values.set ?? process.env.CONTENT_SET ?? 'test') as ContentSet;
@@ -30,5 +30,6 @@ if (set === 'production' && values['record-urls']) {
   }
 }
 // Built as the servers build from Postgres: real Drafts are reviewed in the admin, never built.
-const source = filesSource(contentDir, set, { withholdDrafts: true });
+const opts = { withholdDrafts: true };
+const source = set === 'test' ? remainingFilesSource(contentDir, set, opts) : filesSource(contentDir, set, opts);
 process.exit(await runContentBuild({ set, source, recordUrls: values['record-urls'] === true }));

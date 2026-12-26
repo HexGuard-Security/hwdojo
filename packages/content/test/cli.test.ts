@@ -82,8 +82,27 @@ describe('the files CLI', () => {
     expect(readFileSync(join(root, 'content/published-urls.txt'), 'utf8')).toBe(recorded['published-urls.txt']);
   });
 
-  it('still requires the catalogue for a files build', () => {
-    const { run } = runCli('production', {}, undefined, retired);
+  it('builds Fixture Paths after retirement', () => {
+    const { run, model } = runCli('test', {}, undefined, retired);
+    expect(run.status, run.stderr).toBe(0);
+    const content = JSON.parse(readFileSync(model, 'utf8')) as SiteContent;
+    expect(content.paths.map((p) => p.slug)).toEqual(['f']);
+  });
+
+  it.each(retired)('refuses a test build when only %s is missing', (name) => {
+    const { run } = runCli('test', {}, undefined, [name]);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain(`${name} missing`);
+  });
+
+  it('still validates the Fixture catalogue after retirement', () => {
+    const { run } = runCli('test', { 'fixtures/catalogue.yaml': 'CHH: [missing]' }, undefined, retired);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('Path "missing" does not exist');
+  });
+
+  it.each(['production', 'staging'] as const)('still requires the catalogue for a %s files build', (set) => {
+    const { run } = runCli(set, {}, undefined, retired);
     expect(run.status).toBe(1);
     expect(run.stderr).toContain('catalogue.yaml');
   });
