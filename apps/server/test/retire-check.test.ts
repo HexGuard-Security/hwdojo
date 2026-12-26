@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { describeReport, exitCodeOf, retireCheck, type RetireReport, type RetireType } from '../src/content/retire-check.ts';
+import { describeReport, exitCodeOf, retireCheck, type RetireReport, type RetireType, UnreadableFiles } from '../src/content/retire-check.ts';
 import { importContent } from '../src/content/store.ts';
 import type { Db } from '../src/db.ts';
 import { contentItems, contentRevisions, media, publishedUrls, redirects } from '../src/schema.ts';
@@ -123,6 +123,30 @@ describe('the check that content files are safe to retire', () => {
     expect(report.types.redirect.missing).toEqual([]);
     expect(exitCodeOf(report)).toBe(0);
     expect(await db.select({ to: redirects.to }).from(redirects).where(source)).toEqual([{ to: '/paths/p/a' }]);
+  });
+
+  it.each([
+    ['agree', '/paths/p'],
+    ['conflict', '/paths/p/a'],
+  ])('rejects a repeated redirect source whose destinations %s, before any query and without naming them', async (_case, to) => {
+    const db = database.current.db;
+    expect(exitCodeOf(await check(await setup()))).toBe(0);
+    const before = await snapshot(db);
+    // The third entry checks that a source is named once, however often it's repeated.
+    const dir = tree({ ...everything, 'redirects.yaml': everything['redirects.yaml'] + `- from: /paths/old\n  to: ${to}\n`.repeat(2) });
+    let queried = false;
+    const only: Pick<Db, 'transaction'> = {
+      transaction: (run, config) => {
+        queried = true;
+        return db.transaction(run, config);
+      },
+    };
+    const error = await retireCheck(only, dir, 'production').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(UnreadableFiles);
+    // The whole message, so no destination is in it.
+    expect((error as Error).message).toBe('redirects.yaml: repeated redirect source /paths/old');
+    expect(queried).toBe(false);
+    expect(await snapshot(db)).toEqual(before);
   });
 
   it('reports changed pricing as different, leaves it untouched and never prints its values', async () => {
