@@ -65,10 +65,14 @@ test.describe('signed in', () => {
 
   test('an answer edited during a slow submission does not get the old verdict', async ({ page }) => {
     await signIn(page, CHECKPOINT_LESSON);
+    let submissions = 0;
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
     await page.route('**/api/learning/checkpoints/**', async (route) => {
-      if (route.request().method() === 'POST') await held;
+      if (route.request().method() === 'POST') {
+        submissions++;
+        await held;
+      }
       await route.continue();
     });
 
@@ -76,9 +80,15 @@ test.describe('signed in', () => {
     const check = checkpoint.getByRole('button', { name: 'Check Answers' });
     await checkpoint.getByLabel('Your answer').fill('0x9F');
     await checkpoint.getByRole('radio', { name: 'CS' }).check();
-    await check.click();
+    await expect(check).toBeEnabled();
+    await check.press('Enter');
     await expect(check).toBeDisabled();
-    await checkpoint.getByLabel('Your answer').fill('0x03');
+    await expect(check).toBeFocused();
+    await page.keyboard.press('Space');
+    const answer = checkpoint.getByLabel('Your answer');
+    await answer.fill('0x03');
+    await answer.press('Enter');
+    await expect.poll(() => submissions).toBe(1);
     release();
 
     // The response is for the old answer, so only the untouched questions get verdicts.
@@ -89,9 +99,38 @@ test.describe('signed in', () => {
     await expect(resultFor(page, 'jedec-command')).not.toHaveAttribute('data-correct');
     await expect(checkpoint.getByLabel('Your answer')).toHaveValue('0x03');
 
+    await expect(answer).toBeFocused();
+    expect(submissions).toBe(1);
+
     // The next submission checks the new answer.
-    await check.click();
+    await check.press('Enter');
     await expect(resultFor(page, 'jedec-command')).toContainText('Not quite. Command 0x9F returns');
     await expect(resultFor(page, 'jedec-command')).toHaveAttribute('data-correct', 'false');
+    await expect(check).toBeFocused();
+    expect(submissions).toBe(2);
+  });
+
+  test('Check Answers keeps focus through a failed check and retry', async ({ page }) => {
+    await signIn(page, CHECKPOINT_LESSON);
+    const check = page.getByRole('button', { name: 'Check Answers' });
+    await expect(check).toBeEnabled();
+    const pending = Promise.withResolvers<void>();
+    await page.route('**/api/learning/checkpoints/**', async (route) => {
+      await pending.promise;
+      await route.fulfill({ status: 500, json: {} });
+    }, { times: 1 });
+
+    await page.getByLabel('Your answer').fill('0x03');
+    await check.press('Enter');
+    await expect(check).toBeDisabled();
+    await expect(check).toBeFocused();
+    pending.resolve();
+    await expect(page.locator('[data-progress-status]')).toHaveAttribute('data-failure');
+    await expect(check).toBeEnabled();
+    await expect(check).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(resultFor(page, 'jedec-command')).toContainText('Not quite.');
+    await expect(check).toBeFocused();
   });
 });
