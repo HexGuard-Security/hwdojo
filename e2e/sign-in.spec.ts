@@ -89,6 +89,47 @@ test('a wrong code is refused with a message', async ({ page }) => {
   await expect(page.getByRole('status')).toHaveText(/That code didn’t work/);
 });
 
+/** Asks for a code, then enters `text(code)` as a paste does: unlike `fill`, insertText respects maxlength. */
+async function pasteCode(page: Page, text: (code: string) => string) {
+  const email = `e2e-paste-${Date.now()}-${Math.floor(Math.random() * 1e6)}@test.hwdojo.com`;
+  // Its own client IP, as in signIn(), so these tests don't use up the suite's shared sign-in rate limit.
+  const octet = () => 1 + Math.floor(Math.random() * 254);
+  await page.setExtraHTTPHeaders({ 'cf-connecting-ip': `10.${octet()}.${octet()}.${octet()}` });
+  await page.goto('/sign-in?next=%2Fpaths');
+  await page.getByLabel('Email address').fill(email);
+  await page.getByRole('button', { name: 'Email Me a Code' }).click();
+  const input = page.getByLabel('Sign-in code');
+  await expect(input).toBeFocused();
+  const pasted = text(await codeFor(page, email));
+  await page.keyboard.insertText(pasted);
+  await expect(input).toHaveValue(pasted);
+}
+
+for (const [where, text] of [
+  ['before it', (code: string) => ` ${code}`],
+  ['in the middle', (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`],
+] as const) {
+  test(`a code pasted with a space ${where} signs in`, async ({ page }) => {
+    await pasteCode(page, text);
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await expect(page).toHaveURL(/\/paths$/);
+    await expect(page.getByRole('button', { name: /^Account:/ })).toBeVisible();
+  });
+}
+
+test('seven pasted digits are refused without trying the first six', async ({ page }) => {
+  let calls = 0;
+  await page.route('**/api/auth/sign-in/email-otp', (route) => {
+    calls += 1;
+    return route.continue();
+  });
+  await pasteCode(page, (code) => `${code}7`);
+  await page.getByRole('button', { name: 'Sign In' }).click();
+  await expect(page.getByRole('status')).toHaveText(/That code didn’t work/);
+  expect(calls).toBe(0);
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fpaths$/);
+});
+
 test('a dropped connection while asking for a code can be retried', async ({ page }) => {
   const email = `e2e-retry-${Date.now()}@test.hwdojo.com`;
   await page.route('**/api/auth/email-otp/send-verification-otp', (route) => route.abort('internetdisconnected'), { times: 1 });

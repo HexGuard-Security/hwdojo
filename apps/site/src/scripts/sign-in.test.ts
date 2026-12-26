@@ -24,6 +24,8 @@ type Answer = 'dropped' | { status: number; body: unknown };
 let answers: Record<string, (Answer | Promise<Answer>)[]>;
 /** The path of each request sent. */
 let requests: string[];
+/** The body of the last request to each path. */
+let bodies: Record<string, unknown>;
 const assign = vi.fn();
 const reset = vi.fn();
 let listening: MockInstance<typeof window.addEventListener>;
@@ -39,6 +41,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   document.body.innerHTML = page;
   requests = [];
+  bodies = {};
   answers = {
     [SEND]: [{ status: 200, body: { success: true } }],
     [CODE]: [{ status: 200, body: { token: 't', user } }],
@@ -47,9 +50,10 @@ beforeEach(async () => {
   };
   vi.stubGlobal('location', { origin: 'http://localhost', href: 'http://localhost/sign-in?next=%2Fpaths', pathname: '/sign-in', search: '?next=%2Fpaths', assign });
   vi.stubGlobal('turnstile', { getResponse: () => 'token', reset });
-  vi.stubGlobal('fetch', async (input: string | URL | Request) => {
+  vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const { pathname } = new URL(input instanceof Request ? input.url : input, 'http://localhost');
     requests.push(pathname);
+    bodies[pathname] = init?.body;
     const queue = answers[pathname] ?? [];
     const answer = await (queue.length > 1 ? queue.shift() : queue[0]);
     if (!answer) throw new Error(`unexpected request: ${pathname}`);
@@ -199,6 +203,23 @@ describe('signing in with the code', () => {
 
     submit('code');
     await vi.waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith('/paths'));
+  });
+
+  it.each([' 123456', '123 456', '123456 '])('accepts the code with stray spaces: "%s"', async (typed) => {
+    await askForCode();
+    el<HTMLInputElement>('#code').value = typed;
+    submit('code');
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith('/paths'));
+    expect(JSON.parse(String(bodies[CODE]))).toEqual({ email: user.email, otp: '123456' });
+  });
+
+  it.each(['1234567', '123 4567', '12345'])('refuses "%s" without asking the server', async (typed) => {
+    await askForCode();
+    el<HTMLInputElement>('#code').value = typed;
+    submit('code');
+    await says(t('signIn.error.code'));
+    expect(requests).not.toContain(CODE);
+    expect(button('code').disabled).toBe(false);
   });
 
   it('still asks for the second step when the Account has one', async () => {
