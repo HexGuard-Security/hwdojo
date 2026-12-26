@@ -166,8 +166,14 @@ describe('Paddle adjustments', () => {
     expect(await parse(adjustment({ action: 'chargeback', type: undefined }))).toEqual([refunded]);
   });
 
+  it.each(['adjustment.created', 'adjustment.updated'])('%s logs a rejected refund for follow-up', async (type) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await parse(adjustment({ status: 'rejected', reason: 'private' }, type))).toEqual([]);
+    expect(log.mock.calls).toEqual([[JSON.stringify({ msg: 'paddle refund was rejected', event: refunded.eventId, providerRef: refunded.providerRef })]]);
+  });
+
   it.each([
-    ['a rejected refund', { status: 'rejected' }],
+    ['a rejected chargeback', { action: 'chargeback', status: 'rejected' }],
     ['a pending chargeback', { action: 'chargeback', status: 'pending_approval' }],
     ['a credit', { action: 'credit' }],
     ['a chargeback warning', { action: 'chargeback_warning' }],

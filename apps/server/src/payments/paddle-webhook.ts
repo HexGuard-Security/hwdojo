@@ -34,8 +34,8 @@ const completedTransaction = z.object({
   details: z.object({ totals: z.object({ subtotal: minorUnits, discount: minorUnits }) }),
 });
 
-const approvedAdjustment = z.object({
-  status: z.literal('approved'),
+const refundAdjustment = z.object({
+  status: z.enum(['approved', 'rejected']),
   action: z.enum(['refund', 'chargeback']),
   type: z.unknown().optional(),
   transaction_id: z.string().min(1),
@@ -88,8 +88,15 @@ function purchaseCompleted(eventId: string, data: unknown): PaymentEvent[] {
 }
 
 function refund(eventId: string, data: unknown): PaymentEvent[] {
-  const adjustment = approvedAdjustment.safeParse(data);
+  const adjustment = refundAdjustment.safeParse(data);
   if (!adjustment.success) return [];
+  if (adjustment.data.status === 'rejected') {
+    // No event is stored, so a repeated delivery may log again.
+    if (adjustment.data.action === 'refund') {
+      console.error(JSON.stringify({ msg: 'paddle refund was rejected', event: eventId, providerRef: adjustment.data.transaction_id }));
+    }
+    return [];
+  }
   // A Refund ends all the Pass time a Purchase gave, so money back in part needs a person to look at it.
   if (adjustment.data.action === 'refund' && adjustment.data.type !== 'full') {
     console.error(JSON.stringify({ msg: 'paddle refund is not marked full', event: eventId }));

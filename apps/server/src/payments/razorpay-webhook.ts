@@ -35,7 +35,8 @@ const capturedPayment = paymentPayload(z.object({ id: z.string().min(1), amount:
 
 // A Refund can be matched by its payment, so notes we can't read don't stop it.
 const returnedPayment = z.object({ id: z.string().min(1), notes: purchaseNotes.optional().catch(undefined) });
-const disputedPayment = paymentPayload(returnedPayment);
+const failedRefund = z.object({ refund: z.object({ entity: z.object({ payment_id: z.string().min(1) }) }) });
+const paymentWithId = paymentPayload(returnedPayment);
 const refundedPayment = paymentPayload(
   returnedPayment.extend({ refund_status: z.literal('full'), amount: paise, amount_refunded: paise }).refine((payment) => payment.amount_refunded === payment.amount),
 );
@@ -69,6 +70,12 @@ export async function parseRazorpayWebhook(secret: string, request: Request): Pr
   if (!event.success) return [];
   const { event: type, payload } = event.data;
   if (type === 'payment.captured') return purchaseCompleted(eventId, payload);
+  if (type === 'refund.failed') {
+    // No event is stored, so a repeated delivery may log again.
+    const providerRef = failedRefund.safeParse(payload).data?.refund.entity.payment_id ?? paymentWithId.safeParse(payload).data?.payment.entity.id;
+    console.error(JSON.stringify({ msg: 'razorpay refund failed', event: eventId, providerRef }));
+    return [];
+  }
   if (type === 'refund.processed') return refund(eventId, payload);
   if (type === 'payment.dispute.lost') return disputeLost(eventId, payload);
   return [];
@@ -93,7 +100,7 @@ function refund(eventId: string, payload: unknown): PaymentEvent[] {
 
 /** A chargeback counts as a Refund, whatever its amount. */
 function disputeLost(eventId: string, payload: unknown): PaymentEvent[] {
-  const disputed = disputedPayment.safeParse(payload);
+  const disputed = paymentWithId.safeParse(payload);
   return disputed.success ? [moneyReturned(eventId, disputed.data.payment.entity)] : [];
 }
 

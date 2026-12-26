@@ -198,3 +198,27 @@ describe('other signed Razorpay bodies', () => {
     expect(await receive(body)).toEqual([]);
   });
 });
+
+describe('Razorpay refund.failed', () => {
+  const failed = { event: 'refund.failed', payload: { refund: refund().payload.refund, payment: payment({ id: 'pay_other' }) } };
+  const message = { msg: 'razorpay refund failed', event: EVENT_ID };
+
+  it.each([
+    ['refund', failed.payload],
+    ['payment', { payment: payment() }],
+  ])('logs only the event and payment IDs from the %s payload', async (_, payload) => {
+    expect(await parse({ event: failed.event, payload })).toEqual([]);
+    expect(log.mock.calls).toEqual([[JSON.stringify({ ...message, providerRef: 'pay_synthetic_1' })]]);
+  });
+
+  it('logs just the event ID without a readable payment ID', async () => {
+    const payload = { refund: { entity: { payment_id: 42, reason: 'private' } }, payment: payment({ id: '' }) };
+    expect(await parse({ event: failed.event, payload })).toEqual([]);
+    expect(log.mock.calls).toEqual([[JSON.stringify(message)]]);
+  });
+
+  it('rejects a bad signature without logging', async () => {
+    expect(await receive(JSON.stringify(failed), { secret: 'wrong' })).toBeNull();
+    expect(log).not.toHaveBeenCalled();
+  });
+});
