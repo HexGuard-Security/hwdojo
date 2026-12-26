@@ -250,6 +250,41 @@ describe('the check that content files are safe to retire', () => {
     ]);
   });
 
+  it.each<['published' | 'working', string[]]>([
+    ['published', []],
+    ['working', ['/paths/p/a']], // the files are compared with the working Revision
+  ])('reports a Checkpoint lost from only the %s Revision, without revealing it or changing either Revision', async (lostFrom, differs) => {
+    const db = database.current.db;
+    const dir = await setup();
+    const lesson = await item('lesson', 'a');
+    const [published] = await db.select().from(contentRevisions).where(eq(contentRevisions.id, lesson.publishedRevisionId!));
+    const { itemId, fields, body, checkpoint, media: files } = published!;
+    const [working] = await db.insert(contentRevisions).values({ itemId, status: 'working', fields, body, checkpoint, media: files, createdAt: NOW }).returning();
+    await db.update(contentItems).set({ workingRevisionId: working!.id }).where(eq(contentItems.id, lesson.id));
+    const clean = await check(dir);
+    expect(missing(clean)).toEqual([]);
+    expect(different(clean)).toEqual([]);
+    expect(exitCodeOf(clean)).toBe(0);
+
+    const ids = { published: published!.id, working: working!.id };
+    await db.update(contentRevisions).set({ checkpoint: null }).where(eq(contentRevisions.id, ids[lostFrom]));
+    const held = await db.select({ id: contentRevisions.id, checkpoint: contentRevisions.checkpoint }).from(contentRevisions).where(eq(contentRevisions.itemId, lesson.id)).orderBy(contentRevisions.id);
+    expect(held).toEqual([
+      { id: ids.published, checkpoint: lostFrom === 'published' ? null : everything['paths/p/lessons/a/checkpoint.yaml'] },
+      { id: ids.working, checkpoint: lostFrom === 'working' ? null : everything['paths/p/lessons/a/checkpoint.yaml'] },
+    ]);
+    const before = await snapshot(db);
+    const report = await check(dir);
+    expect(missing(report)).toEqual(['lesson /paths/p/a: no Checkpoint in its current Revision']);
+    expect(different(report)).toEqual(differs);
+    expect(exitCodeOf(report)).toBe(1);
+    const text = describeReport(report);
+    expect(text).toContain('missing: /paths/p/a (no Checkpoint in its current Revision)');
+    expect(text).toContain('1 missing: keep the content files');
+    expect(text + JSON.stringify(report)).not.toContain('hidden answer');
+    expect(await snapshot(db)).toEqual(before);
+  });
+
   it('lists an item edited in the admin as different, which is not a failure, and never prints its words', async () => {
     const db = database.current.db;
     const dir = await setup();
