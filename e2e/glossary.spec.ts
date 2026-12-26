@@ -40,6 +40,11 @@ test('glossary search includes other names and definitions and keeps the letter 
   await page.goto('/glossary');
   const input = page.getByRole('searchbox', { name: 'Search terms and definitions' });
   const letters = page.getByRole('navigation', { name: 'Jump to a letter' });
+  for (const query of ['I²C', 'I2C']) {
+    await input.fill(query);
+    await expect(input).toHaveValue(query);
+    await expect(page.locator('[data-glossary-group] li:visible .name')).toHaveText([/^UART\b/]);
+  }
   await input.fill('TTL asynchronous');
   await expect(letters.getByRole('link')).toHaveText(['U']);
   await expect(page.getByRole('region', { name: 'U' })).toContainText('UART');
