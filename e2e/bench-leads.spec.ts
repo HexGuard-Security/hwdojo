@@ -85,6 +85,7 @@ test('a click, same pad, invalid drop, control or Escape preserves the connectio
   await handle(page, key).dragTo(pad(page, 'P2'));
   await probe.click();
   const start = await centre(probe);
+  await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x + 3, start.y);
   await expect(page.locator('[data-wire][data-state="dragging"]')).toHaveCount(0);
@@ -182,4 +183,22 @@ test('touch tap and cancellation preserve a lead, touch drag removes it with red
   }
   await expect(probe).toBeHidden();
   await expect(page.locator('[data-wire][data-state="returning"]')).toHaveCount(0);
+});
+
+test('disconnecting a second meter leaves the first on the same contacts', async ({ page }) => {
+  const first = page.locator('[data-instrument="multimeter"]');
+  const second = page.locator('[data-instrument="multimeter-2"]');
+  await page.locator('[data-place-tool="multimeter"]').press('Enter');
+  for (const id of ['multimeter', 'multimeter-2']) {
+    await handle(page, `${id}:COM`).click();
+    await pad(page, 'P3').click();
+    await handle(page, `${id}:V`).click();
+    await pad(page, 'P4').click();
+  }
+  await expect(second.locator('[data-desk-meter]')).toHaveText('3.30 V');
+  await second.locator('[data-disconnect-all]').click();
+  await expect(second.locator('[data-desk-meter]')).toHaveText('— V');
+  await expect(second.locator('[data-disconnect-all]')).toBeDisabled();
+  await expect(first.locator('[data-desk-meter]')).toHaveText('3.30 V');
+  await expect(first.locator('[data-disconnect-all]')).toBeEnabled();
 });
