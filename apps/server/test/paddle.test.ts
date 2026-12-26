@@ -8,7 +8,7 @@ import { PADDLE_SIGNATURE_HEADER, PADDLE_TIMESTAMP_TOLERANCE_MS } from '../src/p
 import { paddleProvider } from '../src/payments/paddle.ts';
 import { Refunds } from '../src/payments/refunds.ts';
 import { Payments } from '../src/payments/service.ts';
-import { adminActions, passEntries, purchases, users, webhookEvents } from '../src/schema.ts';
+import { adminActions, emailOutbox, passEntries, purchases, users, webhookEvents } from '../src/schema.ts';
 import { useTestDatabase } from './test-database.ts';
 
 // The real Paddle adapter through Payments and Refunds, with a fake fetch, so nothing leaves this machine.
@@ -111,7 +111,7 @@ const completed = ({ id, purchaseId }: Payment, { eventId = `evt_paid_${id}`, su
     },
     signing,
   );
-const adjusted = ({ id }: Payment, change: { action?: string; status?: string } = {}, signing?: Signing) => {
+const adjusted = ({ id }: Payment, change: { action?: string; status?: string; type?: string } = {}, signing?: Signing) => {
   const data = { id: `adj_${id}`, transaction_id: id, action: 'refund', type: 'full', status: 'approved', ...change };
   return syntheticWebhook({ event_id: `evt_${data.action}_${data.status}_${id}`, event_type: 'adjustment.updated', data }, signing);
 };
@@ -228,6 +228,24 @@ describe('returning money through the Paddle adapter', () => {
     expect(await entries(account.id)).toEqual([expect.objectContaining({ purchaseId: returned.purchaseId, cancelledAt: NOW, cancelReason: 'refund' }), keptEntry]);
     expect(await stored(kept.purchaseId)).toEqual(keptBefore);
     expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+  });
+
+  it('an approved partial refund leaves the Pass intact and sends no email, even when delivered twice', async () => {
+    const { account, passes, deliver, buy, snapshot } = await setup();
+    const payment = await buy();
+    const before = await snapshot();
+    const emails = () => database.current.db.select().from(emailOutbox).where(eq(emailOutbox.to, account.email)).orderBy(emailOutbox.id);
+    const confirmations = await emails();
+    expect(confirmations).toEqual([expect.objectContaining({ kind: 'purchase-confirmation' })]);
+    expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+
+    for (let delivery = 0; delivery < 2; delivery++) {
+      expect(await deliver(adjusted(payment, { type: 'partial' }))).toBe('ok');
+      expect(await stored(payment.purchaseId)).toMatchObject({ status: 'paid', refundedAt: null });
+      expect(await snapshot()).toEqual(before);
+      expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+      expect(await emails()).toEqual(confirmations);
+    }
   });
 
   it("a refund that arrives before its payment returns 'retry', then applies when delivered again", async () => {
