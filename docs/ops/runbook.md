@@ -44,7 +44,7 @@ The check changes nothing: it runs in one read-only transaction. It prints addre
 | --- | --- |
 | 0 | Nothing is missing. Items listed as different were edited in the admin, which is expected. |
 | 1 | Something is missing. Keep the files. |
-| 2 | Not a result: wrong usage, unreadable files, no private Labs, or no answer from the database. |
+| 2 | Not a result: wrong usage, unreadable files, a repeated redirect source, no private Labs, or no answer from the database. |
 
 A pass is one requirement. Before files are removed you also need a tested backup and a successful build from Postgres. The check looks for images in the media library's records, not on disk, so only the backup and the build cover the image files. Record the commit, the submodule pin, the environment and the time with the result, and run it again if any of them, or the content, has changed.
 

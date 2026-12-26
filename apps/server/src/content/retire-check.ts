@@ -42,7 +42,7 @@ export interface RetireReport {
   labsAbsent: boolean;
 }
 
-/** Content files that can't be read. Its message names files, never what's in them. */
+/** Content files that can't be read or compared. Its message names files and repeated redirect sources, never anything else in them. */
 export class UnreadableFiles extends Error {}
 
 interface FileItem {
@@ -124,6 +124,10 @@ function readFiles(contentDir: string, set: Exclude<ContentSet, 'test'>) {
   const listed = redirectDoc ? yaml(redirectDoc.name, () => (parse(redirectDoc.text) ?? []) as unknown) : [];
   const fileRedirects = (Array.isArray(listed) ? listed : [listed]) as ({ from?: unknown; to?: unknown } | null)[];
   if (redirectDoc && fileRedirects.some((r) => typeof r?.from !== 'string' || typeof r.to !== 'string')) problems.error(redirectDoc.name, 'expected a list of from and to');
+  // Postgres holds one redirect per source, so a repeated one can't be compared, even if its destinations agree.
+  const sources = fileRedirects.map((r) => r?.from).filter((from) => typeof from === 'string');
+  const repeated = new Set(sources.filter((from, i) => sources.indexOf(from) !== i));
+  if (redirectDoc) for (const from of repeated) problems.error(redirectDoc.name, `repeated redirect source ${from}`);
 
   const errors = problems.errors.filter((p) => !unread.has(p.file));
   if (errors.length) throw new UnreadableFiles(errors.map((p) => `${p.file}: ${p.message}`).join('\n'));
