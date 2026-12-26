@@ -251,10 +251,26 @@ describe('returning money through the Razorpay adapter', () => {
     expect(keptEntry).toMatchObject({ purchaseId: kept.purchaseId, cancelledAt: null });
     expect(await passes.endsAt(account.id)).toEqual(new Date('2027-06-01T10:00:00Z'));
 
-    expect(await deliver(webhook(returned))).toBe('ok');
-    expect(await stored(returned.purchaseId)).toMatchObject({ status: 'refunded', refundedAt: NOW });
-    expect(await entries(account.id)).toEqual([expect.objectContaining({ purchaseId: returned.purchaseId, cancelledAt: NOW, cancelReason: 'refund' }), keptEntry]);
+    const emails = () => database.current.db.select().from(emailOutbox).where(eq(emailOutbox.to, account.email)).orderBy(emailOutbox.id);
+    const confirmations = await emails();
+    const reversal = webhook(returned);
+    expect(await deliver(reversal.clone())).toBe('ok');
+    const refundedPurchase = await stored(returned.purchaseId);
+    const cancelled = await entries(account.id);
+    const applied = await allEvents();
+    const remaining = await passes.endsAt(account.id);
+    expect(refundedPurchase).toMatchObject({ status: 'refunded', refundedAt: NOW });
+    expect(cancelled).toEqual([expect.objectContaining({ purchaseId: returned.purchaseId, cancelledAt: NOW, cancelReason: 'refund' }), keptEntry]);
     expect(await stored(kept.purchaseId)).toEqual(keptBefore);
-    expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+    expect(remaining).toEqual(PASS_END);
+    expect(await emails()).toEqual(confirmations);
+
+    expect(await deliver(reversal)).toBe('ok');
+    expect(await stored(returned.purchaseId)).toEqual(refundedPurchase);
+    expect(await stored(kept.purchaseId)).toEqual(keptBefore);
+    expect(await entries(account.id)).toEqual(cancelled);
+    expect(await allEvents()).toEqual(applied);
+    expect(await passes.endsAt(account.id)).toEqual(remaining);
+    expect(await emails()).toEqual(confirmations);
   });
 });
