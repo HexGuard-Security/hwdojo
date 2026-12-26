@@ -34,8 +34,10 @@ function copyRepo(extra: Record<string, string> = {}) {
   return { root, model: join(root, 'apps/site/src/generated/content.json'), manifest: join(root, 'build/server-manifest.json') };
 }
 
-function runCli(set: ContentSet, extra: Record<string, string> = {}, ...args: string[]) {
+function runCli(set: ContentSet, extra: Record<string, string> = {}, flag?: string, missing: string[] = []) {
   const copy = copyRepo(extra);
+  for (const name of missing) rmSync(join(copy.root, 'content', name), { recursive: true });
+  const args = flag ? [flag] : [];
   // Run from another folder: the source must not depend on the working directory.
   const run = spawnSync(process.execPath, [join(copy.root, 'packages/content/src/cli.ts'), '--set', set, ...args], { cwd: join(copy.root, 'elsewhere'), encoding: 'utf8' });
   return { ...copy, run };
@@ -60,6 +62,36 @@ describe('the files CLI', () => {
     const { root, run } = runCli('production', {}, '--record-urls');
     expect(run.status, run.stderr).toBe(0);
     expect(readFileSync(join(root, 'content/published-urls.txt'), 'utf8')).toBe('# Published URLs\n/paths/p\n/paths/p/a\n/paths/p/b\n');
+  });
+
+  const retired = ['catalogue.yaml', 'paths'];
+  const recorded = { 'published-urls.txt': '# Published URLs\r\n/paths/old\r\n' };
+
+  it('leaves the list and build outputs alone after retirement', () => {
+    const { root, run, model, manifest } = runCli('production', recorded, '--record-urls', retired);
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toBe('The Postgres production build now enforces the Published URL list.\n');
+    expect(readFileSync(join(root, 'content/published-urls.txt'))).toEqual(Buffer.from(recorded['published-urls.txt']));
+    expect([model, manifest, join(root, 'apps/site/public/media')].filter((file) => existsSync(file))).toEqual([]);
+  });
+
+  it.each(retired)('refuses to record when only %s is missing', (name) => {
+    const { root, run } = runCli('production', recorded, '--record-urls', [name]);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain(`Incomplete content retirement: content/${name}`);
+    expect(readFileSync(join(root, 'content/published-urls.txt'), 'utf8')).toBe(recorded['published-urls.txt']);
+  });
+
+  it('still requires the catalogue for a files build', () => {
+    const { run } = runCli('production', {}, undefined, retired);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('catalogue.yaml');
+  });
+
+  it.each(['staging', 'test'] as const)('refuses to record %s', (set) => {
+    const { run } = runCli(set, {}, '--record-urls');
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('--record-urls only records the production content set');
   });
 
   it('reports a content problem and writes nothing', () => {
