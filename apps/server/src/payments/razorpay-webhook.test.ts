@@ -204,17 +204,65 @@ describe('Razorpay refunds', () => {
 });
 
 describe('Razorpay disputes', () => {
+  const unreadable = { msg: 'razorpay lost dispute could not be read', event: EVENT_ID };
+  const withRef = { ...unreadable, providerRef: 'pay_synthetic_1' };
+  const { payload } = dispute();
+
   it('a lost dispute is a Refund, with or without a Purchase ID', async () => {
     expect(await parse(dispute())).toEqual([refunded]);
     expect(await parse(dispute('payment.dispute.lost', { notes: [] }))).toStrictEqual([refundedWithoutPurchase]);
+    expect(log).not.toHaveBeenCalled();
   });
 
-  it('a lost dispute with no payment ID changes nothing', async () => {
-    expect(await parse(dispute('payment.dispute.lost', { id: undefined }))).toEqual([]);
+  it('a one-character payment ID is enough, whatever the dispute itself says', async () => {
+    expect(await parse({ event: 'payment.dispute.lost', payload: { payment: payment({ id: 'p' }) } })).toEqual([{ ...refunded, providerRef: 'p' }]);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no payment ID', { ...payload, payment: payment({ id: undefined }) }],
+    ['an empty payment ID', { ...payload, payment: payment({ id: '' }) }],
+    ['a payment ID that is not text', { ...payload, payment: payment({ id: 42 }) }],
+    ['no payment', { dispute: payload.dispute }],
+  ])("a lost dispute with %s changes nothing and logs the dispute's own payment ID", async (_, changed) => {
+    expect(await parse({ event: 'payment.dispute.lost', payload: changed })).toEqual([]);
+    expect(log.mock.calls).toEqual([[JSON.stringify(withRef)]]);
+  });
+
+  it.each([
+    ['no dispute', {}],
+    ['no payment ID in the dispute', { dispute: { entity: {} } }],
+    ['an empty payment ID in the dispute', { dispute: { entity: { payment_id: '' } } }],
+    ['a payment ID in the dispute that is not text', { dispute: { entity: { payment_id: 42 } } }],
+    ['a null payload', null],
+    ['no payload', undefined],
+  ])('a lost dispute with no payment and %s changes nothing and logs just the event ID', async (_, changed) => {
+    expect(await parse({ event: 'payment.dispute.lost', payload: changed })).toEqual([]);
+    expect(log.mock.calls).toEqual([[JSON.stringify(unreadable)]]);
+  });
+
+  it.each([
+    ['with', 'pay_synthetic_1', withRef],
+    ['without', undefined, unreadable],
+  ])('keeps private values out of the log, %s a payment ID in the dispute', async (_, payment_id, line) => {
+    const changed = {
+      payment: payment({ id: undefined, amount: 'private-amount', email: 'private@example.test', notes: { purchaseId: 'private-purchase', note: 'private-note' } }),
+      dispute: { entity: { id: 'private-dispute', payment_id, amount: 'private-amount', reason_code: 'private-reason' } },
+    };
+    expect(await parse({ event: 'payment.dispute.lost', payload: changed })).toEqual([]);
+    expect(log.mock.calls).toEqual([[JSON.stringify(line)]]);
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private');
+  });
+
+  it('logs nothing for an unreadable lost dispute with a bad signature', async () => {
+    expect(await receive(JSON.stringify(dispute('payment.dispute.lost', { id: undefined })), { signature: sign('other') })).toBeNull();
+    expect(log).not.toHaveBeenCalled();
   });
 
   it.each(['created', 'under_review', 'action_required', 'won', 'closed'])('payment.dispute.%s changes nothing', async (state) => {
     expect(await parse(dispute(`payment.dispute.${state}`))).toEqual([]);
+    expect(await parse(dispute(`payment.dispute.${state}`, { id: undefined }))).toEqual([]);
+    expect(log).not.toHaveBeenCalled();
   });
 });
 
@@ -230,6 +278,13 @@ describe('other signed Razorpay bodies', () => {
     ['JSON that is not an object', 'null'],
   ])('%s changes nothing', async (_, body) => {
     expect(await receive(body)).toEqual([]);
+  });
+});
+
+describe('Razorpay events with no payload', () => {
+  it.each(['payment.captured', 'refund.processed', 'refund.failed', 'payment.dispute.won'])('%s changes nothing and logs nothing', async (event) => {
+    expect(await parse({ event })).toEqual([]);
+    expect(log).not.toHaveBeenCalled();
   });
 });
 
