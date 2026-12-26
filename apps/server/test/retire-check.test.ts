@@ -199,6 +199,24 @@ describe('the check that content files are safe to retire', () => {
     expect(missing(await check(dir)).sort()).toEqual(['lesson /paths/p/b: no Published Revision', 'lesson /paths/p/secret: no Revision', 'term /glossary/uart: no Published Revision']);
   });
 
+  it('reports changed Checkpoint text as different without revealing it or changing the Revision', async () => {
+    const db = database.current.db;
+    const dir = await setup({ ...everything, 'paths/p/lessons/a/checkpoint.yaml': 'questions:\n  - prompt: File question\n    answer: File answer\n' });
+    expect(different(await check(dir))).toEqual([]);
+    const lesson = eq(contentRevisions.itemId, (await item('lesson', 'a')).id);
+    await db.update(contentRevisions).set({ checkpoint: 'questions:\n  - prompt: Stored question\n    answer: Stored answer\n' }).where(lesson);
+    const before = await snapshot(db);
+    const report = await check(dir);
+    expect(report.types.lesson.different).toEqual(['/paths/p/a']);
+    expect(different(report)).toEqual(['/paths/p/a']);
+    expect(missing(report)).toEqual([]);
+    expect(exitCodeOf(report)).toBe(0);
+    const text = describeReport(report);
+    expect(text).toContain('different: /paths/p/a');
+    expect(text + JSON.stringify(report)).not.toMatch(/File question|File answer|Stored question|Stored answer/);
+    expect(await snapshot(db)).toEqual(before);
+  });
+
   it('reports a lost Checkpoint, Lab Step and image', async () => {
     const db = database.current.db;
     const dir = await setup();
