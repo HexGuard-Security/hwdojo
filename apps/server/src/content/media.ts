@@ -103,6 +103,9 @@ export async function processUpload(input: Uint8Array): Promise<{ bytes: Uint8Ar
   }
 }
 
+/** The disk store can't say whether it holds an original, or won't give its bytes. Names no file, folder or cause. */
+export class UnreadableMedia extends Error {}
+
 export const sha256Of = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
 /** Hashes used by any Revision (every state, history included), with how many items use each. */
@@ -187,6 +190,27 @@ export class MediaStore {
     if (!/^[0-9a-f]{64}$/.test(sha256)) return null;
     const file = this.pathOf(sha256);
     if (existsSync(file)) return new Uint8Array(readFileSync(file));
+    return this.readOldTable(sha256);
+  }
+
+  /**
+   * Whether the bytes `read` would return are there and match their hash. Changes nothing. `read`
+   * takes a file it isn't allowed to look for as absent; here that is an UnreadableMedia.
+   */
+  async verify(sha256: string): Promise<'good' | 'missing' | 'damaged'> {
+    if (!/^[0-9a-f]{64}$/.test(sha256)) return 'missing';
+    let bytes: Uint8Array | null = null;
+    try {
+      bytes = readFileSync(this.pathOf(sha256));
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw new UnreadableMedia('the image files could not be read');
+    }
+    bytes ??= await this.readOldTable(sha256);
+    if (!bytes) return 'missing';
+    return sha256Of(bytes) === sha256 ? 'good' : 'damaged';
+  }
+
+  private async readOldTable(sha256: string): Promise<Uint8Array | null> {
     const [row] = await this.db.select({ bytes: contentMedia.bytes }).from(contentMedia).where(eq(contentMedia.sha256, sha256));
     return row ? new Uint8Array(row.bytes) : null;
   }

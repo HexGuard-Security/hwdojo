@@ -1,11 +1,15 @@
 import { spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fixedClock } from '@hwdojo/shared';
 import { eq, sql } from 'drizzle-orm';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MediaStore, sha256Of, UnreadableMedia } from '../src/content/media.ts';
 import { describeReport, exitCodeOf, retireCheck, type RetireReport, type RetireType, UnreadableFiles } from '../src/content/retire-check.ts';
 import { importContent } from '../src/content/store.ts';
 import type { Db } from '../src/db.ts';
-import { contentItems, contentRevisions, media, publishedUrls, redirects } from '../src/schema.ts';
+import { contentItems, contentMedia, contentRevisions, media, publishedUrls, redirects } from '../src/schema.ts';
 import { lessonMd, oneModule, pathMd, tree, validTree } from './content-tree.ts';
 import { withDatabase } from './db-urls.ts';
 import { useTestDatabase } from './test-database.ts';
@@ -36,8 +40,16 @@ const everything = {
   'published-urls.txt': '/paths/p\n/paths/p/a\n',
 };
 
+// The import writes images to MEDIA_DIR, and the command reads them there.
+let mediaDir: string;
 beforeEach(async () => {
+  mediaDir = mkdtempSync(join(tmpdir(), 'hwdojo-retire-media-'));
+  vi.stubEnv('MEDIA_DIR', mediaDir);
   await database.current.db.execute(sql`truncate content_items, content_revisions, content_media, media, redirects, published_urls, content_moves restart identity cascade`);
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(mediaDir, { recursive: true, force: true });
 });
 
 const setup = async (files: Record<string, string> = everything) => {
@@ -45,7 +57,7 @@ const setup = async (files: Record<string, string> = everything) => {
   await importContent(database.current.db, dir, 'production', NOW);
   return dir;
 };
-const check = (dir: string) => retireCheck(database.current.db, dir, 'production');
+const check = (dir: string) => retireCheck(database.current.db, dir, 'production', mediaDir);
 const item = async (kind: string, slug: string) => (await database.current.db.select().from(contentItems).where(sql`${contentItems.kind} = ${kind} and ${contentItems.slug} = ${slug}`))[0]!;
 const missing = (r: RetireReport) => Object.entries(r.types).flatMap(([type, t]) => t.missing.map((m) => `${type} ${m.address}: ${m.why}`));
 const different = (r: RetireReport) => Object.values(r.types).flatMap((t) => t.different);
@@ -57,6 +69,13 @@ async function snapshot(db: Db) {
   for (const { name } of tables) out[name] = (await db.execute(sql`select t.xmin::text as written, t::text as row from ${sql.identifier(name)} t order by 2`)).rows;
   return out;
 }
+
+/** Every file and folder under `dir`, with its bytes, mode and when it was last changed. */
+const filesIn = (dir: string) =>
+  ['.', ...readdirSync(dir, { recursive: true, encoding: 'utf8' }).sort()].map((name) => {
+    const { mode, mtimeMs, ctimeMs, ino } = statSync(join(dir, name));
+    return { name, mode, mtimeMs, ctimeMs, ino, bytes: statSync(join(dir, name)).isFile() ? sha256Of(readFileSync(join(dir, name))) : null };
+  });
 
 describe('the check that content files are safe to retire', () => {
   it('passes after a clean import, Drafts included and Fixtures left out', async () => {
@@ -86,7 +105,7 @@ describe('the check that content files are safe to retire', () => {
           return result;
         }, config),
     };
-    expect(missing(await retireCheck(only, dir, 'production'))).toEqual(['term /glossary/uart: not in Postgres']);
+    expect(missing(await retireCheck(only, dir, 'production', mediaDir))).toEqual(['term /glossary/uart: not in Postgres']);
     expect(refused).toBe('25006'); // read_only_sql_transaction
     expect(await snapshot(db)).toEqual(before);
   });
@@ -208,7 +227,7 @@ describe('the check that content files are safe to retire', () => {
         return db.transaction(run, config);
       },
     };
-    const error = await retireCheck(only, dir, 'production').catch((e: unknown) => e);
+    const error = await retireCheck(only, dir, 'production', mediaDir).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(UnreadableFiles);
     // The whole message, so no destination is in it.
     expect((error as Error).message).toBe('redirects.yaml: repeated redirect source /paths/old');
@@ -385,18 +404,164 @@ describe('the check that content files are safe to retire', () => {
   });
 });
 
+describe('the image files behind the Revisions', () => {
+  const FIGURE = Buffer.from(everything['paths/p/lessons/a/figure.svg']);
+  const FIGURE_HASH = sha256Of(FIGURE);
+  const store = () => new MediaStore(database.current.db, fixedClock(NOW), mediaDir);
+  const fileOf = (hash: string) => store().pathOf(hash);
+  const oldTable = (bytes: Uint8Array, sha256 = FIGURE_HASH) => database.current.db.insert(contentMedia).values({ sha256, bytes: Buffer.from(bytes) });
+  const good = { used: 1, missing: 0, damaged: 0, problems: [] };
+  const lost = { used: 1, missing: 1, damaged: 0, problems: [{ address: '/paths/p/a', missing: 1, damaged: 0 }] };
+  const damaged = { used: 1, missing: 0, damaged: 1, problems: [{ address: '/paths/p/a', missing: 0, damaged: 1 }] };
+
+  it('passes when every image is there and matches its hash', async () => {
+    const report = await check(await setup());
+    expect(report.images).toEqual(good);
+    expect(exitCodeOf(report)).toBe(0);
+    expect(describeReport(report)).toContain('Images: 1 used; 0 missing, 0 damaged');
+  });
+
+  it('reports a missing image, though the media library still lists it', async () => {
+    const dir = await setup();
+    rmSync(fileOf(FIGURE_HASH));
+    const report = await check(dir);
+    expect(missing(report)).toEqual([]);
+    expect(report.images).toEqual(lost);
+    expect(exitCodeOf(report)).toBe(1);
+    const text = describeReport(report);
+    expect(text).toContain('missing: /paths/p/a (1 image file(s) not found)');
+    expect(text).toContain('1 missing: keep the content files');
+    expect(text).not.toContain(mediaDir);
+  });
+
+  it('reports an altered image as damaged, without printing its bytes', async () => {
+    const dir = await setup();
+    writeFileSync(fileOf(FIGURE_HASH), 'altered bytes');
+    const report = await check(dir);
+    expect(report.images).toEqual(damaged);
+    expect(exitCodeOf(report)).toBe(1);
+    const text = describeReport(report);
+    expect(text).toContain('damaged: /paths/p/a (1 image file(s) with other bytes than recorded)');
+    expect(text).toContain('\n1 damaged: keep the content files');
+    expect(text + JSON.stringify(report)).not.toMatch(/altered bytes|retire check|hidden answer/);
+    expect(text).not.toContain(mediaDir);
+  });
+
+  it('passes on bytes only the older table has, if they match, even with no media folder', async () => {
+    const dir = await setup();
+    rmSync(mediaDir, { recursive: true });
+    await oldTable(FIGURE);
+    const report = await check(dir);
+    expect(report.images).toEqual(good);
+    expect(exitCodeOf(report)).toBe(0);
+    expect(existsSync(mediaDir)).toBe(false);
+
+    await database.current.db.update(contentMedia).set({ bytes: Buffer.from('altered bytes') });
+    expect((await check(dir)).images).toEqual(damaged);
+  });
+
+  it('reports a damaged file though the older table has good bytes, because the build reads the file', async () => {
+    const dir = await setup();
+    writeFileSync(fileOf(FIGURE_HASH), 'altered bytes');
+    await oldTable(FIGURE);
+    const report = await check(dir);
+    expect(report.images).toEqual(damaged);
+    expect(exitCodeOf(report)).toBe(1);
+    expect(Buffer.from((await store().readMany([FIGURE_HASH])).get(FIGURE_HASH)!).toString()).toBe('altered bytes');
+  });
+
+  it('checks an image that only an older Revision uses', async () => {
+    const db = database.current.db;
+    const dir = await setup();
+    const older = await store().put(Buffer.from('older image'), { filename: 'older.svg', type: 'svg' });
+    const { id: itemId } = await item('lesson', 'b');
+    await db.insert(contentRevisions).values({ itemId, status: 'published', fields: {}, body: '', media: { 'older.svg': older }, createdAt: NOW });
+    expect((await check(dir)).images).toEqual({ ...good, used: 2 });
+    rmSync(fileOf(older));
+    const report = await check(dir);
+    expect(report.images).toEqual({ used: 2, missing: 1, damaged: 0, problems: [{ address: '/paths/p/b', missing: 1, damaged: 0 }] });
+    expect(exitCodeOf(report)).toBe(1);
+  });
+
+  it('counts an image two items use once, and lists it for both', async () => {
+    const dir = await setup({ ...everything, 'paths/p/lessons/b/copy.svg': everything['paths/p/lessons/a/figure.svg'] });
+    rmSync(fileOf(FIGURE_HASH));
+    const report = await check(dir);
+    expect(report.images).toMatchObject({ used: 1, missing: 1, problems: [{ address: '/paths/p/a' }, { address: '/paths/p/b' }] });
+    expect(describeReport(report)).toContain('\n1 missing: keep the content files');
+  });
+
+  it('changes no files and no rows, whatever it finds', async () => {
+    const db = database.current.db;
+    const dir = await setup();
+    const add = (name: string) => store().put(Buffer.from(name), { filename: `${name}.svg`, type: 'svg' });
+    const [gone, altered, moved] = [await add('gone'), await add('altered'), await add('moved')];
+    const { id: itemId } = await item('lesson', 'b');
+    await db.insert(contentRevisions).values({ itemId, status: 'published', fields: {}, body: '', media: { gone, altered, moved }, createdAt: NOW });
+    rmSync(fileOf(gone));
+    writeFileSync(fileOf(altered), 'other');
+    rmSync(fileOf(moved));
+    await oldTable(Buffer.from('altered'), altered);
+    await oldTable(Buffer.from('moved'), moved);
+    const before = { rows: await snapshot(db), media: filesIn(mediaDir), content: filesIn(dir) };
+    expect((await check(dir)).images).toEqual({ used: 4, missing: 1, damaged: 1, problems: [{ address: '/paths/p/b', missing: 1, damaged: 1 }] });
+    expect({ rows: await snapshot(db), media: filesIn(mediaDir), content: filesIn(dir) }).toEqual(before);
+  });
+
+  it('gives no result when an image or its folder can’t be read, even if the older table has it', async () => {
+    const dir = await setup();
+    await oldTable(FIGURE);
+    // Neither depends on permissions, which don't stop root: a folder where the file belongs, then a file where its folder does.
+    rmSync(fileOf(FIGURE_HASH));
+    mkdirSync(fileOf(FIGURE_HASH));
+    await expect(check(dir)).rejects.toThrow(UnreadableMedia);
+    rmSync(join(mediaDir, FIGURE_HASH.slice(0, 2)), { recursive: true });
+    writeFileSync(join(mediaDir, FIGURE_HASH.slice(0, 2)), '');
+    const error = await check(dir).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(UnreadableMedia);
+    expect((error as Error).message).toBe('the image files could not be read');
+  });
+});
+
 describe('the command', { timeout: 120_000 }, () => {
   const run = (args: string[], url: string) => spawnSync(process.execPath, [CLI, ...args], { env: { ...process.env, DATABASE_URL: url }, encoding: 'utf8' });
+
+  const currentUrl = async () => withDatabase(((await database.current.db.execute(sql`select current_database() as name`)).rows[0] as { name: string }).name);
 
   it("exits 0 for today's content once imported, and 1 when an item is gone", async () => {
     const db = database.current.db;
     await importContent(db, REPO_CONTENT, 'production', NOW);
-    const url = withDatabase(((await db.execute(sql`select current_database() as name`)).rows[0] as { name: string }).name);
+    const url = await currentUrl();
     const pass = run(['--set', 'production'], url);
     expect(pass.stdout).toContain('nothing is missing');
     expect(pass.status).toBe(0);
     await db.delete(publishedUrls);
     expect(run(['--set', 'staging'], url).status).toBe(1);
+  });
+
+  it('reads images from MEDIA_DIR: exits 1 for a damaged or missing one, and 2 when it can’t read them', async () => {
+    const db = database.current.db;
+    await importContent(db, REPO_CONTENT, 'production', NOW);
+    const url = await currentUrl();
+    const sha256 = await new MediaStore(db, fixedClock(NOW), mediaDir).put(Buffer.from('an image'), { filename: 'x.svg', type: 'svg' });
+    const file = join(mediaDir, sha256.slice(0, 2), sha256);
+    const [lesson] = await db.select({ id: contentItems.id }).from(contentItems).where(eq(contentItems.kind, 'lesson')).limit(1);
+    await db.insert(contentRevisions).values({ itemId: lesson!.id, status: 'published', fields: {}, body: '', media: { 'x.svg': sha256 }, createdAt: NOW });
+    expect(run(['--set', 'production'], url).status).toBe(0);
+    writeFileSync(file, 'altered');
+    const altered = run(['--set', 'production'], url);
+    expect(altered.stdout).toContain('1 damaged: keep the content files');
+    expect(altered.status).toBe(1);
+    rmSync(file);
+    const gone = run(['--set', 'production'], url);
+    expect(gone.stdout).toContain('1 missing: keep the content files');
+    expect(gone.status).toBe(1);
+    mkdirSync(file);
+    const unreadable = run(['--set', 'production'], url);
+    expect(unreadable.status).toBe(2);
+    expect(unreadable.stdout).toBe('');
+    expect(unreadable.stderr).toContain('the image files could not be read');
+    expect(unreadable.stderr).not.toContain(mediaDir);
   });
 
   it('exits 2 for wrong usage or no database, and never prints connection details', () => {

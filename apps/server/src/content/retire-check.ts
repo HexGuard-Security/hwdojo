@@ -1,19 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { type ContentSet, filesSource, LEVELS, Problems, type SourceMedia, splitFrontmatter } from '@hwdojo/content';
+import { systemClock } from '@hwdojo/shared';
 import { eq, inArray } from 'drizzle-orm';
 import { parse } from 'yaml';
 import type { Db } from '../db.ts';
 import { contentItems, contentRevisions, media, publishedUrls, redirects } from '../schema.ts';
 import { type LabStepText, labTextOf } from './labs.ts';
-import { sha256Of } from './media.ts';
+import { MediaStore, sha256Of } from './media.ts';
 import { urlOf } from './moves.ts';
 import { stable } from './store.ts';
 
 /**
  * Does Postgres hold everything the content files do (issue #3)? A read-only comparison for a
  * maintainer to run before any content file is removed. Unlike importContent, it changes nothing:
- * every query runs in one read-only transaction, so the database itself refuses a write.
+ * every query runs in one read-only transaction, so the database itself refuses a write. Image
+ * files are only read.
  *
  * The report holds addresses, counts and fixed phrases only, never a title, words or an answer,
  * because Drafts are compared too.
@@ -36,8 +38,16 @@ export interface TypeReport {
   different: string[];
   onlyInPostgres: number;
 }
+/** The image files that Revisions use, history included. An image two items use is counted once but listed for both. */
+export interface ImagesReport {
+  used: number;
+  missing: number;
+  damaged: number;
+  problems: { address: string; missing: number; damaged: number }[];
+}
 export interface RetireReport {
   types: Record<RetireType, TypeReport>;
+  images: ImagesReport;
   /** The private content/labs submodule isn't here, so Labs' text and Checkpoints' words weren't compared. */
   labsAbsent: boolean;
 }
@@ -134,8 +144,32 @@ function readFiles(contentDir: string, set: Exclude<ContentSet, 'test'>) {
   return { items, redirects: fileRedirects as { from: string; to: string }[], urls: [...new Set(source.publishedUrls())], labsAbsent };
 }
 
-/** Compares the content files with Postgres. Takes only `transaction`, so no query can run outside it. */
-export async function retireCheck(db: Pick<Db, 'transaction'>, contentDir: string, set: Exclude<ContentSet, 'test'>): Promise<RetireReport> {
+/** Reads each image once, as the build would find it, and says which items' Revisions use a missing or damaged one. */
+async function checkImages(store: MediaStore, revisions: { kind: string; pathSlug: string; slug: string; media: Record<string, string> }[]): Promise<ImagesReport> {
+  const uses = new Map<string, Set<string>>();
+  for (const r of revisions) for (const hash of Object.values(r.media)) uses.set(hash, (uses.get(hash) ?? new Set()).add(addressOf(r)));
+  const report: ImagesReport = { used: uses.size, missing: 0, damaged: 0, problems: [] };
+  const byAddress = new Map<string, ImagesReport['problems'][number]>();
+  for (const [hash, addresses] of uses) {
+    const state = await store.verify(hash);
+    if (state === 'good') continue;
+    report[state] += 1;
+    for (const address of addresses) {
+      const problem = byAddress.get(address) ?? { address, missing: 0, damaged: 0 };
+      problem[state] += 1;
+      byAddress.set(address, problem);
+    }
+  }
+  report.problems = [...byAddress.values()].sort((a, b) => (a.address < b.address ? -1 : 1));
+  return report;
+}
+
+/**
+ * Compares the content files with Postgres, and the images its Revisions use with their hashes.
+ * Takes only `transaction`, so no query can run outside it. `mediaDir` is the media library's
+ * folder; throws UnreadableMedia if it can't be read.
+ */
+export async function retireCheck(db: Pick<Db, 'transaction'>, contentDir: string, set: Exclude<ContentSet, 'test'>, mediaDir: string): Promise<RetireReport> {
   let files: ReturnType<typeof readFiles>;
   try {
     files = readFiles(contentDir, set);
@@ -146,12 +180,17 @@ export async function retireCheck(db: Pick<Db, 'transaction'>, contentDir: strin
   const held = await db.transaction(
     async (tx) => {
       const items = await tx.select().from(contentItems).where(eq(contentItems.fixture, false));
+      // Every Revision, history included: a Restore needs its images too.
+      const images = await tx
+        .select({ itemId: contentRevisions.itemId, media: contentRevisions.media, kind: contentItems.kind, pathSlug: contentItems.pathSlug, slug: contentItems.slug })
+        .from(contentRevisions)
+        .innerJoin(contentItems, eq(contentItems.id, contentRevisions.itemId));
       const used = items.flatMap((i) => [i.publishedRevisionId, i.workingRevisionId]).filter((id) => id !== null);
       return {
         items,
         revisions: used.length ? await tx.select().from(contentRevisions).where(inArray(contentRevisions.id, used)) : [],
-        // Every Revision, history included: a Restore needs its images too.
-        images: await tx.select({ itemId: contentRevisions.itemId, media: contentRevisions.media }).from(contentRevisions),
+        images,
+        imageFiles: await checkImages(new MediaStore(tx as unknown as Db, systemClock, mediaDir), images),
         library: await tx.select({ sha256: media.sha256 }).from(media),
         redirects: await tx.select({ from: redirects.from, to: redirects.to, kind: redirects.kind }).from(redirects),
         urls: await tx.select({ url: publishedUrls.url }).from(publishedUrls),
@@ -242,13 +281,13 @@ export async function retireCheck(db: Pick<Db, 'transaction'>, contentDir: strin
   types.url.onlyInPostgres = held.urls.filter((u) => !files.urls.includes(u.url)).length;
   for (const url of files.urls) if (!urls.has(url)) miss('url', url, 'not in Postgres');
 
-  return { types, labsAbsent: files.labsAbsent };
+  return { types, images: held.imageFiles, labsAbsent: files.labsAbsent };
 }
 
-const missingIn = (report: RetireReport) => Object.values(report.types).reduce((n, t) => n + t.missing.length, 0);
+const missingIn = (report: RetireReport) => Object.values(report.types).reduce((n, t) => n + t.missing.length, report.images.missing);
 
-/** 0: nothing is missing. 1: something is. 2: nothing found missing, but not everything could be compared. */
-export const exitCodeOf = (report: RetireReport): 0 | 1 | 2 => (missingIn(report) ? 1 : report.labsAbsent ? 2 : 0);
+/** 0: nothing is missing or damaged. 1: something is. 2: nothing found missing or damaged, but not everything could be compared. */
+export const exitCodeOf = (report: RetireReport): 0 | 1 | 2 => (missingIn(report) || report.images.damaged ? 1 : report.labsAbsent ? 2 : 0);
 
 /** The report as the command prints it. */
 export function describeReport(report: RetireReport): string {
@@ -263,11 +302,17 @@ export function describeReport(report: RetireReport): string {
       ];
     }),
   ];
+  const { images } = report;
   const missing = missingIn(report);
+  const lost = [missing && `${missing} missing`, images.damaged && `${images.damaged} damaged`].filter(Boolean).join(', ');
   return [
     ...section('Named in issue #3', NAMED),
     ...section('Not named in issue #3', UNNAMED),
+    'Image files, older Revisions included',
+    `  Images: ${images.used} used; ${images.missing} missing, ${images.damaged} damaged`,
+    ...images.problems.filter((p) => p.missing).map((p) => `    missing: ${p.address} (${p.missing} image file(s) not found)`),
+    ...images.problems.filter((p) => p.damaged).map((p) => `    damaged: ${p.address} (${p.damaged} image file(s) with other bytes than recorded)`),
     ...(report.labsAbsent ? ["incomplete: no Labs in content/labs (the private submodule), so Labs' text and private Checkpoints' words were not compared"] : []),
-    missing ? `${missing} missing: keep the content files` : report.labsAbsent ? 'nothing else is missing, but this is not a pass' : 'nothing is missing',
+    lost ? `${lost}: keep the content files` : report.labsAbsent ? 'nothing else is missing, but this is not a pass' : 'nothing is missing',
   ].join('\n');
 }
