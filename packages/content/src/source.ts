@@ -306,3 +306,21 @@ export function filesSource(contentDir: string, contentSet: ContentSet, opts: { 
     publishedUrls: () => readPublishedUrls(contentDir),
   };
 }
+
+/** The test CLI and Release scan still read the files left after Paths move to Postgres. */
+export function remainingFilesSource(contentDir: string, contentSet: 'staging' | 'test', opts?: { withholdDrafts?: boolean }): ContentSource {
+  const catalogue = lstatSync(join(contentDir, 'catalogue.yaml'), { throwIfNoEntry: false });
+  const paths = lstatSync(join(contentDir, 'paths'), { throwIfNoEntry: false });
+  if (catalogue && !paths) throw new Error('paths missing alongside catalogue.yaml');
+  if (paths && !catalogue) throw new Error('catalogue.yaml missing alongside paths');
+
+  const source = filesSource(contentDir, contentSet, opts);
+  if (!catalogue && !paths) {
+    source.catalogues = () => {
+      if (contentSet === 'staging') return [];
+      const name = 'fixtures/catalogue.yaml';
+      return [{ name, text: readFileSync(join(contentDir, name), 'utf8') }];
+    };
+  }
+  return source;
+}
