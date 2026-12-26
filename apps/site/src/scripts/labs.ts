@@ -1,3 +1,5 @@
+import { normalise } from '../lib/search-text.ts';
+
 /** Enhance the static Lab links in place. Only the URL carries state across page loads. */
 function enableFilters(catalog: HTMLElement) {
   const controls = catalog.querySelector<HTMLElement>('[role="search"]')!;
@@ -11,12 +13,12 @@ function enableFilters(catalog: HTMLElement) {
   const counts = JSON.parse(status.dataset.counts!) as string[];
   const empty = catalog.querySelector<HTMLElement>('[data-empty]')!;
   const labs = Array.from(catalog.querySelectorAll<HTMLElement>('[data-lab]'), (item) => ({
-    item, terms: item.dataset.terms!.toLowerCase(), minutes: Number(item.dataset.minutes),
+    item, terms: normalise(item.dataset.terms!), minutes: Number(item.dataset.minutes),
   }));
   let access = '';
 
   function filter() {
-    const words = query.value.trim().toLowerCase().split(/\s+/);
+    const words = normalise(query.value).trim().split(/\s+/);
     const state = progress.disabled ? '' : progress.value;
     let matches = 0;
     for (const { item, terms, minutes } of labs) {
