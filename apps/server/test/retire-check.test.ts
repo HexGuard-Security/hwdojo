@@ -113,6 +113,26 @@ describe('the check that content files are safe to retire', () => {
     expect(missing(await check(dir))).toEqual(['redirect /paths/old: not in Postgres', 'url /paths/p/a: not in Postgres']);
   });
 
+  it('reports a changed Path position as different and leaves the catalogue untouched', async () => {
+    const db = database.current.db;
+    const dir = await setup();
+    const clean = await check(dir);
+    expect(missing(clean)).toEqual([]);
+    expect(different(clean)).toEqual([]);
+    const path = await item('path', 'p');
+    await db.update(contentItems).set({ position: 1 }).where(eq(contentItems.id, path.id));
+    const before = await snapshot(db);
+    const report = await check(dir);
+    expect(report.types.path).toEqual({ files: 1, missing: [], different: ['/paths/p'], onlyInPostgres: 0 });
+    expect(different(report)).toEqual(['/paths/p']);
+    expect(missing(report)).toEqual([]);
+    expect(exitCodeOf(report)).toBe(0);
+    const text = describeReport(report);
+    expect(text).toContain('different: /paths/p');
+    expect(text + JSON.stringify(report)).not.toMatch(/A Path|A summary|Intro\.|Secret title|Unreleased|hidden answer|A hint/);
+    expect(await snapshot(db)).toEqual(before);
+  });
+
   it('reports a changed redirect as different and leaves its destination untouched', async () => {
     const db = database.current.db;
     const dir = await setup();
