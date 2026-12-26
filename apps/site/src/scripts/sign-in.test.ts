@@ -63,7 +63,8 @@ beforeEach(async () => {
 // The window outlives each test: without this, scripts imported by earlier tests would still answer its events.
 afterEach(() => {
   for (const [type, listener, options] of listening.mock.calls) {
-    if (type === 'pageshow') window.removeEventListener(type, listener, options);
+    // The spy's types know only the last overload in scope, which can be a worker's, without 'pageshow'.
+    if ((type as string) === 'pageshow') window.removeEventListener(type, listener, options);
   }
   listening.mockRestore();
 });
