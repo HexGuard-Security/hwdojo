@@ -87,6 +87,33 @@ test.describe('failed submissions', () => {
     });
   }
 
+  test('Submit Flag keeps keyboard focus while a Flag is checked, and sends it once', async ({ page }) => {
+    await signIn(page, BENCH);
+    const input = await controls.Flag.fill(page);
+    const button = page.getByRole('complementary', { name: 'Inspector' }).getByRole('button', { name: 'Submit Flag' });
+    const answered = Promise.withResolvers<void>();
+    let requests = 0;
+    await page.route(controls.Flag.api, async (route) => {
+      requests++;
+      await answered.promise;
+      await route.fulfill({ json: { correct: true } });
+    });
+    await input.press('Tab');
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(button).toHaveAttribute('aria-disabled', 'true');
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Enter');
+    await input.press('Enter');
+    await button.focus();
+
+    answered.resolve();
+    await expect(controls.Flag.message(page)).toHaveText('Correct. This Lab is complete.');
+    await expect(button).not.toHaveAttribute('aria-disabled');
+    await expect(button).toBeFocused();
+    expect(requests).toBe(1);
+  });
+
   test('after the session ends, Sign in again brings the Learner back to the same page', async ({ page, context }) => {
     const email = await signIn(page, LESSON);
     await controls.Checkpoint.fill(page);

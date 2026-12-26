@@ -51,6 +51,10 @@ const path = lab === firstLab?.slug ? pathBySlug('getting-started') : undefined;
   .hint {
     font-size: var(--text-xs);
   }
+  .button[aria-disabled='true'] {
+    cursor: wait;
+    opacity: 0.7;
+  }
   .result:empty {
     display: none;
   }
