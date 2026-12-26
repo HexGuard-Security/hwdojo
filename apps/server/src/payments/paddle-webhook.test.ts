@@ -201,9 +201,9 @@ describe('Paddle adjustments', () => {
   it.each([
     ['partial', 'partial'],
     ['unlabelled', undefined],
-  ])('a %s refund changes nothing and logs only the event ID', async (_, type) => {
+  ])('a %s refund changes nothing and logs only the event and transaction IDs', async (_, type) => {
     expect(await parse(adjustment({ type }))).toEqual([]);
-    expect(log.mock.calls).toEqual([[JSON.stringify({ msg: 'paddle refund is not marked full', event: 'evt_synthetic_2' })]]);
+    expect(log.mock.calls).toEqual([[JSON.stringify({ msg: 'paddle refund is not marked full', event: refunded.eventId, providerRef: refunded.providerRef })]]);
   });
 
   it('an approved chargeback is a Refund, whatever its type', async () => {
@@ -216,12 +216,20 @@ describe('Paddle adjustments', () => {
     expect(log.mock.calls).toEqual([[JSON.stringify({ msg: 'paddle refund was rejected', event: refunded.eventId, providerRef: refunded.providerRef })]]);
   });
 
+  it.each(['adjustment.created', 'adjustment.updated'])('%s logs an approved chargeback reversal for follow-up, whatever its type', async (type) => {
+    expect(await parse(adjustment({ action: 'chargeback_reverse' }, type))).toEqual([]);
+    expect(await parse(adjustment({ action: 'chargeback_reverse', type: undefined }, type))).toEqual([]);
+    const line = JSON.stringify({ msg: 'paddle chargeback was reversed', event: refunded.eventId, providerRef: refunded.providerRef });
+    expect(log.mock.calls).toEqual([[line], [line]]);
+  });
+
   it.each([
     ['a rejected chargeback', { action: 'chargeback', status: 'rejected' }],
     ['a pending chargeback', { action: 'chargeback', status: 'pending_approval' }],
     ['a credit', { action: 'credit' }],
     ['a chargeback warning', { action: 'chargeback_warning' }],
-    ['a reversed chargeback', { action: 'chargeback_reverse' }],
+    ['a pending chargeback reversal', { action: 'chargeback_reverse', status: 'pending_approval' }],
+    ['a rejected chargeback reversal', { action: 'chargeback_reverse', status: 'rejected' }],
     ['a pending refund', { status: 'pending_approval' }],
   ])('ignores %s without logging', async (_, change) => {
     expect(await parse(adjustment(change))).toEqual([]);
@@ -233,6 +241,7 @@ describe('Paddle adjustments', () => {
     ['an approved refund', {}],
     ['an approved partial refund', { type: 'partial' }],
     ['an approved chargeback', { action: 'chargeback' }],
+    ['an approved chargeback reversal', { action: 'chargeback_reverse' }],
     ['a rejected refund', { status: 'rejected' }],
   ])('%s', (_, change) => {
     it.each([
@@ -278,6 +287,9 @@ describe('Paddle adjustments', () => {
     ['no transaction ID', { transaction_id: undefined }, unreadable],
     ['a transaction ID that is not text', { transaction_id: { note: 'private-id' } }, unreadable],
     ['an unreadable status and action', { status: ['private-status'], action: { note: 'private-action' } }, withRef],
+    ['a refund not marked full', {}, { ...withRef, msg: 'paddle refund is not marked full' }],
+    ['a chargeback reversal', { action: 'chargeback_reverse' }, { ...withRef, msg: 'paddle chargeback was reversed' }],
+    ['a chargeback reversal and no transaction ID', { action: 'chargeback_reverse', transaction_id: undefined }, unreadable],
   ])('keeps private values out of the log with %s', async (_, change, line) => {
     const personal = { id: 'private-adjustment', type: 'private-type', reason: 'private-reason', note: 'private-note', email: 'private@example.test', totals: { total: 'private-amount' } };
     expect(await parse(adjustment({ ...personal, ...change }))).toEqual([]);
@@ -288,6 +300,8 @@ describe('Paddle adjustments', () => {
   it.each([
     ['no transaction ID', { transaction_id: undefined }],
     ['no status', { status: undefined }],
+    ['a partial type', { type: 'partial' }],
+    ['a reversed chargeback', { action: 'chargeback_reverse' }],
   ])('logs nothing for an adjustment with %s and a bad signature', async (_, change) => {
     expect(await receive(JSON.stringify(adjustment(change)), `ts=${NOW_S};h1=${h1('other')}`)).toBeNull();
     expect(log).not.toHaveBeenCalled();
