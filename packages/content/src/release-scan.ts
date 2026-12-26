@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 import { buildContent } from './build.ts';
+import { filesSource } from './source.ts';
 
 const SCANNED = new Set(['.html', '.js', '.mjs', '.json', '.txt', '.xml']);
 
@@ -9,12 +10,26 @@ export const MAIL_SINK_PATH = '/api/test/';
 
 /**
  * Every page URL the content files hold, each once: the staging set's (Drafts included) and the
- * test set's, the only one that reads `content/fixtures/`. The builds' media goes under `mediaDir`.
+ * test set's (Fixtures included). After the root catalogue and Paths move, only Fixtures
+ * supply a catalogue. Both builds still validate the remaining files and write media under `mediaDir`.
  */
 export async function knownUrls(contentDir: string, mediaDir: string): Promise<string[]> {
   const urls = new Set<string>();
+  const catalogue = lstatSync(join(contentDir, 'catalogue.yaml'), { throwIfNoEntry: false });
+  const paths = lstatSync(join(contentDir, 'paths'), { throwIfNoEntry: false });
+  if (catalogue && !paths) throw new Error('paths missing alongside catalogue.yaml');
+  if (paths && !catalogue) throw new Error('catalogue.yaml missing alongside paths');
+
   for (const contentSet of ['staging', 'test'] as const) {
-    const { manifest } = await buildContent({ contentDir, contentSet, media: { dir: join(mediaDir, contentSet), urlPrefix: '/media' } });
+    const source = filesSource(contentDir, contentSet);
+    if (!catalogue && !paths) {
+      source.catalogues = () => {
+        if (contentSet === 'staging') return [];
+        const name = 'fixtures/catalogue.yaml';
+        return [{ name, text: readFileSync(join(contentDir, name), 'utf8') }];
+      };
+    }
+    const { manifest } = await buildContent({ contentDir, contentSet, source, media: { dir: join(mediaDir, contentSet), urlPrefix: '/media' } });
     for (const url of manifest.urls) urls.add(url);
   }
   return [...urls];

@@ -84,6 +84,42 @@ beforeEach(() => {
 });
 afterEach(() => logged.mockRestore());
 
+describe('completed payments that give no Pass time', () => {
+  it.each([
+    ['missing Purchase', 'payment matches no purchase'],
+    ['deleted Account', 'payment for deleted account'],
+    ['second payment', 'second payment for purchase'],
+  ])('reports a %s once and leaves the Purchase alone', async (reason, msg) => {
+    const { deliver, attempts } = setup(0);
+    const { id } = await learner();
+    const { purchaseId, paid } = await pending(id);
+    const db = database.current.db;
+    if (reason === 'missing Purchase') await db.delete(purchases).where(eq(purchases.id, purchaseId));
+    if (reason === 'deleted Account') await db.delete(users).where(eq(users.id, id));
+    if (reason === 'second payment') {
+      expect(await deliver([paid])).toBe(200);
+      expect(await deliver([{ ...paid, eventId: paid.eventId + '-copy' }])).toBe(200);
+      expect(attempts).toHaveLength(1);
+      expect(logged).not.toHaveBeenCalled();
+    }
+
+    const before = await stored(purchaseId);
+    const given = await entries(purchaseId);
+    const count = attempts.length;
+    const payment = { ...paid, eventId: paid.eventId + '-new', providerRef: paid.providerRef + '-new' };
+    for (const event of [payment, payment, { ...payment, eventId: payment.eventId + '-copy' }]) {
+      expect(await deliver([event])).toBe(200);
+      expect(await eventRows(event.eventId)).toHaveLength(1);
+      expect(logged.mock.calls).toEqual([
+        [JSON.stringify({ msg, provider: PROVIDER, event: payment.eventId, purchase: purchaseId, providerRef: payment.providerRef })],
+      ]);
+      expect(await stored(purchaseId)).toEqual(before);
+      expect(await entries(purchaseId)).toEqual(given);
+      expect(attempts).toHaveLength(count);
+    }
+  });
+});
+
 describe('a purchase confirmation that fails to send', () => {
   it('is sent by the next delivery, once, and never undoes or repeats the payment', async () => {
     const { deliver, attempts, sent, setNow } = setup(1);

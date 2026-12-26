@@ -5,7 +5,7 @@
  * Checks the server manifest's content set, then scans the static output for links to pages the
  * content holds but this build didn't publish (Drafts, Fixtures) and the mail sink. What's Published
  * is decided in Postgres (the admin), so the build's own manifest says which URLs are Published; the
- * files' staging set (Drafts) and test set (Fixtures) say which pages exist at all.
+ * staging and test sets cover pages still in files, including Fixtures after the root Paths move.
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
