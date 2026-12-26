@@ -174,6 +174,11 @@ describe('Razorpay captured payments', () => {
 });
 
 describe('Razorpay refunds', () => {
+  const notFull = { msg: 'razorpay payment is not shown as fully refunded', event: EVENT_ID };
+  const { payload } = refund();
+  // A different payment ID in the refund, to show which of the two is logged.
+  const otherRefund = { entity: { ...payload.refund.entity, payment_id: 'pay_other' } };
+
   it('a full refund is a Refund', async () => {
     expect(await parse(refund())).toEqual([refunded]);
     expect(log).not.toHaveBeenCalled();
@@ -195,11 +200,54 @@ describe('Razorpay refunds', () => {
     ['full by amount but not by label', refund({ refund_status: 'partial' })],
     ['full by label with no amount refunded', refund({ amount_refunded: undefined })],
     ['full by label with no amounts at all', refund({ amount: undefined, amount_refunded: undefined })],
+    ['partial, with no notes', refund({ refund_status: 'partial', amount_refunded: 50000, notes: undefined })],
     ['unidentified', refund({ id: undefined })],
-    ['payment-less', { event: 'refund.processed', payload: { refund: refund().payload.refund } }],
-  ])('a refund that is %s changes nothing and logs only the event ID', async (_, event) => {
+    ['payment-less', { event: 'refund.processed', payload: { refund: payload.refund } }],
+  ])('a refund that is %s changes nothing and logs only the event and payment IDs', async (_, event) => {
     expect(await parse(event)).toEqual([]);
-    expect(log.mock.calls).toEqual([[JSON.stringify({ msg: 'razorpay payment is not shown as fully refunded', event: EVENT_ID })]]);
+    expect(log.mock.calls).toEqual([[JSON.stringify({ ...notFull, providerRef: 'pay_synthetic_1' })]]);
+  });
+
+  it.each([
+    ["the payment's own ID first", 'pay_synthetic_1', { payment: payment(), refund: otherRefund }],
+    ["the payment's own ID when the refund is missing", 'pay_synthetic_1', { payment: payment() }],
+    ["the refund's payment ID when the payment has no ID", 'pay_other', { payment: payment({ id: undefined }), refund: otherRefund }],
+    ["the refund's payment ID when the payment's is empty", 'pay_other', { payment: payment({ id: '' }), refund: otherRefund }],
+    ["the refund's payment ID when the payment's is not text", 'pay_other', { payment: payment({ id: 42 }), refund: otherRefund }],
+    ["the refund's payment ID when there is no payment", 'pay_other', { refund: otherRefund }],
+  ])('a refund not shown as full logs %s', async (_, providerRef, changed) => {
+    expect(await parse({ event: 'refund.processed', payload: changed })).toEqual([]);
+    expect(log.mock.calls).toEqual([[JSON.stringify({ ...notFull, providerRef })]]);
+  });
+
+  it.each([
+    ['missing payment IDs', { payment: payment({ id: undefined }), refund: { entity: {} } }],
+    ['empty payment IDs', { payment: payment({ id: '' }), refund: { entity: { payment_id: '' } } }],
+    ['payment IDs that are not text', { payment: payment({ id: 42 }), refund: { entity: { payment_id: 42 } } }],
+    ['no payment and no refund', {}],
+    ['a null payload', null],
+  ])('a refund with %s changes nothing and logs just the event ID', async (_, changed) => {
+    expect(await parse({ event: 'refund.processed', payload: changed })).toEqual([]);
+    expect(log.mock.calls).toEqual([[JSON.stringify(notFull)]]);
+  });
+
+  it.each([
+    ['from the payment', 'pay_synthetic_1', 'pay_synthetic_1', { ...notFull, providerRef: 'pay_synthetic_1' }],
+    ['from the refund', undefined, 'pay_synthetic_1', { ...notFull, providerRef: 'pay_synthetic_1' }],
+    ['missing', undefined, undefined, notFull],
+  ])('keeps private values out of the log, with the payment ID %s', async (_, id, payment_id, line) => {
+    const changed = {
+      payment: payment({ id, amount: 'private-amount', email: 'private@example.test', notes: { purchaseId: 'private-purchase', note: 'private-note' } }),
+      refund: { entity: { id: 'private-refund', payment_id, amount: 'private-amount', notes: { reason: 'private-reason' } } },
+    };
+    expect(await parse({ event: 'refund.processed', payload: changed })).toEqual([]);
+    expect(log.mock.calls).toEqual([[JSON.stringify(line)]]);
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private');
+  });
+
+  it('logs nothing for a refund not shown as full with a bad signature', async () => {
+    expect(await receive(JSON.stringify(refund({ refund_status: 'partial', amount_refunded: 50000 })), { signature: sign('other') })).toBeNull();
+    expect(log).not.toHaveBeenCalled();
   });
 });
 
