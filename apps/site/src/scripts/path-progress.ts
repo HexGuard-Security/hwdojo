@@ -1,7 +1,7 @@
 import type { PathPage } from '@hwdojo/content';
 import { deriveProgress } from '@hwdojo/content/progress';
 import { learningApi } from './learning-api.ts';
-import { fill, lookupSession, messages, sessionState } from './session.ts';
+import { fill, lookupSession, messages, sessionState, termsStep } from './session.ts';
 
 /**
  * Path Progress, honestly (spec #95): never "0 of N" while unknown, never a jump. The meter and the
@@ -70,7 +70,10 @@ if (dataEl?.textContent && meter) {
     if (session.kind !== 'signed-in') {
       clearTimeout(pending);
       reset();
-      if (session.kind === 'signed-out' || !first) setMeter(session.kind === 'unknown' ? 'failed' : 'visitor');
+      setMeter(session.kind === 'unknown' ? 'failed' : 'visitor');
+      // sessionState() sends an Account without the Terms on by itself; a fresh lookup doesn't.
+      const to = first ? null : termsStep(session, location.pathname + location.search);
+      if (to) location.replace(to);
       return;
     }
     pending ??= placeholder();
