@@ -168,12 +168,17 @@ if (root) {
       root.querySelector('[data-progress-retry]')?.addEventListener('click', () => void restoreDone());
       void restoreDone();
       button?.addEventListener('click', async () => {
-        button.disabled = true;
+        // Native disabled can drop keyboard focus while the save is pending.
+        if (button.getAttribute('aria-disabled') === 'true') return;
+        button.setAttribute('aria-disabled', 'true');
         try {
           await learningApi.done(path, lesson);
+          const hadFocus = document.activeElement === button;
           showDone();
+          // The adjacent status already announces "Done" as a live region.
+          if (hadFocus) markDone.querySelector<HTMLElement>('.saved')?.focus({ preventScroll: true });
         } catch (problem) {
-          button.disabled = false;
+          button.removeAttribute('aria-disabled');
           fail(problem);
         }
       });
