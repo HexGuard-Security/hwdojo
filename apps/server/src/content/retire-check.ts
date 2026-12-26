@@ -237,6 +237,8 @@ export async function retireCheck(db: Pick<Db, 'transaction'>, contentDir: strin
       if (item.state === 'draft') miss(f.type, address, 'no Revision');
       continue;
     }
+    // The import leaves an existing item alone, so one published in the files later is still a Draft here, and no build has it.
+    if (f.state !== 'draft' && item.state === 'draft') miss(f.type, address, 'live in the files, only a Draft in Postgres');
     // Both what the build reads and what an editor would Publish next must have what the file has.
     const inUse = [published, working].filter((r): r is Revision => r !== undefined);
     if (f.hasCheckpoint && inUse.some((r) => r.checkpoint === null)) miss(f.type, address, 'no Checkpoint in its current Revision');

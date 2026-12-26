@@ -43,7 +43,7 @@ The check changes nothing: it runs in one read-only transaction and only reads t
 | Exit | Meaning |
 | --- | --- |
 | 0 | Nothing is missing or damaged. Items listed as different were edited in the admin, which is expected. |
-| 1 | Something is missing, such as an item, or the place in the Path order of a Path that `catalogue.yaml` lists, or an image file is missing or damaged. Keep the files. |
+| 1 | Something is missing, such as an item, or the place in the Path order of a Path that `catalogue.yaml` lists, or an image file is missing or damaged. This includes an item that is Published or Retired in the files but only a Draft in Postgres, which a build from Postgres leaves out. Importing again doesn't change it: a person should either publish the item in the admin or correct the file's status before trying again. Keep the files. |
 | 2 | Not a result: wrong usage, unreadable content or image files, a repeated redirect source, no private Labs, or no answer from the database. |
 
 A pass is one requirement. Before files are removed you also need a tested backup and a successful build from Postgres. The check reads every image that any Revision uses, older ones included, where the build would find it: on disk, or else in the older `content_media` table. It compares the bytes with their SHA-256. It doesn't show that the backup holds them or that the site builds. Record the commit, the submodule pin, the environment and the time with the result, and run it again if any of them, or the content, has changed.
