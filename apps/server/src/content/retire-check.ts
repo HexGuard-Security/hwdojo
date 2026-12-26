@@ -188,6 +188,8 @@ export async function retireCheck(db: Pick<Db, 'transaction'>, contentDir: strin
       continue;
     }
     matched.add(item.id);
+    // The build leaves a Path with no position out of the catalogue. The import restores it only while catalogue.yaml exists.
+    if (f.type === 'path' && f.position !== null && item.position === null && item.state !== 'retired') miss('path', address, 'no place in the Path order');
     const published = revisionOf(item.publishedRevisionId);
     const working = revisionOf(item.workingRevisionId);
     const current = working ?? published;
