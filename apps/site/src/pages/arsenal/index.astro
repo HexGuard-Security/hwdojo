@@ -35,6 +35,18 @@ const heading = { targets: splitTitle(t('arsenal.targets')), tools: splitTitle(t
     </nav>
   </PageCover>
   <ShurikenShowcase />
+  <section class="collection" data-colour="cyan" aria-labelledby="labels-h">
+    <h2 id="labels-h" class="mag-heading">{t('arsenal.labels')}</h2>
+    <dl>
+      {(['concept', 'model', 'render', 'prototype', 'testedUnit'] as const).map((key) => (
+        <div>
+          <dt>{t(`arsenal.${key}`)}</dt>
+          <dd class="summary">{t(`arsenal.${key}Meaning`)}</dd>
+        </div>
+      ))}
+    </dl>
+    <p class="summary">{t('arsenal.labelsStatus')}</p>
+  </section>
   <section class="collection" id="targets" data-colour="pink" aria-labelledby="targets-h">
     <div class="header">
       <div>
@@ -127,6 +139,10 @@ const heading = { targets: splitTitle(t('arsenal.targets')), tools: splitTitle(t
   .header { gap: 1rem; flex-wrap: wrap; justify-content: space-between; align-items: end; }
   .header p, .summary { color: #d3cec6; line-height: 1.45; margin-top: .5rem; }
   .header p { max-width: 68ch; }
+  dl, dl + p { max-width: 68ch; }
+  dl { display: grid; gap: 1rem; }
+  dt { font-weight: 700; }
+  dd { margin-inline-start: 0; }
   nav { gap: 0 1.6rem; flex-wrap: wrap; }
   nav a { gap: .55rem; color: #fff; text-decoration: none; font-weight: 600; min-height: 2.75rem; }
   nav a:hover, nav :global(svg) { color: var(--colour); }
