@@ -112,6 +112,8 @@ if (root) {
 
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
+        // Keep focus and guard implicit submissions from text answers too.
+        if (!submitButton || submitButton.getAttribute('aria-disabled') === 'true') return;
         const answers: Record<string, string | string[]> = {};
         for (const fs of questions) {
           const id = fs.dataset.question ?? '';
@@ -126,8 +128,7 @@ if (root) {
             answers[id] = [...fs.querySelectorAll<HTMLInputElement>('input:checked')].map((i) => i.value);
           }
         }
-        const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
-        if (button) button.disabled = true;
+        submitButton.setAttribute('aria-disabled', 'true');
         say(t('checkpoint.checking'));
         editedSinceSubmit.clear();
         try {
@@ -149,7 +150,7 @@ if (root) {
         } catch (problem) {
           fail(problem); // the answers stay as the Learner left them
         } finally {
-          if (button) button.disabled = false;
+          submitButton.removeAttribute('aria-disabled');
         }
       });
     }

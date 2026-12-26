@@ -9,7 +9,7 @@ import type { PathPage } from '@hwdojo/content';
 import AppLayout from '../layouts/AppLayout.astro';
 import { pathCover, pathPhoto } from '../lib/covers.ts';
 import { ogUrl } from '../lib/og.ts';
-import { absolute, organization } from '../lib/seo.ts';
+import { absolute, isPathFree, organization } from '../lib/seo.ts';
 import { levelNames } from '../content.ts';
 import '../styles/prose.css';
 import '../styles/page.css';
@@ -22,7 +22,8 @@ interface Props {
 const { path, preview = false } = Astro.props;
 const cover = pathCover(path);
 const colour = cover?.colour;
-const firstItem = path.modules.flatMap((m) => m.items)[0]?.url;
+const items = path.modules.flatMap((m) => m.items);
+const firstItem = items[0]?.url;
 const course = {
   '@type': 'Course',
   name: path.title,
@@ -30,7 +31,7 @@ const course = {
   url: absolute(path.url),
   provider: organization,
   educationalLevel: levelNames[path.level],
-  isAccessibleForFree: true,
+  isAccessibleForFree: isPathFree(items),
   inLanguage: 'en',
   ...(path.updatedAt ? { dateModified: path.updatedAt } : {}),
 };

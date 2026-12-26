@@ -135,8 +135,9 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
   }
   .load-failed { margin-top: .75rem; }
   .lesson-progress .button { cursor: pointer; }
-  .lesson-progress .button:disabled { cursor: wait; opacity: .7; }
-  .button.primary:enabled:hover { background: #ff794a; border-color: #ff794a; }
+  .lesson-progress .button:disabled,
+  .lesson-progress .button[aria-disabled="true"] { cursor: wait; opacity: .7; }
+  .button.primary:enabled:not([aria-disabled="true"]):hover { background: #ff794a; border-color: #ff794a; }
   .visitor, .finish:has(.mark-done:not([hidden])), .question {
     padding: var(--pad);
     border: 1px solid var(--line);
@@ -154,7 +155,6 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
   .visitor a:hover { border-color: currentColor; }
   .mark-done { display: contents; }
   .saved:focus { outline: 2px solid currentColor; outline-offset: 3px; }
-  .mark-done button[aria-disabled="true"] { cursor: wait; opacity: .7; }
   .saved, .status:empty { display: none; }
   .finish:has([data-complete='true']) .prompt { display: none; }
   .finish:has([data-complete='true']) .saved { display: inline; }
