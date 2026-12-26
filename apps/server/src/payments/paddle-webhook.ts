@@ -9,7 +9,8 @@ import type { PaymentEvent } from './provider.ts';
  *
  * NOT CHECKED AGAINST PADDLE. The header format and field names come from general knowledge of Paddle
  * Billing, not from its current documentation or a real webhook. Check them against the Paddle sandbox
- * before production uses this.
+ * before production uses this. That includes the action name `chargeback_reverse` and the status it arrives
+ * with: if either differs, a reversed chargeback is ignored and nobody is told.
  *
  * A Paddle adjustment carries no Purchase ID, only the transaction it adjusts. The Purchase learns that
  * transaction when its payment completes, so the service can't match a Refund that arrives first. It
@@ -38,7 +39,7 @@ const transactionWithId = z.object({ id: z.string().min(1) });
 
 const refundAdjustment = z.object({
   status: z.enum(['approved', 'rejected']),
-  action: z.enum(['refund', 'chargeback']),
+  action: z.enum(['refund', 'chargeback', 'chargeback_reverse']),
   type: z.unknown().optional(),
   transaction_id: z.string().min(1),
 });
@@ -47,7 +48,7 @@ const adjustmentOutcome = z.object({ status: z.string().min(1), action: z.string
 const adjustedTransaction = z.object({ transaction_id: z.string().min(1) });
 
 /** The outcomes a person must see even when the transaction ID is unusable. */
-const OUTCOMES_TO_FOLLOW_UP = ['approved refund', 'approved chargeback', 'rejected refund'];
+const OUTCOMES_TO_FOLLOW_UP = ['approved refund', 'approved chargeback', 'approved chargeback_reverse', 'rejected refund'];
 
 /** Verifies a Paddle webhook and turns it into events; null when the signature is wrong, as in `parseWebhook`. */
 export async function parsePaddleWebhook(secret: string, clock: Clock, request: Request): Promise<PaymentEvent[] | null> {
@@ -114,17 +115,22 @@ function refund(eventId: string, data: unknown): PaymentEvent[] {
     }
     return [];
   }
+  // The chargeback ended the Pass time, so the Learner may have paid and have no Pass. A person decides what to do.
+  if (adjustment.data.action === 'chargeback_reverse') {
+    console.error(JSON.stringify({ msg: 'paddle chargeback was reversed', event: eventId, providerRef: adjustment.data.transaction_id }));
+    return [];
+  }
   // A Refund ends all the Pass time a Purchase gave, so money back in part needs a person to look at it.
   if (adjustment.data.action === 'refund' && adjustment.data.type !== 'full') {
-    console.error(JSON.stringify({ msg: 'paddle refund is not marked full', event: eventId }));
+    console.error(JSON.stringify({ msg: 'paddle refund is not marked full', event: eventId, providerRef: adjustment.data.transaction_id }));
     return [];
   }
   return [{ eventId, type: 'refund', providerRef: adjustment.data.transaction_id }];
 }
 
 /**
- * Someone may keep Pass time after getting their money back, or still be owed a refund. Other outcomes, such as
- * a credit or a pending approval, stay silent. No event is stored, so a repeated delivery may log again.
+ * Someone may keep Pass time after getting their money back, still be owed a refund, or have paid and have no Pass.
+ * Other outcomes, such as a credit or a pending approval, stay silent. No event is stored, so a repeated delivery may log again.
  */
 function unreadableAdjustment(eventId: string, data: unknown): PaymentEvent[] {
   const outcome = adjustmentOutcome.safeParse(data).data;
