@@ -74,7 +74,7 @@ async function setup() {
     expect(await stored(purchaseId)).toMatchObject({ status: 'paid', providerRef: payment.id });
     return payment;
   };
-  return { account, adminId, sent, provider, passes, refunds, checkout, deliver, buy };
+  return { account, adminId, sent, provider, clock, passes, refunds, checkout, deliver, buy };
 }
 
 interface Payment {
@@ -310,5 +310,57 @@ describe('returning money through the Razorpay adapter', () => {
     expect(await allEvents()).toEqual(applied);
     expect(await passes.endsAt(account.id)).toEqual(remaining);
     expect(await emails()).toEqual(confirmations);
+  });
+
+  it.each([
+    ['a full refund', 'a lost dispute', refunded, disputeLost],
+    ['a lost dispute', 'a full refund', disputeLost, refunded],
+  ])('%s, then %s, for the same payment cancels its Pass time once', async (_first, _second, firstWebhook, secondWebhook) => {
+    const { account, clock, passes, deliver, buy } = await setup();
+    const returned = await buy('returned');
+    const kept = await buy('kept');
+    const first = firstWebhook(returned);
+    const second = secondWebhook(returned);
+    const eventIds = [first, second].map((webhook) => webhook.headers.get(RAZORPAY_EVENT_ID_HEADER));
+    expect(new Set(eventIds).size).toBe(2);
+
+    const snapshot = async () => ({
+      returned: await stored(returned.purchaseId),
+      kept: await stored(kept.purchaseId),
+      entries: await entries(account.id),
+      history: await passes.history(account.id),
+      emails: await database.current.db.select().from(emailOutbox).where(eq(emailOutbox.to, account.email)).orderBy(emailOutbox.id),
+    });
+    const before = await snapshot();
+    const [returnedEntry, keptEntry] = before.entries;
+    expect(before.history.endsAt).toBe('2027-06-01T10:00:00.000Z');
+
+    // The clock moves before every delivery, so a second cancellation would show as a later time.
+    clock.advance(60_000);
+    const firstAt = clock.now();
+    expect(await deliver(first.clone())).toBe('ok');
+    const cancelled = await snapshot();
+    expect(cancelled.returned).toEqual({ ...before.returned, status: 'refunded', refundedAt: firstAt });
+    expect(cancelled.kept).toEqual(before.kept);
+    expect(cancelled.entries).toEqual([{ ...returnedEntry, cancelledAt: firstAt, cancelReason: 'refund' }, keptEntry]);
+    expect(cancelled.history.endsAt).toBe(PASS_END.toISOString());
+    // The Account page is where the Learner is told, once. A Refund sends no email.
+    expect(cancelled.history.history.filter(({ kind }) => kind === 'refund')).toEqual([expect.objectContaining({ at: firstAt.toISOString(), months: 3 })]);
+    expect(cancelled.emails).toEqual(before.emails);
+
+    clock.advance(60_000);
+    const secondAt = clock.now();
+    expect(await deliver(second.clone())).toBe('ok');
+    expect(await snapshot()).toEqual(cancelled);
+    // The second event was new, not a replay: both are stored, each at its own time.
+    const applied = await allEvents();
+    expect(eventIds.map((id) => applied.find(({ eventId }) => eventId === id)?.receivedAt)).toEqual([firstAt, secondAt]);
+
+    for (const replay of [first, second]) {
+      clock.advance(60_000);
+      expect(await deliver(replay)).toBe('ok');
+      expect(await snapshot()).toEqual(cancelled);
+      expect(await allEvents()).toEqual(applied);
+    }
   });
 });
