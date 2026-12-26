@@ -113,6 +113,18 @@ describe('the check that content files are safe to retire', () => {
     expect(missing(await check(dir))).toEqual(['redirect /paths/old: not in Postgres', 'url /paths/p/a: not in Postgres']);
   });
 
+  it('reports a changed redirect as different and leaves its destination untouched', async () => {
+    const db = database.current.db;
+    const dir = await setup();
+    const source = eq(redirects.from, '/paths/old');
+    await db.update(redirects).set({ to: '/paths/p/a' }).where(source);
+    const report = await check(dir);
+    expect(report.types.redirect.different).toEqual(['/paths/old']);
+    expect(report.types.redirect.missing).toEqual([]);
+    expect(exitCodeOf(report)).toBe(0);
+    expect(await db.select({ to: redirects.to }).from(redirects).where(source)).toEqual([{ to: '/paths/p/a' }]);
+  });
+
   it('reports a live item with no Published Revision, and a Draft with no Revision', async () => {
     const db = database.current.db;
     const dir = await setup();
