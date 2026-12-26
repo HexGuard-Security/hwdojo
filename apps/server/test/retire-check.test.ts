@@ -366,6 +366,70 @@ describe('the check that content files are safe to retire', () => {
     expect(text).not.toMatch(/Secret title|Unreleased|Edited words|hidden answer/);
   });
 
+  it.each<[RetireType, string, string, keyof typeof everything, string]>([
+    ['path', 'p', '/paths/p', 'paths/p/path.md', 'published'],
+    ['lesson', 'a', '/paths/p/a', 'paths/p/lessons/a/index.md', 'published'],
+    ['lab', 'l', '/labs/l', 'labs/l/lab.md', 'published'],
+    ['article', 'art', '/articles/art', 'articles/art/index.md', 'published'],
+    ['term', 'uart', '/glossary/uart', 'glossary/uart/index.md', 'published'],
+    ['term', 'uart', '/glossary/uart', 'glossary/uart/index.md', 'retired'],
+  ])('reports a %s (%s, at %s) imported as a Draft whose file %s then became %s', async (kind, slug, address, file, status) => {
+    const db = database.current.db;
+    const as = (state: string) => everything[file].replace('status: published', `status: ${state}`);
+    const dir = await setup({ ...everything, [file]: as('draft') });
+    const drafts = await check(dir);
+    expect(missing(drafts)).toEqual([]);
+    expect(different(drafts)).toEqual([]);
+    expect(exitCodeOf(drafts)).toBe(0);
+
+    writeFileSync(join(dir, file), as(status));
+    expect((await importContent(db, dir, 'production', NOW)).differs).toEqual([address]);
+    expect((await item(kind, slug)).state).toBe('draft');
+    const before = await snapshot(db);
+    const report = await check(dir);
+    expect(missing(report)).toEqual([`${kind} ${address}: live in the files, only a Draft in Postgres`]);
+    expect(different(report)).toEqual([address]);
+    expect(exitCodeOf(report)).toBe(1);
+    const text = describeReport(report);
+    expect(text).toContain(`missing: ${address} (live in the files, only a Draft in Postgres)`);
+    expect(text).toContain('1 missing: keep the content files');
+    expect(text + JSON.stringify(report)).not.toMatch(/A Path|A summary|Intro\.|Lesson A|First\.|A Lab|Lab intro|Do it\.|A hint|An Article|UART|Words\.|Secret title|Unreleased|hidden answer/);
+    expect(await snapshot(db)).toEqual(before);
+  });
+
+  it.each([
+    ['a Draft in the files that is Published in Postgres', 'draft', 'published'],
+    ['an item live in the files that is Retired in Postgres', 'published', 'retired'],
+  ])('lists %s as different, not missing', async (_case, inFiles, inPostgres) => {
+    const db = database.current.db;
+    await setup();
+    await db.update(contentItems).set({ state: inPostgres }).where(eq(contentItems.slug, 'uart'));
+    const report = await check(tree({ ...everything, 'glossary/uart/index.md': page('UART', inFiles) }));
+    expect(missing(report)).toEqual([]);
+    expect(different(report)).toEqual(['/glossary/uart']);
+    expect(exitCodeOf(report)).toBe(0);
+  });
+
+  it('gives only one reason for a Draft with no Revision that is live in the files', async () => {
+    const draft = { ...everything, 'glossary/uart/index.md': page('UART', 'draft') };
+    await setup(draft);
+    await database.current.db.update(contentItems).set({ workingRevisionId: null }).where(eq(contentItems.slug, 'uart'));
+    const report = await check(tree(everything));
+    expect(missing(report)).toEqual(['term /glossary/uart: no Revision']);
+    expect(exitCodeOf(report)).toBe(1);
+  });
+
+  it('reports a Draft live in the files at their address, though its address changed in the admin', async () => {
+    const db = database.current.db;
+    await setup({ ...everything, 'paths/p/lessons/b/index.md': lessonMd('Second.', { title: 'Lesson B', status: 'draft' }) });
+    await db.update(contentItems).set({ slug: 'renamed' }).where(eq(contentItems.slug, 'b'));
+    await db.insert(redirects).values({ from: '/paths/p/b', to: '/paths/p/renamed', kind: 'slug', createdAt: NOW, updatedAt: NOW });
+    const report = await check(tree(everything));
+    expect(missing(report)).toEqual(['lesson /paths/p/b: live in the files, only a Draft in Postgres']);
+    expect(report.types.lesson.onlyInPostgres).toBe(0);
+    expect(exitCodeOf(report)).toBe(1);
+  });
+
   it('finds an item whose address changed in the admin by the redirect it left', async () => {
     const db = database.current.db;
     const dir = await setup();
