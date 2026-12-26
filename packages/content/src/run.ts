@@ -3,16 +3,19 @@ import { dirname, resolve } from 'node:path';
 import { buildContent, type BuildResult } from './build.ts';
 import type { ContentSet } from './model.ts';
 import { ContentBuildError } from './problems.ts';
-import { type ContentSource, filesSource } from './source.ts';
+import type { ContentSource } from './source.ts';
 
 const repo = resolve(import.meta.dirname, '../../..');
 
 /**
  * Runs the content build and writes its outputs: the public model for the site, optimised
  * media, and the server-only manifest (outside the static output). Shared by the files CLI and
- * the Postgres one. `check` runs on the result before anything is written.
+ * the Postgres one: each says which `source` it builds from, and there is no default. `check` runs
+ * on the result before anything is written.
  */
-export async function runContentBuild(opts: { set: ContentSet; source?: ContentSource; recordUrls?: boolean; check?: (result: BuildResult, outputs: { media: string }) => string[] | Promise<string[]> }): Promise<number> {
+export async function runContentBuild(opts: { set: ContentSet; source: ContentSource; recordUrls?: boolean; check?: (result: BuildResult, outputs: { media: string }) => string[] | Promise<string[]> }): Promise<number> {
+  // Untyped callers too: buildContent's own default source would build real Drafts.
+  if (!opts.source) throw new Error('runContentBuild needs a source: there is no default');
   const outputs = {
     model: resolve(repo, 'apps/site/src/generated/content.json'),
     media: resolve(repo, 'apps/site/public/media'),
@@ -23,8 +26,7 @@ export async function runContentBuild(opts: { set: ContentSet; source?: ContentS
       contentDir: resolve(repo, 'content'),
       contentSet: opts.set,
       media: { dir: outputs.media, urlPrefix: '/media' },
-      // Built as the servers build from Postgres: real Drafts are reviewed in the admin, never built.
-      source: opts.source ?? filesSource(resolve(repo, 'content'), opts.set, { withholdDrafts: true }),
+      source: opts.source,
     });
     const refused = (await opts.check?.(result, { media: outputs.media })) ?? [];
     if (refused.length) {
