@@ -65,6 +65,50 @@ test('failed Progress says so with Try Again, keeps Items usable, and recovers',
   await expect(page.getByRole('alert')).toBeHidden();
 });
 
+test('a failed session check says so with Try Again, keeps Items usable, and recovers', async ({ page }) => {
+  const session = '**/api/auth/get-session';
+  await signIn(page, '/');
+  await page.route(session, (route) => route.fulfill({ status: 500, body: '{}' }));
+  await page.goto(PATH);
+  // The page asks again by itself after 3 seconds before it gives up.
+  await expect(meter(page).getByRole('alert')).toContainText('Couldn’t load your Progress.', { timeout: 10_000 });
+  await expect(meter(page)).toHaveAttribute('aria-busy', 'false');
+  await expect(page.getByText(/required Items complete/)).toHaveCount(0);
+  await page.getByRole('link', { name: /What hardware hacking is/ }).click();
+  await expect(page).toHaveURL('/paths/getting-started/what-is-hardware-hacking');
+
+  await page.goto(PATH);
+  await expect(meter(page).getByRole('alert')).toBeVisible({ timeout: 10_000 });
+  await page.unroute(session);
+  await page.getByRole('button', { name: 'Try Again' }).click();
+  await expect(page.getByText('0 of 8 required Items complete')).toBeVisible();
+  await expect(meter(page).getByRole('alert')).toBeHidden();
+});
+
+for (const width of [1280, 390, 320]) {
+  test(`a failed session check moves nothing at ${width}px wide`, async ({ page }) => {
+    const session = '**/api/auth/get-session';
+    await page.setViewportSize({ width, height: 800 });
+    await signIn(page, '/');
+    await page.route(session, (route) => route.fulfill({ status: 500, body: '{}' }));
+    await page.goto(PATH);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const lesson = page.getByRole('link', { name: /What hardware hacking is/ });
+    const meterBefore = await meter(page).boundingBox();
+    const lessonBefore = await lesson.boundingBox();
+    // Measured while the page is still asking, before the message appears.
+    expect(await meter(page).getAttribute('data-state')).toBe('idle');
+    await expect(meter(page).getByRole('alert')).toBeVisible({ timeout: 10_000 });
+    expect(await meter(page).boundingBox()).toEqual(meterBefore);
+    expect(await lesson.boundingBox()).toEqual(lessonBefore);
+
+    await page.unroute(session);
+    await page.getByRole('button', { name: 'Try Again' }).click();
+    await expect(page.getByText('0 of 8 required Items complete')).toBeVisible();
+    expect((await meter(page).boundingBox())?.height).toBe(meterBefore?.height);
+  });
+}
+
 test('a Visitor sees a sign-in line in the meter and a Start action on the first Item', async ({ page }) => {
   await page.goto(PATH);
   await expect(meter(page)).toHaveAttribute('data-state', 'visitor');

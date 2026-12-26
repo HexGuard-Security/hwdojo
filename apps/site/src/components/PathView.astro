@@ -61,7 +61,8 @@ const messages = Object.fromEntries(
     </PageCover>
   </Fragment>
   <div slot="rail" class="rail-card" data-colour={colour}>
-    <!-- One reserved slot (spec #95): idle → loading (after 300 ms) → ready | visitor | failed. Nothing moves. -->
+    <!-- One reserved slot (spec #95): idle → loading (after 300 ms) → ready | visitor | failed.
+         The failed message is the tallest, so it always takes up its room, unseen. Nothing moves. -->
     <div class="meter" data-path-meter data-state="idle" aria-busy="true">
       <div class="when-ready">
         <progress aria-labelledby="meter-label"></progress>
@@ -124,7 +125,7 @@ const messages = Object.fromEntries(
   .meter {
     display: grid;
     align-content: center;
-    gap: 0.25rem;
+    align-items: center;
     /* Room for a two-line label in the rail, so nothing moves when Progress arrives. */
     min-block-size: 3.5rem;
   }
@@ -136,12 +137,13 @@ const messages = Object.fromEntries(
       display: grid;
     }
   }
+  /* Every state shares one cell, so the meter is as tall as the failed message in all of them. */
   .meter > * {
     display: none;
+    grid-area: 1 / 1;
   }
   .meter[data-state='ready'] > .when-ready,
-  .meter[data-state='visitor'] > .when-visitor,
-  .meter[data-state='failed'] > .when-failed {
+  .meter[data-state='visitor'] > .when-visitor {
     display: grid;
     gap: 0.25rem;
   }
@@ -149,11 +151,15 @@ const messages = Object.fromEntries(
     display: grid;
     gap: 0.5rem;
   }
-  .meter[data-state='failed'] > .when-failed {
+  .meter > .when-failed {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem 0.75rem;
+    visibility: hidden;
+  }
+  .meter[data-state='failed'] > .when-failed {
+    visibility: visible;
   }
   .when-loading .bar,
   .when-loading .line {
