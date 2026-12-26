@@ -1,3 +1,5 @@
+import type { ItemSummary } from '@hwdojo/content';
+
 /** Absolute URLs and structured data for the head (ADR 0005). */
 export const ORIGIN = 'https://hwdojo.com';
 
@@ -19,4 +21,8 @@ export function breadcrumbs(items: { label: string; href?: string }[], current: 
     '@type': 'BreadcrumbList',
     itemListElement: all.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.label, item: absolute(c.href ?? current) })),
   };
+}
+
+export function isPathFree(items: readonly ItemSummary[]): boolean {
+  return !items.some((item) => item.kind === 'lab' && item.access === 'paid');
 }
