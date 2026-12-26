@@ -250,6 +250,40 @@ describe('returning money through the Paddle adapter', () => {
     expect(await passes.endsAt(account.id)).toEqual(PASS_END);
   });
 
+  it('a payment replay after a full refund restores no Pass time and resends neither confirmation', async () => {
+    const { account, clock, passes, deliver, buy, snapshot } = await setup();
+    const emails = () => database.current.db.select().from(emailOutbox).where(eq(emailOutbox.to, account.email)).orderBy(emailOutbox.id);
+    const returned = await buy('returned');
+    const kept = await buy('kept');
+    const keptBefore = await stored(kept.purchaseId);
+    const [returnedEntry, keptEntry] = await entries(account.id);
+    expect(returnedEntry).toMatchObject({ purchaseId: returned.purchaseId, cancelledAt: null });
+    expect(keptEntry).toMatchObject({ purchaseId: kept.purchaseId, cancelledAt: null });
+    expect(await passes.endsAt(account.id)).toEqual(TWO_PASSES_END);
+    const confirmations = await emails();
+    expect(confirmations.map(({ kind }) => kind)).toEqual(['purchase-confirmation', 'purchase-confirmation']);
+
+    expect(await deliver(adjusted(returned))).toBe('ok');
+    const refunded = await snapshot();
+    expect(await stored(returned.purchaseId)).toMatchObject({ status: 'refunded', refundedAt: NOW });
+    expect(await stored(kept.purchaseId)).toEqual(keptBefore);
+    expect(refunded.entries).toEqual([{ ...returnedEntry, cancelledAt: NOW, cancelReason: 'refund' }, keptEntry]);
+    expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+    expect(await emails()).toEqual(confirmations);
+
+    const freshId = `evt_again_${returned.id}`;
+    for (const replay of [completed(returned), completed(returned, { eventId: freshId })]) {
+      clock.advance(60_000);
+      expect(await deliver(replay)).toBe('ok');
+      const after = await snapshot();
+      expect(after.purchases).toEqual(refunded.purchases);
+      expect(after.entries).toEqual(refunded.entries);
+      expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+      expect(await emails()).toEqual(confirmations);
+    }
+    expect((await snapshot()).events).toContainEqual(expect.objectContaining({ eventId: freshId }));
+  });
+
   it('an approved partial refund leaves the Pass intact and sends no email, even when delivered twice', async () => {
     const { account, passes, deliver, buy, snapshot } = await setup();
     const payment = await buy();
