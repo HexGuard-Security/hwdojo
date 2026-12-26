@@ -90,7 +90,7 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
         <span class="message">
           <Icon name="read" size={20} />
           <span class="prompt">{t('progress.lessonFinish')}</span>
-          <span class="saved">{t('progress.lessonComplete')}</span>
+          <span class="saved" tabindex="-1">{t('progress.lessonComplete')}</span>
         </span>
         <button class="button primary" type="button" data-mark-done-button>{t('progress.markDone')}</button>
       </div>
@@ -153,6 +153,8 @@ const messages = Object.fromEntries(keys.map((k) => [k, t(k, { correct: '{correc
   .visitor a { color: var(--colour); }
   .visitor a:hover { border-color: currentColor; }
   .mark-done { display: contents; }
+  .saved:focus { outline: 2px solid currentColor; outline-offset: 3px; }
+  .mark-done button[aria-disabled="true"] { cursor: wait; opacity: .7; }
   .saved, .status:empty { display: none; }
   .finish:has([data-complete='true']) .prompt { display: none; }
   .finish:has([data-complete='true']) .saved { display: inline; }
