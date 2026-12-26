@@ -125,6 +125,27 @@ describe('the check that content files are safe to retire', () => {
     expect(await db.select({ to: redirects.to }).from(redirects).where(source)).toEqual([{ to: '/paths/p/a' }]);
   });
 
+  it('reports changed pricing as different, leaves it untouched and never prints its values', async () => {
+    const db = database.current.db;
+    const prices = (threeMonths: number) => ({ placeholder: false, checkoutOpen: false, plans: [{ id: '3m', months: 3 }], prices: { INR: { '3m': threeMonths }, USD: { '3m': 1900 } } });
+    const dir = await setup({ ...everything, 'pricing.yaml': JSON.stringify(prices(149900)) }); // JSON is YAML too
+    expect(different(await check(dir))).toEqual([]);
+    const pricing = eq(contentRevisions.itemId, (await item('setting', 'pricing')).id);
+    await db.update(contentRevisions).set({ fields: prices(199900) }).where(pricing);
+    const before = await snapshot(db);
+    const report = await check(dir);
+    expect(report.types.setting).toEqual({ files: 1, missing: [], different: ['settings:pricing'], onlyInPostgres: 0 });
+    expect(different(report)).toEqual(['settings:pricing']);
+    expect(missing(report)).toEqual([]);
+    expect(exitCodeOf(report)).toBe(0);
+    const text = describeReport(report);
+    expect(text).toContain('different: settings:pricing');
+    expect(text).toContain('nothing is missing');
+    expect(text + JSON.stringify(report)).not.toMatch(/149900|199900|1900|INR|USD|checkoutOpen/);
+    expect(await db.select({ fields: contentRevisions.fields }).from(contentRevisions).where(pricing)).toEqual([{ fields: prices(199900) }]);
+    expect(await snapshot(db)).toEqual(before);
+  });
+
   it('reports a live item with no Published Revision, and a Draft with no Revision', async () => {
     const db = database.current.db;
     const dir = await setup();

@@ -82,7 +82,7 @@ async function setup() {
     entries: await entries(userId),
     events: await db.select().from(webhookEvents).orderBy(webhookEvents.provider, webhookEvents.eventId),
   });
-  return { account, adminId, sent, provider, passes, refunds, checkout, deliver, buy, snapshot };
+  return { account, adminId, sent, clock, provider, passes, refunds, checkout, deliver, buy, snapshot };
 }
 
 interface Payment {
@@ -282,6 +282,46 @@ describe('returning money through the Paddle adapter', () => {
     expect(await stored(payment.purchaseId)).toMatchObject({ status: 'refunded', refundedAt: NOW });
     expect(await entries(account.id)).toEqual([expect.objectContaining({ purchaseId: payment.purchaseId, cancelledAt: NOW, cancelReason: 'refund' })]);
     expect(await passes.endsAt(account.id)).toBeNull();
+  });
+
+  it("a chargeback that arrives before its payment returns 'retry', then ends only that Purchase's Pass time, once", async () => {
+    const { account, clock, passes, checkout, deliver, buy, snapshot } = await setup();
+    const emails = () => database.current.db.select().from(emailOutbox).orderBy(emailOutbox.id);
+    const kept = await buy('kept');
+    const keptBefore = await stored(kept.purchaseId);
+    const [keptEntry] = await entries(account.id);
+    expect(keptEntry).toMatchObject({ purchaseId: kept.purchaseId, cancelledAt: null });
+    const payment = await checkout('early');
+    const chargeback = () => adjusted(payment, { action: 'chargeback' });
+
+    const before = await snapshot();
+    const emailsBefore = await emails();
+    expect(await deliver(chargeback())).toBe('retry');
+    expect(await snapshot()).toEqual(before);
+    expect(await emails()).toEqual(emailsBefore);
+
+    expect(await deliver(completed(payment))).toBe('ok');
+    expect(await stored(payment.purchaseId)).toMatchObject({ status: 'paid', providerRef: payment.id });
+    expect(await passes.endsAt(account.id)).toEqual(TWO_PASSES_END);
+    const confirmations = await emails();
+    expect(confirmations).toEqual([...emailsBefore, expect.objectContaining({ to: account.email, kind: 'purchase-confirmation' })]);
+
+    expect(await deliver(chargeback())).toBe('ok');
+    expect(await stored(payment.purchaseId)).toMatchObject({ status: 'refunded', refundedAt: NOW });
+    expect(await entries(account.id)).toEqual([keptEntry, expect.objectContaining({ purchaseId: payment.purchaseId, cancelledAt: NOW, cancelReason: 'refund' })]);
+    expect(await stored(kept.purchaseId)).toEqual(keptBefore);
+    expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+    expect(await emails()).toEqual(confirmations);
+
+    const after = await snapshot();
+    for (let replay = 0; replay < 2; replay++) {
+      // Time moves on, so a second cancellation would show in its dates.
+      clock.advance(60_000);
+      expect(await deliver(chargeback())).toBe('ok');
+      expect(await snapshot()).toEqual(after);
+      expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+      expect(await emails()).toEqual(confirmations);
+    }
   });
 
   it.each([
