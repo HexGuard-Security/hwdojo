@@ -133,6 +133,53 @@ describe('the check that content files are safe to retire', () => {
     expect(await snapshot(db)).toEqual(before);
   });
 
+  it.each(['published', 'draft'])('reports a listed %s Path with no stored position as missing, and changes nothing', async (state) => {
+    const db = database.current.db;
+    const dir = await setup({ ...everything, 'paths/p/path.md': pathMd({ status: state, modules: oneModule('a', 'b', 'secret') }) });
+    expect(exitCodeOf(await check(dir))).toBe(0);
+    await db.update(contentItems).set({ position: null }).where(eq(contentItems.id, (await item('path', 'p')).id));
+    const before = await snapshot(db);
+    const report = await check(dir);
+    expect(missing(report)).toEqual(['path /paths/p: no place in the Path order']);
+    expect(exitCodeOf(report)).toBe(1);
+    const text = describeReport(report);
+    expect(text).toContain('missing: /paths/p (no place in the Path order)');
+    expect(text).toContain('1 missing: keep the content files');
+    expect(text + JSON.stringify(report)).not.toMatch(/A Path|A summary|Intro\.|Secret title|Unreleased|hidden answer|A hint/);
+    expect(await snapshot(db)).toEqual(before);
+  });
+
+  it('reports no stored position for a Path whose address changed in the admin, at the address in the files', async () => {
+    const db = database.current.db;
+    const dir = await setup();
+    const path = eq(contentItems.id, (await item('path', 'p')).id);
+    await db.update(contentItems).set({ slug: 'renamed' }).where(path);
+    await db.update(contentItems).set({ pathSlug: 'renamed' }).where(eq(contentItems.kind, 'lesson'));
+    await db.insert(redirects).values({ from: '/paths/p', to: '/paths/renamed', kind: 'slug', createdAt: NOW, updatedAt: NOW });
+    expect(missing(await check(dir))).toEqual([]);
+    await db.update(contentItems).set({ position: null }).where(path);
+    const report = await check(dir);
+    expect(missing(report)).toEqual(['path /paths/p: no place in the Path order']);
+    expect(exitCodeOf(report)).toBe(1);
+  });
+
+  it('does not miss the position of a Path the catalogue leaves out, or of a Retired one', async () => {
+    const db = database.current.db;
+    const unlisted = await setup({ ...everything, 'catalogue.yaml': 'CHH: []\n' });
+    expect((await item('path', 'p')).position).toBeNull();
+    const report = await check(unlisted);
+    expect(missing(report)).toEqual([]);
+    expect(different(report)).toEqual([]);
+    expect(exitCodeOf(report)).toBe(0);
+
+    // Retired in the admin, which can't edit the catalogue: the build leaves it out whatever its position.
+    await db.update(contentItems).set({ state: 'retired' }).where(eq(contentItems.slug, 'p'));
+    const retired = await check(tree(everything));
+    expect(missing(retired)).toEqual([]);
+    expect(different(retired)).toEqual(['/paths/p']);
+    expect(exitCodeOf(retired)).toBe(0);
+  });
+
   it('reports a changed redirect as different and leaves its destination untouched', async () => {
     const db = database.current.db;
     const dir = await setup();
