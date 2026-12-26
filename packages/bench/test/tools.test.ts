@@ -50,6 +50,19 @@ describe('hwdojo-cam with Tools', () => {
     expect(b.text('uart-adapter')).toContain('login: ');
   });
 
+  it('disconnecting RX silences the adapter until reattached, preserving baud and the other leads', () => {
+    const b = cam();
+    wireAdapter(b, 115_200);
+    b.send({ type: 'attach', tool: 'uart-adapter', lead: 'RX', pad: null });
+    expect(b.events).toContainEqual(expect.objectContaining({ type: 'wired', tool: 'uart-adapter', lead: 'RX', pad: null }));
+    b.run(300);
+    expect(b.text('uart-adapter')).toBe('');
+    b.send({ type: 'attach', tool: 'uart-adapter', lead: 'RX', pad: 'P2' });
+    b.send({ type: 'tool-input', tool: 'uart-adapter', text: 'root\r' });
+    b.run(100);
+    expect(b.text('uart-adapter')).toContain('Password: ');
+  });
+
   it('a wrong baud gives garbage, not the boot log', () => {
     const b = cam();
     wireAdapter(b, 9_600);

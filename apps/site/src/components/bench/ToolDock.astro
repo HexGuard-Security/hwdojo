@@ -111,6 +111,7 @@ const removable = new Set([...BENCH_METERS, 'logic-probe', 'frequency-counter', 
   [data-instrument^='multimeter'] .connectors { gap: 18px; }
   [data-instrument='swd-probe'] .lead, [data-instrument='can-adapter'] .lead { flex-basis: 54px; }
   .lead svg {
+    opacity: var(--parked-opacity, 1);
     width: 20px;
     height: 32px;
     filter: drop-shadow(0 1px 1px #bacbdd66);

@@ -66,7 +66,20 @@ export function setUpTools(opts: {
   });
 
   // ---- Lead menus and the baud setting: the keyboard path to everything. ----
-  const leads = setUpLeads(wiring, pads, send);
+  const attach = (key: string, pad: string | null) => {
+    const [tool, lead] = key.split(':');
+    if (tool && lead) send({ type: 'attach', tool, lead, pad });
+  };
+  const leads = setUpLeads(wiring, pads, attach);
+  const disconnects = document.querySelectorAll<HTMLButtonElement>('[data-disconnect-all]');
+  const connected = (button: HTMLButtonElement) =>
+    [...wiring].filter(([key, pad]) => pad && key.startsWith(`${button.dataset.disconnectAll}:`));
+  for (const button of disconnects) {
+    button.addEventListener('click', () => {
+      leads.cancel();
+      for (const [key] of connected(button)) attach(key, null);
+    });
+  }
   const menus = [...document.querySelectorAll<HTMLSelectElement>('select[data-lead]')];
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-inspect-tool]')) {
     button.addEventListener('click', () => {
@@ -91,8 +104,7 @@ export function setUpTools(opts: {
   for (const menu of menus) {
     menu.addEventListener('change', () => {
       leads.cancel();
-      const [tool, lead] = (menu.dataset.lead ?? '').split(':');
-      if (tool && lead) send({ type: 'attach', tool, lead, pad: menu.value || null });
+      attach(menu.dataset.lead ?? '', menu.value || null);
     });
   }
   const settings = [...document.querySelectorAll<HTMLSelectElement>('select[data-setting]')];
@@ -197,6 +209,7 @@ export function setUpTools(opts: {
     }
     const summary = document.querySelector('[data-connections]');
     if (summary && statusList) summary.replaceChildren(...[...statusList.children].map((item) => item.cloneNode(true)));
+    for (const button of disconnects) button.disabled = connected(button).length === 0;
     leads.redraw();
   };
 
@@ -257,7 +270,7 @@ export function setUpTools(opts: {
       const key = menu.dataset.lead!;
       const [tool, lead] = key.split(':');
       if (id !== tool || !lead) continue;
-      send({ type: 'attach', tool, lead, pad: null });
+      attach(key, null);
       wiring.delete(key);
       menu.value = '';
     }
