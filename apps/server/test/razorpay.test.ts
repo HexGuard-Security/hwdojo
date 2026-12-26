@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { fixedClock } from '@hwdojo/shared';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -250,6 +250,38 @@ describe('buying a Pass through the Razorpay adapter', () => {
     expect(await deliver(captured(payment, { eventId: `replayed-${payment.id}` }))).toBe('ok');
     expect(await stored(purchaseId)).toEqual(paid);
     expect(await entries(account.id)).toEqual(given);
+  });
+
+  it('a capture naming a Purchase that does not exist is stored and reported once and changes nothing else, even when replayed', async () => {
+    const { clock, checkout, deliver } = await setup();
+    const pendingId = await checkout();
+    // The same form as a real Purchase ID, but never stored.
+    const purchaseId = `pur_${randomUUID().replaceAll('-', '')}`;
+    expect(pendingId).toMatch(/^pur_[0-9a-f]{32}$/);
+    expect(await stored(purchaseId)).toBeUndefined();
+    const payment = { id: `pay_synthetic_${n}`, purchaseId };
+    const eventId = `unmatched-${payment.id}`;
+    const webhook = captured(payment, { eventId });
+    // Whole tables, not one Learner's rows: nobody may get Pass time or a confirmation.
+    const snapshot = async () => ({
+      purchases: await database.current.db.select().from(purchases).orderBy(purchases.id),
+      entries: await database.current.db.select().from(passEntries).orderBy(passEntries.id),
+      emails: await database.current.db.select().from(emailOutbox).orderBy(emailOutbox.id),
+    });
+    const before = await snapshot();
+    const events = await allEvents();
+    expect(await stored(pendingId)).toMatchObject({ status: 'pending', paidAt: null, providerRef: null });
+
+    for (let delivery = 0; delivery < 2; delivery++) {
+      expect(await deliver(webhook.clone())).toBe('ok');
+      expect(await snapshot()).toEqual(before);
+      // The only new row is this event, at its first delivery. A confirmation would add a second row.
+      const added = (await allEvents()).filter((row) => !events.some((old) => old.eventId === row.eventId));
+      expect(added).toEqual([{ provider: 'razorpay', eventId, receivedAt: NOW }]);
+      expect(logged).toHaveBeenCalledTimes(1);
+      clock.advance(60_000);
+    }
+    expect(JSON.parse(String(logged.mock.calls[0]![0]))).toEqual({ msg: 'payment matches no purchase', provider: 'razorpay', event: eventId, purchase: purchaseId, providerRef: payment.id });
   });
 });
 
