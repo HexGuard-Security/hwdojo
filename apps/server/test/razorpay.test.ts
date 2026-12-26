@@ -194,16 +194,40 @@ describe('buying a Pass through the Razorpay adapter', () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  it.each([AMOUNT - 1, AMOUNT + 1])('a payment of %d paise, not the price, gives no Pass time', async (amount) => {
-    const { account, passes, checkout, deliver } = await setup();
+  it.each([AMOUNT - 1, AMOUNT + 1])('after an incorrect payment of %d paise a correctly priced capture grants Pass time once', async (amount) => {
+    const { account, clock, passes, checkout, deliver } = await setup();
     const purchaseId = await checkout();
     const before = await stored(purchaseId);
-    expect(await deliver(captured({ id: `pay_synthetic_${n}`, purchaseId }, { change: { amount } }))).toBe('ok');
+    const incorrect = captured({ id: `pay_synthetic_${n}`, purchaseId }, { change: { amount } });
+    const payment = { id: `pay_synthetic_${n}_correct`, purchaseId };
+    const correct = captured(payment);
+    const emails = () => database.current.db.select().from(emailOutbox).where(eq(emailOutbox.to, account.email));
+
+    expect(await deliver(incorrect.clone())).toBe('ok');
+    expect(await emails()).toEqual([]);
     expect(await stored(purchaseId)).toEqual(before);
     expect(await entries(account.id)).toEqual([]);
     expect(await passes.endsAt(account.id)).toBeNull();
     expect(logged).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(logged.mock.calls[0]![0]))).toMatchObject({ msg: 'payment does not match purchase', purchase: purchaseId });
+
+    expect(await deliver(correct.clone())).toBe('ok');
+    const paid = await stored(purchaseId);
+    expect(paid).toMatchObject({ status: 'paid', paidAt: NOW, providerRef: payment.id });
+    const given = await entries(account.id);
+    expect(given).toEqual([expect.objectContaining({ purchaseId, months: 3, acquiredAt: NOW, cancelledAt: null })]);
+    expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+    const confirmation = await emails();
+    expect(confirmation).toEqual([expect.objectContaining({ kind: 'purchase-confirmation' })]);
+
+    for (const replay of [incorrect, correct]) {
+      clock.advance(60_000);
+      expect(await deliver(replay)).toBe('ok');
+      expect(await stored(purchaseId)).toEqual(paid);
+      expect(await entries(account.id)).toEqual(given);
+      expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+      expect(await emails()).toEqual(confirmation);
+    }
   });
 
   it.each(['USD', undefined])('a capture with currency %s gives no Pass time and a later INR capture grants it once', async (currency) => {
