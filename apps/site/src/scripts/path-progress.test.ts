@@ -5,12 +5,13 @@ import type { ItemProgressDto } from './learning-api.ts';
 import type { SessionState } from './session.ts';
 
 const api = vi.hoisted(() => ({ progress: vi.fn() }));
-const session = vi.hoisted(() => ({ first: vi.fn(), again: vi.fn() }));
+const session = vi.hoisted(() => ({ first: vi.fn(), again: vi.fn(), terms: vi.fn() }));
 vi.mock('./learning-api.ts', () => ({ learningApi: api }));
 vi.mock('./session.ts', async (original) => ({
   ...await original<typeof import('./session.ts')>(),
   sessionState: session.first,
   lookupSession: session.again,
+  termsStep: session.terms,
 }));
 
 const signedIn: SessionState = { kind: 'signed-in', user: { id: 'u', name: 'Ada', email: 'ada@example.com' } };
@@ -69,6 +70,7 @@ beforeEach(() => {
   api.progress.mockReset();
   session.first.mockReset().mockResolvedValue(signedIn);
   session.again.mockReset().mockResolvedValue(signedIn);
+  session.terms.mockReset().mockReturnValue(null);
 });
 afterEach(() => {
   page.abort();
@@ -173,4 +175,97 @@ it('shows the placeholder only after 300 ms, and never a count before the answer
   await vi.advanceTimersByTimeAsync(0);
   expect(meter().dataset.state).toBe('ready');
   expect(count()).toBe(tally(0));
+});
+
+/** The failure as shown: not busy, no Progress, and the links as built. */
+async function expectFailed() {
+  await shows('failed');
+  expect(meter().getAttribute('aria-busy')).toBe('false');
+  expectNoProgress();
+}
+
+it('says so when the session is unknown on load, then loads Progress on Try Again', async () => {
+  session.first.mockResolvedValue({ kind: 'unknown' });
+  api.progress.mockResolvedValueOnce(saved('one'));
+  await open();
+  await expectFailed();
+  expect(session.again).not.toHaveBeenCalled();
+  expect(api.progress).not.toHaveBeenCalled();
+
+  retry();
+  await shows('ready');
+  expect(meter().getAttribute('aria-busy')).toBe('false');
+  expect(count()).toBe(tally(1));
+  expect(link()).toEqual([url('two'), t('progress.continue')]);
+  expect(session.first).toHaveBeenCalledOnce();
+  expect(session.again).toHaveBeenCalledOnce();
+});
+
+it('shows the sign-in line when Try Again finds the Learner signed out', async () => {
+  session.first.mockResolvedValue({ kind: 'unknown' });
+  session.again.mockResolvedValue({ kind: 'signed-out' });
+  await open();
+  await expectFailed();
+  retry();
+  await shows('visitor');
+  expect(meter().getAttribute('aria-busy')).toBe('false');
+  expectNoProgress();
+  expect(api.progress).not.toHaveBeenCalled();
+});
+
+it('shows the failure again when the session is still unknown, and can still recover', async () => {
+  session.first.mockResolvedValue({ kind: 'unknown' });
+  session.again.mockResolvedValueOnce({ kind: 'unknown' });
+  api.progress.mockResolvedValueOnce(saved('one'));
+  await open();
+  await expectFailed();
+  retry();
+  expect(meter().dataset.state).toBe('idle');
+  await expectFailed();
+  expect(api.progress).not.toHaveBeenCalled();
+  retry();
+  await shows('ready');
+  expect(session.again).toHaveBeenCalledTimes(2);
+});
+
+it('recovers from a failed Progress request on the first visit', async () => {
+  api.progress.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(saved('one'));
+  await open();
+  await expectFailed();
+  retry();
+  await shows('ready');
+  expect(count()).toBe(tally(1));
+  expect(api.progress).toHaveBeenCalledTimes(2);
+});
+
+it('lets only the newest Try Again change the page', async () => {
+  const old = Promise.withResolvers<SessionState>();
+  session.first.mockResolvedValue({ kind: 'unknown' });
+  session.again.mockReturnValueOnce(old.promise);
+  api.progress.mockResolvedValueOnce(saved('one'));
+  await open();
+  await expectFailed();
+  retry();
+  retry();
+  await shows('ready');
+  old.resolve({ kind: 'unknown' });
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(meter().dataset.state).toBe('ready');
+  expect(count()).toBe(tally(1));
+  expect(api.progress).toHaveBeenCalledOnce();
+});
+
+it('sends an Account without the Terms to accept them on Try Again', async () => {
+  // jsdom can't leave the page, but a new hash shows where location.replace() was sent.
+  session.terms.mockReturnValue('#terms');
+  session.first.mockResolvedValue({ kind: 'unknown' });
+  session.again.mockResolvedValue({ kind: 'terms' });
+  await open();
+  await expectFailed();
+  expect(session.terms).not.toHaveBeenCalled();
+  retry();
+  await vi.waitFor(() => expect(location.hash).toBe('#terms'));
+  expect(session.terms).toHaveBeenCalledExactlyOnceWith({ kind: 'terms' }, location.pathname);
+  expect(api.progress).not.toHaveBeenCalled();
+  history.replaceState(null, '', location.pathname);
 });
