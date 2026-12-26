@@ -194,21 +194,27 @@ describe('buying a Pass through the Paddle adapter', () => {
       emails: await database.current.db.select().from(emailOutbox).where(eq(emailOutbox.to, account.email)).orderBy(emailOutbox.id),
     });
 
-    const redeliver = async (webhook: (signing?: Signing) => Request, eventId: string) => {
+    const redeliver = async (webhook: (signing?: Signing) => Request, ...eventIds: string[]) => {
       const before = await state();
       expect(await deliver(webhook({ secret: 'another-secret' }))).toBe('bad-signature');
       expect(await state()).toEqual(before);
 
       expect(await deliver(webhook())).toBe('ok');
       const applied = await state();
-      expect(applied.events).toHaveLength(before.events.length + 1);
-      expect(applied.events).toContainEqual(expect.objectContaining({ eventId }));
+      const added = eventIds.map((eventId) => ({ provider: 'paddle', eventId, receivedAt: NOW }));
+      expect(applied.events).toHaveLength(before.events.length + added.length);
+      expect(applied.events).toEqual(expect.arrayContaining([...before.events, ...added]));
       expect(await deliver(webhook())).toBe('ok');
       expect(await state()).toEqual(applied);
       return applied;
     };
 
-    const paid = await redeliver((signing) => completed(payment, signing), `evt_paid_${payment.id}`);
+    // Payments also records the confirmation email in webhookEvents.
+    const paid = await redeliver(
+      (signing) => completed(payment, signing),
+      `evt_paid_${payment.id}`,
+      `purchase-confirmation-sent:${payment.purchaseId}`,
+    );
     expect(paid.purchases).toMatchObject([{ status: 'paid', paidAt: NOW, providerRef: payment.id }]);
     expect(paid.entries).toMatchObject([{ purchaseId: payment.purchaseId, months: 3, cancelledAt: null }]);
     expect(paid.endsAt).toEqual(PASS_END);
