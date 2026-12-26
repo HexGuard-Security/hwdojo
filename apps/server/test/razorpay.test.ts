@@ -163,6 +163,28 @@ describe('buying a Pass through the Razorpay adapter', () => {
     expect(logged).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(logged.mock.calls[0]![0]))).toMatchObject({ msg: 'payment does not match purchase', purchase: purchaseId });
   });
+
+  it.each(['USD', undefined])('a capture with currency %s gives no Pass time and a later INR capture grants it once', async (currency) => {
+    const { account, passes, checkout, deliver } = await setup();
+    const purchaseId = await checkout();
+    const payment = { id: `pay_synthetic_${n}`, purchaseId };
+    // JSON.stringify omits the currency field when its value is undefined.
+    expect(await deliver(captured(payment, { change: { currency } }))).toBe('ok');
+    expect(await stored(purchaseId)).toMatchObject({ status: 'pending', paidAt: null, providerRef: null });
+    expect(await entries(account.id)).toEqual([]);
+    expect(await passes.endsAt(account.id)).toBeNull();
+
+    expect(await deliver(captured(payment))).toBe('ok');
+    const paid = await stored(purchaseId);
+    expect(paid).toMatchObject({ status: 'paid', paidAt: NOW, providerRef: payment.id });
+    const given = await entries(account.id);
+    expect(given).toEqual([expect.objectContaining({ purchaseId, months: 3, cancelledAt: null })]);
+    expect(await passes.endsAt(account.id)).toEqual(PASS_END);
+
+    expect(await deliver(captured(payment, { eventId: `replayed-${payment.id}` }))).toBe('ok');
+    expect(await stored(purchaseId)).toEqual(paid);
+    expect(await entries(account.id)).toEqual(given);
+  });
 });
 
 describe('returning money through the Razorpay adapter', () => {
