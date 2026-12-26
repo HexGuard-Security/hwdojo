@@ -35,7 +35,7 @@ const capturedPayment = paymentPayload(z.object({ id: z.string().min(1), amount:
 
 // A Refund can be matched by its payment, so notes we can't read don't stop it.
 const returnedPayment = z.object({ id: z.string().min(1), notes: purchaseNotes.optional().catch(undefined) });
-const failedRefund = z.object({ refund: z.object({ entity: z.object({ payment_id: z.string().min(1) }) }) });
+const refundWithPaymentId = z.object({ refund: z.object({ entity: z.object({ payment_id: z.string().min(1) }) }) });
 const paymentWithId = paymentPayload(returnedPayment);
 const lostDispute = z.object({ dispute: z.object({ entity: z.object({ payment_id: z.string().min(1) }) }) });
 const refundedPayment = paymentPayload(
@@ -75,7 +75,7 @@ export async function parseRazorpayWebhook(secret: string, request: Request): Pr
   if (type === 'payment.captured') return purchaseCompleted(eventId, payload);
   if (type === 'refund.failed') {
     // No event is stored, so a repeated delivery may log again.
-    const providerRef = failedRefund.safeParse(payload).data?.refund.entity.payment_id ?? paymentWithId.safeParse(payload).data?.payment.entity.id;
+    const providerRef = refundWithPaymentId.safeParse(payload).data?.refund.entity.payment_id ?? paymentWithId.safeParse(payload).data?.payment.entity.id;
     console.error(JSON.stringify({ msg: 'razorpay refund failed', event: eventId, providerRef }));
     return [];
   }
@@ -100,7 +100,9 @@ function refund(eventId: string, payload: unknown): PaymentEvent[] {
   const refunded = refundedPayment.safeParse(payload);
   // A Refund ends all the Pass time a Purchase gave, so money back in part needs a person to look at it.
   if (!refunded.success) {
-    console.error(JSON.stringify({ msg: 'razorpay payment is not shown as fully refunded', event: eventId }));
+    // The refund's own payment ID only helps a person find it. No event is stored, so a repeated delivery may log again.
+    const providerRef = paymentWithId.safeParse(payload).data?.payment.entity.id ?? refundWithPaymentId.safeParse(payload).data?.refund.entity.payment_id;
+    console.error(JSON.stringify({ msg: 'razorpay payment is not shown as fully refunded', event: eventId, providerRef }));
     return [];
   }
   return [moneyReturned(eventId, refunded.data.payment.entity)];
