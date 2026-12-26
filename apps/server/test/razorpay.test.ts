@@ -230,7 +230,7 @@ describe('buying a Pass through the Razorpay adapter', () => {
     }
   });
 
-  it.each(['USD', undefined])('a capture with currency %s gives no Pass time and a later INR capture grants it once', async (currency) => {
+  it.each(['USD', undefined])('a capture with currency %s is logged and gives no Pass time, and a later INR capture grants it once', async (currency) => {
     const { account, passes, checkout, deliver } = await setup();
     const purchaseId = await checkout();
     const payment = { id: `pay_synthetic_${n}`, purchaseId };
@@ -239,7 +239,11 @@ describe('buying a Pass through the Razorpay adapter', () => {
     expect(await stored(purchaseId)).toMatchObject({ status: 'pending', paidAt: null, providerRef: null });
     expect(await entries(account.id)).toEqual([]);
     expect(await passes.endsAt(account.id)).toBeNull();
+    const lines = () => logged.mock.calls.map(([line]: unknown[]) => JSON.parse(String(line)) as unknown);
+    const unreadable = { msg: 'razorpay payment could not be read', event: `paid-${payment.id}`, providerRef: payment.id };
+    expect(lines()).toEqual([unreadable]);
 
+    // The same event ID as the unreadable capture, which was not stored.
     expect(await deliver(captured(payment))).toBe('ok');
     const paid = await stored(purchaseId);
     expect(paid).toMatchObject({ status: 'paid', paidAt: NOW, providerRef: payment.id });
@@ -250,6 +254,8 @@ describe('buying a Pass through the Razorpay adapter', () => {
     expect(await deliver(captured(payment, { eventId: `replayed-${payment.id}` }))).toBe('ok');
     expect(await stored(purchaseId)).toEqual(paid);
     expect(await entries(account.id)).toEqual(given);
+    // The payments that could be read added no line.
+    expect(lines()).toEqual([unreadable]);
   });
 
   it('a capture naming a Purchase that does not exist is stored and reported once and changes nothing else, even when replayed', async () => {
