@@ -20,6 +20,26 @@ async function expectScreen(page: Page, id: string) {
   await expect(image).toHaveJSProperty('naturalWidth', 240);
 }
 
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(`Arsenal labels with JavaScript ${javaScriptEnabled ? 'on' : 'off'}`, () => {
+    test.use({ javaScriptEnabled, viewport: { width: 360, height: 800 } });
+
+    test('explains each term on a narrow screen', async ({ page }) => {
+      await page.goto('/arsenal');
+      const name = 'What these labels mean';
+      const section = page.getByRole('region', { name });
+      await expect(section.getByRole('heading', { name, level: 2 })).toBeVisible();
+      const terms = section.locator('dl dt');
+      await expect(terms).toHaveText(['Concept', 'Virtual board', 'Render', 'Prototype', 'Tested unit']);
+      for (const item of await section.locator('dl > div').all()) {
+        await expect(item.locator('dt')).toBeVisible();
+        await expect(item.locator('dd')).toBeVisible();
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    });
+  });
+}
+
 for (const path of ['/arsenal', detail]) {
   test(`${path} switches board renders and opens the chosen layout at full resolution`, async ({ page }) => {
     await page.goto(path);
