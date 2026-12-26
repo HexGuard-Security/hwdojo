@@ -32,21 +32,21 @@ For policy changes, follow the [privacy review guide](../legal/privacy-draft.md)
 
 ### Before removing content files
 
-Check that Postgres holds every item in `content/`. Fetch the pinned `content/labs` submodule first, and use the `DATABASE_URL` of the environment you name:
+Check that Postgres holds every item in `content/`. Fetch the pinned `content/labs` submodule first, and use the `DATABASE_URL` of the environment you name. Run it where that environment's image files are, with `MEDIA_DIR` set to their folder, as a user who can read them:
 
 ```sh
-DATABASE_URL=… node apps/server/src/content/retire-check-cli.ts --set production   # or staging
+DATABASE_URL=… MEDIA_DIR=… node apps/server/src/content/retire-check-cli.ts --set production   # or staging
 ```
 
-The check changes nothing: it runs in one read-only transaction. It prints addresses and counts, which include Draft addresses, so keep the output out of public issues.
+The check changes nothing: it runs in one read-only transaction and only reads the image files. It prints addresses and counts, which include Draft addresses, so keep the output out of public issues.
 
 | Exit | Meaning |
 | --- | --- |
-| 0 | Nothing is missing. Items listed as different were edited in the admin, which is expected. |
-| 1 | Something is missing, such as an item, or the place in the Path order of a Path that `catalogue.yaml` lists. Keep the files. |
-| 2 | Not a result: wrong usage, unreadable files, a repeated redirect source, no private Labs, or no answer from the database. |
+| 0 | Nothing is missing or damaged. Items listed as different were edited in the admin, which is expected. |
+| 1 | Something is missing, such as an item, or the place in the Path order of a Path that `catalogue.yaml` lists, or an image file is missing or damaged. Keep the files. |
+| 2 | Not a result: wrong usage, unreadable content or image files, a repeated redirect source, no private Labs, or no answer from the database. |
 
-A pass is one requirement. Before files are removed you also need a tested backup and a successful build from Postgres. The check looks for images in the media library's records, not on disk, so only the backup and the build cover the image files. Record the commit, the submodule pin, the environment and the time with the result, and run it again if any of them, or the content, has changed.
+A pass is one requirement. Before files are removed you also need a tested backup and a successful build from Postgres. The check reads every image that any Revision uses, older ones included, where the build would find it: on disk, or else in the older `content_media` table. It compares the bytes with their SHA-256. It doesn't show that the backup holds them or that the site builds. Record the commit, the submodule pin, the environment and the time with the result, and run it again if any of them, or the content, has changed.
 
 ## Answers to Support replies
 
