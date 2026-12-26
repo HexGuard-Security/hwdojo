@@ -33,7 +33,7 @@ const clientMessages = Object.fromEntries(
   <div class="contact-grid" data-colour="pink">
     <section class="card panel form-card" aria-labelledby="form-h">
       <h2 id="form-h" class="mag-heading">{heading.form[0]}<span>{heading.form[1]}</span></h2>
-    <p class="status" role="status" aria-live="polite" data-status></p>
+    <p id="contact-status" class="status" role="status" aria-live="polite" data-status></p>
     <form data-contact novalidate>
       <label for="contact-email">{t('contact.email')}</label>
       <input id="contact-email" name="email" type="email" autocomplete="email" inputmode="email" required spellcheck="false" maxlength="254" />
