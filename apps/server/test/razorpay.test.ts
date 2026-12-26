@@ -140,6 +140,48 @@ describe('buying a Pass through the Razorpay adapter', () => {
     expect(await entries(account.id)).toEqual(given);
   });
 
+  it('a second capture event for the same payment is stored but gives no more Pass time or email, even when both are replayed', async () => {
+    const { account, clock, passes, checkout, deliver } = await setup();
+    const purchaseId = await checkout();
+    const payment = { id: `pay_synthetic_${n}`, purchaseId };
+    const first = captured(payment);
+    const second = captured(payment, { eventId: `again-${payment.id}` });
+    const eventIds = [first, second].map((webhook) => webhook.headers.get(RAZORPAY_EVENT_ID_HEADER));
+    expect(new Set(eventIds).size).toBe(2);
+    const snapshot = async () => ({
+      purchase: await stored(purchaseId),
+      entries: await entries(account.id),
+      endsAt: await passes.endsAt(account.id),
+      emails: await database.current.db.select().from(emailOutbox).where(eq(emailOutbox.to, account.email)).orderBy(emailOutbox.id),
+    });
+
+    expect(await deliver(first.clone())).toBe('ok');
+    const paid = await snapshot();
+    expect(paid).toEqual({
+      purchase: expect.objectContaining({ status: 'paid', paidAt: NOW, providerRef: payment.id }),
+      entries: [expect.objectContaining({ purchaseId, months: 3, acquiredAt: NOW, cancelledAt: null })],
+      endsAt: PASS_END,
+      emails: [expect.objectContaining({ kind: 'purchase-confirmation' })],
+    });
+
+    // The clock moves before every later delivery, so a second grant or payment would show in the dates.
+    clock.advance(60_000);
+    const secondAt = clock.now();
+    expect(await deliver(second.clone())).toBe('ok');
+    expect(await snapshot()).toEqual(paid);
+    // The second event was new, not a replay: both are stored, each at its own time.
+    const applied = await allEvents();
+    expect(eventIds.map((id) => applied.find(({ eventId }) => eventId === id)?.receivedAt)).toEqual([NOW, secondAt]);
+
+    for (const replay of [first, second]) {
+      clock.advance(60_000);
+      expect(await deliver(replay)).toBe('ok');
+      expect(await snapshot()).toEqual(paid);
+      expect(await allEvents()).toEqual(applied);
+    }
+    expect(logged).not.toHaveBeenCalled();
+  });
+
   it('a bad signature changes nothing, for a payment or a refund', async () => {
     const { account, checkout, deliver, buy } = await setup();
     const paid = await buy('paid');
