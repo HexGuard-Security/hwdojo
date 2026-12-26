@@ -1,5 +1,4 @@
 ---
-import { TOOLS } from '@hwdojo/bench';
 import { t } from '@hwdojo/shared';
 import Icon from '../../components/Icon.astro';
 import LabProgress from '../../components/LabProgress.astro';
@@ -11,6 +10,7 @@ import { content, firstLab } from '../../content.ts';
 import AppLayout from '../../layouts/AppLayout.astro';
 import { boardName } from '../../lib/board-name.ts';
 import { labCover, pagePhoto } from '../../lib/covers.ts';
+import { labSearchTerms } from '../../lib/lab-search.ts';
 import { siteSearch } from '../../lib/site-search.ts';
 
 const labs = content.labs.filter((lab) => lab.status !== 'retired').sort((a, b) =>
@@ -105,7 +105,7 @@ const counts = Array.from({ length: labs.length + 1 }, (_, count) => t('labs.mat
           <li
             data-lab={lab.slug} data-access={lab.access} data-board={lab.board.id} data-minutes={lab.minutes}
             data-colour={cover?.colour}
-            data-terms={[lab.title, lab.summary, lab.board.name, lab.board.mcu, ...lab.tools.flatMap((id) => [id, TOOLS[id]?.name])].join(' ')}
+            data-terms={labSearchTerms(lab, cover?.line)}
           >
             {cover ? (
               <img

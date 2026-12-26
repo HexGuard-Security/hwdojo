@@ -89,11 +89,13 @@ test('clearing an empty search restores the entire catalog and resets the URL', 
   await duration.selectOption('45');
   await search.fill('no-lab-matches-this-query');
   await expect(labs).toHaveCount(0);
+  await expect(main.locator('[data-empty]')).toBeVisible();
   await main.getByRole('button', { name: 'Clear filters' }).click();
   await expect(search).toHaveValue('');
   await expect(duration).toHaveValue('');
   await expect(main.getByRole('button', { name: 'All labs', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(labs).toHaveCount(total);
+  await expect(main.locator('[data-empty]')).toBeHidden();
   await expect(page).toHaveURL('/labs');
 });
 
